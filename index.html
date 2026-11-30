@@ -245,7 +245,14 @@ span.warn{color:var(--warn)}
 .pf .btn{height:40px}
 @keyframes sl{from{transform:translateX(24px);opacity:0}}
 @keyframes fd{from{opacity:0}}
-@media (max-width:899px){.panel:not(.mid){top:auto;left:0;width:100%;height:calc(100% - 24px);border-radius:16px 16px 0 0;border-left:0;animation:up .2s ease-out}}
+@media (max-width:899px){
+  .scrim{z-index:95}
+  .panel{z-index:96}
+  .panel:not(.mid){top:auto;left:0;right:0;bottom:0;width:100%;height:calc(100dvh - 16px);max-height:calc(100dvh - 16px);border-radius:16px 16px 0 0;border-left:0;animation:up .2s ease-out}
+  .panel .ph{flex:none}
+  .panel .pb{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .panel .pf{flex:none;position:sticky;bottom:0;background:var(--sf);z-index:2;padding:10px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -4px 12px rgba(0,0,0,.06)}
+}
 @keyframes up{from{transform:translateY(30px);opacity:0}}
 .chipin{display:flex;flex-wrap:wrap;gap:6px;padding:6px;min-height:42px;border:1px solid var(--line2);border-radius:9px;background:var(--sf);align-items:center}
 .chipin:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
@@ -3110,7 +3117,7 @@ function readAnggaranBaris_() {
   });
   return out;
 }
-var TIPE_AKUN = ['Bank', 'E-wallet', 'Kartu Kredit', 'Paylater', 'Tunai', 'Investasi', 'Lainnya'];
+var TIPE_AKUN = ['Bank', 'E-wallet', 'Kartu Kredit', 'Paylater', 'Tunai', 'Tampungan', 'Investasi', 'Lainnya'];
 function readAkun_() {
   var t = table_(SH.AKUN), out = [];
   t.rows.forEach(function (r, i) {
@@ -4413,6 +4420,7 @@ function rekonDaftar(p) {
   var out = [], dokAwal = {};
   Object.keys(dok).forEach(function (k) { var i = k.lastIndexOf('|'), a0 = k.slice(0, i), b0 = +k.slice(i + 1); if (!dokAwal[a0] || b0 < dokAwal[a0]) dokAwal[a0] = b0; });
   akuns.forEach(function (A) {
+    if (A.tipe === 'Tampungan') return;
     var ak = lc_(A.nama), pm = per[ak] || {}, ms = Object.keys(pm).map(Number).sort(function (a, b) { return a - b; });
     for (var m = 1; m <= 12; m++) {
       var b = th * 100 + m, k = ak + '|' + b, d = dok[k] || null, x = rk[k] || null, a = pm[b];
@@ -10761,7 +10769,7 @@ function vBeranda() {
   if (S.today) {
     var ty = +S.today.slice(0, 4), tm = +S.today.slice(5, 7), lalu = tm === 1 ? (ty - 1) * 100 + 12 : ty * 100 + tm - 1;
     // v3.9.5: semua bulan yang bolong (sejak koran pertama diimpor s.d. bulan lalu), digabung per akun
-    S.akun.filter(function (a) { return a.aktif && a.tipe !== 'Tunai' && a.tipe !== 'Investasi'; }).forEach(function (a) {
+    S.akun.filter(function (a) { return a.aktif && a.tipe !== 'Tunai' && a.tipe !== 'Tampungan' && a.tipe !== 'Investasi'; }).forEach(function (a) {
       var rk = (S.rekonR || []).filter(function (x) { return lc(x.akun) === lc(a.nama) && x.sDok != null; }); if (!rk.length) return;
       var ada = {}; rk.forEach(function (x) { ada[x.bulan] = 1; });
       var b0 = Math.min.apply(null, rk.map(function (x) { return x.bulan; })), bol = [];
@@ -10770,6 +10778,21 @@ function vBeranda() {
       var rentang = bol.length === 1 ? bulanNama(bol[0]) : BLS[bol[0] % 100 - 1] + (Math.floor(bol[0] / 100) !== Math.floor(bol[bol.length - 1] / 100) ? ' ' + Math.floor(bol[0] / 100) : '') + '\u2013' + bulanNama(bol[bol.length - 1]);
       catat.push([bol.length > 1 ? 'out' : 'warn', 'Rekening koran ' + a.nama + ' belum diimpor: ' + rentang + (bol.length > 1 ? ' (' + bol.length + ' bulan) \u2014 saldonya belum bisa dipercaya' : ''), 'go', 'impor']);
     });
+    if (S.trx && S.trx.tahun === S.tahun) {
+      S.akun.filter(function (a) { return a.aktif && a.tipe === 'Tampungan'; }).forEach(function (a) {
+        var sl = akunSaldo(a, m);
+        if (sl <= 10000) return;
+        var msk = logis().filter(function (L) {
+          return (L.pos === 'Pindah' && lc(L.tujuan || '') === lc(a.nama)) || (L.pos === 'Masuk' && lc(L.akun || '') === lc(a.nama));
+        }).sort(function (x, y) { return (y.tglTuj || y.tgl) > (x.tglTuj || x.tgl) ? 1 : -1; })[0];
+        var tglRef = msk ? (msk.tglTuj || msk.tgl) : (S.akunData[a.nama] || {}).last;
+        if (!tglRef) return;
+        var hari = Math.round((new Date(S.today + 'T12:00:00') - new Date(tglRef + 'T12:00:00')) / 864e5);
+        if (hari > 7) {
+          catat.push(['warn', a.nama + ' mengendap ' + rp(sl) + ' (' + hari + ' hari belum dikategorikan)', 'tampcatat', a.nama]);
+        }
+      });
+    }
     // kartu kredit/paylater bersaldo plus = hampir pasti tagihan (belanja) belum diimpor
     S.akun.filter(function (a) { return a.aktif && utangTipe(a.tipe); }).forEach(function (a) {
       var sl = akunSaldo(a); if (sl > 100000) catat.push(['out', 'Saldo ' + a.nama + ' plus ' + rp(sl) + ' \u2014 kartu kredit seharusnya minus (tagihan). Biasanya tagihan belum diimpor', 'akunbuka', a.nama]);
@@ -11400,7 +11423,7 @@ function dariKoran(L) {
 // lencana "sementara" hanya untuk akun yang punya rekening koran (bukan Tunai) dan bulan rekon yang belum dikunci
 function sementara(L) {
   if (!L || dariKoran(L) || L.cb) return false; // ada catatan bank = sudah dicocokkan dengan koran
-  var a = akunByNama(L.akun); if (a && a.tipe === 'Tunai') return false;
+  var a = akunByNama(L.akun); if (a && (a.tipe === 'Tunai' || a.tipe === 'Tampungan')) return false;
   return !(S.rekonR || []).some(function (x) { return x.dikunci && lc(x.akun) === lc(L.akun) && x.bulan === L.rk; });
 }
 // v2.7: kepala detail transaksi ala aplikasi keuangan — nominal besar, alur status, merchant & catatan bank, tombol aksi
@@ -15467,8 +15490,8 @@ function pinjForm(p0) {
 }
 
 // ============================================================ Akun
-var TIPE_AKUN = ['Bank', 'E-wallet', 'Kartu Kredit', 'Paylater', 'Tunai', 'Investasi', 'Lainnya'];
-var TIPE_IKON = { 'Bank': 'bank', 'E-wallet': 'wallet', 'Kartu Kredit': 'card', 'Paylater': 'card', 'Tunai': 'coins', 'Investasi': 'piggy', 'Lainnya': 'dots' };
+var TIPE_AKUN = ['Bank', 'E-wallet', 'Kartu Kredit', 'Paylater', 'Tunai', 'Tampungan', 'Investasi', 'Lainnya'];
+var TIPE_IKON = { 'Bank': 'bank', 'E-wallet': 'wallet', 'Kartu Kredit': 'card', 'Paylater': 'card', 'Tunai': 'coins', 'Tampungan': 'layers', 'Investasi': 'piggy', 'Lainnya': 'dots' };
 var IKON_AKUN = ['bank', 'wallet', 'card', 'coins', 'piggy', 'phone', 'bag', 'cart', 'brief', 'home', 'car', 'plane', 'star', 'heart', 'gift', 'build', 'swap', 'dots'];
 function utangTipe(t) { return t === 'Kartu Kredit' || t === 'Paylater'; }
 function akunByNama(n) { return S.akun.filter(function (a) { return lc(a.nama) === lc(n); })[0]; }
@@ -16057,6 +16080,7 @@ var ACT = {
   aqx: function () { S.q = ''; renderView(); },
   tfall: function () { TF.pos = ''; TF.akun = ''; TF.kat = ''; TF.subj = ''; TF.pinj = ''; TF.q = ''; TLIM = 150; TPG = 0; renderView(); },
   'ber-bln': function (b) { S.bulan = +b.dataset.v; renderView(); },
+  tampcatat: function (b) { trxForm(null, { pos: 'Keluar', akun: b.dataset.v }); },
   trxbaru: function () { trxForm(null, S.view === 'transaksi' ? { pos: TF.pos && TF.pos !== 'Pindah' ? TF.pos : TF.pos || 'Keluar', akun: TF.akun } : {}); },
   trxbuka: function (b, e) { if (e && e.target && e.target.closest && e.target.closest('input[type=checkbox]')) return; if (S.view === 'transaksi' && b.tagName === 'TR' && isDesk() && lebar()) { pilihBaris(b.dataset.v); return; } var L = logis().filter(function (x) { return x.key === b.dataset.v; })[0]; if (L) trxForm(L); },
   tkatf: function (b) { TF.kat = b.dataset.v; TF.subj = ''; TF.pos = 'Keluar'; TPG = 0; renderView(); },
