@@ -8132,7 +8132,7 @@ function layarMasuk(pesan) {
             ${ubahCid ? `<label>Google OAuth Client ID</label><input id="cid" value="${esc(G.cid)}" placeholder="123…-abc….apps.googleusercontent.com" autocomplete="off" spellcheck="false"><p class="mzl-hint">Sekali saja per browser. Cara membuatnya: BACA-DULU, bagian <i>Google Cloud</i>.</p>` : ''}
             <div class="mzl-err" id="er"${err ? '' : ' hidden'}>${esc(err || '')}</div>
             <button class="mzl-btn pri mzgs-g" id="masuk">${G_LOGO}<span>Masuk dengan Google</span></button>
-            <p class="mzl-hint">Izin yang diminta hanya untuk file yang dibuat atau dibuka Maalmizaniy, bukan seluruh Google Drive Anda.${ubahCid ? '' : ' · <a href="#" id="ucid">Ubah Client ID</a>'}</p>`}
+            <p class="mzl-hint">Izin yang diminta hanya untuk file yang dibuat atau dibuka Maalmizaniy, bukan seluruh Google Drive Anda.${ubahCid ? '' : '<span style="display:none"> · <a href="#" id="ucid">Ubah Client ID</a></span>'}</p>`}
       </div>`;
       const m = el.querySelector('#masuk'), u = el.querySelector('#ucid');
       if (u) u.onclick = (e) => { e.preventDefault(); ubahCid = true; draw(); };
