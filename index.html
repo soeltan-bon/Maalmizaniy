@@ -2718,7 +2718,7 @@ a.mzl-btn { text-decoration: none !important; display: inline-flex; align-items:
 <script id="mzl-code-gs" type="text/plain">// Malmizan - server (Google Apps Script). Pasangan file: Index.html
 // Struktur sheet mengikuti New_Malmizani.xlsx. Dibangun bertahap per menu.
 
-var VERSI = 'Maalmizaniy 4.4.1';
+var VERSI = 'Maalmizaniy 4.4.2';
 var MAX_BIAYA_PINDAH = 6500;
 var MAX_HARI_PINDAH = 5;
 // Nama kategori/subjek Pindah bisa diganti lewat Ubah struktur massal (disimpan di Script Properties)
@@ -7089,6 +7089,43 @@ async function dataTidakAda(alasan) {
     if (k === 'pulih' && await pulihkanCadangan({ dariAwal: true })) return;
   }
 }
+/** v4.4.2: pilih spreadsheet data lain (mis. kembali ke spreadsheet asli). Tidak membuat dan tidak menghapus file; yang sekarang ditandai "diganti". */
+async function gantiSpreadsheet() {
+  memuat('Mencari spreadsheet Maalmizaniy…');
+  let L = [];
+  try {
+    const a = await cariFile(`mimeType='${MIME_SS}' and trashed=false and appProperties has { key='maalmizaniy' and value='data' }`);
+    const b = await cariFile(`mimeType='${MIME_SS}' and trashed=false and appProperties has { key='maalmizaniy' and value='diganti' }`);
+    const seen = {}; L = a.concat(b).filter((f) => !seen[f.id] && (seen[f.id] = 1));
+    const isi = await Promise.all(L.map((f) => ringkasFile(f.id)));
+    L = L.map((f, i) => Object.assign({}, f, { isi: isi[i] }));
+  } finally { memuat(null); }
+  const lain = L.filter((f) => f.id !== G.ssId);
+  if (!lain.length) { await dialog({ judul: 'Tidak ada spreadsheet lain', isi: '<p>Hanya spreadsheet yang sekarang dipakai yang bisa dibuka aplikasi ini.</p>', tombol: [['ok', 'Tutup', 'pri']] }); return false; }
+  const kini = L.find((f) => f.id === G.ssId);
+  const k = await dialog({
+    judul: 'Ganti spreadsheet data', lebar: 620,
+    isi: `<p>Sekarang dipakai: <b>${esc(G.ssNama || '')}</b>${kini ? ' · ' + esc(kini.isi) : ''}. Pilih spreadsheet yang dijadikan data. Tidak ada file yang dibuat atau dihapus; yang sekarang ditandai “diganti”. Perubahan di perangkat ini yang belum tersimpan ikut dibuang.</p>
+      <div class="mzl-pilih">${lain.map((f) => `<button data-k="${esc(f.id)}" class="mzl-opsi"><b>${esc(f.name)}</b><span>${esc(f.isi)} · dibuat ${esc(new Date(f.createdTime).toLocaleString('id-ID'))}</span></button>`).join('')}</div>`,
+    tombol: [['batal', 'Batal', 'ghost']],
+  });
+  const f = lain.find((x) => x.id === k); if (!f) return false;
+  memuat('Memakai ' + f.name + '…');
+  try {
+    if (G.ssId) { try { await gapi(`${DR}/${G.ssId}?fields=id`, { method: 'PATCH', body: { appProperties: { maalmizaniy: 'diganti' } } }); } catch (e) { /* abaikan */ } }
+    const rh = G.rahasia || __m_kunci.buatRahasia();
+    await gapi(`${DR}/${f.id}?fields=id`, { method: 'PATCH', body: { appProperties: { maalmizaniy: 'data', mzk1: rh } } });
+    G.ssId = f.id; ls('ss', f.id); G.perlu = false; G.rev = '';
+    const inf = __m_kunci.info(); if (inf) { inf.ss = f.id; localStorage.setItem('mzk.v1', JSON.stringify(inf)); }
+    if (A.hapusLokal) await A.hapusLokal();
+    location.reload();
+    return true;
+  } catch (e) {
+    memuat(null);
+    await dialog({ judul: 'Gagal mengganti spreadsheet', isi: `<p>${esc(e.message || e)}</p>`, tombol: [['ok', 'Tutup', 'pri']] });
+    return false;
+  }
+}
 async function folderCadAda() {
   if (G.dirCad) return G.dirCad;
   const f = await cariFile(`mimeType='${MIME_DIR}' and trashed=false and appProperties has { key='maalmizaniy' and value='cad' }`);
@@ -7182,6 +7219,7 @@ function panel() {
       <button class="mzl-btn" id="sv">Simpan sekarang</button>
       <button class="mzl-btn ghost" id="ld">Muat ulang dari Spreadsheet</button>
       <a class="mzl-btn ghost" href="https://docs.google.com/spreadsheets/d/${esc(G.ssId)}/edit" target="_blank" rel="noopener">Buka di Google Sheets ↗</a>
+      <button class="mzl-btn ghost" id="gs">Ganti spreadsheet data…</button>
       <button class="mzl-btn ghost" id="pc">Pakai cadangan…</button>
       ${G.dirCad ? `<a class="mzl-btn ghost" href="https://drive.google.com/drive/folders/${esc(G.dirCad)}" target="_blank" rel="noopener">Folder cadangan ↗</a>` : ''}
     </div>
@@ -7214,6 +7252,7 @@ function panel() {
     try { await muatUlang('Data dimuat ulang dari Google Spreadsheet.'); } catch (e) { A.toastApp(String(e.message || e), true); } finally { memuat(null); }
   };
   qq('#hp').onclick = async () => { tutup(); await pastikanToken(); await tarikHP(); };
+  qq('#gs').onclick = async () => { tutup(); await pastikanToken(); await gantiSpreadsheet(); };
   qq('#pc').onclick = async () => { tutup(); await pastikanToken(); await pulihkanCadangan(); };
   qq('#lo').onclick = async () => {
     if (G.perlu && !confirm('Ada perubahan yang belum terkirim. Keluar tetap (perubahan disimpan di browser ini dan dikirim saat masuk lagi)?')) return;
@@ -7350,6 +7389,7 @@ function jalan() {
   // v4.4.1: spreadsheet hanya diakses lewat menu dan saat menyimpan data — catatan HP ditarik lewat tombol, cadangan harian dibuat sesudah penyimpanan pertama hari itu
   window.__MZ_TARIKHP = async () => { await pastikanToken(); await tarikHP(); };
   window.__MZ_PULIH = async () => { await pastikanToken(); await pulihkanCadangan(); };
+  window.__MZ_GANTISS = async () => { await pastikanToken(); await gantiSpreadsheet(); };
   emit();
 }
 
@@ -7642,7 +7682,7 @@ if (!window.google || !window.google.script) {
   return;
 }
 // ============================================================ Dasar
-var CLIENT_VERSI = 'Maalmizaniy 4.4.1';
+var CLIENT_VERSI = 'Maalmizaniy 4.4.2';
 var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 var BLS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 var MENU = [
@@ -12227,7 +12267,7 @@ function vLanjutan0(bag) {
     '</div></section>';
   // v4.4: Cek integritas — uji invarian saldo, pasangan Pindah, dan bulan terkunci
   h += kartuIntegritas();
-  h += '<section class="card bcard"><div class="bh"><b>' + ic('repeat') + ' Catatan HP &amp; cadangan</b></div><p class="xs">Spreadsheet hanya diakses saat Anda menyimpan data (catat, ubah, impor) atau lewat tombol di bawah. Catatan dari HP tidak ditarik otomatis.</p><div class="row wrap" style="gap:8px"><button class="btn sm pri" data-a="tarikhp">' + ic('phone') + 'Tarik catatan HP</button><button class="btn sm" data-a="pulihcad">' + ic('layers') + 'Pakai cadangan\u2026</button></div></section>';
+  h += '<section class="card bcard"><div class="bh"><b>' + ic('repeat') + ' Catatan HP &amp; cadangan</b></div><p class="xs">Spreadsheet hanya diakses saat Anda menyimpan data (catat, ubah, impor) atau lewat tombol di bawah. Catatan dari HP tidak ditarik otomatis.</p><div class="row wrap" style="gap:8px"><button class="btn sm pri" data-a="tarikhp">' + ic('phone') + 'Tarik catatan HP</button><button class="btn sm" data-a="gantiss">' + ic('sheet') + 'Ganti spreadsheet data\u2026</button><button class="btn sm" data-a="pulihcad">' + ic('layers') + 'Pakai cadangan\u2026</button></div></section>';
   h += '<section class="card bcard"><div class="bh"><b>' + ic('cog') + ' Pemeliharaan data</b></div><p class="xs">Tidak ada yang berubah sebelum tombol ditekan.</p><div class="row wrap" style="gap:8px"><button class="btn sm" data-a="sinkpinj">Jadwal cicilan pinjaman \u2192 Anggaran ' + S.tahun + (S.pinjBasi ? ' <span class="spill">perlu</span>' : '') + '</button>' + (S.perluRapi ? '<button class="btn sm" data-a="rapistruk">Rapikan struktur rincian</button>' : '') + '</div></section>';
   { var gi = window.__MZ_GSINFO ? window.__MZ_GSINFO() : {}; h += '<section class="card bcard"><div class="bh"><b>' + ic('sheet') + ' Google Spreadsheet</b><button class="btn sm" data-a="berkaspanel">' + ic('cog') + 'Status, cadangan &amp; catatan HP</button></div><p class="xs">Semua data tersimpan di spreadsheet <b>' + esc(gi.nama || 'Maalmizaniy Data') + '</b> di Google Drive ' + esc(gi.email || 'Anda') + '. Cadangan harian di folder Drive <b>Maalmizaniy cadangan</b> (30 terakhir), bukti transaksi di <b>Maalmizaniy bukti</b>. Catatan HP masuk lewat sheet <b>HP Catatan</b>.</p></section>'; }
   h += '<section class="card bcard"><div class="bh"><b>' + ic('lock') + ' Perangkat ini</b><button class="btn sm ghost out" data-a="hapusperangkat">' + ic('trash') + 'Keluar &amp; hapus data di perangkat ini</button></div><p class="xs">Salinan data di browser ini dihapus dan sesi Google ditutup. Data tetap aman di Google Spreadsheet; buka lagi kapan saja dengan masuk Google dan PIN baru.</p></section>';
@@ -15034,6 +15074,7 @@ var ACT = {
   tutsel: function (b) { RKCUR = b.dataset.v; go('rekon'); },
   tutsisa: function (b) { akunDetail(b.dataset.v); },
   tarikhp: function () { if (window.__MZ_TARIKHP) window.__MZ_TARIKHP(); },
+  gantiss: function () { if (window.__MZ_GANTISS) window.__MZ_GANTISS(); },
   pulihcad: function () { if (window.__MZ_PULIH) window.__MZ_PULIH(); },
   sinkpinj: function () { confirmBox('Perbarui jadwal cicilan?', 'Baris Anggaran rencana cicilan pinjaman tahun ' + S.tahun + ' dibuat/diperbarui dari data Pinjaman.', 'Perbarui').then(function (ok) { if (!ok) return; api('sinkronPinjaman', { tahun: S.tahun }).then(function (x) { S.pinjBasi = false; S.trx = null; muat(false, true); toast('Jadwal cicilan diperbarui' + (x && x.baris ? ' \u00b7 ' + x.baris + ' baris' : '')); }, function (e) { toast(errText(e), true); }); }); },
   rapistruk: function () { confirmBox('Rapikan struktur rincian?', 'Struktur Pos \u203a Kategori \u203a Subjek \u203a Rincian di sheet Anggaran dirapikan.', 'Rapikan').then(function (ok) { if (ok) rapikanStruktur(); }); },
