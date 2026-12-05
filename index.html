@@ -1936,7 +1936,7 @@ function vMerchant() {
   const L = D.merch.filter((m) => !q || MZ.norm(m.nama + ' ' + m.kata).includes(q));
   h += '<section class="card"><div class="ch"><b>Merchant &amp; kata kunci</b><span class="sm">dicari di catatan bank · arah ikut koran</span><input type="text" data-i="mq" value="' + esc(S.f.mq || '') + '" placeholder="Cari…" style="margin-left:auto;width:240px;border-radius:16px" aria-label="Cari merchant"></div><table class="tb"><thead><tr><th>Merchant</th><th>Kata kunci</th><th>Arah</th><th>Hasil</th><th class="r">Dipakai</th><th>Status</th></tr></thead><tbody>' +
     slice('mer', L, 25).map((m) => { const a = D.angBy[m.angId] || {}, n = D.trx.filter((t) => t.merchId === m.id).length; return '<tr><td><b>' + esc(m.nama) + '</b></td><td><span class="mono">' + esc(m.kata || '—') + '</span></td><td>' + (m.arah ? pill(m.arah, m.arah === 'Keluar' ? 'merah' : 'hijau') : '') + '</td><td>' + esc((a.kat ? a.kat + ' › ' : '') + (a.subj || '—')) + (a.obj ? ' <span class="faint">· ' + esc(a.obj) + '</span>' : '') + '</td><td class="r num">' + n + '×</td><td>' + (kw[m.kata] ? pill('Bentrok', 'kuning') : m.kata ? pill('✓ Aktif', 'hijau') : pill('Tanpa kata kunci')) + '</td></tr>'; }).join('') +
-    '</tbody></table>' + pager('mer', L.length, 25) + '<div class="sm" style="padding:0 16px 12px">Menambah dan mengubah aturan hadir di tahap 2, bersama layar Tinjau ("jadikan aturan").</div></section>';
+    '</tbody></table>' + pager('mer', L.length, 25) + '<div class="sm" style="padding:0 16px 12px">Aturan baru ditambah lewat centang "jadikan aturan" di layar Tinjau impor. Mengubah atau menghapus aturan di sini menyusul.</div></section>';
   return h;
 }
 function vStruktur() {
