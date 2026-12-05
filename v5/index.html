@@ -174,8 +174,8 @@ select,input[type=text],input[type=search],input[type=password],input[type=numbe
 .tree td.subc{vertical-align:top;background:#fff;border-right:1px solid #F1F2F4;padding-left:34px}.tree .lv2 td{height:38px}
 .tw{display:inline-block;width:14px;color:#94A3B8}
 /* panel samping anggaran */
-.drawer-bg{position:fixed;inset:0;background:rgba(15,23,42,.28);z-index:70;animation:fade .2s}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,96vw);background:#F8FAFC;z-index:71;box-shadow:-20px 0 50px rgba(15,23,42,.2);display:flex;flex-direction:column;gap:12px;padding:16px;overflow:auto;animation:geser .22s ease-out}
+.drawer-bg{position:fixed;inset:0;background:rgba(15,23,42,.28);z-index:70}.drawer-bg.anim{animation:fade .2s}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,96vw);background:#F8FAFC;z-index:71;box-shadow:-20px 0 50px rgba(15,23,42,.2);display:flex;flex-direction:column;gap:12px;padding:16px;overflow:auto}.drawer.anim{animation:geser .22s ease-out}
 .dr-h{display:flex;align-items:center;gap:12px}.dr-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dr-k>div{background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 2px rgba(16,24,40,.05);display:flex;flex-direction:column;gap:2px}.dr-k b{font-size:15px}
 .dr-s{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 1px 2px rgba(16,24,40,.05);display:flex;flex-direction:column;gap:6px}
 .mini{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:96px;align-items:end}.mini>div{display:flex;align-items:flex-end;gap:2px;height:100%;position:relative;padding-bottom:14px}.mini span{flex:1;border-radius:3px 3px 0 0;min-height:2px}.mb{background:#DBEAFE}.mr{background:#3B82F6}.mr.lw{background:#EF4444}.mini>div:not(.on) .mr{opacity:.55}.mini em{position:absolute;bottom:0;left:0;right:0;text-align:center;font-style:normal;font-size:10px;color:#71717A}
@@ -188,6 +188,10 @@ select,input[type=text],input[type=search],input[type=password],input[type=numbe
 .angtool{padding:12px 16px}.angtool .seg{flex:none}
 .m6{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;height:58px;align-items:end;margin:4px 0}.m6>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px}.m6 span{width:100%;max-width:28px;border-radius:4px 4px 0 0;background:#BFDBFE}.m6 .on span{background:#3B82F6}.m6 em{font-style:normal;font-size:10.5px;color:#71717A}
 .katrow{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}.katrow>.katc{flex:1 0 168px}
+.catb{height:34px;border-radius:17px;padding:0 14px;font-weight:600}.catb kbd{font:600 10.5px Inter,system-ui;background:rgba(255,255,255,.25);border-radius:5px;padding:1px 5px;margin-left:6px}
+.cf{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;margin-top:10px}.cf>span:first-child{color:#64748B;font-size:13px}.cf input,.cf select{width:100%;height:36px}.cf em{display:block;font-style:normal;margin-top:3px}
+@media (max-width:1600px){.catb kbd{display:none}}
+.tgrp{border-top:1px solid #F1F2F4;padding:10px 16px}
 </style>
 </head>
 <body>
@@ -378,7 +382,8 @@ MZ.rekonList = function (D) {           // bulan rekon yang punya data
 MZ.saldo = function (D, bulanList) {
   const out = {};
   D.akun.forEach((a) => {
-    const koran = !!D.koranAkun[a.nama];
+    // tampungan (e-wallet, titipan): saldo selalu dari Transaksi — riwayat e-wallet tidak memuat saldo
+    const koran = !!D.koranAkun[a.nama] && a.jenis !== 'tampungan';
     const per = {};
     (bulanList || []).forEach((ym) => {
       let v = a.saldoAwal;
@@ -487,7 +492,7 @@ MZ.periksa = function (D) {
   const perKv = {}; D.trx.forEach((t) => { const k = t.kvId && D.konvBy[t.kvId]; if (k && k.akun === t.akun) (perKv[t.kvId] = perKv[t.kvId] || []).push(t); });
   const pecahSalah = Object.keys(perKv).filter((id) => perKv[id].length > 1 && perKv[id].reduce((s, t) => s + t.jml, 0) !== MZ.nominalKoran(D.konvBy[id]));
   if (pecahSalah.length) add('pecah', 'galat', 'Jumlah transaksi pecahan ≠ baris koran', pecahSalah.length + ' baris koran: total pecahannya tidak sama dengan nominal koran', [].concat(...pecahSalah.map((id) => perKv[id].map((t) => t._r))));
-  const tanpaKoran = D.trx.filter((t, i) => D.koranAkun[t.akun] && !M.map[i]);
+  const tanpaKoran = D.trx.filter((t, i) => D.koranAkun[t.akun] && (D.akunBy[t.akun] || {}).jenis !== 'tampungan' && !M.map[i]);
   if (tanpaKoran.length) add('tanpaKoran', 'peringatan', 'Transaksi akun ber-koran tanpa baris koran yang cocok', 'kemungkinan catatan manual/HP', tanpaKoran.map((t) => t._r));
 
   const arah = D.trx.map((t, i) => ({ t, k: M.map[i] })).filter((o) => o.k && MZ.sisiKoran(o.k) !== o.t.pos);
@@ -707,6 +712,19 @@ MZ.terapkanLokal = function (raw, rencana) {
 };
 
 if (typeof module !== 'undefined') module.exports = MZ;
+
+/* pinjaman: subjek yang menandakan hutang/piutang, dan tebakan pinjaman dari transaksi serupa yang sudah bertanda */
+MZ.subjPinjaman = (a) => !!a && !MZ.isPindahKat(a.kat) && (/pinjaman/i.test(a.sub) || /hutang|piutang|pinjam|cashline|cicilan/i.test(a.subj));
+MZ.jenisPinjaman = (a) => (/memberi|piutang/i.test(a.subj) ? 'Piutang' : 'Hutang');
+MZ.lawanPinjaman = (t) => (/cashline|CL_TF|DBS CL/i.test(t.cb + ' ' + t.merch) ? 'DBS Cashline' : (t.merch || '').trim());
+MZ.tebakPinjaman = function (D, angId, merch, cb) {
+  const a = D.angBy[angId]; if (!MZ.subjPinjaman(a) || !D.pinj.length) return '';
+  const lawan = MZ.lawanPinjaman({ cb: cb || '', merch: merch || '' });
+  const t = D.trx.find((x) => x.idPinjaman && MZ.lawanPinjaman(x) === lawan && lawan);
+  if (t) return t.idPinjaman;
+  const p = D.pinj.find((q) => q.nama && MZ.norm(lawan).indexOf(MZ.norm(q.nama).split(' ')[0]) >= 0);
+  return p ? p.id : '';
+};
 
 /* Pembaca rekening koran — diambil utuh dari Maalmizaniy 4.4.3 (sudah teruji pada PDF asli).
    Hasil: { format, bank, kunci, bulan, dari, sampai, saldoAwal, saldoAkhir, rows: [{ tgl, cb, jml(+masuk/−keluar), saldo, ket, lewati }] } */
@@ -1479,7 +1497,7 @@ IMPOR.rencana = function (D, dok, L, keputusan, aturanBaru, waktu) {
     return { sheet: 'Transaksi', alasan: x.kvId || 'pasangan', values: Object.assign({ Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': x.rekon, 'Bulan Transaksi': MZ.ymOfTgl(x.tgl), Akun: x.akun, 'Anggaran Id': k.angId || '',
       Pos: x.pos, Kategori: a.kat || '', Subkategori: a.sub || '', Subjek: a.subj || '', Objek: a.obj || '', Kelompok: a.kel || '', 'Merchant Id': k.merchId || '', Merchant: k.merch || '',
       Jumlah: jml / 100, 'Biaya Transfer': biaya / 100, 'Jumlah Bersih': (jml - biaya) / 100, Keterangan: k.ket || x.ket || '', 'Catatan Bank': x.cb, 'Akun Pindah': k.akunPindah || '', Bukti: '',
-      'Id Pindah': '', 'Id Pinjaman': k.idPinjaman || '', 'Konversi Item Id': x.kvId || '' }, over && over.values || {}) };
+      'Id Pindah': '', 'Id Pinjaman': k.idPinjaman || MZ.tebakPinjaman(D, k.angId, k.merch, x.cb) || '', 'Konversi Item Id': x.kvId || '' }, over && over.values || {}) };
   };
   L.forEach((x) => {
     const k = keputusan[x.n]; if (!k || k.jenis === 'lewati') return;
@@ -1866,9 +1884,9 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 05/12 23.03"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 06/12 06.34"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + menu.map((m) => '<button class="tab ' + (S.view === m[0] ? 'on' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1] + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '</nav>' +
-    '<div style="display:flex;gap:8px;align-items:center">' + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
+    '<div style="display:flex;gap:8px;align-items:center"><button class="btn pri catb" data-a="catatBuka" title="Catat transaksi manual (tombol N)">+ Catat <kbd>N</kbd></button>' + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
     '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
 }
 
@@ -1876,7 +1894,7 @@ function vTop() {
 function vBeranda() {
   const D = S.D, Y = yms(), ya = ymAkhir();
   const jam = new Date().getHours(), salam = jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 18 ? 'Selamat sore' : 'Selamat malam';
-  const aksi = [['keJenis', 'Keluar', '#EF4444', 'ur', 'Transaksi keluar'], ['keJenis', 'Masuk', '#22C55E', 'dl', 'Transaksi masuk'], ['keJenis', 'Pindah', '#3B82F6', 'swap', 'Pindah antar akun'], ['keImpor', '', '#8B5CF6', 'up', 'Impor koran'],
+  const aksi = [['catatBuka', '', '#0EA5E9', 'list', 'Catat transaksi (N)'], ['keJenis', 'Keluar', '#EF4444', 'ur', 'Transaksi keluar'], ['keJenis', 'Masuk', '#22C55E', 'dl', 'Transaksi masuk'], ['keJenis', 'Pindah', '#3B82F6', 'swap', 'Pindah antar akun'], ['keImpor', '', '#8B5CF6', 'up', 'Impor koran'],
     ['subTutup', 'akun', '#14B8A6', 'scale', 'Akun & saldo'], ['view', 'anggaran', '#F97316', 'pie', 'Anggaran'], ['view', 'pengaturan', '#64748B', 'cog', 'Pengaturan']];
   let h = '<div class="head">' + ((S.foto || {}).Keluarga ? av('Keluarga', 52) : '') + '<h1>' + salam + ', Keluarga <span class="wave">👋</span></h1><span class="mute">Ringkasan keuangan keluarga dan arus kas ' + esc(labelBulan()) + '.</span>' + statusBulan(Y) +
     '<div class="qa">' + aksi.map((x) => '<button data-a="' + x[0] + '" data-v="' + x[1] + '" data-tip="' + x[4] + '" aria-label="' + x[4] + '" style="background:' + x[2] + '">' + svg(x[3], 16) + '</button>').join('') + '</div></div>';
@@ -2057,15 +2075,21 @@ function detTrx(t) {
     sama.slice().sort((x, y) => y.tgl.localeCompare(x.tgl)).slice(0, 3).map((x) => '<div class="sm" style="display:flex;justify-content:space-between"><span>' + esc(MZ.tglLabel(x.tgl)) + ' · ' + esc(x.subj) + '</span><span class="num">' + rp(x.jml) + '</span></div>').join('') + (sama.length ? '<a href="#" class="sm" data-a="keMerch" data-v="' + esc(t.merch) + '">Semua transaksi merchant ini →</a>' : '') + '</div>';
   const subjekIn = t.pindah ? '<select name="ang">' + D.ang.filter((x) => MZ.isPindahKat(x.kat) && x.pos === t.pos).map((x) => '<option value="' + esc(x.id) + '" ' + (x.id === t.angId ? 'selected' : '') + '>' + esc(x.subj) + '</option>').join('') + '</select>'
     : '<input type="hidden" name="ang" value="' + esc(angSel || '') + '">' + pemilih('trxAng', t._r, t.pos, angSel ? 'A:' + angSel : '', t.akun, 'full', 'trx');
+  const manual = !t.kvId, bisaUbah = manual && !t.pindah;
+  const akOpt = D.akun.map((x) => '<option ' + (x.nama === t.akun ? 'selected' : '') + '>' + esc(x.nama) + '</option>').join('');
   return '<form class="det3" data-f="trx" data-r="' + t._r + '">' +
-    '<div class="dsec"><b class="dh">Dari koran · terkunci</b>' + kv('Tanggal', esc(MZ.tglLabel(t.tgl))) + kv('Akun', esc(t.akun + (t.akunPindah ? (t.pos === 'Keluar' ? ' → ' : ' ← ') + t.akunPindah : ''))) + kv('Jumlah', rp(t.jml), 'num') + kv('Biaya transfer', rp(t.biaya), 'num') + kv('Jumlah bersih', rp(t.bersih), 'num') +
+    '<div class="dsec"><b class="dh">' + (manual ? 'Catatan manual · ' + (t.pindah ? 'pindah (hapus untuk mengubah)' : 'bisa diubah') : 'Dari koran · terkunci') + '</b>' +
+    (bisaUbah ? fld('Tanggal', '<input type="date" name="tgl" value="' + esc(t.tgl) + '">') + fld('Akun', '<select name="akun">' + akOpt + '</select>') + fld('Jumlah (Rp)', '<input type="text" name="jml" value="' + esc((t.jml / 100).toLocaleString('id-ID')) + '" style="text-align:right">')
+      : kv('Tanggal', esc(MZ.tglLabel(t.tgl))) + kv('Akun', esc(t.akun + (t.akunPindah ? (t.pos === 'Keluar' ? ' → ' : ' ← ') + t.akunPindah : ''))) + kv('Jumlah', rp(t.jml), 'num')) + kv('Biaya transfer', rp(t.biaya), 'num') + kv('Jumlah bersih', rp(t.bersih), 'num') +
     kv('Bulan trx · rekon', esc(MZ.ymLabel(t.bln, 1) + ' / ' + MZ.ymLabel(t.rekon, 1))) + kv('Dokumen', esc(k ? k.file + ' · baris ' + k.id.split('-').pop() : '—')) + kv('Id', '<span class="mono">' + esc(t.id) + '</span>') +
     '<div class="dbox mono">' + esc(k ? k.cb : t.cb) + '</div></div>' +
     '<div class="dsec"><b class="dh">Klasifikasi · bisa diubah</b>' + fld('Subjek', subjekIn) + fld('Jalur', '<span class="mute">' + esc([t.pos, a.kat, a.sub].filter(Boolean).join(' › ') || '—') + '</span>') +
     fld('Merchant', '<input type="text" name="merch" value="' + esc(t.merch) + '" list="dlMerch" autocomplete="off"><datalist id="dlMerch">' + [...new Set(D.merch.map((m) => m.nama).concat(D.trx.map((x) => x.merch)).filter(Boolean))].sort().map((m) => '<option value="' + esc(m) + '"></option>').join('') + '</datalist>') +
     fld('Keterangan', '<input type="text" name="ket" value="' + esc(t.ket) + '" placeholder="catatan sendiri, mis. untuk siapa">') +
     fld('Pinjaman', '<select name="pinj"><option value="">—</option>' + pinj + '</select>') +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:auto;padding-top:10px"><button type="button" class="btn" data-a="openTrx" data-v="">Tutup</button><button class="btn pri">Simpan ke sheet</button></div></div>' +
+    (S.trxPecah && S.trxPecah.r === t._r ? vTrxPecah(t) : '') +
+    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:auto;padding-top:10px;flex-wrap:wrap">' + (manual ? '<button type="button" class="btn" style="color:#DC2626;margin-right:auto" data-a="trxHapus" data-v="' + t._r + '">Hapus' + (t.pindah ? ' (kedua sisi)' : '') + '</button>' : '') +
+    (!t.pindah && !t.biaya && !(S.trxPecah && S.trxPecah.r === t._r) ? '<button type="button" class="btn" data-a="trxPecahBuka" data-v="' + t._r + '">✂ Pecah ke beberapa subjek</button>' : '') + '<button type="button" class="btn" data-a="openTrx" data-v="">Tutup</button>' + (S.trxPecah && S.trxPecah.r === t._r ? '<button type="button" class="btn pri" data-a="trxPecahSimpan">Simpan pecahan</button>' : '<button class="btn pri">Simpan ke sheet</button>') + '</div></div>' +
     '<div class="dsec"><b class="dh">Konteks</b>' + (kon || '<div class="dbox sm">Belum ada konteks.</div>') + '</div>' +
     '</form>';
 }
@@ -2137,6 +2161,81 @@ function vAnggaran() {
   return h;
 }
 /* panel samping subjek: ringkasan, riwayat 3/6/12 bln, grafik 12 bulan, ubah anggaran & kelompok, transaksi */
+/* ---------- Catat transaksi manual (tampungan, tunai, atau sebelum koran tersedia) ---------- */
+const anim = () => (Date.now() - (S.drawerBuka || 0) < 400 ? ' anim' : '');
+function bukaCatat(awal) {
+  S.drawerBuka = Date.now();
+  const D = S.D, Y = yms(), hariIni = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const ymH = hariIni.slice(0, 4) + hariIni.slice(5, 7), ya = Y[Y.length - 1];
+  const tgl = Y.includes(ymH) ? hariIni : ya + '' === 'undefined' ? hariIni : ya.slice(0, 4) + '-' + ya.slice(4) + '-' + String(new Date(+ya.slice(0, 4), +ya.slice(4), 0).getDate()).padStart(2, '0');
+  const akun = (S.cfg.akunCatat && D.akunBy[S.cfg.akunCatat]) ? S.cfg.akunCatat : (D.akun.find((a) => a.jenis === 'tampungan') || D.akun[0] || {}).nama;
+  S.catat = Object.assign({ pos: 'Keluar', tgl, akun, jml: '', biaya: '', angId: '', akunPindah: '', merch: '', ket: '', pinj: '' }, awal || {});
+}
+function vCatat() {
+  const D = S.D, C = S.catat, pindah = C.pos === 'Pindah', a = D.angBy[C.angId], ak = D.akunBy[C.akun] || {};
+  const akunOpt = (sel, kecuali) => D.akun.filter((x) => x.aktif !== false && x.nama !== kecuali).map((x) => '<option ' + (x.nama === sel ? 'selected' : '') + ' value="' + esc(x.nama) + '">' + esc(x.nama) + ' · ' + esc(JENIS_AKUN[x.jenis] || x.tipe || '') + '</option>').join('');
+  const baris = (l, isi, catatan) => '<label class="cf"><span>' + l + '</span><span>' + isi + (catatan ? '<em class="sm">' + catatan + '</em>' : '') + '</span></label>';
+  const tujuan = D.akunBy[C.akunPindah] || {};
+  return '<div class="drawer-bg' + anim() + '" data-a="catatTutup"></div><aside class="drawer' + anim() + '" role="dialog" aria-label="Catat transaksi"><div class="dr-h"><span class="ic" style="width:40px;height:40px;background:#EFF6FF;color:#2563EB">' + svg('list', 18) + '</span><div style="flex:1"><b style="font-size:17px">Catat transaksi</b><div class="sm">untuk akun tampungan/tunai, atau transaksi yang belum ada di koran · nanti otomatis ditautkan saat koran diimpor</div></div><button class="ib" data-a="catatTutup" aria-label="Tutup">✕</button></div>' +
+    '<div class="dr-s">' + seg('catatPos', [['Keluar', 'Keluar'], ['Masuk', 'Masuk'], ['Pindah', 'Pindah antar akun']], C.pos) +
+    baris('Tanggal', '<input type="date" data-i="catTgl" value="' + esc(C.tgl) + '">') +
+    baris(pindah ? 'Dari akun' : 'Akun', '<select data-i="catAkun">' + akunOpt(C.akun) + '</select>', ak.jenis !== 'tampungan' && D.koranAkun[C.akun] ? 'akun ini ber-koran: transaksi akan ditautkan saat koran diimpor' : '') +
+    (pindah ? baris('Ke akun', '<select data-i="catTujuan"><option value="">— pilih —</option>' + akunOpt(C.akunPindah, C.akun) + '</select>', tujuan.nama ? 'kedua sisi dicatat dengan Id Pindah yang sama' : '') : '') +
+    baris('Jumlah (Rp)', '<input type="text" inputmode="decimal" data-i="catJml" value="' + esc(C.jml) + '" placeholder="mis. 150.000" style="text-align:right;font-weight:600">') +
+    (pindah ? baris('Biaya transfer', '<input type="text" inputmode="decimal" data-i="catBiaya" value="' + esc(C.biaya) + '" placeholder="0" style="text-align:right">', 'dipotong dari akun asal; yang sampai = jumlah − biaya') : '') +
+    (pindah ? '' : baris('Subjek', pemilih('catAng', 0, C.pos, C.angId ? 'A:' + C.angId : '', C.akun, 'full', 'trx'), a ? esc([a.pos, a.kat, a.sub].join(' › ')) : '')) +
+    baris('Merchant', '<input type="text" data-i="catMerch" value="' + esc(C.merch) + '" list="dlMerch2" autocomplete="off" placeholder="opsional"><datalist id="dlMerch2">' + [...new Set(D.merch.map((m) => m.nama).concat(D.trx.map((x) => x.merch)).filter(Boolean))].sort().map((m) => '<option value="' + esc(m) + '"></option>').join('') + '</datalist>') +
+    baris('Keterangan', '<input type="text" data-i="catKet" value="' + esc(C.ket) + '" placeholder="mis. untuk siapa / apa">') +
+    (D.pinj.length ? baris('Pinjaman', '<select data-i="catPinj"><option value="">—</option>' + D.pinj.map((p) => '<option value="' + esc(p.id) + '" ' + (C.pinj === p.id ? 'selected' : '') + '>' + esc(p.nama || p.id) + '</option>').join('') + '</select>') : '') +
+    '</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:auto"><button class="btn" data-a="catatTutup">Batal</button><button class="btn" data-a="catatSimpan" data-v="lagi">Simpan &amp; catat lagi</button><button class="btn pri" data-a="catatSimpan">Simpan ke sheet</button></div></aside>';
+}
+function vTrxPecah(t) {
+  const P = S.trxPecah, tot = P.bagian.reduce((x, b) => x + b.jml, 0), sisa = t.jml - tot;
+  return '<div class="dbox" style="background:#F5F8FF;border-color:#C9DAFB"><b>✂ Pecah ' + rp(t.jml) + '</b><span class="sm">baris ini jadi pecahan 1; pecahan lain jadi baris baru dengan tanggal, akun & tautan koran yang sama</span>' +
+    P.bagian.map((b, i) => '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="mute" style="width:16px">' + (i + 1) + '.</span><span style="flex:1;min-width:0">' + pemilih('trxPecahSub', i, t.pos, b.angId ? 'A:' + b.angId : '', t.akun, 'full', 'trx') + '</span><input type="text" data-i="trxPecahJml" data-n="' + i + '" value="' + (b.jml ? (b.jml / 100).toLocaleString('id-ID') : '') + '" placeholder="jumlah" style="width:110px;flex:none;text-align:right">' + (P.bagian.length > 2 ? '<button type="button" class="ib" data-a="trxPecahHapus" data-v="' + i + '" aria-label="Hapus pecahan">✕</button>' : '') + '</div>').join('') +
+    '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" style="height:28px" data-a="trxPecahTambah">+ Pecahan</button>' + (sisa ? '<button type="button" class="btn" style="height:28px" data-a="trxPecahSisa">Isi sisa ke terakhir</button>' : '') + '<span class="' + (sisa ? 'out' : 'in') + '" style="font-weight:600">' + (sisa ? (sisa > 0 ? 'Sisa ' + rp(sisa) : 'Kelebihan ' + rp(-sisa)) : '✓ Pas') + '</span><button type="button" class="btn" style="height:28px;margin-left:auto" data-a="trxPecahBatal">Batal pecah</button></div></div>';
+}
+function barisTrxBaru(o) {
+  const D = S.D, a = D.angBy[o.angId] || {};
+  return { sheet: 'Transaksi', alasan: 'catat manual', values: { Id: MZ.uid('T'), Tanggal: o.tgl, 'Bulan Rekon': MZ.ymOfTgl(o.tgl), 'Bulan Transaksi': MZ.ymOfTgl(o.tgl), Akun: o.akun, 'Anggaran Id': o.angId || '', Pos: o.pos, Kategori: a.kat || '', Subkategori: a.sub || '', Subjek: a.subj || '', Objek: a.obj || '', Kelompok: a.kel || '',
+    'Merchant Id': '', Merchant: o.merch || '', Jumlah: o.jml / 100, 'Biaya Transfer': (o.biaya || 0) / 100, 'Jumlah Bersih': (o.jml - (o.biaya || 0)) / 100, Keterangan: o.ket || '', 'Catatan Bank': o.cb || '', 'Akun Pindah': o.akunPindah || '', Bukti: '', 'Id Pindah': o.idPindah || '', 'Id Pinjaman': o.pinj || '', 'Konversi Item Id': '' } };
+}
+/* ---------- Rapikan tampungan (EWA, ERN, …) ---------- */
+const BELI_KARTU = /GOPAYID|GOPAY ID|SHOPEE|TOKOPEDIA|TKP|GOJEK|GRAB|LAZADA|BLIBLI|OVO|DANA\b/i;
+function dataTampung() {
+  const D = S.D, tp = D.akun.filter((a) => a.jenis === 'tampungan'), O = {};
+  // 1. pembelian lewat kartu yang masuk ke tampungan tetapi belum ada pengeluarannya di tampungan
+  const kel = D.trx.filter((t) => !t.pindah && t.pos === 'Keluar' && tp.some((a) => a.nama === t.akun)), dipakai = {};
+  O.beli = D.trx.filter((t) => t.pindah && t.pos === 'Masuk' && tp.some((a) => a.nama === t.akun) && !/TOPUP|TOP UP/i.test(t.cb) && BELI_KARTU.test(t.cb)).filter((t) => {
+    const c = kel.find((k) => !dipakai[k.id] && k.akun === t.akun && k.jml === t.jml && Math.abs(MZ.hariSelisih(k.tgl, t.tgl)) <= 3); if (c) { dipakai[c.id] = 1; return false; } return true; })
+    .sort((x, y) => x.tgl.localeCompare(y.tgl));
+  // 2. tarik tunai yang dicatat pindah ke tampungan → jadi pengeluaran
+  O.atm = D.trx.filter((t) => t.pindah && t.pos === 'Keluar' && /TARIKAN ATM|TARIK TUNAI/i.test(t.cb) && tp.some((a) => a.nama === t.akunPindah));
+  // 3. pindah dengan ERN berlabel e-wallet → Titipan
+  O.ern = D.trx.filter((t) => t.pindah && (t.akun === 'ERN 6390' || t.akunPindah === 'ERN 6390') && !/titip/i.test(t.subj));
+  O.tp = tp; return O;
+}
+function vTampung() {
+  const D = S.D, O = dataTampung(), T = S.tamp || (S.tamp = { grp: {}, row: {}, buka: {} }), ya = ymAkhir();
+  let h = '<section class="grid3" style="grid-template-columns:repeat(' + Math.max(1, O.tp.length) + ',minmax(0,1fr))">' + O.tp.map((a) => { const sl = (X.saldo[a.nama] || {}).per || {}, L = D.trx.filter((t) => t.akun === a.nama);
+    return '<div class="card bk"><div class="kh"><span class="akb">' + esc(a.nama.split(' ')[0]) + '</span><b>' + esc(a.nama) + '</b><span class="sm faint" style="margin-left:auto">' + L.length + ' transaksi</span></div><div class="kv2 num ' + ((sl[ya] || 0) < 0 ? 'out' : '') + '">' + rp(sl[ya] || 0) + '</div><span class="sm">saldo dari transaksi · akhir ' + esc(MZ.ymLabel(ya)) + '</span><div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" data-a="catatBuka" data-v="' + esc(a.nama) + '">+ Catat transaksi</button><a href="#" class="btn" data-a="keAkun" data-v="' + esc(a.nama) + '">Lihat transaksi</a></div></div>'; }).join('') + '</section>';
+  // pembelian kartu
+  const G = {}; O.beli.forEach((t) => { const k = IMPOR.potong(t.cb) || t.cb; (G[k] = G[k] || []).push(t); });
+  const keys = Object.keys(G).sort((x, y) => G[y].length - G[x].length);
+  const siap = O.beli.filter((t) => T.row[t.id] || T.grp[IMPOR.potong(t.cb) || t.cb]).length;
+  h += '<section class="card"><div class="ch"><b>Pembelian lewat kartu yang belum dicatat pengeluarannya</b><span class="sm">' + O.beli.length + ' transaksi · ' + rp(O.beli.reduce((x, t) => x + t.jml, 0)) + ' · uang masuk ke tampungan (pindah dari kartu) tetapi belum ada pengeluaran di tampungan, jadi belum terhitung di anggaran</span>' +
+    (siap ? '<button class="btn pri" style="margin-left:auto" data-a="tampBeli">Catat ' + siap + ' pengeluaran</button>' : '') + '</div>' +
+    (keys.length ? keys.map((k) => { const L = G[k], op = T.buka[k], v = T.grp[k];
+      return '<div class="tgrp"><div class="fl" style="justify-content:flex-start;gap:12px"><button class="ib" data-a="tampBuka" data-v="' + esc(k) + '">' + (op ? '▾' : '▸') + '</button><b style="min-width:160px">' + esc(IMPOR.namaTebak(L[0].cb) || k) + '</b><span class="mute">' + L.length + '× · ' + rp(L.reduce((x, t) => x + t.jml, 0)) + ' · ' + esc([...new Set(L.map((t) => t.akunPindah + ' → ' + t.akun))].join(', ')) + '</span><span style="margin-left:auto">' + pemilih('tampGrp', k, 'Keluar', v ? 'A:' + v : '', '', 340, 'trx') + '</span></div>' +
+        (op ? '<table class="tb" style="margin:6px 0 0 44px;width:calc(100% - 44px)"><tbody>' + L.map((t) => '<tr><td style="width:90px" class="mute">' + esc(MZ.tglLabel(t.tgl)) + '</td><td class="mono ell">' + esc(t.cb) + '</td><td class="r num" style="width:130px">' + rp(t.jml) + '</td><td style="width:360px">' + pemilih('tampRow', t.id, 'Keluar', T.row[t.id] ? 'A:' + T.row[t.id] : v ? 'A:' + v : '', '', 340, 'trx') + '</td></tr>').join('') + '</tbody></table>' : '') + '</div>'; }).join('') : '<div class="empty">✓ Semua pembelian lewat kartu sudah tercatat pengeluarannya.</div>') + '</section>';
+  // tarik tunai
+  h += '<section class="card pad"><div class="fl" style="flex-wrap:wrap;gap:10px"><span><b>Tarik tunai → pengeluaran</b><div class="sm">' + O.atm.length + ' tarikan ATM · ' + rp(O.atm.reduce((x, t) => x + t.jml, 0)) + ' sekarang dicatat pindah ke tampungan. Diubah jadi pengeluaran langsung dari rekening; sisi tampungannya dihapus.</div></span>' +
+    (O.atm.length ? '<span style="display:flex;gap:8px;align-items:center">' + pemilih('tampAtm', 0, 'Keluar', T.atm ? 'A:' + T.atm : '', '', 320, 'trx') + '<button class="btn pri" data-a="tampAtm"' + (T.atm ? '' : ' disabled') + '>Ubah ' + O.atm.length + ' tarikan</button></span>' : '<span class="in">✓ Tidak ada.</span>') + '</div></section>';
+  // ERN titipan
+  h += '<section class="card pad"><div class="fl" style="flex-wrap:wrap;gap:10px"><span><b>ERN 6390 → Titipan</b><div class="sm">' + O.ern.length + ' transaksi pindah dengan ERN masih berlabel "' + esc([...new Set(O.ern.map((t) => t.subj))].join(', ') || '-') + '". Diganti subjek <b>Titipan</b> (Pindah Akun); subjek dibuat di sheet Anggaran bila belum ada.</div></span>' +
+    (O.ern.length ? '<button class="btn pri" data-a="tampErn">Ganti ' + O.ern.length + ' transaksi</button>' : '<span class="in">✓ Sudah rapi.</span>') + '</div></section>';
+  return h;
+}
 function vAngDet(a) {
   const D = S.D, Y = yms(), ya = ymAkhir() || Y[Y.length - 1], c = pakaiAngTrx(a.id), year = ya.slice(0, 4);
   const ms12 = MZ.BLS.map((x, i) => year + String(i + 1).padStart(2, '0')), re = (m) => (X.real[a.id] || {})[m] || 0;
@@ -2145,7 +2244,7 @@ function vAngDet(a) {
   const mx = Math.max(1, ...ms12.map((m) => Math.max(re(m), MZ.anggaranBulan(a, m) || 0)));
   const E = S.angE && S.angE.id === a.id ? S.angE : (S.angE = { id: a.id, v: anB == null ? '' : (anB / 100).toLocaleString('id-ID'), dari: +ya.slice(4) - 1, sd: 'des', kel: a.kel });
   const L = D.trx.filter((t) => t.angId === a.id).sort((x, y) => y.tgl.localeCompare(x.tgl));
-  return '<div class="drawer-bg" data-a="angDetTutup"></div><aside class="drawer" role="dialog" aria-label="Subjek ' + esc(a.subj) + '">' +
+  return '<div class="drawer-bg' + anim() + '" data-a="angDetTutup"></div><aside class="drawer' + anim() + '" role="dialog" aria-label="Subjek ' + esc(a.subj) + '">' +
     '<div class="dr-h">' + ico(a.kat, 1) + '<div style="flex:1;min-width:0"><b style="font-size:17px">' + esc(a.subj) + (a.obj ? ' · ' + esc(a.obj) : '') + '</b><div class="sm">' + esc([a.pos, a.kat, a.sub].join(' › ')) + ' · ' + esc(a.kel) + '</div></div>' + av(a.obj, 64) + '<button class="ib" data-a="angDetTutup" aria-label="Tutup">✕</button></div>' +
     '<div class="dr-k">' + [['Realisasi ' + labelBulan(), rp(reB), anY && reB > anY ? 'out' : ''], ['Anggaran', anY ? rp(anY) : '—', ''], [a.pos === 'Masuk' ? 'Selisih' : 'Sisa', anY ? rp(anY - reB) : '—', anY && reB > anY && a.pos === 'Keluar' ? 'out' : ''], ['Rata-rata 3 bln', rp(rata(3)), ''], ['Rata-rata 6 bln', rp(rata(6)), ''], ['Tertinggi', rp(tinggi), '']].map((k) => '<div><span class="sm">' + k[0] + '</span><b class="num ' + k[2] + '">' + k[1] + '</b></div>').join('') + '</div>' +
     '<div class="dr-s"><b class="dh">12 bulan · ' + year + '</b><div class="mini">' + ms12.map((m, i) => { const an_ = MZ.anggaranBulan(a, m) || 0; return '<div title="' + MZ.BLS[i] + ' · realisasi ' + MZ.rp(re(m)) + ' · anggaran ' + MZ.rp(an_) + '" class="' + (Y.includes(m) ? 'on' : '') + '"><span class="mb" style="height:' + Math.round(an_ / mx * 70) + 'px"></span><span class="mr ' + (re(m) > an_ && a.pos === 'Keluar' ? 'lw' : '') + '" style="height:' + Math.round(re(m) / mx * 70) + 'px"></span><em>' + MZ.BLS[i].slice(0, 1) + '</em></div>'; }).join('') + '</div><div class="sm"><span class="lg" style="background:#DBEAFE"></span>anggaran <span class="lg" style="background:#3B82F6;margin-left:8px"></span>realisasi <span class="lg" style="background:#EF4444;margin-left:8px"></span>lewat</div></div>' +
@@ -2166,18 +2265,20 @@ function cellAng(a, i, label, cls, garis) {
 /* ---------- Evaluasi pinjaman ---------- */
 function vPinjaman() {
   const D = S.D, year = (ymAkhir() || '2026').slice(0, 4), g = S.ang, MI = [0, 1, 2, 3, 4, 5].map((i) => i + g.half * 6);
-  if (!D.pinj.length) return '<div class="card empty">Sheet Pinjaman masih kosong. Isi satu baris per pinjaman (Id Pinjaman, Nama, Jenis Hutang/Piutang, Pokok Awal, Tgl Mulai, Akun), lalu tandai transaksinya lewat kolom "Pinjaman" di detail transaksi.</div>';
+  const usul = vUsulPinj();
+  if (!D.pinj.length) return usul || '<div class="card empty">Belum ada pinjaman. Tandai transaksi dengan subjek Pinjaman (Terima Hutang, Cicilan Hutang, Memberi Pinjaman, Piutang di Bayar) — usulannya muncul di sini.</div>';
   const row = (p) => {
     const T = D.trx.filter((t) => t.idPinjaman === p.id);
     const m = MZ.BLS.map((b, i) => { const ym = year + String(i + 1).padStart(2, '0'); return T.filter((t) => t.bln === ym).reduce((s, t) => s + (t.pos === 'Keluar' ? -1 : 1) * t.bersih, 0); });
     const out = T.filter((t) => t.pos === 'Keluar').reduce((s, t) => s + t.bersih, 0), inn = T.filter((t) => t.pos === 'Masuk').reduce((s, t) => s + t.bersih, 0);
-    const sisa = p.jenis === 'Hutang' ? (p.pokok != null ? p.pokok - out + inn * 0 : null) : (p.pokok != null ? p.pokok : out) - inn;
+    // sisa pokok = saldo pinjaman di Tgl Mulai + pencairan baru − pembayaran (hutang: masuk menambah, keluar mengurangi; piutang kebalikannya)
+    const sisa = (p.pokok || 0) + (p.jenis === 'Hutang' ? inn - out : out - inn);
     return { p, T, m, out, inn, sisa };
   };
   const R = D.pinj.map(row);
   const fu = (v) => (!v ? '<span class="faint">—</span>' : S.mask ? '•••' : (Math.abs(v) / 1e8).toLocaleString('id-ID', { maximumFractionDigits: 2 }));
   const H = R.filter((r) => r.p.jenis === 'Hutang'), P = R.filter((r) => r.p.jenis === 'Piutang');
-  let h = '<section class="grid4">' + [['Cicilan dibayar ' + year, rp(H.reduce((s, r) => s + r.out, 0)), H.length + ' pinjaman', 'out'], ['Sisa pokok hutang', rp(H.reduce((s, r) => s + (r.sisa || 0), 0)), 'hanya yang berpokok awal', ''], ['Piutang beredar', rp(P.reduce((s, r) => s + (r.sisa || 0), 0)), P.length + ' piutang', 'warn'], ['Transaksi bertanda pinjaman', R.reduce((s, r) => s + r.T.length, 0) + ' baris', 'kolom Id Pinjaman', '']]
+  let h = '<section class="grid4">' + [['Cicilan dibayar ' + year, rp(H.reduce((s, r) => s + r.out, 0)), H.length + ' pinjaman', 'out'], ['Sisa pokok hutang', rp(H.reduce((s, r) => s + Math.max(0, r.sisa || 0), 0)), 'bunga/biaya dibayar ' + rp(H.reduce((s, r) => s + Math.max(0, -(r.sisa || 0)), 0)), ''], ['Piutang beredar', rp(P.reduce((s, r) => s + Math.max(0, r.sisa || 0), 0)), P.length + ' piutang', 'warn'], ['Transaksi bertanda pinjaman', R.reduce((s, r) => s + r.T.length, 0) + ' baris', 'kolom Id Pinjaman', '']]
     .map((k) => '<div class="card kpi"><div class="t">' + k[0] + '</div><div class="v num ' + k[3] + '">' + k[1] + '</div><div class="s">' + k[2] + '</div></div>').join('') + '</section>';
   h += '<section class="card"><div class="ch"><b>Per pinjaman · ' + year + '</b><span class="sm">juta rupiah · klik baris untuk rincian</span><span style="display:inline-flex;gap:6px;align-items:center;margin-left:auto"><button class="ib" data-a="angHalf" data-v="0" ' + (g.half ? '' : 'disabled') + '>‹</button><b>' + (g.half ? 'Jul–Des' : 'Jan–Jun') + '</b><button class="ib" data-a="angHalf" data-v="1" ' + (g.half ? 'disabled' : '') + '>›</button></span></div><table class="tb" style="table-layout:fixed"><thead><tr><th>Pinjaman</th>' + MI.map((i) => '<th class="r">' + MZ.BLS[i] + '</th>').join('') + '<th class="r">Setahun</th><th class="r">Sisa pokok</th></tr></thead>';
   [['Hutang', H, 'yang kita bayar'], ['Piutang', P, 'yang kita pinjamkan']].forEach(([n, L, d]) => {
@@ -2186,12 +2287,36 @@ function vPinjaman() {
     L.forEach((r) => {
       const op = S.open.pinj === r.p.id;
       h += '<tr class="click" data-a="openPinj" data-v="' + esc(r.p.id) + '"><td class="ell"><span class="faint">' + (op ? '▾' : '▸') + '</span> <b>' + esc(r.p.nama || r.p.id) + '</b><span class="sm" style="display:block;padding-left:14px">' + esc((r.p.pokok != null ? 'pokok ' + MZ.rp(r.p.pokok) : 'tanpa pokok awal') + (r.p.akun ? ' · ' + r.p.akun : '')) + '</span></td>' + MI.map((i) => '<td class="r num ' + (r.m[i] < 0 ? '' : r.m[i] > 0 ? 'in' : '') + '">' + fu(r.m[i]) + '</td>').join('') +
-        '<td class="r num"><b>' + fu(r.m.reduce((s, v) => s + v, 0)) + '</b></td><td class="r num warn"><b>' + (r.sisa == null ? '—' : rp(r.sisa)) + '</b></td></tr>';
+        '<td class="r num"><b>' + fu(r.m.reduce((s, v) => s + v, 0)) + '</b></td><td class="r num">' + (r.sisa > 0 ? '<b class="warn">' + rp(r.sisa) + '</b>' : '<b class="in">Lunas</b>' + (r.sisa < 0 ? '<span class="sm" style="display:block">' + (r.p.jenis === 'Hutang' ? 'bunga/biaya ' : 'lebih kembali ') + rp(-r.sisa) + '</span>' : '')) + '</td></tr>';
       if (op) h += '<tr><td colspan="9" style="background:#F8FAFF;white-space:normal;padding:10px 16px 12px 40px">' + (r.T.length ? r.T.map((t) => '<div class="kv" style="max-width:640px"><span>' + esc(MZ.tglLabel(t.tgl) + ' · ' + t.akun + ' · ' + (t.subj || '')) + '</span><span class="num ' + (t.pos === 'Masuk' ? 'in' : '') + '">' + rp(t.pos === 'Masuk' ? t.bersih : -t.bersih) + '</span></div>').join('') + evalPinj(r) : '<span class="sm">Belum ada transaksi bertanda pinjaman ini.</span>') + '</td></tr>';
     });
     h += '</tbody>';
   });
-  return h + '</table></section>';
+  return usul + h + '</table></section>';
+}
+/* usulan pinjaman dari transaksi bersubjek pinjaman yang belum bertanda Id Pinjaman */
+function usulPinj() {
+  const D = S.D, G = {};
+  D.trx.filter((t) => !t.idPinjaman && MZ.subjPinjaman(D.angBy[t.angId])).forEach((t) => { const k = MZ.lawanPinjaman(t) || '(tanpa nama)'; (G[k] = G[k] || []).push(t); });
+  return Object.keys(G).map((k) => { const L = G[k].sort((x, y) => x.tgl.localeCompare(y.tgl)), jenis = MZ.jenisPinjaman(D.angBy[L[0].angId]);
+    const cair = L.filter((t) => (jenis === 'Hutang' ? t.pos === 'Masuk' : t.pos === 'Keluar')), bayar = L.filter((t) => !cair.includes(t));
+    const ada = D.pinj.find((p) => MZ.norm(p.nama) === MZ.norm(k));
+    const akun = Object.entries(L.reduce((m, t) => (m[t.akun] = (m[t.akun] || 0) + 1, m), {})).sort((x, y) => y[1] - x[1])[0][0];
+    return { k, L, jenis, cair, bayar, ada, akun, mulai: L[0].tgl }; });
+}
+function vUsulPinj() {
+  const U = usulPinj(), E = S.pinjE || (S.pinjE = {});
+  if (!U.length) return '';
+  return '<section class="card"><div class="ch"><b>Usulan pinjaman dari transaksi</b><span class="sm">' + U.reduce((x, u) => x + u.L.length, 0) + ' transaksi bersubjek pinjaman belum ditautkan · periksa Nama & Pokok awal, lalu buat</span></div>' +
+    U.map((u, i) => { const e = E[u.k] || (E[u.k] = { nama: u.k, pokok: u.cair.length ? '0' : '', mulai: u.cair.length ? u.mulai : '' });
+      return '<div class="tgrp"><div style="display:grid;grid-template-columns:minmax(0,1.2fr) 110px 170px 150px 120px auto;gap:10px;align-items:end">' +
+        '<label class="sm">Nama<input type="text" data-i="pjNama" data-n="' + esc(u.k) + '" value="' + esc(e.nama) + '" style="width:100%"></label><label class="sm">Jenis<b style="display:block;height:34px;line-height:34px;color:' + (u.jenis === 'Hutang' ? '#DC2626' : '#2563EB') + '">' + u.jenis + '</b></label>' +
+        '<label class="sm">Pokok awal (Rp)<input type="text" data-i="pjPokok" data-n="' + esc(u.k) + '" value="' + esc(e.pokok) + '" placeholder="saldo sebelum transaksi pertama" style="width:100%;text-align:right' + (e.pokok === '' ? ';border-color:#FCD34D;background:#FFFBEB' : '') + '"></label>' +
+        '<label class="sm">Tgl mulai<input type="date" data-i="pjMulai" data-n="' + esc(u.k) + '" value="' + esc(e.mulai || u.mulai) + '" style="width:100%"></label><label class="sm">Akun<b style="display:block;height:34px;line-height:34px">' + esc(u.akun) + '</b></label>' +
+        (u.ada ? '<button class="btn pri" data-a="pjTaut" data-v="' + i + '">Tautkan ' + u.L.length + ' ke ' + esc(u.ada.id) + '</button>' : '<button class="btn pri" data-a="pjBuat" data-v="' + i + '">Buat &amp; tautkan ' + u.L.length + '</button>') + '</div>' +
+        '<div class="sm" style="margin-top:6px">' + (u.cair.length ? (u.jenis === 'Hutang' ? 'diterima ' : 'dipinjamkan ') + rp(u.cair.reduce((x, t) => x + t.bersih, 0)) + ' (' + u.cair.length + '×) · ' : '') + (u.bayar.length ? (u.jenis === 'Hutang' ? 'dibayar ' : 'dikembalikan ') + rp(u.bayar.reduce((x, t) => x + t.bersih, 0)) + ' (' + u.bayar.length + '×)' : '') +
+        (e.pokok === '' ? ' · <span class="warn">isi pokok awal: sisa pinjaman sebelum ' + esc(MZ.tglLabel(u.mulai)) + ' (pinjaman ini dimulai sebelum data yang ada)</span>' : '') + '</div>' +
+        '<div class="sm faint" style="margin-top:4px">' + u.L.map((t) => esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '') + ' ' + t.subj + ' ' + MZ.rp(t.bersih))).join(' · ') + '</div></div>'; }).join('') + '</section>';
 }
 function evalPinj(r) {
   if (r.p.jenis !== 'Hutang' || !r.out) return '';
@@ -2202,8 +2327,9 @@ function evalPinj(r) {
 
 /* ---------- Tutup buku ---------- */
 function vTutup() {
-  let h = '<div class="head">' + kembali() + '<h1>Tutup buku</h1><div class="subtab"><button data-a="sub" data-k="tutup" data-v="impor" class="' + (S.sub.tutup === 'impor' ? 'on' : '') + '">Impor koran</button><button data-a="sub" data-k="tutup" data-v="akun" class="' + (S.sub.tutup === 'akun' ? 'on' : '') + '">Akun &amp; saldo</button></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Tutup buku</h1><div class="subtab"><button data-a="sub" data-k="tutup" data-v="impor" class="' + (S.sub.tutup === 'impor' ? 'on' : '') + '">Impor koran</button><button data-a="sub" data-k="tutup" data-v="akun" class="' + (S.sub.tutup === 'akun' ? 'on' : '') + '">Akun &amp; saldo</button><button data-a="sub" data-k="tutup" data-v="tampung" class="' + (S.sub.tutup === 'tampung' ? 'on' : '') + '">Rapikan tampungan</button></div>';
   if (S.sub.tutup === 'akun') return h + '</div>' + vAkun();
+  if (S.sub.tutup === 'tampung') return h + '</div>' + vTampung();
   return h + vImpor();
 }
 function vAkun() {
@@ -2227,7 +2353,7 @@ function vAkun() {
       const dd = X.docs.filter((d) => d.akun === a.nama);
       h += '<tr><td colspan="' + (5 + ms.length) + '" style="background:#F8FAFF;white-space:normal;padding:12px 16px 14px 40px"><div style="display:flex;flex-wrap:wrap;gap:20px">' +
         (dd.length ? '<table class="tb" style="flex:3 1 640px;width:auto;background:#fff;border-radius:12px"><thead><tr><th>Bulan</th><th>Dokumen</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">Saldo akhir</th><th>Status</th></tr></thead><tbody>' + dd.map((d) => { const s = D.dokBy[d.id] || {}; return '<tr><td>' + MZ.ymLabel(d.rekon, 1) + '</td><td class="mute">' + esc(d.file) + '</td><td class="r num">' + rp(d.saldoAwal) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num out">' + rp(d.debet) + '</td><td class="r num"><b>' + rp(d.saldoAkhir) + '</b></td><td>' + pill(stDok(s)[0], stDok(s)[1]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="sm" style="flex:3 1 400px">Akun tanpa koran: saldo dihitung dari transaksi.</div>') +
-        '<form data-f="sem" data-akun="' + esc(a.nama) + '" style="flex:1 1 260px;display:flex;flex-direction:column;gap:8px"><b class="sm">Saldo sementara (dari m-banking)</b><div style="display:flex;gap:8px"><input type="text" name="v" placeholder="Rp" value="' + (a.sem != null ? a.sem / 100 : '') + '" style="width:140px"><input type="text" name="t" placeholder="YYYY-MM-DD" value="' + esc(a.tglSem) + '" style="width:120px"><button class="btn">Simpan</button></div><div class="sm">Hanya catatan di akun, bukan transaksi.</div><a href="#" data-a="keAkun" data-v="' + esc(a.nama) + '" style="font-weight:600">Lihat transaksi ' + esc(a.nama) + ' →</a></form></div></td></tr>';
+        '<form data-f="sem" data-akun="' + esc(a.nama) + '" style="flex:1 1 260px;display:flex;flex-direction:column;gap:8px"><b class="sm">Saldo sementara (dari m-banking)</b><div style="display:flex;gap:8px"><input type="text" name="v" placeholder="Rp" value="' + (a.sem != null ? a.sem / 100 : '') + '" style="width:140px"><input type="text" name="t" placeholder="YYYY-MM-DD" value="' + esc(a.tglSem) + '" style="width:120px"><button class="btn">Simpan</button></div><div class="sm">Hanya catatan di akun, bukan transaksi.</div><a href="#" data-a="keAkun" data-v="' + esc(a.nama) + '" style="font-weight:600">Lihat transaksi ' + esc(a.nama) + ' →</a><button type="button" class="btn pri" style="margin-top:8px" data-a="catatBuka" data-v="' + esc(a.nama) + '">+ Catat transaksi ' + esc(a.nama) + '</button></form></div></td></tr>';
     }
     h += '</tbody>';
   });
@@ -2237,7 +2363,7 @@ function vAkun() {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 05/12 23.03</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 06/12 06.34</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'struktur') return h + vStruktur();
   if (t === 'foto') return h + vFoto();
@@ -2331,6 +2457,7 @@ function render() {
   else h = vTop() + '<main>' + ({ beranda: vBeranda, transaksi: vTransaksi, anggaran: vAnggaran, tutup: vTutup, pengaturan: vPengaturan }[S.view])() + '</main>';
   if (S.busy) h += '<div class="busy">' + esc(S.busy) + '</div>';
   if (S.rayakan && Date.now() - S.rayakan < 2500) h += '<div class="confetti" aria-hidden="true">' + Array.from({ length: 28 }, (_, i) => '<i style="left:' + (i * 3.6) + '%;animation-delay:' + (i % 7) * .12 + 's;background:' + WARNA_AV[i % 8] + '"></i>').join('') + '</div>';
+  if (S.catat && S.D && S.scr === 'app') h += vCatat();
   if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:16px">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:#52525B;white-space:pre-line">' + esc(S.tanya.isi) + '</div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button><button class="btn pri" data-a="tanyaJawab" data-v="1" autofocus style="' + (S.tanya.bahaya ? 'background:#DC2626!important' : '') + '">' + esc(S.tanya.ok) + '</button></div></div></div>';
   if (S.toast) h += '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.t) + '</div>';
   const ae = document.activeElement, fo = ae && ae.dataset && ae.dataset.i && !ae.classList.contains('pk') ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') : null, pos = fo ? ae.selectionStart : null;
@@ -2349,7 +2476,7 @@ async function muatCadangan() {
 const A = {
   view(el) { ke(el.dataset.v); },
   angKatF(el) { S.ang.kat = el.dataset.v; S.page.ang = 0; },
-  angDet(el) { S.angDet = el.dataset.v; S.angE = null; },
+  angDet(el) { S.angDet = el.dataset.v; S.angE = null; S.drawerBuka = Date.now(); },
   angDetTutup() { S.angDet = null; S.angE = null; },
   angEpakai(el) { S.angE.v = (+el.dataset.v / 100).toLocaleString('id-ID'); },
   async angEsimpan() {
@@ -2377,6 +2504,95 @@ const A = {
   berArus(el) { S.berArus = el.dataset.v; },
   keTrxId(el) { const t = S.D.trx.find((x) => x.id === el.dataset.v); ke('transaksi', { f: { ids: [el.dataset.v] } }); if (t) S.open.trx = t.id + '#' + t._r; },
   angKat(el) { ke('anggaran', { sub: 'anggaran' }); S.ang.kat = el.dataset.v; S.ang.kel = 'Rutin'; },
+  async pjBuat(el) {
+    const D = S.D, u = usulPinj()[+el.dataset.v], e = S.pinjE[u.k], pok = String(e.pokok).trim() === '' ? null : MZ.sen(e.pokok);
+    if (!e.nama.trim()) return pesan('Isi nama pinjaman.', true);
+    if (pok == null && !await tanya('Pokok awal kosong', 'Sisa pinjaman akan dihitung hanya dari transaksi yang ada. Lanjutkan?', 'Lanjutkan')) return;
+    const no = D.pinj.reduce((m, p) => Math.max(m, +(String(p.id).replace(/\D/g, '')) || 0), 0) + 1, id = 'PJ' + String(no).padStart(3, '0');
+    const R = { ubah: [], hapusBaris: [], tambah: [{ sheet: 'Pinjaman', alasan: 'pinjaman baru', values: { 'Id Pinjaman': id, Nama: e.nama.trim(), 'Jenis (Hutang/Piutang)': u.jenis, 'Pokok Awal': pok == null ? '' : pok / 100, 'Tgl Mulai': e.mulai || u.mulai, Akun: u.akun } }] };
+    u.L.forEach((t) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Id Pinjaman', lama: '', baru: id }));
+    await tulis(R, 'Pinjaman ' + e.nama + ' dibuat');
+  },
+  async pjTaut(el) { const u = usulPinj()[+el.dataset.v], R = { ubah: u.L.map((t) => ({ sheet: 'Transaksi', row: t._r, kolom: 'Id Pinjaman', lama: '', baru: u.ada.id })), tambah: [], hapusBaris: [] }; await tulis(R, 'Transaksi ditautkan ke ' + u.ada.nama); },
+  trxPecahBuka(el) { const t = S.D.trx.find((x) => x._r === +el.dataset.v); S.trxPecah = { r: t._r, bagian: [{ angId: t.angId, jml: t.jml }, { angId: '', jml: 0 }] }; },
+  trxPecahBatal() { S.trxPecah = null; },
+  trxPecahTambah() { S.trxPecah.bagian.push({ angId: '', jml: 0 }); },
+  trxPecahHapus(el) { S.trxPecah.bagian.splice(+el.dataset.v, 1); },
+  trxPecahSisa() { const P = S.trxPecah, t = S.D.trx.find((x) => x._r === P.r), b = P.bagian[P.bagian.length - 1]; b.jml = Math.max(0, b.jml + t.jml - P.bagian.reduce((x, q) => x + q.jml, 0)); },
+  async trxPecahSimpan() {
+    const D = S.D, P = S.trxPecah, t = D.trx.find((x) => x._r === P.r);
+    if (P.bagian.some((b) => !D.angBy[b.angId] || !(b.jml > 0)) || P.bagian.reduce((x, b) => x + b.jml, 0) !== t.jml) return pesan('Lengkapi subjek tiap pecahan dan pastikan totalnya pas.', true);
+    const R = { ubah: [], tambah: [], hapusBaris: [] }, n = P.bagian.length, set = (k, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama, baru }); };
+    P.bagian.forEach((b) => { const a = D.angBy[b.angId]; if (a._baru && !R.tambah.some((x) => x.sheet === 'Anggaran' && x.values['Anggaran Id'] === a.id)) R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } }); });
+    const a0 = D.angBy[P.bagian[0].angId], ket = (i) => ((t.ket || '').replace(/ ?\(pecahan \d+\/\d+\)$/, '') + ' (pecahan ' + i + '/' + n + ')').trim();
+    set('Anggaran Id', t.angId, a0.id); set('Kategori', t.kat, a0.kat); set('Subkategori', t.sub, a0.sub); set('Subjek', t.subj, a0.subj); set('Objek', t.obj, a0.obj); set('Kelompok', t.kel, a0.kel);
+    set('Jumlah', t.jml / 100, P.bagian[0].jml / 100); set('Jumlah Bersih', t.bersih / 100, P.bagian[0].jml / 100); set('Keterangan', t.ket, ket(1));
+    P.bagian.slice(1).forEach((b, i) => { const r = barisTrxBaru({ tgl: t.tgl, akun: t.akun, pos: t.pos, jml: b.jml, angId: b.angId, merch: t.merch, ket: ket(i + 2), cb: t.cb, pinj: t.idPinjaman });
+      r.values['Bulan Rekon'] = t.rekon; r.values['Bulan Transaksi'] = t.bln; r.values['Konversi Item Id'] = t.kvId || ''; r.values['Merchant Id'] = t.merchId || ''; R.tambah.push(r); });
+    if (await tulis(R, 'Transaksi dipecah jadi ' + n)) { S.trxPecah = null; S.open.trx = ''; }
+  },
+  async trxHapus(el) {
+    const D = S.D, t = D.trx.find((x) => x._r === +el.dataset.v), sisi = t.pindah && t.idPindah ? D.trx.filter((x) => x !== t && x.idPindah === t.idPindah && !x.kvId) : [];
+    if (!await tanya('Hapus transaksi', MZ.tglLabel(t.tgl) + ' · ' + t.akun + ' · ' + MZ.rp(t.jml) + (sisi.length ? '\nSisi pindah di ' + sisi.map((x) => x.akun).join(', ') + ' ikut dihapus.' : ''), 'Hapus', true)) return;
+    if (await tulis({ ubah: [], tambah: [], hapusBaris: [t].concat(sisi).map((x) => ({ sheet: 'Transaksi', row: x._r })) }, 'Transaksi dihapus')) S.open.trx = '';
+  },
+  tampBuka(el) { const T = S.tamp; T.buka[el.dataset.v] = !T.buka[el.dataset.v]; },
+  async tampBeli() {
+    const D = S.D, O = dataTampung(), T = S.tamp, R = { ubah: [], tambah: [], hapusBaris: [] };
+    O.beli.forEach((t) => { const ang = T.row[t.id] || T.grp[IMPOR.potong(t.cb) || t.cb]; if (!ang) return; const a = D.angBy[ang];
+      if (a && a._baru && !R.tambah.some((x) => x.values['Anggaran Id'] === a.id && x.sheet === 'Anggaran')) R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } });
+      R.tambah.push(barisTrxBaru({ tgl: t.tgl, akun: t.akun, pos: 'Keluar', jml: t.jml, angId: ang, merch: IMPOR.namaTebak(t.cb) || t.merch || '', ket: 'dibayar kartu ' + t.akunPindah + ' · ' + IMPOR.potong(t.cb) })); });
+    if (await tulis(R, 'Pengeluaran tampungan dicatat')) { S.tamp = { grp: {}, row: {}, buka: {} }; S.rayakan = Date.now(); }
+  },
+  async tampAtm() {
+    const D = S.D, O = dataTampung(), a = D.angBy[S.tamp.atm], R = { ubah: [], tambah: [], hapusBaris: [] };
+    if (!a) return pesan('Pilih subjek untuk tarik tunai.', true);
+    if (a._baru) R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } });
+    O.atm.forEach((t) => {
+      const set = (k, lama, baru) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama, baru });
+      set('Anggaran Id', t.angId, a.id); set('Kategori', t.kat, a.kat); set('Subkategori', t.sub, a.sub); set('Subjek', t.subj, a.subj); set('Objek', t.obj, a.obj); set('Kelompok', t.kel, a.kel); set('Akun Pindah', t.akunPindah, ''); set('Id Pindah', t.idPindah, ''); set('Merchant', t.merch, t.merch || 'Tarik tunai');
+      const sisi = D.trx.find((x) => x !== t && x.idPindah && x.idPindah === t.idPindah && x.akun === t.akunPindah); if (sisi) R.hapusBaris.push({ sheet: 'Transaksi', row: sisi._r });
+    });
+    if (!await tanya('Ubah tarik tunai', O.atm.length + ' tarikan ATM jadi pengeluaran "' + a.subj + '", dan ' + R.hapusBaris.length + ' baris sisi tampungan dihapus.', 'Ubah')) return;
+    if (await tulis(R, 'Tarik tunai diubah jadi pengeluaran')) S.tamp.atm = '';
+  },
+  async tampErn() {
+    const D = S.D, O = dataTampung(), R = { ubah: [], tambah: [], hapusBaris: [] }, id = {};
+    ['Keluar', 'Masuk'].forEach((pos) => { let a = D.ang.find((x) => x.pos === pos && MZ.isPindahKat(x.kat) && /titip/i.test(x.subj));
+      if (!a) { const ref = D.ang.find((x) => x.pos === pos && MZ.isPindahKat(x.kat)) || {}, no = D.ang.reduce((m, x) => Math.max(m, +(String(x.id).replace(/\D/g, '')) || 0), 0) + 1 + (pos === 'Masuk' ? 1 : 0);
+        a = { id: 'ANG' + String(no).padStart(3, '0'), pos, kat: ref.kat || 'Pindah Akun', sub: ref.sub || 'Pindah ' + pos, subj: 'Titipan', obj: '', kel: ref.kel || 'Di luar' };
+        R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek Titipan', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: '', Kelompok: a.kel } }); }
+      id[pos] = a; });
+    O.ern.forEach((t) => { const a = id[t.pos]; [['Anggaran Id', t.angId, a.id], ['Kategori', t.kat, a.kat], ['Subkategori', t.sub, a.sub], ['Subjek', t.subj, a.subj], ['Kelompok', t.kel, a.kel]].forEach((x) => { if (String(x[1] || '') !== String(x[2])) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: x[0], lama: x[1], baru: x[2] }); }); });
+    await tulis(R, 'ERN 6390 jadi Titipan');
+  },
+  catatBuka(el) { bukaCatat(el && el.dataset.v ? { akun: el.dataset.v } : null); },
+  catatTutup() { S.catat = null; },
+  catatPos(el) { S.catat.pos = el.dataset.v; S.catat.angId = ''; S.catat.akunPindah = ''; },
+  async catatSimpan(el) {
+    const D = S.D, C = S.catat, lagi = el.dataset.v === 'lagi', jml = MZ.sen(C.jml), biaya = C.biaya ? MZ.sen(C.biaya) : 0;
+    if (!C.tgl || !/^\d{4}-\d{2}-\d{2}$/.test(C.tgl)) return pesan('Isi tanggal.', true);
+    if (!(jml > 0)) return pesan('Isi jumlah lebih dari 0.', true);
+    if (!D.akunBy[C.akun]) return pesan('Pilih akun.', true);
+    const R = { ubah: [], tambah: [], hapusBaris: [] };
+    if (C.pos === 'Pindah') {
+      if (!D.akunBy[C.akunPindah]) return pesan('Pilih akun tujuan.', true);
+      if (biaya >= jml) return pesan('Biaya transfer harus lebih kecil dari jumlah.', true);
+      const j = [C.akun, C.akunPindah].map((n) => D.akunBy[n].jenis), re = j.includes('tampungan') ? /e-?wallet|tampung|titip/i : j.includes('kartu') ? /kartu kredit/i : /bank ke bank/i;
+      const angK = D.ang.find((x) => x.pos === 'Keluar' && MZ.isPindahKat(x.kat) && re.test(x.subj)) || D.ang.find((x) => x.pos === 'Keluar' && MZ.isPindahKat(x.kat));
+      const angM = D.ang.find((x) => x.pos === 'Masuk' && MZ.isPindahKat(x.kat) && angK && x.subj === angK.subj) || D.ang.find((x) => x.pos === 'Masuk' && MZ.isPindahKat(x.kat));
+      const id = MZ.uid('P');
+      R.tambah.push(barisTrxBaru({ tgl: C.tgl, akun: C.akun, pos: 'Keluar', jml, biaya, angId: angK && angK.id, akunPindah: C.akunPindah, idPindah: id, merch: C.merch, ket: C.ket, pinj: C.pinj }));
+      R.tambah.push(barisTrxBaru({ tgl: C.tgl, akun: C.akunPindah, pos: 'Masuk', jml: jml - biaya, angId: angM && angM.id, akunPindah: C.akun, idPindah: id, merch: C.merch, ket: C.ket, pinj: C.pinj }));
+    } else {
+      const a = D.angBy[C.angId]; if (!a) return pesan('Pilih subjek.', true);
+      if (a._baru) R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } });
+      R.tambah.push(barisTrxBaru({ tgl: C.tgl, akun: C.akun, pos: C.pos, jml, angId: a.id, merch: C.merch, ket: C.ket, pinj: C.pinj }));
+    }
+    S.cfg = Object.assign({}, S.cfg, { akunCatat: C.akun }); SEC.simpanCfg(S.cfg).catch(() => {});
+    const lama = Object.assign({}, C);
+    if (await tulis(R, 'Transaksi dicatat')) { if (lagi) { bukaCatat({ pos: lama.pos, tgl: lama.tgl, akun: lama.akun, akunPindah: lama.akunPindah }); } else S.catat = null; }
+  },
   async masuk() {
     S.err = '';
     try { await pastikanLogin(); S.scr = 'app'; await sinkron({ diam: true }); pesan('Tersambung · data terbaru dimuat'); }
@@ -2440,7 +2656,7 @@ const A = {
   jenis(el) { S.f.jenis = el.dataset.v; S.page.trx = 0; },
   basis(el) { S.f.basis = el.dataset.v; },
   clrF() { S.f = Object.assign(F0(), { basis: S.f.basis }); },
-  openTrx(el) { S.open.trx = S.open.trx === el.dataset.v ? '' : el.dataset.v; S.trxAng = null; S.pk = null; },
+  openTrx(el) { S.open.trx = S.open.trx === el.dataset.v ? '' : el.dataset.v; S.trxAng = null; S.pk = null; S.trxPecah = null; },
   keTrx(el) { ke('transaksi', { f: { angIds: [el.dataset.v] } }); },
   keAlert(el) {
     const a = X.alerts[+el.dataset.v]; if (!a || !a.ke) return;
@@ -2521,6 +2737,12 @@ const F = {
     const R = { ubah: [], tambah: [], hapusBaris: [] }, set = (k, lama, baru) => { if (String(lama) !== String(baru)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama, baru }); };
     if (a && a._baru) R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } });
     if (a) { set('Anggaran Id', t.angId, a.id); set('Kategori', t.kat, a.kat); set('Subkategori', t.sub, a.sub); set('Subjek', t.subj, a.subj); set('Objek', t.obj, a.obj); set('Kelompok', t.kel, a.kel); }
+    if (!t.kvId && !t.pindah && fd.get('tgl') != null) {   // transaksi manual: tanggal, akun, jumlah bisa diubah
+      const tgl = String(fd.get('tgl')), jml = MZ.sen(String(fd.get('jml') || '')), ak = String(fd.get('akun') || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl) || !(jml > 0) || !S.D.akunBy[ak]) return pesan('Tanggal, akun, dan jumlah harus diisi.', true);
+      if (tgl !== t.tgl) { set('Tanggal', t.tgl, tgl); set('Bulan Transaksi', t.bln, MZ.ymOfTgl(tgl)); set('Bulan Rekon', t.rekon, MZ.ymOfTgl(tgl)); }
+      set('Akun', t.akun, ak); if (jml !== t.jml) { set('Jumlah', t.jml / 100, jml / 100); set('Jumlah Bersih', t.bersih / 100, (jml - t.biaya) / 100); }
+    }
     set('Merchant', t.merch, merch); set('Merchant Id', t.merchId, mr ? mr.id : ''); set('Keterangan', t.ket, String(fd.get('ket')).trim()); set('Id Pinjaman', t.idPinjaman, fd.get('pinj') || '');
     if (await tulis(R, 'Transaksi disimpan')) S.open.trx = '';
   },
@@ -2567,9 +2789,13 @@ function pasang() {
   });
   const inp = (ev) => {
     const el = ev.target, k = el.dataset.i; if (!k) return;
-    if ((k === 'docSaldo' || k === 'pecahJml') && ev.type !== 'change') return;
+    if ((k === 'docSaldo' || k === 'pecahJml' || k === 'trxPecahJml') && ev.type !== 'change') return;
     if (typeof inputImpor === 'function' && inputImpor(el)) return;
     if (k === 'cid') return;
+    if (k === 'trxPecahJml') { S.trxPecah.bagian[+el.dataset.n].jml = Math.max(0, MZ.sen(el.value) || 0); render(); return; }
+    if (/^pj(Nama|Pokok|Mulai)$/.test(k)) { const e = S.pinjE[el.dataset.n]; e[{ pjNama: 'nama', pjPokok: 'pokok', pjMulai: 'mulai' }[k]] = el.value; if (k === 'pjMulai') render(); return; }
+    if (k === 'pkCari' && S.pk) { S.pk.q = el.value; render(); return; }
+    if (S.catat && /^cat/.test(k)) { const C = S.catat, f = { catTgl: 'tgl', catAkun: 'akun', catTujuan: 'akunPindah', catJml: 'jml', catBiaya: 'biaya', catMerch: 'merch', catKet: 'ket', catPinj: 'pinj' }[k]; if (f) { C[f] = el.value; if (f === 'akun' && C.akunPindah === el.value) C.akunPindah = ''; if (el.tagName === 'SELECT' || el.type === 'date') render(); } return; }
     if (k === 'angEv') { S.angE.v = el.value; return; }
     if (k === 'angEdari') { S.angE.dari = +el.value; return; }
     if (k === 'angEsd') { S.angE.sd = el.value; return; }
@@ -2588,9 +2814,11 @@ function pasang() {
     render();
   };
   app.addEventListener('input', (ev) => { if (ev.target.type === 'text' && ev.target.dataset.i) inp(ev); });
-  app.addEventListener('change', (ev) => { if (ev.target.type !== 'text' || ev.target.dataset.i === 'docSaldo' || ev.target.dataset.i === 'pecahJml') inp(ev); });
+  app.addEventListener('change', (ev) => { if (ev.target.type !== 'text' || ev.target.dataset.i === 'docSaldo' || ev.target.dataset.i === 'pecahJml' || ev.target.dataset.i === 'trxPecahJml') inp(ev); });
   ['click', 'keydown', 'pointermove'].forEach((e) => document.addEventListener(e, () => { if (S.scr === 'app') mulaiTimer(); }, { passive: true }));
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { if (S.tanya) { const t = S.tanya; S.tanya = null; t.res(false); } S.pick = false; S.edit = null; S.fm = null; S.angDet = null; render(); } });
+  document.addEventListener('keydown', (ev) => { if ((ev.key === 'n' || ev.key === 'N') && S.scr === 'app' && S.D && !S.catat && !/INPUT|SELECT|TEXTAREA/.test((ev.target || {}).tagName || '') && !ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); bukaCatat(); render(); return; }
+    if (ev.key === 'Escape') { S.catat = null; }
+    if (ev.key === 'Escape') { if (S.tanya) { const t = S.tanya; S.tanya = null; t.res(false); } S.pick = false; S.edit = null; S.fm = null; S.angDet = null; render(); } });
   document.addEventListener('click', (ev) => { if (S.fm && !ev.target.closest('.fmpop,[data-a=fmBuka]')) { S.fm = null; render(); } });
 }
 window.addEventListener('popstate', () => { if (S.scr === 'app' && S.D && dariUrl(location.hash)) { S.depth = Math.max(0, S.depth - 1); S.edit = null; S.pick = false; render(); } });
@@ -2751,6 +2979,9 @@ function vPkBaru(pos) {
 }
 function terapkanPilih(key, n, v) {
   if (key === 'trxAng') { S.trxAng = { r: +n, id: v && v.startsWith('A:') ? v.slice(2) : '' }; return; }
+  if (key === 'tampGrp' || key === 'tampRow' || key === 'tampAtm') { const T = S.tamp || (S.tamp = { grp: {}, row: {}, buka: {} }), id = v && v.startsWith('A:') ? v.slice(2) : ''; if (key === 'tampGrp') T.grp[n] = id; else if (key === 'tampRow') T.row[n] = id; else T.atm = id; return; }
+  if (key === 'trxPecahSub') { if (S.trxPecah) S.trxPecah.bagian[+n].angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
+  if (key === 'catAng') { if (S.catat) S.catat.angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
   if (key === 'merAng') { if (S.merEdit) S.merEdit.angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
   const I = S.imp; if (!I) return;
   if (key === 'tjMassal') { I.massal = v; return; }
@@ -2870,9 +3101,9 @@ function vPeta(t, i) {
 }
 function vOtomatis(tier) {
   const I = S.imp, D = S.D, L = I.L.filter((x) => I.U[x.n].tier === tier);
-  return '<section class="card"><div class="ch"><b>' + { tautkan: 'Sudah tercatat (ditautkan, tidak membuat transaksi baru)', pindah: 'Pindah otomatis', aturan: 'Kena aturan', riwayat: 'Dari riwayat' }[tier] + '</b><span class="sm">' + L.length + ' baris · "tinjau" memindahkan baris ke daftar tinjau</span><button class="btn" data-a="impTier" data-v="" style="margin-left:auto">Tutup</button></div><table class="tb" style="table-layout:fixed"><thead><tr><th style="width:80px">Tanggal</th><th style="width:96px">Akun</th><th>Catatan bank</th><th class="r" style="width:150px">Jumlah</th><th style="width:260px">Hasil</th><th style="width:70px"></th></tr></thead><tbody>' +
+  return '<section class="card"><div class="ch"><b>' + { tautkan: 'Sudah tercatat (ditautkan, tidak membuat transaksi baru)', pindah: 'Pindah otomatis', aturan: 'Kena aturan', riwayat: 'Dari riwayat' }[tier] + '</b><span class="sm">' + L.length + ' baris · "tinjau" memindahkan baris ke daftar tinjau</span><button class="btn" data-a="impTier" data-v="" style="margin-left:auto">Tutup</button></div><table class="tb" style="table-layout:fixed"><thead><tr><th style="width:80px">Tanggal</th><th style="width:96px">Akun</th><th>Catatan bank</th><th class="r" style="width:150px">Jumlah</th><th style="width:330px">Hasil</th><th style="width:70px"></th></tr></thead><tbody>' +
     slice('impO', L, 30).map((x) => { const k = I.K[x.n] || I.U[x.n], a = D.angBy[k.angId] || {};
-      return '<tr><td class="mute">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '')) + '</td><td>' + esc(x.akun) + '</td><td class="ell mono">' + esc(x.cb) + '</td><td class="r num ' + (x.pos === 'Masuk' ? 'in' : 'out') + '">' + rp(x.pos === 'Masuk' ? x.jml : -x.jml) + '</td><td class="ell">' + esc(k.jenis === 'Pindah' ? (x.pos === 'Keluar' ? '→ ' : '← ') + k.akunPindah : (a.subj || '?') + (k.merch ? ' · ' + k.merch : '')) + '<span class="sm" style="display:block">' + esc(I.U[x.n].why) + '</span></td><td><button class="btn" style="height:26px" data-a="keTinjau" data-v="' + x.n + '">tinjau</button></td></tr>'; }).join('') +
+      return '<tr><td class="mute">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '')) + '</td><td>' + esc(x.akun) + '</td><td class="ell mono">' + esc(x.cb) + '</td><td class="r num ' + (x.pos === 'Masuk' ? 'in' : 'out') + '">' + rp(x.pos === 'Masuk' ? x.jml : -x.jml) + '</td><td style="white-space:normal">' + (tier === 'tautkan' ? esc((a.subj || '?') + (k.merch ? ' · ' + k.merch : '')) : pemilih('rowPilih', x.n, x.pos, nilaiK(I.K[x.n] || I.U[x.n]) || '', x.akun, 300, 'bisaPecah')) + '<span class="sm" style="display:block">' + esc(I.U[x.n].why) + (I.K[x.n] && !I.K[x.n]._grp && I.K[x.n] !== I.U[x.n] && tier !== 'tautkan' ? ' · <b>diubah</b>' : '') + '</span></td><td><button class="btn" style="height:26px" data-a="keTinjau" data-v="' + x.n + '">tinjau</button></td></tr>' + ((I.K[x.n] || {}).jenis === 'pecah' ? vPecah(x).replace('colspan="5"', 'colspan="6"') : ''); }).join('') +
     '</tbody></table>' + pager('impO', L.length, 30) + '</section>';
 }
 /* kelompok yang ikut 'terapkan sekaligus': cocok kata cari, belum diputuskan, tanpa usulan sendiri (mis. pindah) */
