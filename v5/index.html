@@ -759,7 +759,8 @@ var IMPB = (function () {
     function bersihItems(lineObj) {
       if (!lineObj) return [];
       // Abaikan digit barcode vertikal di margin kiri (x < 45, mis. x=28.04 pada halaman 2-4 BCA)
-      return lineObj.items.filter(function (i) { return !(i.x < 45 && /^\d$/.test(i.s.trim())); });
+      // juga nomor customer vertikal (mis. '0013172143' di x≈33) yang bisa jatuh satu baris dengan transaksi
+      return lineObj.items.filter(function (i) { return !(i.x < 45 && /^\d+$/.test(i.s.trim())); });
     }
 
     function ambilNominalCr(items, prevLineObj, nextLineObj) {
@@ -1152,7 +1153,8 @@ IMPOR.akunDari = function (D, doc, peta) {
   }
   return '';
 };
-IMPOR.dokumen = function (D, doc, akun) {
+IMPOR.dokumen = function (D, doc, akun, sebelum) {
+  /* sebelum: dokumen akun yang sama dari daftar unggahan yang sama (bulan lebih awal) — rantai saldo memakai itu bila lebih baru dari yang tersimpan */
   const rekon = String(doc.bulan || ''), id = 'KV-' + String(akun).replace(/\s+/g, '') + '-' + rekon;
   const rows = doc.rows.filter((r) => !r.lewati).map((r, i) => ({ i, tgl: r.tgl, cb: String(r.cb || '').trim(), ket: r.ket || '', sen: Math.round(r.jml * 100) }));
   const kredit = rows.reduce((s, r) => s + (r.sen > 0 ? r.sen : 0), 0), debet = rows.reduce((s, r) => s + (r.sen < 0 ? -r.sen : 0), 0);
@@ -1167,9 +1169,10 @@ IMPOR.dokumen = function (D, doc, akun) {
   if (awal != null && akun) {
     const prev = MZ.ringkasDokumen(D).filter((d) => d.akun === akun && d.rekon < rekon).pop();
     const a = D.akunBy[akun];
-    const harap = prev ? (D.dokBy[prev.id] && D.dokBy[prev.id].saldoAkhir != null ? D.dokBy[prev.id].saldoAkhir : prev.saldoAkhir) : (a && a.tglAwal && out.mulai && a.tglAwal <= out.mulai ? a.saldoAwal : null);
+    let harap = prev ? (D.dokBy[prev.id] && D.dokBy[prev.id].saldoAkhir != null ? D.dokBy[prev.id].saldoAkhir : prev.saldoAkhir) : (a && a.tglAwal && out.mulai && a.tglAwal <= out.mulai ? a.saldoAwal : null);
+    if (sebelum && sebelum.saldoAkhir != null && (!prev || sebelum.rekon >= prev.rekon)) { harap = sebelum.saldoAkhir; out.harapDari = sebelum.file; }
     out.saldoHarap = harap;
-    if (harap != null && harap !== awal) out.masalah.push('saldo awal ' + MZ.rp(awal) + ' ≠ saldo akhir sebelumnya ' + MZ.rp(harap));
+    if (harap != null && harap !== awal) out.masalah.push('saldo awal ' + MZ.rp(awal) + ' ≠ saldo akhir sebelumnya ' + MZ.rp(harap) + (out.harapDari ? ' (' + out.harapDari + ')' : ''));
   }
   // sudah pernah diimpor?
   const ada = D.konv.filter((k) => k.doc === id);
@@ -2215,7 +2218,10 @@ async function unggah(files) {
 /* hitung ulang gerbang + baris + klasifikasi; keputusan pengguna yang sudah ada dipertahankan */
 function susunImpor() {
   const I = S.imp; if (!I) return;
-  I.dok = I.docs.map((d) => Object.assign(IMPOR.dokumen(S.D, d, d.akun), { hash: d.hash }));
+  // urut per bulan supaya rantai saldo antar-dokumen di daftar yang sama bisa diperiksa
+  I.docs.sort((a, b) => String(a.bulan || '').localeCompare(String(b.bulan || '')));
+  const akhirPer = {};
+  I.dok = I.docs.map((d) => { const o = Object.assign(IMPOR.dokumen(S.D, d, d.akun, akhirPer[d.akun]), { hash: d.hash }); if (d.akun) akhirPer[d.akun] = o; return o; });
   const bulan = [...new Set(I.dok.map((d) => d.rekon).concat(I.backlog || []))];
   const lama = {}; (I.L || []).forEach((x) => { if (I.K[x.n]) lama[x.kvId] = I.K[x.n]; });
   I.L = IMPOR.barisKoran(S.D, I.dok, bulan);
@@ -2282,6 +2288,18 @@ function vGerbangTersimpan() {
       return '<tr class="click" data-a="keAkun" data-v="' + esc(d.akun) + '"><td class="mute">' + MZ.ymLabel(d.rekon, 1) + '</td><td class="ell" style="max-width:260px">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + '</span></td><td><b>' + esc(d.akun) + '</b></td><td class="r num">' + d.baris + '</td><td class="r num">' + rp(d.saldoAwal) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num out">' + rp(d.debet) + '</td><td class="r num"><b>' + rp(d.saldoAkhir) + '</b></td><td>' + pill(st[0], st[1]) + '</td></tr>'; }).join('') +
     (docs.length ? '' : '<tr><td colspan="9" class="empty">Belum ada koran untuk bulan ini.</td></tr>') + '</tbody></table></section>';
 }
+/* rincian baris dokumen + saldo berjalan; tandai baris yang mungkin penyebab selisih */
+function vBarisDok(d) {
+  const sel = d.saldoAwal != null && d.saldoAkhir != null ? d.saldoAwal + d.kredit - d.debet - d.saldoAkhir : 0;
+  let run = d.saldoAwal || 0;
+  const curiga = (r) => sel && (Math.abs(r.sen) * 2 === Math.abs(sel) && Math.sign(r.sen) === Math.sign(sel));
+  const n = d.rows.filter(curiga).length;
+  return '<tr><td colspan="10" style="background:#FAFAFB;padding:10px 16px">' +
+    (sel ? '<div class="sm" style="margin-bottom:6px"><b class="out">Selisih ' + rp(sel) + '.</b> Cocokkan baris di bawah dengan PDF: biasanya ada <b>baris yang tidak terbaca senilai ' + rp(Math.abs(sel)) + '</b>' + (n ? ', atau <b>arah terbalik</b> pada baris bertanda ⚠ (senilai setengah selisih)' : '') + '. Saldo berjalan membantu menemukan titik mulai bedanya.</div>' : '') +
+    '<table class="tb" style="table-layout:fixed"><thead><tr><th style="width:44px">#</th><th style="width:90px">Tanggal</th><th>Catatan bank</th><th class="r" style="width:140px">Kredit (+)</th><th class="r" style="width:140px">Debet (−)</th><th class="r" style="width:150px">Saldo berjalan</th></tr></thead><tbody>' +
+    d.rows.map((r, k) => { run += r.sen; return '<tr' + (curiga(r) ? ' style="background:#FEF3C7"' : '') + '><td class="mute">' + (k + 1) + (curiga(r) ? ' ⚠' : '') + '</td><td class="mute">' + esc(MZ.tglLabel(r.tgl)) + '</td><td class="ell mono">' + esc(r.cb) + '</td><td class="r num in">' + (r.sen > 0 ? rp(r.sen) : '') + '</td><td class="r num out">' + (r.sen < 0 ? rp(-r.sen) : '') + '</td><td class="r num">' + rp(run) + '</td></tr>'; }).join('') +
+    '<tr><td></td><td></td><td><b>Saldo akhir menurut dokumen</b></td><td></td><td></td><td class="r num"><b>' + rp(d.saldoAkhir) + '</b></td></tr></tbody></table></td></tr>';
+}
 function vGerbangBaru() {
   const I = S.imp, D = S.D;
   return '<section class="card"><div class="ch"><b>Gerbang validasi</b><span class="sm">saldo awal + kredit − debet = saldo akhir, dan saldo awal = saldo akhir bulan sebelumnya</span></div><table class="tb"><thead><tr><th>Dokumen</th><th>Akun</th><th>Bulan rekon</th><th class="r">Baris</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">= Saldo akhir</th><th>Hasil</th><th></th></tr></thead><tbody>' +
@@ -2291,7 +2309,7 @@ function vGerbangBaru() {
       return '<tr><td class="ell" style="max-width:240px;white-space:normal">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + (doc.kunci ? ' · no. ' + esc(String(doc.kunci).slice(-6)) : '') + '</span></td>' +
         '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + esc(MZ.ymLabel(d.rekon, 1) || '—') + '</td><td class="r num">' + d.rows.length + '</td>' +
         '<td class="r num">' + (doc.saldoAwal == null || doc._manual ? saldoIn('saldoAwal', d.saldoAwal) : rp(d.saldoAwal)) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num out">' + rp(d.debet) + '</td><td class="r num"><b>' + (doc.saldoAkhir == null || doc._manual ? saldoIn('saldoAkhir', d.saldoAkhir) : rp(d.saldoAkhir)) + '</b></td>' +
-        '<td style="white-space:normal">' + hasil + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') + '</td><td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>';
+        '<td style="white-space:normal">' + hasil + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') + '<button class="btn" style="height:26px;margin-top:4px" data-a="docBaris" data-v="' + i + '">' + (I.lihat === d.file ? 'Tutup baris' : 'Lihat ' + d.rows.length + ' baris') + '</button></td><td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>' + (I.lihat === d.file ? vBarisDok(d) : '');
     }).join('') + '</tbody></table></section>';
 }
 function vPeta(t, i) {
@@ -2393,6 +2411,7 @@ Object.assign(A, {
     g.rows.forEach((x) => { if (!I.K[x.n] || I.K[x.n]._grp) I.K[x.n] = Object.assign(kDari(v, x, g.usul), { _grp: 1 }); });
   },
   grpSemua(el) { const g = S.imp.G[+el.dataset.v]; S.imp.semua = S.imp.semua || {}; S.imp.semua[g.kunci] = true; },
+  docBaris(el) { const f = S.imp.dok[+el.dataset.v].file; S.imp.lihat = S.imp.lihat === f ? '' : f; },
   docHapus(el) { const i = +el.dataset.v; S.imp.docs.splice(i, 1); susunImpor(); },
   tabHapus(el) { S.imp.tabel.splice(+el.dataset.v, 1); },
   tabPakai(el) {
