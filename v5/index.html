@@ -1406,17 +1406,25 @@ const G = (() => {
       s.onload = res; s.onerror = () => rej(new Error('Tidak bisa memuat login Google (cek koneksi).')); document.head.appendChild(s);
     });
   }
+  const SC_SHEETS = 'https://www.googleapis.com/auth/spreadsheets';
   async function login(hint) {
     await gis();
     return new Promise((res, rej) => {
       client = google.accounts.oauth2.initTokenClient({
-        client_id: CLIENT_ID, scope: SCOPE, hint: hint || undefined,
-        callback: (r) => { if (r.error) return rej(new Error('Login dibatalkan: ' + r.error)); token = r.access_token; exp = Date.now() + (r.expires_in - 60) * 1000; res(token); },
-        error_callback: (e) => rej(new Error(e && e.type === 'popup_closed' ? 'Jendela login ditutup.' : 'Login gagal.'))
+        client_id: CLIENT_ID, scope: SCOPE, login_hint: hint || undefined, include_granted_scopes: true,
+        callback: (r) => {
+          if (r.error) return rej(new Error('Login dibatalkan: ' + r.error));
+          if (!google.accounts.oauth2.hasGrantedAllScopes(r, SC_SHEETS)) { google.accounts.oauth2.revoke(r.access_token, () => {}); return rej(new Error('Izin Google Sheets belum dicentang. Login lagi dan centang kotak "See, edit, create, and delete all your Google Sheets spreadsheets" sebelum Continue.')); }
+          token = r.access_token; exp = Date.now() + (r.expires_in - 60) * 1000; res(token);
+        },
+        error_callback: (e) => rej(new Error(e && e.type === 'popup_closed' ? 'Jendela login ditutup.' : e && e.type === 'popup_failed_to_open' ? 'Popup login diblokir browser — izinkan popup untuk situs ini.' : 'Login gagal.'))
       });
-      client.requestAccessToken({ prompt: token ? '' : 'select_account' });
+      // sudah pernah memberi izin → tanpa pemilih akun & tanpa layar izin (popup menutup sendiri)
+      client.requestAccessToken({ prompt: hint ? '' : 'select_account' });
     });
   }
+  const sesi = () => (token && Date.now() < exp ? { t: token, exp } : null);
+  const pakai = (s) => { if (s && s.t && Date.now() < s.exp) { token = s.t; exp = s.exp; return true; } return false; };
   const aktif = () => !!token && Date.now() < exp;
   async function req(url, opt) {
     if (!aktif()) throw new Error('SESI_HABIS');
@@ -1484,7 +1492,7 @@ const G = (() => {
     return { sel: data.length, baris: rencana.tambah.length, hapus: del.length };
   }
 
-  return { login, aktif, email, meta, baca, tulis, kolom, nilai, logout() { if (token && window.google) google.accounts.oauth2.revoke(token, () => {}); token = null; } };
+  return { login, sesi, pakai, aktif, email, meta, baca, tulis, kolom, nilai, logout() { if (token && window.google) google.accounts.oauth2.revoke(token, () => {}); token = null; } };
 })();
 
 </script>
@@ -1570,6 +1578,8 @@ async function pastikanLogin() {
   await G.login(S.cfg.email);
   const em = await G.email();
   if (S.cfg.email && em !== S.cfg.email) { G.logout(); throw new Error('Akun ' + em + ' tidak diizinkan. Hanya ' + S.cfg.email + '.'); }
+  // simpan sesi (berlaku ±1 jam) terenkripsi PIN, supaya buka ulang/refresh tidak minta login lagi
+  try { await SEC.taruh('tok', G.sesi()); } catch (e) {}
 }
 async function sinkron(opsi) {
   try {
@@ -2055,6 +2065,7 @@ const F = {
     try { S.cfg = await SEC.buka(fd.get('p1')); sessionStorage.removeItem('mz5.salah'); }
     catch (e) { sessionStorage.setItem('mz5.salah', w + 1); if (w + 1 >= 5) sessionStorage.setItem('mz5.tunggu', Date.now() + 60000); S.busy = ''; return (S.err = 'PIN salah.'); }
     S.err = ''; S.mask = S.cfg.samar !== false;
+    try { G.pakai(await SEC.ambil('tok')); } catch (e) {}
     const snap = await SEC.ambil('snap');
     if (snap) { S.raw = snap.raw; S.waktu = snap.waktu; S.meta = { title: snap.title, sheets: snap.sheets }; dariUrl(location.hash); hitung(); }
     S.busy = ''; S.scr = S.cfg.ssId ? 'app' : 'siap'; mulaiTimer();
@@ -2066,6 +2077,7 @@ const F = {
       S.busy = 'Menunggu login Google…'; render();
       G.logout(); await G.login();
       const em = await G.email();
+      try { await SEC.taruh('tok', G.sesi()); } catch (e) {}
       S.busy = 'Memeriksa spreadsheet…'; render();
       const meta = await G.meta(id);
       const hilang = SHEETS.filter((n) => meta.sheets[n] == null);
@@ -2242,7 +2254,7 @@ function kDari(v, x, dasar) {
 
 function vImpor() {
   const I = S.imp, D = S.D;
-  let h = '<button class="btn pri" style="margin-left:auto;height:36px" data-a="pilihFile">⇪ Unggah koran (PDF / CSV / Excel)</button><input type="file" id="fileKoran" multiple accept=".pdf,.csv,.txt,.xlsx,.xls" style="display:none" data-i="file"></div>';
+  let h = '<button class="btn pri" style="margin-left:auto;height:36px" data-a="pilihFile">⇪ Unggah koran (PDF / CSV / Excel)</button></div>';
   const Y = yms(), lepas = D.konv.filter((k) => Y.includes(k.rekon) && !X.cek.cocok.used[k.id]).length;
   if (!I) {
     h += vGerbangTersimpan();
@@ -2348,7 +2360,15 @@ function vTinjau() {
 
 /* ---------- aksi ---------- */
 Object.assign(A, {
-  pilihFile() { const f = $('#fileKoran'); if (f) f.click(); },
+  pilihFile() {
+    let f = document.getElementById('fileKoran');
+    if (!f) {
+      f = document.createElement('input'); f.type = 'file'; f.id = 'fileKoran'; f.multiple = true; f.accept = '.pdf,.csv,.txt,.xlsx,.xls'; f.style.display = 'none';
+      f.addEventListener('change', () => { const fs = Array.from(f.files || []); f.value = ''; if (fs.length) unggah(fs); });
+      document.body.appendChild(f);
+    }
+    f.click();
+  },
   prosesBacklog() { S.imp = impBaru(); S.imp.backlog = yms(); susunImpor(); },
   impBatal() { if (!S.imp || confirm('Batalkan impor? Keputusan yang belum disimpan hilang.')) S.imp = null; },
   impTier(el) { S.imp.tier = S.imp.tier === el.dataset.v ? '' : el.dataset.v; S.page.impO = 0; },
@@ -2399,7 +2419,6 @@ Object.assign(A, {
 });
 function inputImpor(el) {
   const I = S.imp, k = el.dataset.i;
-  if (k === 'file') { unggah(el.files); el.value = ''; return true; }
   if (!I) return false;
   if (k === 'docAkun') { I.docs[+el.dataset.n].akun = el.value; susunImpor(); return true; }
   if (k === 'docSaldo') { const d = I.docs[+el.dataset.n], v = el.value.trim(); d[el.dataset.k] = v === '' ? null : MZ.sen(v) / 100; d._manual = true; susunImpor(); return true; }
