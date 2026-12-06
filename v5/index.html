@@ -238,6 +238,8 @@ body{overflow-x:hidden}
 .ewr{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed #EEF0F4}.ewr:last-child{border-bottom:0}.ewi{width:30px;height:30px;border-radius:10px;background:#EFF6FF;display:grid;place-items:center;flex:none}
 
 .abln{border-bottom:1px solid #EEF0F4}.abh{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:10px 12px;text-align:left;cursor:pointer;font:inherit;color:inherit}.abh:hover{background:#F8FAFF}.abh .tw{width:14px;color:#94A3B8}
+
+.pcr{display:flex;gap:8px;align-items:center;width:100%;border:0;background:#fff;border-radius:10px;padding:7px 10px;margin-top:6px;text-align:left;cursor:pointer;font:inherit;color:inherit;box-shadow:0 1px 2px rgba(15,23,42,.06)}.pcr:hover{background:#EEF4FF}.pcr.on{outline:2px solid #3B82F6}
 </style>
 </head>
 <body>
@@ -2226,7 +2228,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 06/12 10.48"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 06/12 11.04"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + menu.map((m) => '<button class="tab ' + (S.view === m[0] ? 'on' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1] + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '</nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
     '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -2362,17 +2364,36 @@ function vFm() {
     V.map((x) => { const on = f[M.dim].includes(x.v); return '<button type="button" class="fmv' + (on ? ' on' : '') + '" data-a="fmTog" data-v="' + esc(x.v) + '"><span class="cb">' + (on ? '✓' : '') + '</span><span class="pkt"><b class="ell">' + esc(x.l[0]) + '</b>' + (x.l[1] ? '<span class="sm ell">' + esc(x.l[1]) + '</span>' : '') + '</span><i class="pkn">' + x.n + '</i></button>'; }).join('') + (V.length ? '' : '<div class="empty">Tidak ada.</div>') + '</div>' +
     '<div class="pkfoot"><button type="button" data-a="fmDim" data-v="">‹ Filter lain</button>' + (f[M.dim].length ? '<button type="button" data-a="rmF" data-k="' + M.dim + '">Kosongkan</button>' : '') + '<button type="button" class="btn pri" style="margin-left:auto" data-a="fmTutup">Selesai</button></div></div>';
 }
+/* transaksi yang dipecah ke beberapa subjek: tersimpan sebagai beberapa baris (realisasi per subjek), ditampilkan sebagai 1 transaksi */
+const RE_PECAH = / ?\(pecahan (\d+)\/(\d+)\)$/;
+const kunciPecah = (t) => t.kvId ? 'K:' + t.kvId : RE_PECAH.test(t.ket || '') ? 'M:' + t.tgl + '|' + t.akun + '|' + t.cb : '';
+let PECAH_C = null;
+function grupPecah() {
+  const D = S.D; if (PECAH_C && PECAH_C.D === D && PECAH_C.n === D.trx.length) return PECAH_C.g;
+  const g = {}; D.trx.forEach((t) => { const k = kunciPecah(t); if (k) (g[k] = g[k] || []).push(t); });
+  Object.keys(g).forEach((k) => { if (g[k].length < 2) delete g[k]; else g[k].sort((x, y) => ((RE_PECAH.exec(x.ket || '') || [0, 1])[1] - (RE_PECAH.exec(y.ket || '') || [0, 1])[1]) || x._r - y._r); });
+  PECAH_C = { D, n: D.trx.length, g }; return g;
+}
+const pecahanDari = (t) => (grupPecah()[kunciPecah(t)] || null);
+const tanpaPecahan = (s) => String(s || '').replace(RE_PECAH, '');
+/* daftar tampil: baris pecahan digabung jadi satu (yang lolos filter tetap dihitung) */
+function gabungPecah(L) {
+  const out = [], ada = {};
+  L.forEach((o) => { const P = pecahanDari(o.t); if (!P) { out.push(o); return; } const k = kunciPecah(o.t);
+    if (ada[k]) { ada[k].cocok.push(o.t); return; } ada[k] = Object.assign({}, o, { t: P[0], parts: P, cocok: [o.t] }); out.push(ada[k]); });
+  return out;
+}
 function vTransaksi() {
   const D = S.D, f = S.f; X.flag = flagTrx();
-  const L = trxFilter(), j0 = f.jenis; f.jenis = 'Semua'; const L0 = trxFilter(); f.jenis = j0;
+  const L1 = trxFilter(), j0 = f.jenis; f.jenis = 'Semua'; const L0 = gabungPecah(trxFilter()); f.jenis = j0; const L = gabungPecah(L1);
   const cnt = (j) => L0.filter(({ t }) => j === 'Semua' || (j === 'Pindah' ? t.pindah : !t.pindah && t.pos === j)).length;
-  const A = MZ.arus(D, (t) => L.some((o) => o.t === t));
+  const lolos = new Set(L1.map((o) => o.t)), A = MZ.arus(D, (t) => lolos.has(t));
   const nmV = (k, v) => ({ angIds: () => { const a = D.angBy[v]; return a ? a.subj + (a.obj ? ' · ' + a.obj : '') : v; }, sub: () => v.split('|')[1], status: () => ST_LBL[v] || v, pinj: () => (D.pinj.find((p) => p.id === v) || {}).nama || v, ids: () => v }[k] || (() => v))();
   const chip = (k, lab, isi) => '<span class="fchip"><button type="button" data-a="fmBuka" data-v="' + k + '">' + lab + ' <b>' + esc(isi) + '</b></button><button type="button" data-a="rmF" data-k="' + k + '" aria-label="Hapus filter ' + lab + '">✕</button></span>';
   const chips = FDIM.concat([['ids', 'Transaksi']]).map((d) => d[0] === 'nominal' ? (f.min || f.max ? chip('nominal', 'Nominal', (f.min ? '≥ ' + f.min : '') + (f.min && f.max ? ' · ' : '') + (f.max ? '≤ ' + f.max : '')) : '') :
     f[d[0]].length ? chip(d[0], d[1], f[d[0]].length > 2 ? f[d[0]].length + ' dipilih' : f[d[0]].map((v) => nmV(d[0], v)).join(', ')) : '').filter(Boolean);
   if (f.q) chips.push(chip('q', 'Cari', f.q));
-  let h = '<div class="head">' + kembali() + '<h1>Transaksi</h1><span class="mute">Buku besar mutasi · ' + esc(labelBulan()) + '</span>' + pill(L.length + ' baris') + '</div>';
+  let h = '<div class="head">' + kembali() + '<h1>Transaksi</h1><span class="mute">Buku besar mutasi · ' + esc(labelBulan()) + '</span>' + pill(L.length + ' transaksi') + '</div>';
   h += '<section class="grid3">' + [['↗', 'Uang keluar', rp(A.keluar), 'out'], ['↙', 'Uang masuk', rp(A.masuk), 'in'], ['⇄', 'Pindah antar akun', rp(A.pindah), '']].map((k) => '<div class="card kpi"><div class="t"><i>' + k[0] + '</i>' + k[1] + '</div><div class="v num ' + k[3] + '">' + k[2] + '</div></div>').join('') + '</section>';
   h += '<section class="card"><div class="ftool">' + seg('jenis', ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => [j, j + ' ' + cnt(j)]), f.jenis) +
     '<select data-i="urut" aria-label="Urutkan" style="width:190px">' + URUT.map((u) => '<option value="' + u[0] + '" ' + (f.urut === u[0] ? 'selected' : '') + '>↓ ' + u[1] + '</option>').join('') + '</select>' +
@@ -2381,18 +2402,24 @@ function vTransaksi() {
     '<div class="ftool" style="padding-top:0">' + chips.join('') + '<span style="position:relative"><button type="button" class="fadd" data-a="fmBuka" data-v="">+ Tambah filter</button>' + (S.fm ? vFm() : '') + '</span>' +
     (chips.length ? '<button type="button" class="btn" data-a="clrF" style="height:30px;margin-left:auto">✕ Hapus semua filter</button>' : '') + '</div>';
   h += '<table class="tb trx" style="table-layout:fixed"><thead><tr><th style="width:78px">Tanggal</th><th>Transaksi</th><th style="width:160px">Merchant</th><th style="width:110px">Akun</th><th>Catatan bank · keterangan</th><th class="r" style="width:150px">Jumlah</th><th style="width:150px">Status</th></tr></thead><tbody>';
-  h += slice('trx', L, 50).map(({ t }) => {
-    const a = D.angBy[t.angId] || {}, op = S.open.trx === t.id + '#' + t._r, fl = X.flag[t.id];
-    const judul = (t.subj || a.subj) ? (t.subj || a.subj) + ((t.obj || a.obj) ? ' · ' + (t.obj || a.obj) : '') : '(belum diklasifikasi)';
-    const jalur = [t.pos, a.kat || t.kat, a.sub || t.sub].filter(Boolean).join(' › ') + (t.pindah && t.akunPindah ? ' · ' + (t.pos === 'Keluar' ? 'ke ' : 'dari ') + t.akunPindah : '');
+  h += slice('trx', L, 50).map((o) => {
+    const P = o.parts, tOpen = P ? P.find((x) => S.open.trx === x.id + '#' + x._r) : null, t = o.t;
+    const a = D.angBy[t.angId] || {}, op = P ? !!tOpen : S.open.trx === t.id + '#' + t._r, fl = X.flag[t.id];
+    let judul = (t.subj || a.subj) ? (t.subj || a.subj) + ((t.obj || a.obj) ? ' · ' + (t.obj || a.obj) : '') : '(belum diklasifikasi)';
+    let jalur = [t.pos, a.kat || t.kat, a.sub || t.sub].filter(Boolean).join(' › ') + (t.pindah && t.akunPindah ? ' · ' + (t.pos === 'Keluar' ? 'ke ' : 'dari ') + t.akunPindah : '');
+    let jml = t.jml, ket = t.ket, sub2 = t.biaya ? 'biaya ' + rp(t.biaya) : esc(t.pindah ? 'pindah' : t.pos.toLowerCase());
+    if (P) { const uniq = (f) => [...new Set(P.map(f))], subs = uniq((x) => x.sub), kats = uniq((x) => x.kat), tot = P.reduce((s, x) => s + x.jml, 0), cj = o.cocok.reduce((s, x) => s + x.jml, 0);
+      judul = subs.length === 1 && subs[0] ? subs[0] : kats.length === 1 && kats[0] ? kats[0] : 'Beberapa subjek';
+      jalur = [t.pos, kats.length === 1 ? kats[0] : ''].filter(Boolean).join(' › ') + ' · dipecah ' + P.length + ' · ' + uniq((x) => x.subj + (x.obj ? ' ' + x.obj : '')).join(', ');
+      jml = cj; ket = tanpaPecahan(t.ket); sub2 = cj !== tot ? 'bagian dari ' + rp(tot) : esc(t.pos.toLowerCase()); }
     const hari = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][new Date(t.tgl + 'T00:00:00').getDay()], ak = D.akunBy[t.akun] || {};
     const dua = (a1, a2, cls) => '<span class="l1' + (cls ? ' ' + cls : '') + '">' + a1 + '</span><span class="l2">' + (a2 || '&nbsp;') + '</span>';
-    let r = '<tr class="click ' + (op ? 'sel' : '') + '" data-a="openTrx" data-v="' + esc(t.id + '#' + t._r) + '"><td>' + dua(esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')), hari) + '</td>' +
-      '<td><span class="tcell">' + (t.obj || a.obj ? av(t.obj || a.obj, 36) : ico(t.pindah ? 'Pindah Akun' : a.kat || t.kat, 1)) + '<span style="min-width:0;flex:1">' + dua(esc(judul), esc(jalur), 'b') + '</span></span></td>' +
+    let r = '<tr class="click ' + (op ? 'sel' : '') + '" data-a="openTrx" data-v="' + esc((tOpen || t).id + '#' + (tOpen || t)._r) + '"><td>' + dua(esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')), hari) + '</td>' +
+      '<td><span class="tcell">' + (P ? ico(t.kat, 1) : t.obj || a.obj ? av(t.obj || a.obj, 36) : ico(t.pindah ? 'Pindah Akun' : a.kat || t.kat, 1)) + '<span style="min-width:0;flex:1">' + dua(esc(judul), esc(jalur), 'b') + '</span></span></td>' +
       '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td>' + dua(esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</td>' +
-      '<td class="ell">' + dua('<span class="mono">' + esc(t.cb) + '</span>', esc(t.ket || '')) + '</td><td class="r">' + dua('<b class="num ' + (t.pindah ? '' : t.pos === 'Masuk' ? 'in' : 'out') + '">' + rp(t.pos === 'Masuk' ? t.jml : -t.jml) + '</b>', t.biaya ? 'biaya ' + rp(t.biaya) : esc(t.pindah ? 'pindah' : t.pos.toLowerCase())) + '</td>' +
+      '<td class="ell">' + dua('<span class="mono">' + esc(t.cb) + '</span>', esc(ket || '')) + '</td><td class="r">' + dua('<b class="num ' + (t.pindah ? '' : t.pos === 'Masuk' ? 'in' : 'out') + '">' + rp(t.pos === 'Masuk' ? jml : -jml) + '</b>', sub2) + '</td>' +
       '<td style="white-space:normal"><span style="display:flex;flex-wrap:wrap;gap:4px">' + (t.kvId ? pill('Koran', 'biru') : D.koranAkun[t.akun] ? pill('Belum ke koran', 'kuning') : pill('Tampungan')) + (fl ? pill(fl[0], fl[1]) : '') + '</span></td></tr>';
-    if (op) r += '<tr class="detrow"><td colspan="7" style="padding:0">' + detTrx(t) + '</td></tr>';
+    if (op) r += '<tr class="detrow"><td colspan="7" style="padding:0">' + detTrx(tOpen || t) + '</td></tr>';
     return r;
   }).join('') + (L.length ? '' : '<tr><td colspan="7" class="empty">Tidak ada transaksi yang cocok.</td></tr>') + '</tbody></table>' + pager('trx', L.length, 50) + '</section>';
   return h;
@@ -2427,7 +2454,7 @@ function detTrx(t) {
       : kv('Tanggal', esc(MZ.tglLabel(t.tgl))) + kv('Akun', esc(t.akun + (t.akunPindah ? (t.pos === 'Keluar' ? ' → ' : ' ← ') + t.akunPindah : ''))) + kv('Jumlah', rp(t.jml), 'num')) + kv('Biaya transfer', rp(t.biaya), 'num') + kv('Jumlah bersih', rp(t.bersih), 'num') +
     kv('Bulan trx · rekon', esc(MZ.ymLabel(t.bln, 1) + ' / ' + MZ.ymLabel(t.rekon, 1))) + kv('Dokumen', esc(k ? k.file + ' · baris ' + k.id.split('-').pop() : '—')) + kv('Id', '<span class="mono">' + esc(t.id) + '</span>') +
     '<div class="dbox mono">' + esc(k ? k.cb : t.cb) + '</div></div>' +
-    '<div class="dsec"><b class="dh">Klasifikasi · bisa diubah</b>' + fld('Subjek', subjekIn) + fld('Jalur', '<span class="mute">' + esc([t.pos, a.kat, a.sub].filter(Boolean).join(' › ') || '—') + '</span>') +
+    '<div class="dsec"><b class="dh">Klasifikasi · bisa diubah</b>' + vPecahan(t) + fld(pecahanDari(t) ? 'Subjek pecahan ini' : 'Subjek', subjekIn) + fld('Jalur', '<span class="mute">' + esc([t.pos, a.kat, a.sub].filter(Boolean).join(' › ') || '—') + '</span>') +
     fld('Merchant', '<input type="text" name="merch" value="' + esc(t.merch) + '" list="dlMerch" autocomplete="off"><datalist id="dlMerch">' + [...new Set(D.merch.map((m) => m.nama).concat(D.trx.map((x) => x.merch)).filter(Boolean))].sort().map((m) => '<option value="' + esc(m) + '"></option>').join('') + '</datalist>') +
     fld('Keterangan', '<input type="text" name="ket" value="' + esc(t.ket) + '" placeholder="catatan sendiri, mis. untuk siapa">') +
     fld('Pinjaman', '<select name="pinj"><option value="">—</option>' + pinj + '</select>') +
@@ -2577,6 +2604,12 @@ function vPakaiTamp(t, pas) {
     (P.sisa ? '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><span style="flex:1;min-width:220px">' + pemilih('trxPakai', t._r, 'Keluar', st.angId ? 'A:' + st.angId : '', P.nama, 'full', 'trx') + '</span><input type="text" inputmode="decimal" class="nom" data-i="pakaiJml" value="' + esc(st.jml) + '" style="width:130px;text-align:right" aria-label="Jumlah dipakai">' +
       '<button type="button" class="btn pri" data-a="trxPakaiSimpan" data-v="' + t._r + '"' + (st.angId ? '' : ' disabled') + '>Catat pengeluaran</button></div>' + (P.pakai.length ? '<span class="sm">sisa belum dipakai ' + rp(P.sisa) + '</span>' : '')
       : '<span class="sm in" style="margin-top:4px">✓ Seluruhnya sudah dicatat sebagai pengeluaran.</span>') + '</div>';
+}
+function vPecahan(t) {
+  const P = pecahanDari(t); if (!P) return '';
+  const tot = P.reduce((s, x) => s + x.jml, 0);
+  return '<div class="dbox" style="background:#F5F8FF;border-color:#C9DAFB;margin-bottom:6px"><b>✂ Dipecah ke ' + P.length + ' subjek · ' + rp(tot) + '</b><span class="sm">satu transaksi koran; tiap pecahan dihitung ke anggaran subjeknya · klik untuk mengubah pecahan itu</span>' +
+    P.map((x, i) => '<button type="button" class="pcr' + (x === t ? ' on' : '') + '" data-a="openTrx" data-v="' + esc(x.id + '#' + x._r) + '" data-tetap="1"><span class="mute" style="width:18px">' + (i + 1) + '.</span><span style="flex:1;min-width:0" class="ell"><b>' + esc(x.subj || '(belum)') + (x.obj ? ' · ' + esc(x.obj) : '') + '</b><span class="sm" style="display:block">' + esc([x.kat, x.sub].filter(Boolean).join(' › ')) + '</span></span><b class="num">' + rp(x.jml) + '</b></button>').join('') + '</div>';
 }
 function vTrxPecah(t) {
   const P = S.trxPecah, tot = P.bagian.reduce((x, b) => x + b.jml, 0), sisa = t.jml - tot;
@@ -2907,7 +2940,7 @@ function vAkun() {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 06/12 10.48</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 06/12 11.04</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'struktur') return h + vStruktur();
   if (t === 'foto') return h + vFoto();
@@ -3272,7 +3305,7 @@ const A = {
   jenis(el) { S.f.jenis = el.dataset.v; S.page.trx = 0; },
   basis(el) { S.f.basis = el.dataset.v; },
   clrF() { S.f = Object.assign(F0(), { basis: S.f.basis }); },
-  openTrx(el) { S.open.trx = S.open.trx === el.dataset.v ? '' : el.dataset.v; S.trxAng = null; S.pk = null; S.trxPecah = null; },
+  openTrx(el) { S.open.trx = el.dataset.tetap ? el.dataset.v : S.open.trx === el.dataset.v ? '' : el.dataset.v; S.trxAng = null; S.pk = null; S.trxPecah = null; },
   keTrx(el) { ke('transaksi', { f: { angIds: [el.dataset.v] } }); },
   keAlert(el) {
     const a = X.alerts[+el.dataset.v]; if (!a || !a.ke) return;
