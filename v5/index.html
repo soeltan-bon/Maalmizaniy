@@ -734,6 +734,34 @@ MZ.terapkanLokal = function (raw, rencana) {
   return out;
 };
 
+/* sama seperti terapkanLokal, tetapi meniru hasil baca Google Sheets setelah ditulis USER_ENTERED
+   (tanggal jadi nomor seri, sel kosong di ujung baris hilang, baris tambahan di posisi yang dilaporkan append) —
+   dipakai supaya setelah menyimpan tidak perlu mengunduh ulang seluruh sheet */
+MZ.keSheet = function (kolom, v) {
+  if (v === '' || v == null) return '';
+  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  if (/^(Tanggal|Tgl |Tanggal Saldo)/.test(kolom) && /^\d{4}-\d{2}-\d{2}$/.test(v)) { const p = v.split('-').map(Number); return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(1899, 11, 30)) / 864e5); }
+  return String(v);
+};
+MZ.terapkanSheet = function (raw, rencana, posisi) {
+  const out = { values: Object.assign({}, raw.values), formulas: Object.assign({}, raw.formulas || {}) }, salin = {};
+  const sh = (n) => { if (!salin[n]) { salin[n] = 1; out.values[n] = (raw.values[n] || [[]]).map((r) => r.slice()); out.formulas[n] = ((raw.formulas || {})[n] || raw.values[n] || [[]]).map((r) => r.slice()); } return n; };
+  const potong = (r) => { while (r.length && (r[r.length - 1] === '' || r[r.length - 1] == null)) r.pop(); return r; };
+  const head = (n) => out.values[n][0].map((x) => String(x).trim());
+  const dih = {}; rencana.hapusBaris.forEach((h) => { dih[h.sheet + '#' + h.row] = 1; });
+  rencana.ubah.filter((u) => !dih[u.sheet + '#' + u.row]).forEach((u) => {
+    sh(u.sheet); const c = head(u.sheet).indexOf(u.kolom), v = MZ.keSheet(u.kolom, u.baru);
+    [out.values[u.sheet], out.formulas[u.sheet]].forEach((T) => { const r = T[u.row - 1] = T[u.row - 1] || []; while (r.length <= c) r.push(''); r[c] = v; potong(r); });
+  });
+  const per = {}; rencana.tambah.forEach((t) => { (per[t.sheet] = per[t.sheet] || []).push(t); });
+  Object.keys(per).forEach((n) => {
+    sh(n); const H = head(n); let at = (posisi && posisi[n]) || out.values[n].length + 1;
+    per[n].forEach((t) => { const row = potong(H.map((h) => MZ.keSheet(h, t.values[h]))); [out.values[n], out.formulas[n]].forEach((T) => { while (T.length < at - 1) T.push([]); T[at - 1] = row.slice(); }); at++; });
+  });
+  rencana.hapusBaris.slice().sort((a, b) => b.row - a.row).forEach((h) => { sh(h.sheet); out.values[h.sheet].splice(h.row - 1, 1); out.formulas[h.sheet].splice(h.row - 1, 1); });
+  return out;
+};
+
 if (typeof module !== 'undefined') module.exports = MZ;
 
 /* pinjaman: subjek yang menandakan hutang/piutang, dan tebakan pinjaman dari transaksi serupa yang sudah bertanda */
@@ -1699,28 +1727,39 @@ const G = (() => {
   /* tulis rencana {ubah, tambah, hapusBaris}. header: {sheet: [nama kolom]}; sebelum: data mentah saat rencana dibuat */
   async function tulis(id, rencana, sebelum, sheetIds) {
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
-    const kini = await baca(id, sheets);
-    sheets.forEach((n) => {
-      if (JSON.stringify(kini.values[n]) !== JSON.stringify(sebelum.values[n])) throw new Error('Sheet ' + n + ' berubah sejak dibaca. Muat ulang dulu, lalu ulangi.');
-    });
+    const norm = (r) => { const a = (r || []).map((x) => (x == null ? '' : x)); while (a.length && a[a.length - 1] === '') a.pop(); return JSON.stringify(a); };
+    // cek kesegaran: cukup baris judul + baris yang diubah/dihapus (bukan seluruh sheet) — menambah baris (append) aman tanpa cek
+    const cek = []; sheets.forEach((n) => { const rs = new Set([1]); rencana.ubah.concat(rencana.hapusBaris).forEach((x) => { if (x.sheet === n) rs.add(x.row); }); rs.forEach((r) => cek.push([n, r])); });
+    const berubah = (n, r) => new Error('Sheet ' + n + (r > 1 ? ' baris ' + r : '') + ' berubah sejak dibaca. Klik Sinkron dulu, lalu ulangi.');
+    if (cek.length > 150) {
+      const kini = await baca(id, sheets);
+      cek.forEach(([n, r]) => { if (norm((kini.values[n] || [])[r - 1]) !== norm(sebelum.values[n][r - 1])) throw berubah(n, r); });
+    } else {
+      const v = await req(API + encodeURIComponent(id) + '/values:batchGet?' + cek.map(([n, r]) => 'ranges=' + encodeURIComponent(q(n) + '!' + r + ':' + r)).join('&') + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
+      cek.forEach(([n, r], i) => { const kini = ((v.valueRanges[i] || {}).values || [[]])[0]; if (norm(kini) !== norm(sebelum.values[n][r - 1])) throw berubah(n, r); });
+    }
     const dihapus = {}; rencana.hapusBaris.forEach((h) => { dihapus[h.sheet + '#' + h.row] = 1; });
     const head = (n) => sebelum.values[n][0].map((x) => String(x).trim());
     const data = rencana.ubah.filter((u) => !dihapus[u.sheet + '#' + u.row]).map((u) => {
       const c = head(u.sheet).indexOf(u.kolom); if (c < 0) throw new Error('Kolom ' + u.kolom + ' tidak ada di ' + u.sheet);
       return { range: q(u.sheet) + '!' + kolom(c) + u.row, values: [[nilai(u.kolom, u.baru)]] };
     });
+    // ubah sel & tambah baris tidak saling mengganggu → dikirim bersamaan
+    const jobs = [], posisi = {};
     for (let i = 0; i < data.length; i += 500)
-      await req(API + encodeURIComponent(id) + '/values:batchUpdate', { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: data.slice(i, i + 500) }) });
+      jobs.push(req(API + encodeURIComponent(id) + '/values:batchUpdate', { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: data.slice(i, i + 500) }) }));
     const perSheet = {};
     rencana.tambah.forEach((t) => { (perSheet[t.sheet] = perSheet[t.sheet] || []).push(head(t.sheet).map((h) => nilai(h, t.values[h]))); });
     for (const n of Object.keys(perSheet))
-      await req(API + encodeURIComponent(id) + '/values/' + encodeURIComponent(q(n) + '!A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS', { method: 'POST', body: JSON.stringify({ values: perSheet[n] }) });
+      jobs.push(req(API + encodeURIComponent(id) + '/values/' + encodeURIComponent(q(n) + '!A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS', { method: 'POST', body: JSON.stringify({ values: perSheet[n] }) })
+        .then((j) => { const m = /![A-Z]+(\d+)/.exec(((j || {}).updates || {}).updatedRange || ''); posisi[n] = m ? +m[1] : null; }));
+    await Promise.all(jobs);
     const del = rencana.hapusBaris.slice().sort((a, b) => b.row - a.row).map((h) => {
       if (sheetIds[h.sheet] == null) throw new Error('Sheet ' + h.sheet + ' tidak ditemukan');
       return { deleteDimension: { range: { sheetId: sheetIds[h.sheet], dimension: 'ROWS', startIndex: h.row - 1, endIndex: h.row } } };
     });
     if (del.length) await req(API + encodeURIComponent(id) + ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: del }) });
-    return { sel: data.length, baris: rencana.tambah.length, hapus: del.length };
+    return { sel: data.length, baris: rencana.tambah.length, hapus: del.length, posisi };
   }
 
   return { setClient(id) { if (id && /\.apps\.googleusercontent\.com$/.test(id) && id !== CLIENT_ID) { CLIENT_ID = id; client = null; token = null; } }, login, sesi, pakai, aktif, email, meta, baca, tulis, kolom, nilai, logout() { if (token && window.google) google.accounts.oauth2.revoke(token, () => {}); token = null; } };
@@ -1840,7 +1879,15 @@ function hitung() {
   D.trx.forEach((t) => { if (t.bln) bl[t.bln] = 1; }); MZ.rekonList(D).forEach((m) => { bl[m] = 1; });
   const bulan = Object.keys(bl).sort();
   X = { bulan, real: MZ.realisasi(D), saldo: MZ.saldo(D, bulan), cek: MZ.periksa(D), docs: MZ.ringkasDokumen(D) };
+  X.bulanData = MZ.rekonList(D).slice().sort(); if (!X.bulanData.length) X.bulanData = bulan;
   if (!S.ymPilih || !S.ym) S.ym = bulan[bulan.length - 1] || MZ.ymOfTgl(new Date().toISOString().slice(0, 10));
+}
+/* rata-rata realisasi: hanya bulan yang sudah ada korannya (bulan sebelum data mulai tidak dihitung nol), bulan kalender berjalan dilewati karena belum lengkap; dasar = data terbaru, bukan bulan yang sedang dipilih */
+function rataReal(id, n) {
+  const kini = new Date(), ymK = String(kini.getFullYear() * 100 + kini.getMonth() + 1);
+  let ms = X.bulanData.filter((m) => m < ymK); if (!ms.length) ms = X.bulanData.slice();
+  ms = ms.slice(-n); const v = ms.reduce((x, m) => x + ((X.real[id] || {})[m] || 0), 0);
+  return { v: ms.length ? Math.round(v / ms.length) : 0, n: ms.length, dari: ms[0], sd: ms[ms.length - 1] };
 }
 const yms = () => (S.ym === 'all' ? X.bulan.filter((m) => m.slice(0, 4) === (S.pickY || X.bulan[X.bulan.length - 1] || '').slice(0, 4)) : [S.ym]);
 const ymAkhir = () => { const y = yms(); return y[y.length - 1]; };
@@ -1884,19 +1931,44 @@ async function tulis(rencana, label) {
   if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) return pesan('Tidak ada yang perlu diubah.');
   try {
     await pastikanLogin();
-    S.busy = 'Membuat cadangan…'; render();
-    const key = 'cad:' + Date.now();
-    await SEC.taruh(key, { raw: S.raw, label, waktu: new Date().toISOString() });
-    const semua = (await SEC.daftar()).filter((k) => String(k).startsWith('cad:')).sort();
-    for (const k of semua.slice(0, Math.max(0, semua.length - 10))) await SEC.hapus(k);
-    S.busy = 'Menulis ke Google Sheet…'; render();
+    if (S.verifP) { S.busy = 'Menyelesaikan simpan sebelumnya…'; render(); await S.verifP; }
+    S.busy = 'Menyimpan ke Google Sheet…'; render();
+    const t0 = Date.now(), sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
+    const cad = cadangan(label);                       // cadangan lokal berjalan bersamaan dengan kiriman ke Google
     const h = await G.tulis(S.cfg.ssId, rencana, S.raw, S.meta.sheets);
-    await sinkron({ diam: true, hanya: [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))] });
+    await cad;
+    if (h.posisi && Object.keys(h.posisi).every((n) => h.posisi[n])) {
+      // tidak mengunduh ulang: terapkan perubahan ke salinan lokal persis seperti yang akan dibaca dari Sheets, lalu cocokkan di latar belakang
+      S.raw = MZ.terapkanSheet(S.raw, rencana, h.posisi); S.waktu = new Date().toISOString(); hitung();
+      simpanSnap(); verifikasiLatar(sheets);
+    } else await sinkron({ diam: true, hanya: sheets });
     const sisa = X.cek.isu.filter((i) => i.level === 'galat').length;
-    pesan(label + ': ' + h.sel + ' sel, ' + h.baris + ' baris baru, ' + h.hapus + ' baris dihapus · cek ulang: ' + (sisa ? sisa + ' galat tersisa' : 'bersih'));
+    pesan(label + ': ' + h.sel + ' sel, ' + h.baris + ' baris baru, ' + h.hapus + ' baris dihapus · ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' dtk · cek ulang: ' + (sisa ? sisa + ' galat tersisa' : 'bersih'));
     return true;
   } catch (e) { pesan(e.message === 'SESI_HABIS' ? 'Sesi Google habis, ulangi.' : e.message, true); return false; }
   finally { S.busy = ''; render(); }
+}
+async function cadangan(label) {
+  try {
+    await SEC.taruh('cad:' + Date.now(), { raw: S.raw, label, waktu: new Date().toISOString() });
+    const semua = (await SEC.daftar()).filter((k) => String(k).startsWith('cad:')).sort();
+    await Promise.all(semua.slice(0, Math.max(0, semua.length - 10)).map((k) => SEC.hapus(k)));
+  } catch (e) { console.warn('cadangan gagal', e); }
+}
+function simpanSnap() { const raw = S.raw; SEC.taruh('snap', { raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets }).catch(() => {}); }
+/* setelah menyimpan: baca ulang sheet yang ditulis tanpa membuat pengguna menunggu; bila beda (mis. format sel), salinan lokal diganti */
+function verifikasiLatar(sheets) {
+  const raw0 = S.raw;
+  S.verifP = (async () => {
+    try {
+      const r = await G.baca(S.cfg.ssId, sheets, sheets.filter((n) => n === 'Transaksi'));
+      if (S.raw !== raw0) return;
+      if (sheets.some((n) => JSON.stringify(r.values[n]) !== JSON.stringify(S.raw.values[n]) || (r.formulas[n] && JSON.stringify(r.formulas[n]) !== JSON.stringify(S.raw.formulas[n])))) {
+        S.raw = { values: Object.assign({}, S.raw.values, r.values), formulas: Object.assign({}, S.raw.formulas, r.formulas) }; hitung(); simpanSnap(); render();
+      }
+    } catch (e) { console.warn('verifikasi latar gagal', e); }
+    finally { S.verifP = null; }
+  })();
 }
 function pesan(t, err) { S.toast = { t, err }; clearTimeout(pesan.h); pesan.h = setTimeout(() => { S.toast = null; render(); }, err ? 9000 : 5000); render(); }
 
@@ -1937,7 +2009,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 06/12 07.22"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 06/12 07.43"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + menu.map((m) => '<button class="tab ' + (S.view === m[0] ? 'on' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1] + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '</nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
     '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -2121,7 +2193,7 @@ function detTrx(t) {
   if (t.pindah) kon += '<div class="dbox">' + (pas ? '<b>Pasangan</b><div class="sm">' + esc(pas.akun) + ' · ' + esc(MZ.tglLabel(pas.tgl)) + ' · ' + rp(pas.jml) + (pas.kvId ? ' · dari koran' : ' · tampungan') + '</div>' : '<b class="warn">Belum ada pasangan</b><div class="sm">sisi ' + esc(t.akunPindah || 'akun tujuan') + ' belum tercatat</div>') + '</div>';
   else if (a.id) kon += '<div class="dbox"><b>' + esc(a.subj + (a.obj ? ' · ' + a.obj : '')) + ' · ' + esc(MZ.ymLabel(t.bln)) + '</b><div class="sm">' + (t.pos === 'Masuk' ? 'diterima ' + rp(real) + (ang ? ' dari target ' + rp(ang) + ' · ' + Math.round(real / ang * 100) + '%' : ' · tanpa target') : 'realisasi ' + rp(real) + (ang ? ' dari anggaran ' + rp(ang) + ' · ' + (real > ang ? '<span class="out">lewat ' + rp(real - ang) + '</span>' : 'sisa ' + rp(ang - real)) : ' · tanpa anggaran')) + '</div><a href="#" class="sm" data-a="keTrx" data-v="' + esc(a.id) + '">Semua transaksi subjek ini →</a></div>';
   if (a.id && !t.pindah) { const m6 = [5, 4, 3, 2, 1, 0].map((n) => MZ.ymAdd(t.bln, -n)), v6 = m6.map((m) => (X.real[a.id] || {})[m] || 0), mx6 = Math.max(1, ...v6);
-    kon += '<div class="dbox"><b>' + esc(a.subj) + ' · 6 bulan</b><div class="m6">' + m6.map((m, i) => '<div class="' + (m === t.bln ? 'on' : '') + '" title="' + esc(MZ.ymLabel(m)) + ' ' + MZ.rp(v6[i]) + '"><span style="height:' + Math.max(2, Math.round(v6[i] / mx6 * 40)) + 'px"></span><em>' + MZ.BLS[+m.slice(4) - 1] + '</em></div>').join('') + '</div><span class="sm">rata-rata ' + rp(Math.round(v6.reduce((x, y) => x + y, 0) / 6)) + ' / bulan</span></div>'; }
+    kon += '<div class="dbox"><b>' + esc(a.subj) + ' · 6 bulan</b><div class="m6">' + m6.map((m, i) => '<div class="' + (m === t.bln ? 'on' : '') + '" title="' + esc(MZ.ymLabel(m)) + ' ' + MZ.rp(v6[i]) + '"><span style="height:' + Math.max(2, Math.round(v6[i] / mx6 * 40)) + 'px"></span><em>' + MZ.BLS[+m.slice(4) - 1] + '</em></div>').join('') + '</div><span class="sm">' + (() => { const ada = m6.filter((m) => X.bulanData.includes(m)), n = ada.length || 1; return 'rata-rata ' + rp(Math.round(ada.reduce((x, m) => x + ((X.real[a.id] || {})[m] || 0), 0) / n)) + ' / bulan' + (ada.length < 6 ? ' · dari ' + ada.length + ' bln data' : ''); })() + '</span></div>'; }
   const seBulan = a.id && !t.pindah ? D.trx.filter((x) => x !== t && x.angId === a.id && x.bln === t.bln).sort((x, y) => y.tgl.localeCompare(x.tgl)) : [];
   if (seBulan.length) kon += '<div class="dbox"><b>Transaksi lain ' + esc(a.subj) + ' · ' + esc(MZ.ymLabel(t.bln)) + '</b>' + seBulan.slice(0, 4).map((x) => '<div class="sm" style="display:flex;justify-content:space-between;gap:8px"><span class="ell">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '') + ' · ' + (x.merch || x.cb)) + '</span><span class="num">' + rp(x.jml) + '</span></div>').join('') + (seBulan.length > 4 ? '<span class="sm faint">+' + (seBulan.length - 4) + ' lagi</span>' : '') + '</div>';
   if (t.merch) kon += '<div class="dbox"><b>' + esc(t.merch) + '</b><div class="sm">' + (sama.length ? (sama.length + 1) + '× · total ' + rp(sama.reduce((s, x) => s + x.bersih, t.bersih)) + ' · rata-rata ' + rp(Math.round(sama.reduce((s, x) => s + x.bersih, t.bersih) / (sama.length + 1))) : 'transaksi pertama di merchant ini') + '</div>' +
@@ -2378,18 +2450,18 @@ function vTampung() {
 function vAngDet(a) {
   const D = S.D, Y = yms(), ya = ymAkhir() || Y[Y.length - 1], c = pakaiAngTrx(a.id), year = ya.slice(0, 4);
   const ms12 = MZ.BLS.map((x, i) => year + String(i + 1).padStart(2, '0')), re = (m) => (X.real[a.id] || {})[m] || 0;
-  const lalu = (n) => { const o = []; for (let i = 1; i <= n; i++) o.push(MZ.ymAdd(ya, -i + 1)); return o; }, rata = (n) => Math.round(lalu(n).reduce((x, m) => x + re(m), 0) / n);
+  const RT = { 3: rataReal(a.id, 3), 6: rataReal(a.id, 6), 12: rataReal(a.id, 12) }, rata = (n) => RT[n].v, rtLbl = (n) => RT[n].n < n ? RT[n].n + ' bln data' : n + ' bln', rtRentang = (n) => RT[n].n ? MZ.ymLabel(RT[n].dari) + (RT[n].n > 1 ? ' – ' + MZ.ymLabel(RT[n].sd) : '') : 'belum ada data';
   const tinggi = Math.max(0, ...Object.values(X.real[a.id] || {})), anB = MZ.anggaranBulan(a, ya), reB = Y.reduce((x, m) => x + re(m), 0), anY = Y.reduce((x, m) => x + (MZ.anggaranBulan(a, m) || 0), 0);
   const mx = Math.max(1, ...ms12.map((m) => Math.max(re(m), MZ.anggaranBulan(a, m) || 0)));
   const E = S.angE && S.angE.id === a.id ? S.angE : (S.angE = { id: a.id, v: anB == null ? '' : (anB / 100).toLocaleString('id-ID'), dari: +ya.slice(4) - 1, sd: 'des', kel: a.kel });
   const L = D.trx.filter((t) => t.angId === a.id).sort((x, y) => y.tgl.localeCompare(x.tgl));
   return '<div class="drawer-bg' + anim() + '" data-a="angDetTutup"></div><aside class="drawer' + anim() + '" role="dialog" aria-label="Subjek ' + esc(a.subj) + '">' +
     '<div class="dr-h">' + ico(a.kat, 1) + '<div style="flex:1;min-width:0"><b style="font-size:17px">' + esc(a.subj) + (a.obj ? ' · ' + esc(a.obj) : '') + '</b><div class="sm">' + esc([a.pos, a.kat, a.sub].join(' › ')) + ' · ' + esc(a.kel) + '</div></div>' + av(a.obj, 64) + '<button class="ib" data-a="angDetTutup" aria-label="Tutup">✕</button></div>' +
-    '<div class="dr-k">' + [['Realisasi ' + labelBulan(), rp(reB), anY && reB > anY ? 'out' : ''], ['Anggaran', anY ? rp(anY) : '—', ''], [a.pos === 'Masuk' ? 'Selisih' : 'Sisa', anY ? rp(anY - reB) : '—', anY && reB > anY && a.pos === 'Keluar' ? 'out' : ''], ['Rata-rata 3 bln', rp(rata(3)), ''], ['Rata-rata 6 bln', rp(rata(6)), ''], ['Tertinggi', rp(tinggi), '']].map((k) => '<div><span class="sm">' + k[0] + '</span><b class="num ' + k[2] + '">' + k[1] + '</b></div>').join('') + '</div>' +
+    '<div class="dr-k">' + [['Realisasi ' + labelBulan(), rp(reB), anY && reB > anY ? 'out' : ''], ['Anggaran', anY ? rp(anY) : '—', ''], [a.pos === 'Masuk' ? 'Selisih' : 'Sisa', anY ? rp(anY - reB) : '—', anY && reB > anY && a.pos === 'Keluar' ? 'out' : ''], ['Rata-rata ' + rtLbl(3), rp(rata(3)), ''], (RT[6].n > RT[3].n ? ['Rata-rata ' + rtLbl(6), rp(rata(6)), ''] : ['Dasar rata-rata', '<span style="font-size:13px">' + esc(rtRentang(3)) + '</span>', '']), ['Tertinggi', rp(tinggi), '']].map((k) => '<div><span class="sm">' + k[0] + '</span><b class="num ' + k[2] + '">' + k[1] + '</b></div>').join('') + '</div>' +
     '<div class="dr-s"><b class="dh">12 bulan · ' + year + '</b><div class="mini">' + ms12.map((m, i) => { const an_ = MZ.anggaranBulan(a, m) || 0; return '<div title="' + MZ.BLS[i] + ' · realisasi ' + MZ.rp(re(m)) + ' · anggaran ' + MZ.rp(an_) + '" class="' + (Y.includes(m) ? 'on' : '') + '"><span class="mb" style="height:' + Math.round(an_ / mx * 70) + 'px"></span><span class="mr ' + (re(m) > an_ && a.pos === 'Keluar' ? 'lw' : '') + '" style="height:' + Math.round(re(m) / mx * 70) + 'px"></span><em>' + MZ.BLS[i].slice(0, 1) + '</em></div>'; }).join('') + '</div><div class="sm"><span class="lg" style="background:#DBEAFE"></span>anggaran <span class="lg" style="background:#3B82F6;margin-left:8px"></span>realisasi <span class="lg" style="background:#EF4444;margin-left:8px"></span>lewat</div></div>' +
     '<div class="dr-s"><b class="dh">Ubah anggaran</b><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input type="text" class="nom" data-i="angEv" value="' + esc(E.v) + '" placeholder="Rp per bulan; kosong = tanpa anggaran" style="width:200px;text-align:right">' +
       '<select data-i="angEdari">' + MZ.BLS.map((b, i) => '<option value="' + i + '" ' + (E.dari === i ? 'selected' : '') + '>mulai ' + b + '</option>').join('') + '</select><select data-i="angEsd"><option value="satu" ' + (E.sd === 'satu' ? 'selected' : '') + '>bulan itu saja</option><option value="des" ' + (E.sd === 'des' ? 'selected' : '') + '>s.d. Desember</option></select></div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + [[3, rata(3)], [6, rata(6)], [12, rata(12)]].map((x) => '<button class="btn" style="height:28px" data-a="angEpakai" data-v="' + x[1] + '">Pakai rata² ' + x[0] + ' bln · ' + rp(x[1]) + '</button>').join('') + '<button class="btn" style="height:28px" data-a="angEpakai" data-v="' + tinggi + '">Tertinggi · ' + rp(tinggi) + '</button></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + [3, 6, 12].filter((n, i) => i === 0 || RT[n].n > RT[[3, 6, 12][i - 1]].n).map((n) => '<button class="btn" style="height:28px" data-a="angEpakai" data-v="' + rata(n) + '" title="' + esc(rtRentang(n)) + '">Pakai rata² ' + rtLbl(n) + ' · ' + rp(rata(n)) + '</button>').join('') + '<button class="btn" style="height:28px" data-a="angEpakai" data-v="' + tinggi + '">Tertinggi · ' + rp(tinggi) + '</button></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><span class="sm">Kelompok</span><select data-i="angEkel">' + ['Rutin', 'Tidak rutin', 'Di luar'].map((k) => '<option ' + (E.kel === k ? 'selected' : '') + '>' + k + '</option>').join('') + '</select><button class="btn pri" style="margin-left:auto" data-a="angEsimpan">Simpan ke sheet</button></div></div>' +
     '<div class="dr-s" style="flex:1"><div style="display:flex;align-items:center"><b class="dh">Transaksi · ' + L.length + '×</b><a href="#" data-a="keTrx" data-v="' + esc(a.id) + '" style="margin-left:auto;font-weight:600">Semua di Transaksi →</a></div>' +
       L.slice(0, 12).map((t) => '<button class="brow" data-a="keTrxId" data-v="' + esc(t.id) + '"><span class="mute" style="width:56px">' + esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')) + '</span><span style="flex:1;min-width:0" class="ell">' + esc(t.merch || t.cb) + '<span class="sm" style="display:block">' + esc(t.akun) + '</span></span><b class="num">' + rp(t.jml) + '</b></button>').join('') + (L.length ? '' : '<div class="empty">Belum ada transaksi.</div>') + '</div></aside>';
@@ -2502,7 +2574,7 @@ function vAkun() {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 06/12 07.22</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 06/12 07.43</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'struktur') return h + vStruktur();
   if (t === 'foto') return h + vFoto();
