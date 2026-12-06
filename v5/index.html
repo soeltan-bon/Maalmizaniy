@@ -2368,6 +2368,21 @@ function potongSebelum(raw, R) {
   sh.forEach((n) => { const T = raw.values[n] || [[]], o = { 0: (T[0] || []).slice() }; R.ubah.concat(R.hapusBaris).forEach((x) => { if (x.sheet === n) o[x.row - 1] = (T[x.row - 1] || []).slice(); }); v[n] = o; });
   return { values: v };
 }
+/* sesuaikan perubahan antrean dengan isi sheet terbaru: baris dicari ulang lewat Id (kolom pertama), bukan nomor baris */
+function rebaseJob(job, kini) {
+  const sb = job.sebelum.values, R = job.R, pakai = [], baru = { ubah: [], tambah: R.tambah, hapusBaris: [] };
+  const idDi = (n, r) => { const row = (sb[n] || {})[r - 1]; return row && row[0] != null && String(row[0]).trim() !== '' ? String(row[0]).trim() : null; };
+  const cari = (n, id, r) => { const T = kini.values[n] || []; if (T[r - 1] && String(T[r - 1][0]).trim() === id) return r; const i = T.findIndex((x, k) => k > 0 && x && String(x[0]).trim() === id); return i > 0 ? i + 1 : 0; };
+  let hilang = 0;
+  for (const u of R.ubah) { const id = idDi(u.sheet, u.row); if (!id) return { ok: false, alasan: 'Sheet ' + u.sheet + ' berubah di tempat lain dan baris ' + u.row + ' tidak punya Id untuk dicocokkan. Klik "Buang & muat ulang", lalu ulangi perubahan ini.' };
+    const r = cari(u.sheet, id, u.row); if (!r) { hilang++; continue; } baru.ubah.push(Object.assign({}, u, { row: r })); pakai.push([u.sheet, r]); }
+  for (const x of R.hapusBaris) { const id = idDi(x.sheet, x.row); if (!id) return { ok: false, alasan: 'Sheet ' + x.sheet + ' berubah di tempat lain; baris yang akan dihapus tidak bisa dipastikan.' };
+    const r = cari(x.sheet, id, x.row); if (r) { baru.hapusBaris.push(Object.assign({}, x, { row: r })); pakai.push([x.sheet, r]); } }
+  const v = {}; job.sheets.forEach((n) => { const T = kini.values[n] || [[]]; v[n] = { 0: (T[0] || []).slice() }; }); pakai.forEach(([n, r]) => { v[n][r - 1] = (kini.values[n][r - 1] || []).slice(); });
+  job.R = baru; job.sebelum = { values: v }; job.sheets.forEach((n) => { job.n0[n] = (kini.values[n] || []).length; });
+  if (hilang) job.label += ' (' + hilang + ' sel dilewati: barisnya sudah dihapus di tempat lain)';
+  return { ok: true };
+}
 async function simpanAntri() { try { await SEC.taruh('antri', ANTRI.L); } catch (e) {} }
 async function tulis(rencana, label) {
   if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) return pesan('Tidak ada yang perlu diubah.');
@@ -2394,11 +2409,19 @@ async function kirimAntri() {
     while (ANTRI.L.length) {
       const job = ANTRI.L[0];
       if (!cadangan.t || Date.now() - cadangan.t > 10 * 60000) { cadangan.t = Date.now(); await cadangan(job.label); }   // cadangan penuh maks. 10 menit sekali (berat)
-      const h = await G.tulis(S.cfg.ssId, job.R, job.sebelum, S.meta.sheets);
+      let h;
+      try { h = await G.tulis(S.cfg.ssId, job.R, job.sebelum, S.meta.sheets); }
+      catch (e) {
+        // sheet berubah di tempat lain (HP, edit langsung, baris bergeser): cocokkan ulang baris lewat Id-nya lalu kirim lagi
+        if (!/berubah sejak dibaca/.test(e.message) || (job.rebase || 0) >= 2) throw e;
+        const kini = await G.baca(S.cfg.ssId, job.sheets), info = rebaseJob(job, kini);
+        if (!info.ok) throw new Error(info.alasan);
+        job.rebase = (job.rebase || 0) + 1; await simpanAntri(); continue;
+      }
       ANTRI.L.shift(); await simpanAntri();
       // baris tambahan masuk di posisi lain (mis. ada baris baru dari HP) → salinan lokal diperbarui dari sheet
       const geser = Object.keys(h.posisi || {}).some((n) => h.posisi[n] && h.posisi[n] !== job.n0[n] + 1);
-      if (geser) verifikasiLatar(job.sheets, geser);
+      if (geser || job.rebase) verifikasiLatar(job.sheets, true);
     }
   } catch (e) {
     if (e.message === 'SESI_HABIS') S.perluMasuk = true;
@@ -2487,7 +2510,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 06/12 21.49"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 07/12 06.47"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + menu.map((m, i) => (i === 2 ? '<button class="tab catm" data-a="catatBuka" aria-label="Catat transaksi"><span>+</span></button>' : '') + '<button class="tab ' + (S.view === m[0] ? 'on' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '</nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:#B91C1C" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:#EF4444"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:#3B82F6"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
     '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -3384,7 +3407,7 @@ function vAkunDr(a, ya) {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 06/12 21.49</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 07/12 06.47</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'struktur') return h + vStruktur();
   if (t === 'foto') return h + vFoto();
