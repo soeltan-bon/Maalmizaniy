@@ -303,6 +303,8 @@ body{overflow-x:hidden}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom))!important}
   .katrow{overflow-x:auto}
 }
+
+.pkw2{display:inline-flex;align-items:center;gap:6px;max-width:100%}.pcb{width:30px;height:30px;flex:none;border-radius:8px}
 </style>
 </head>
 <body>
@@ -834,13 +836,14 @@ MZ.keSheet = function (kolom, v) {
 };
 MZ.terapkanSheet = function (raw, rencana, posisi) {
   const out = { values: Object.assign({}, raw.values), formulas: Object.assign({}, raw.formulas || {}) }, salin = {};
-  const sh = (n) => { if (!salin[n]) { salin[n] = 1; out.values[n] = (raw.values[n] || [[]]).map((r) => r.slice()); out.formulas[n] = ((raw.formulas || {})[n] || raw.values[n] || [[]]).map((r) => r.slice()); } return n; };
+  // salinan dangkal (cepat): hanya baris yang diubah yang disalin, sisanya dipakai bersama — data lama tidak pernah diubah di tempat
+  const sh = (n) => { if (!salin[n]) { salin[n] = 1; out.values[n] = (raw.values[n] || [[]]).slice(); out.formulas[n] = ((raw.formulas || {})[n] || raw.values[n] || [[]]).slice(); } return n; };
   const potong = (r) => { while (r.length && (r[r.length - 1] === '' || r[r.length - 1] == null)) r.pop(); return r; };
   const head = (n) => out.values[n][0].map((x) => String(x).trim());
   const dih = {}; rencana.hapusBaris.forEach((h) => { dih[h.sheet + '#' + h.row] = 1; });
   rencana.ubah.filter((u) => !dih[u.sheet + '#' + u.row]).forEach((u) => {
     sh(u.sheet); const c = head(u.sheet).indexOf(u.kolom), v = MZ.keSheet(u.kolom, u.baru);
-    [out.values[u.sheet], out.formulas[u.sheet]].forEach((T) => { const r = T[u.row - 1] = T[u.row - 1] || []; while (r.length <= c) r.push(''); r[c] = v; potong(r); });
+    [out.values[u.sheet], out.formulas[u.sheet]].forEach((T) => { const r = T[u.row - 1] = (T[u.row - 1] || []).slice(); while (r.length <= c) r.push(''); r[c] = v; potong(r); });
   });
   const per = {}; rencana.tambah.forEach((t) => { (per[t.sheet] = per[t.sheet] || []).push(t); });
   Object.keys(per).forEach((n) => {
@@ -2245,12 +2248,12 @@ async function kirimAntri() {
   try {
     while (ANTRI.L.length) {
       const job = ANTRI.L[0];
-      await cadangan(job.label);
+      if (!cadangan.t || Date.now() - cadangan.t > 10 * 60000) { cadangan.t = Date.now(); await cadangan(job.label); }   // cadangan penuh maks. 10 menit sekali (berat)
       const h = await G.tulis(S.cfg.ssId, job.R, job.sebelum, S.meta.sheets);
       ANTRI.L.shift(); await simpanAntri();
       // baris tambahan masuk di posisi lain (mis. ada baris baru dari HP) → salinan lokal diperbarui dari sheet
       const geser = Object.keys(h.posisi || {}).some((n) => h.posisi[n] && h.posisi[n] !== job.n0[n] + 1);
-      if (geser || !ANTRI.L.length) verifikasiLatar(job.sheets, geser);
+      if (geser) verifikasiLatar(job.sheets, geser);
     }
   } catch (e) {
     if (e.message === 'SESI_HABIS') S.perluMasuk = true;
@@ -2261,12 +2264,12 @@ async function kirimAntri() {
 window.addEventListener('online', () => kirimAntri());
 /* sesi Google habis: klik apa saja di aplikasi memperbarui token (tanpa layar login), lalu antrean dikirim */
 document.addEventListener('click', (ev) => {
-  if (!S.perluMasuk || S.scr !== 'app' || G.aktif() || perbaruiSesi.jalan) return;
+  if (!S.perluMasuk || S.scr !== 'app' || G.aktif() || perbaruiSesi.jalan || perbaruiSesi.dicoba) return;   // otomatis sekali; berikutnya lewat tombol status
   if (ev.target.closest && ev.target.closest('[data-a="masuk"]')) return;
   perbaruiSesi();
 }, true);
 async function perbaruiSesi() {
-  perbaruiSesi.jalan = true;
+  perbaruiSesi.jalan = true; perbaruiSesi.dicoba = true;
   try {
     await G.login(S.cfg.email);
     const em = await G.email(); if (S.cfg.email && em !== S.cfg.email) { G.logout(); throw new Error('Akun ' + em + ' tidak diizinkan. Hanya ' + S.cfg.email + '.'); }
@@ -2283,7 +2286,8 @@ async function cadangan(label) {
     await Promise.all(semua.slice(0, Math.max(0, semua.length - 10)).map((k) => SEC.hapus(k)));
   } catch (e) { console.warn('cadangan gagal', e); }
 }
-function simpanSnap() { const raw = S.raw; SEC.taruh('snap', { raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets }).catch(() => {}); }
+function simpanSnap() { clearTimeout(simpanSnap.t); simpanSnap.t = setTimeout(simpanSnapNow, 1500); }
+function simpanSnapNow() { simpanSnap.t = null; if (!S.raw || !S.meta) return Promise.resolve(); const raw = S.raw; return SEC.taruh('snap', { raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets }).catch(() => {}); }
 /* setelah menyimpan: baca ulang sheet yang ditulis tanpa membuat pengguna menunggu; bila beda (mis. format sel), salinan lokal diganti */
 function verifikasiLatar(sheets) {
   const raw0 = S.raw;
@@ -2338,7 +2342,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 06/12 12.27"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 06/12 14.52"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + menu.map((m, i) => (i === 2 ? '<button class="tab catm" data-a="catatBuka" aria-label="Catat transaksi"><span>+</span></button>' : '') + '<button class="tab ' + (S.view === m[0] ? 'on' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '</nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:#B91C1C" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:#EF4444"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:#3B82F6"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
     '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -3111,7 +3115,7 @@ function vAkun() {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 06/12 12.27</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 06/12 14.52</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['struktur', 'Struktur anggaran'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'struktur') return h + vStruktur();
   if (t === 'foto') return h + vFoto();
@@ -3660,7 +3664,8 @@ const F = {
 /* ---------- kunci otomatis ---------- */
 let timer = null;
 function mulaiTimer() { clearTimeout(timer); timer = setTimeout(kunci, (S.cfg && S.cfg.kunciMenit || 5) * 60000); }
-function kunci() { ANTRI.L = []; S.perluMasuk = false; SEC.kunci(); G.logout(); Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, plan: null, edit: null, err: '', imp: null }); X = {}; render(); }
+function kunci() { if (simpanSnap.t) { clearTimeout(simpanSnap.t); return simpanSnapNow().catch(() => {}).finally(kunci); }
+  S.perluMasuk = false; SEC.kunci(); G.logout(); Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, plan: null, edit: null, err: '', imp: null }); X = {}; render(); }
 
 function pasang() {
   const app = $('#app');
@@ -4005,7 +4010,7 @@ function vOtomatis(tier) {
   const I = S.imp, D = S.D, L = I.L.filter((x) => I.U[x.n].tier === tier);
   return '<section class="card"><div class="ch"><b>' + { tautkan: 'Sudah tercatat (ditautkan, tidak membuat transaksi baru)', pindah: 'Pindah otomatis', aturan: 'Kena aturan', riwayat: 'Dari riwayat' }[tier] + '</b><span class="sm">' + L.length + ' baris · "tinjau" memindahkan baris ke daftar tinjau</span><button class="btn" data-a="impTier" data-v="" style="margin-left:auto">Tutup</button></div><table class="tb" style="table-layout:fixed"><thead><tr><th style="width:80px">Tanggal</th><th style="width:96px">Akun</th><th>Catatan bank</th><th class="r" style="width:150px">Jumlah</th><th style="width:330px">Hasil</th><th style="width:70px"></th></tr></thead><tbody>' +
     slice('impO', L, 30).map((x) => { const k = I.K[x.n] || I.U[x.n], a = D.angBy[k.angId] || {};
-      return '<tr><td class="mute">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '')) + '</td><td>' + esc(x.akun) + '</td><td class="ell mono">' + esc(x.cb) + '</td><td class="r num ' + (x.pos === 'Masuk' ? 'in' : 'out') + '">' + rp(x.pos === 'Masuk' ? x.jml : -x.jml) + '</td><td style="white-space:normal">' + (tier === 'tautkan' ? esc((a.subj || '?') + (k.merch ? ' · ' + k.merch : '')) : pemilih('rowPilih', x.n, x.pos, nilaiK(I.K[x.n] || I.U[x.n]) || '', x.akun, 300, 'bisaPecah')) + '<span class="sm" style="display:block">' + esc(I.U[x.n].why) + (I.K[x.n] && !I.K[x.n]._grp && I.K[x.n] !== I.U[x.n] && tier !== 'tautkan' ? ' · <b>diubah</b>' : '') + '</span></td><td><button class="btn" style="height:26px" data-a="keTinjau" data-v="' + x.n + '">tinjau</button></td></tr>' + ((I.K[x.n] || {}).jenis === 'pecah' ? vPecah(x).replace('colspan="5"', 'colspan="6"') : ''); }).join('') +
+      return '<tr><td class="mute">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '')) + '</td><td>' + esc(x.akun) + '</td><td class="ell mono">' + esc(x.cb) + '</td><td class="r num ' + (x.pos === 'Masuk' ? 'in' : 'out') + '">' + rp(x.pos === 'Masuk' ? x.jml : -x.jml) + '</td><td style="white-space:normal">' + (tier === 'tautkan' ? esc((a.subj || '?') + (k.merch ? ' · ' + k.merch : '')) : '<span class="pkw2">' + pemilih('rowPilih', x.n, x.pos, nilaiK(I.K[x.n] || I.U[x.n]) || '', x.akun, 300, 'bisaPecah') + '<button type="button" class="ib pcb" title="Pecah ke beberapa subjek" aria-label="Pecah" data-a="impPecah" data-k="rowPilih" data-n="' + x.n + '">✂</button>' + '</span>') + '<span class="sm" style="display:block">' + esc(I.U[x.n].why) + (I.K[x.n] && !I.K[x.n]._grp && I.K[x.n] !== I.U[x.n] && tier !== 'tautkan' ? ' · <b>diubah</b>' : '') + '</span></td><td><button class="btn" style="height:26px" data-a="keTinjau" data-v="' + x.n + '">tinjau</button></td></tr>' + ((I.K[x.n] || {}).jenis === 'pecah' ? vPecah(x).replace('colspan="5"', 'colspan="6"') : ''); }).join('') +
     '</tbody></table>' + pager('impO', L.length, 30) + '</section>';
 }
 /* kelompok yang ikut 'terapkan sekaligus': cocok kata cari, belum diputuskan, tanpa usulan sendiri (mis. pindah) */
@@ -4047,11 +4052,11 @@ function vTinjau() {
     return '<div style="border-top:1px solid #F1F2F4;margin-top:10px;padding-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">' +
       '<button class="ib" data-a="impBuka" data-v="' + gi + '" aria-label="Rincian">' + (op ? '▾' : '▸') + '</button>' + pill(g.pos, g.pos === 'Keluar' ? 'merah' : 'hijau') +
       '<b style="min-width:180px">' + esc(g.nama) + '</b><span class="sm" style="min-width:90px">' + esc([...new Set(g.rows.map((x) => x.akun))].join(', ')) + '</span><span class="mute" style="min-width:150px">' + g.rows.length + ' baris · ' + rp(tot) + '</span>' +
-      pemilih('grpPilih', gi, g.pos, pilih, g.rows[0].akun, 300, g.rows.length === 1 ? 'bisaPecah' : '') +
+      '<span class="pkw2">' + pemilih('grpPilih', gi, g.pos, pilih, g.rows[0].akun, 300, g.rows.length === 1 ? 'bisaPecah' : '') + (g.rows.length === 1 ? '<button type="button" class="ib pcb" title="Pecah ke beberapa subjek" aria-label="Pecah" data-a="impPecah" data-k="grpPilih" data-n="' + gi + '">✂</button>' : '') + '</span>' +
       (pilih.startsWith('A:') && g.rows.length ? '<label class="sm" style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-i="grpAturan" data-n="' + gi + '" ' + (at ? 'checked' : '') + '> jadikan aturan</label>' + (at ? '<input type="text" data-i="grpKata" data-n="' + gi + '" value="' + esc(at.kata) + '" style="width:150px" aria-label="Kata kunci">' : '') : '') +
       '<span class="sm faint">' + esc(g.usul.why || '') + '</span>' +
       '<button class="btn ' + (ok ? '' : 'pri') + '" data-a="grpTerap" data-v="' + gi + '" style="margin-left:auto;' + (ok ? 'background:#DCFCE7;color:#15803D;border-color:#BBF7D0' : '') + '">' + (ok ? '✓ Diputuskan' : 'Terapkan ke ' + g.rows.length + ' baris') + '</button></div>' +
-      (op ? '<table class="tb" style="margin:6px 0 0 40px;width:calc(100% - 40px);table-layout:fixed"><tbody>' + (I.semua && I.semua[g.kunci] ? g.rows : g.rows.slice(0, 10)).map((x) => '<tr><td style="width:70px" class="mute">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '')) + '</td><td style="width:90px">' + esc(x.akun) + '</td><td class="ell mono">' + esc(x.cb) + '</td><td class="r num" style="width:130px">' + rp(x.jml) + '</td><td style="width:310px">' + pemilih('rowPilih', x.n, x.pos, nilaiK(I.K[x.n]) || '', x.akun, 300, 'bisaPecah') + '</td></tr>' + ((I.K[x.n] || {}).jenis === 'pecah' ? vPecah(x) : '')).join('') + '</tbody></table>' + (g.rows.length > 10 && !(I.semua && I.semua[g.kunci]) ? '<button class="btn" style="margin:6px 0 0 40px;height:28px" data-a="grpSemua" data-v="' + gi + '">+ ' + (g.rows.length - 10) + ' baris lagi</button>' : '') : '') + '</div>';
+      (op ? '<table class="tb" style="margin:6px 0 0 40px;width:calc(100% - 40px);table-layout:fixed"><tbody>' + (I.semua && I.semua[g.kunci] ? g.rows : g.rows.slice(0, 10)).map((x) => '<tr><td style="width:70px" class="mute">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '')) + '</td><td style="width:90px">' + esc(x.akun) + '</td><td class="ell mono">' + esc(x.cb) + '</td><td class="r num" style="width:130px">' + rp(x.jml) + '</td><td style="width:350px"><span class="pkw2">' + pemilih('rowPilih', x.n, x.pos, nilaiK(I.K[x.n]) || '', x.akun, 300, 'bisaPecah') + '<button type="button" class="ib pcb" title="Pecah ke beberapa subjek" aria-label="Pecah" data-a="impPecah" data-k="rowPilih" data-n="' + x.n + '">✂</button>' + '</span></td></tr>' + ((I.K[x.n] || {}).jenis === 'pecah' ? vPecah(x) : '')).join('') + '</tbody></table>' + (g.rows.length > 10 && !(I.semua && I.semua[g.kunci]) ? '<button class="btn" style="margin:6px 0 0 40px;height:28px" data-a="grpSemua" data-v="' + gi + '">+ ' + (g.rows.length - 10) + ' baris lagi</button>' : '') : '') + '</div>';
   }).join('');
   if (!G.length) h += '<div class="empty">Tidak ada kelompok yang cocok.</div>';
   return h + '</section>';
@@ -4092,6 +4097,7 @@ Object.assign(A, {
     if (!v || v === 'P:') return pesan('Pilih subjek, akun pindah, atau "Lewati dulu" untuk kelompok ini.', true);
     g.rows.forEach((x) => { if (!I.K[x.n] || I.K[x.n]._grp) I.K[x.n] = Object.assign(kDari(v, x, g.usul), { _grp: 1 }); });
   },
+  impPecah(el) { terapkanPilih(el.dataset.k, el.dataset.n, 'S:'); },
   tjTerimaUsul() {
     const I = S.imp, G = grpBelumDenganUsul(I); let n = 0;
     G.forEach((g) => { const v = usulGrp(g); g.rows.forEach((x) => { if (!I.K[x.n] || I.K[x.n]._grp) { I.K[x.n] = Object.assign(kDari(v, x, g.usul), { _grp: 1 }); n++; } }); });
