@@ -382,8 +382,8 @@ form[data-f=pinjE] input,form[data-f=pinjE] select{width:100%;height:34px}
 .btn:hover:not(:disabled){background:#E9EEF6;border-color:#C5CCD8}
 .btn.pri{border-radius:10px}
 .btn.on{background:#EEF4FF;border-color:#93C5FD;color:#1D4ED8}
-.btn[style*="DC2626"],.btn[data-a=trxHapus],.btn[data-a=massHapus],.btn[data-a=pinjHapus],.btn[data-a=antriBuang]{background:#FEF2F2;border-color:#FECACA;color:#DC2626!important}
-.btn[style*="DC2626"]:hover:not(:disabled){background:#FEE2E2}
+.btn:not(.pri)[style*="color:#DC2626"],.btn:not(.pri)[data-a=trxHapus],.btn:not(.pri)[data-a=massHapus],.btn:not(.pri)[data-a=pinjHapus],.btn:not(.pri)[data-a=antriBuang]{background:#FEF2F2;border-color:#FECACA;color:#DC2626!important}
+.btn:not(.pri)[style*="color:#DC2626"]:hover:not(:disabled){background:#FEE2E2}
 .btn[data-a=openTrx][data-v=""],.btn[data-a=formTutup],.btn[data-a=catatTutup],.btn[data-a=selBatal],.btn[data-a=trxPecahBatal],.btn[data-a=akunDrTutup]{background:transparent;border-color:transparent;box-shadow:none;color:#52525B}
 .btn[data-a=openTrx][data-v=""]:hover,.btn[data-a=formTutup]:hover,.btn[data-a=catatTutup]:hover,.btn[data-a=selBatal]:hover{background:#EEF0F5}
 .kmb{background:#fff;border-color:#C9DAFB}
@@ -2588,7 +2588,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 07/12 07.30"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 07/12 08.53"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + menu.map((m, i) => (i === 2 ? '<button class="tab catm" data-a="catatBuka" aria-label="Catat transaksi"><span>+</span></button>' : '') + '<button class="tab ' + (S.view === m[0] ? 'on' : '') + (m[0] === 'tutup' || m[0] === 'pengaturan' ? ' webonly' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '</nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:#B91C1C" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:#EF4444"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:#3B82F6"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
     '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -3508,7 +3508,7 @@ function vAkunDr(a, ya) {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 07/12 07.30</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 07/12 08.53</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'foto') return h + vFoto();
   return h + vData();
@@ -3612,7 +3612,10 @@ function render() {
   if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:16px">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:#52525B;white-space:pre-line">' + esc(S.tanya.isi) + '</div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button><button class="btn pri" data-a="tanyaJawab" data-v="1" autofocus style="' + (S.tanya.bahaya ? 'background:#DC2626!important' : '') + '">' + esc(S.tanya.ok) + '</button></div></div></div>';
   if (S.toast) h += '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.t) + '</div>';
   const ae = document.activeElement, fo = ae && ae.dataset && ae.dataset.i && !ae.classList.contains('pk') ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') : null, pos = fo ? ae.selectionStart : null;
+  /* posisi gulir di dalam tabel/laci tetap di tempatnya setelah layar digambar ulang (simpan, batal, ketik) */
+  const SC = '.tbsc,.drawer,.dkon .kgrid,.pkL,.pkR', gul = [...app.querySelectorAll(SC)].map((e) => [e.className.split(' ')[0], e.scrollTop, e.scrollLeft]);
   app.innerHTML = h;
+  if (gul.length) { const baru = [...app.querySelectorAll(SC)], dipakai = {}; baru.forEach((e) => { const k = e.className.split(' ')[0], n = dipakai[k] = (dipakai[k] || 0) + 1, lama = gul.filter((g) => g[0] === k)[n - 1]; if (lama && !e.classList.contains('anim')) { e.scrollTop = lama[1]; e.scrollLeft = lama[2]; } }); }
   KP.hias();   /* bungkus isian nominal SEBELUM fokus dipulihkan — memindah elemen membuang fokus & posisi kursor */
   if (fo) { const el = app.querySelector(fo); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
   const af = app.querySelector('[autofocus]'); if (af && !fo) af.focus();
