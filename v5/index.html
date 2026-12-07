@@ -447,6 +447,17 @@ button.kpic:hover{border-color:#C9DAFB}button.kpic.on{border-color:#3B82F6;box-s
 .tagt td{padding-top:11px;padding-bottom:11px}.tagt tbody tr:nth-child(even){background:#FBFBFD}
 .pkdet td{vertical-align:top;padding-top:9px;padding-bottom:9px}.pkdet .pkbyr td{padding:0 12px 10px 12px;border-top:0;white-space:normal}.pkdet .pkbyr .lnk{display:inline-block;margin:0 10px 2px 0;font-size:12px;padding:2px 8px;background:#F5F8FF;border-radius:999px}
 .dr-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 4px}.dr-k>div{background:#fff;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.dr-k b{font-size:16px}
+
+/* form melayang (bukan laci bertumpuk) */
+.drawer-bg.apung{z-index:80;background:rgba(15,23,42,.38)}
+.drawer.apung{z-index:81;top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:88vh;border-radius:18px;box-shadow:0 30px 80px rgba(15,23,42,.3)}
+.drawer.apung.lebar{width:min(860px,94vw)}
+.drawer.apung.anim{animation:muncul .18s ease-out}
+@keyframes muncul{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%)}}
+.drawer.apung .pkpop{width:min(560px,calc(94vw - 48px));right:auto;max-width:none}
+@media (max-width:760px){.drawer.apung{width:96vw!important;max-height:92vh}}
+.drawer.apung:has(.pkpop){min-height:min(760px,88vh)}
+@media (max-width:760px){.pkc-r{grid-template-columns:minmax(0,1fr) 84px 28px;padding-left:0}.pkc-r>:first-child{grid-column:1/-1}.pkc-rh{display:none}.drawer.apung .pkpop{width:100%;left:0}}
 </style>
 </head>
 <body>
@@ -2731,7 +2742,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 07/12 12.34"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 07/12 13.16"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + menu.map((m, i) => (i === 2 ? '<button class="tab catm" data-a="catatBuka" aria-label="Catat transaksi"><span>+</span></button>' : '') + '<button class="tab ' + (S.view === m[0] ? 'on' : '') + (m[0] === 'tutup' || m[0] === 'pengaturan' ? ' webonly' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '</nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:#B91C1C" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:#EF4444"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:#3B82F6"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
     '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -3371,7 +3382,9 @@ function vForm() {
       baris('Tgl mulai', '<input type="date" name="tgl" value="2026-01-01">') +
       baris('Akun', '<select name="akun"><option value="">—</option>' + D.akun.map((a) => '<option>' + esc(a.nama) + '</option>').join('') + '</select>');
   }
-  return '<div class="drawer-bg' + anim() + '" data-a="formTutup"></div><aside class="drawer' + (j === 'kategori' || j === 'sederhana' || j === 'paket' ? ' lebar' : '') + anim() + '" role="dialog" aria-label="' + esc(judul) + '"><div class="dr-h"><span class="ic" style="width:40px;height:40px;background:#EFF6FF;color:#2563EB">' + svg(ik, 18) + '</span><div style="flex:1;min-width:0"><b style="font-size:17px">' + esc(judul) + '</b><div class="sm">' + ket + '</div></div><button class="ib" data-a="formTutup" aria-label="Tutup">✕</button></div>' +
+  // form yang dibuka di atas laci lain (atau form paket/tagihan) tampil melayang di tengah, supaya laci tidak bertumpuk
+  const apung = j === 'paket' || j === 'tagihan' || !!(S.paketDet || S.angDet || S.akunDr);
+  return '<div class="drawer-bg' + (apung ? ' apung' : '') + anim() + '" data-a="formTutup"></div><aside class="drawer' + (apung ? ' apung' + (j === 'paket' ? ' lebar' : '') : j === 'kategori' || j === 'sederhana' ? ' lebar' : '') + anim() + '" role="dialog" aria-label="' + esc(judul) + '"><div class="dr-h"><span class="ic" style="width:40px;height:40px;background:#EFF6FF;color:#2563EB">' + svg(ik, 18) + '</span><div style="flex:1;min-width:0"><b style="font-size:17px">' + esc(judul) + '</b><div class="sm">' + ket + '</div></div><button class="ib" data-a="formTutup" aria-label="Tutup">✕</button></div>' +
     '<form data-f="form_' + j + '" style="display:contents"><div class="dr-s">' + isi + '</div><div class="catft"><button type="button" class="btn" data-a="formTutup" style="margin-right:auto">Batal</button><button class="btn pri">Simpan ke sheet</button></div></form></aside>';
 }
 const idBaru = (L, pre) => pre + String(L.reduce((m, x) => Math.max(m, +(String(x).replace(/\D/g, '')) || 0), 0) + 1).padStart(3, '0');
@@ -3795,7 +3808,7 @@ function vAkunDr(a, ya) {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 07/12 12.34</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 07/12 13.16</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'foto') return h + vFoto();
   return h + vData();
