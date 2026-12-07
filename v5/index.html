@@ -1919,15 +1919,18 @@ var IMPB = (function () {
   }
 
   // ---- Tabel umum (CSV/Excel): tebak kolom, bisa diubah pengguna
-  var KOL = [['tanda', /^(db\/cr|cr\/db|d\/k|k\/d|dk|tipe|type|jenis)$/i], ['tgl', /^(tanggal|tgl|date|transaction date|tanggal transaksi|trans\.? date)/i], ['ket', /(keterangan|deskripsi|description|uraian|catatan|details?|remark|transaksi|narasi)/i], ['debet', /^(debet|debit|db|keluar|withdraw|pengeluaran|mutasi debet)/i],
+  var KOL = [['tanda', /^(db\/cr|cr\/db|d\/k|k\/d|dk|tipe|type|jenis)$/i], ['tgl', /^(tanggal|tgl|date|transaction date|tanggal transaksi|trans\.? date)/i], ['ket', /(keterangan|deskripsi|description|uraian|catatan|details?|remark|transaksi|narasi|ringkasan barang|nama barang|nama produk|produk|pesanan|items?$)/i], ['debet', /^(debet|debit|db|keluar|withdraw|pengeluaran|mutasi debet)/i],
     ['kredit', /^(kredit|credit|cr|masuk|deposit|pemasukan|mutasi kredit)/i], ['jumlah', /^(jumlah|amount|nominal|mutasi|nilai)/i], ['saldo', /^(saldo|balance)/i],
     // v4.3: kolom opsional untuk catatan sendiri (mis. Excel catatan belanja Shopee/GoPay ke tampungan) — langsung masuk kategori
-    ['kat', /^(kategori|category)$/i], ['subj', /^(subjek|subject|pos anggaran)$/i], ['rinc', /^(rincian|detail rincian)$/i], ['person', /^(person|orang|untuk siapa)$/i], ['merch', /^(merchant|toko|penjual|seller|nama toko)$/i]];
+    ['kat', /^(kategori|category)$/i], ['subj', /^(subjek|subject|pos anggaran)$/i], ['rinc', /^(rincian|detail rincian)$/i], ['person', /^(person|orang|untuk siapa)$/i], ['merch', /^(merchant|toko|penjual|seller|nama toko)$/i],
+    // rekap pesanan (mis. Shopee): harga satuan per barang ≠ jumlah pesanan; metode bayar = akun yang membayar
+    ['harga', /^(harga satuan|harga barang|unit price|harga)$/i], ['bayar', /^(metode bayar|metode pembayaran|pembayaran|payment( method)?|dibayar (dengan|pakai))$/i]];
   function tebakKolom(R) {
     var hi = -1;
     for (var i = 0; i < Math.min(R.length, 30); i++) { var h = R[i].join('|'); if (/(tanggal|date|tgl)/i.test(h) && R[i].filter(String).length >= 3) { hi = i; break; } }
     if (hi < 0) return null;
     var H = R[hi], map = { header: hi };
+    H = H.map(function (x) { return String(x == null ? '' : x).trim(); });
     KOL.forEach(function (k) { for (var j = 0; j < H.length; j++) if (map[k[0]] == null && k[1].test(H[j]) && Object.keys(map).every(function (q) { return map[q] !== j || q === 'header'; })) { map[k[0]] = j; break; } });
     if (map.tanda == null && map.jumlah != null) for (var j2 = 0; j2 < H.length; j2++) if (j2 !== map.jumlah && R.slice(hi + 1, hi + 8).some(function (r) { return /^(DB|CR|D|K|Debit|Credit)$/i.test(r[j2] || ''); })) { map.tanda = j2; break; }
     return map;
@@ -1960,9 +1963,12 @@ var IMPB = (function () {
         if (isFinite(j) && /(DB|Dr)$/i.test(String(r[map.jumlah]).trim())) j = -Math.abs(j);
         if (map.jumlahKeluar && isFinite(j)) j = -j;
       }
-      if (!isFinite(j) || !j) return;
+      // baris lanjutan (tanggal sama, jumlah kosong, mis. barang ke-2 dst. dalam satu pesanan) → digabung ke baris sebelumnya
+      if (!isFinite(j) || !j) { var pv = d.rows[d.rows.length - 1], kt = map.ket != null ? String(r[map.ket] || '').replace(/\s+/g, ' ').trim() : '';
+        if (pv && kt && pv.tgl === tg && String(r[map.jumlah] == null ? '' : r[map.jumlah]).trim() === '') { pv.cb = pv.cb ? pv.cb + '; ' + kt : kt; pv.nBrg = (pv.nBrg || 1) + 1; }
+        return; }
       var ro = { tgl: tg, cb: map.ket != null ? String(r[map.ket] || '').replace(/\s+/g, ' ').trim() : '', jml: r2(j), saldo: map.saldo != null && isFinite(num(r[map.saldo])) ? num(r[map.saldo]) : null };
-      ['kat', 'subj', 'rinc', 'person', 'merch'].forEach(function (q) { if (map[q] != null && String(r[map[q]] || '').trim()) (ro.isi = ro.isi || {})[q] = String(r[map[q]]).trim(); });
+      ['kat', 'subj', 'rinc', 'person', 'merch', 'bayar'].forEach(function (q) { if (map[q] != null && String(r[map[q]] || '').trim()) (ro.isi = ro.isi || {})[q] = String(r[map[q]]).trim(); });
       d.rows.push(ro);
     });
     if (d.rows.length) {
@@ -2896,7 +2902,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 07/12 21.59"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 07/12 23.06"><b>M</b>Maalmizaniy</div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + menu.map((m) => '<button class="tab ' + (S.view === m[0] ? 'on' : '') + (m[0] === 'tutup' || m[0] === 'pengaturan' ? ' webonly' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '</nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:#B91C1C" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:#EF4444"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:#3B82F6"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span><b>Google Sheets</b> Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:#B45309" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:#F59E0B"></span><b>Google</b> Masuk lagi</button>') +
     '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -3639,6 +3645,34 @@ function tebakRincian(ket, pos) {
   const best = Object.keys(sk).sort((x, y) => sk[y] - sk[x]);
   return best.length && sk[best[0]] >= 0.6 && (!best[1] || sk[best[0]] >= sk[best[1]] * 1.5) && D.angBy[best[0]] ? best[0] : '';
 }
+/* nama barang dari rekap pesanan dipersingkat: "FOGG Intense Wood Eau de Parfum 100ml – Sensasi …(Intense Wood) x1; …" → "FOGG Intense Wood Eau de Parfum 100ml, … +2 barang" */
+function ringkasBarang(ket) {
+  const L = String(ket || '').split(/;\s*/).map((x) => x.trim()).filter(Boolean);
+  if (!L.length) return '';
+  const G = [];
+  L.forEach((x) => { const n = +((/ x(\d+)$/.exec(x) || [])[1] || 1);
+    let b = x.replace(/ x\d+$/, '').replace(/^\[[^\]]*\]\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+    // potong deskripsi panjang di pemisah " – ", " | ", " - " — asal bagian depannya cukup panjang (bukan sekadar merek "BS - …")
+    const m = /^(.{15,}?)\s(?:[–|]|-)\s/.exec(b); if (m) b = m[1];
+    if (b.length > 48) b = b.slice(0, 48).replace(/\s+\S*$/, '') + '…';
+    const g = G.find((y) => y.b === b); if (g) g.n += n; else G.push({ b, n }); });
+  const pendek = G.map((g) => g.b + (g.n > 1 ? ' ×' + g.n : ''));
+  let out = '', i = 0; for (; i < pendek.length; i++) { const c = (out ? out + ', ' : '') + pendek[i]; if (c.length > 140 && out) break; out = c; }
+  return out + (i < pendek.length ? ' +' + (pendek.length - i) + ' barang' : '');
+}
+/* metode bayar di rekap pesanan → akun yang membayar: "[*8058]" → akun berakhiran 8058; "Saldo ShopeePay" → saldo tampungan itu sendiri; "Bank BCA" → akun bank BCA */
+function akunBayar(b, tamp) {
+  const D = S.D, s = String(b || '').trim(); if (!s) return '';
+  const d4 = (/\[\*?(\d{4})\]/.exec(s) || [])[1];
+  if (d4) { const L = D.akun.filter((a) => a.nama.replace(/\D/g, '').slice(-4) === d4); if (L.length === 1) return L[0].nama;
+    // kartu tambahan (mis. 3008) tercatat di akun kartu utama dengan keterangan "Kartu 3008 …"
+    const n = {}; D.trx.forEach((t) => { if (new RegExp('kartu\\s*' + d4, 'i').test(t.ket + ' ' + t.cb)) n[t.akun] = (n[t.akun] || 0) + 1; });
+    return Object.keys(n).sort((x, y) => n[y] - n[x])[0] || ''; }
+  if (/saldo|shopeepay|spaylater/i.test(s)) return 'saldo';
+  const bk = (/^bank\s+(\w+)/i.exec(s) || [])[1];
+  if (bk) { const L = D.akun.filter((a) => a.jenis !== 'tampungan' && new RegExp('^' + bk + '\\b', 'i').test(a.nama) && !/kartu/i.test(a.tipe || '')); return L.map((a) => a.nama).join('|'); }
+  return '';
+}
 function terimaRincian(t, akun) {
   const d = IMPB.dariTabel(t.tabel, t.map, t.nama, t.jenis);
   if (!d.rows.length) { pesan(t.nama + ': tidak ada baris terbaca — cek kolom Tanggal dan Jumlah.', true); return false; }
@@ -3648,7 +3682,8 @@ function terimaRincian(t, akun) {
   d.rows.forEach((r) => {
     const sen = Math.round(Math.abs(r.jml) * 100), ket = String(r.cb || '').replace(/\s+/g, ' ').trim(), k = r.tgl + '|' + sen + '|' + ket;
     if (!sen || R.rows.some((x) => x.k === k)) return;
-    const o = { k, id: 'R' + (R.rows.length + 1) + '_' + sen, tgl: r.tgl, sen, pos: r.jml < 0 ? 'Keluar' : 'Masuk', ket, merch: (r.isi && r.isi.merch) || '' };
+    const bayar = (r.isi && r.isi.bayar) || '', o = { k, id: 'R' + (R.rows.length + 1) + '_' + sen, tgl: r.tgl, sen, pos: r.jml < 0 ? 'Keluar' : 'Masuk', ket: ringkasBarang(ket), merch: (r.isi && r.isi.merch) || '', bayar, bayarAkun: akunBayar(bayar, akun) };
+    if (o.bayarAkun === 'saldo') R.aksi[o.id] = 'catat';   // dibayar dari saldo tampungan sendiri: tidak perlu sumber dana
     R.rows.push(o); const g = tebakRincian(ket, o.pos); if (g) { R.pil[o.id] = g; R.tebak[o.id] = 1; }
   });
   R.rows.sort((a, b) => a.tgl.localeCompare(b.tgl));
@@ -3707,7 +3742,16 @@ function cocokRincian() {
   const skor = (t, r) => jarak(t, r.tgl) * 10 - (r.go && [r.tujuan, r.dari].some((x) => x && MZ.norm(t.cb).indexOf(MZ.norm(x).slice(0, 14)) >= 0) ? 5 : 0);
   out.forEach((o) => { if (o.r.pos !== 'Keluar') return; const k = kand(o.r).filter((t) => !pK[t.id] && t.jml === o.r.sen && jarak(t, o.r.tgl) <= 3).sort((x, y) => skor(x, o.r) - skor(y, o.r))[0]; if (k) { pK[k.id] = 1; o.sudah = k; } });
   kel.forEach((k) => { const m = masuk.filter((t) => !pM[t.id] && t.jml === k.jml && jarak(t, k.tgl) <= 3).sort((x, y) => jarak(x, k.tgl) - jarak(y, k.tgl))[0]; if (m) pM[m.id] = 1; });
-  out.forEach((o) => { if (o.sudah || o.r.go || o.r.pos !== 'Keluar') return; const m = masuk.filter((t) => !pM[t.id] && t.jml === o.r.sen && jarak(t, o.r.tgl) <= 4).sort((x, y) => jarak(x, o.r.tgl) - jarak(y, o.r.tgl))[0]; if (m) { pM[m.id] = 1; o.sumber = m; } });
+  out.forEach((o) => { if (o.sudah || o.r.go || o.r.pos !== 'Keluar') return; const ba = String(o.r.bayarAkun || '').split('|').filter((x) => x && x !== 'saldo');
+    const m = masuk.filter((t) => !pM[t.id] && t.jml === o.r.sen && jarak(t, o.r.tgl) <= 4).sort((x, y) => (ba.includes(y.akunPindah) ? 1 : 0) - (ba.includes(x.akunPindah) ? 1 : 0) || jarak(x, o.r.tgl) - jarak(y, o.r.tgl))[0]; if (m) { pM[m.id] = 1; o.sumber = m; } });
+  // metode bayar menunjuk akun (kartu/bank): cari transaksinya di akun itu
+  //  • sudah dicatat langsung sebagai pengeluaran di kartu/bank → cukup dilengkapi keterangan & subjek
+  //  • dicatat sebagai pindah (isi saldo) ke tampungan tapi sisi masuknya belum ada → sisi masuk dibuat sekalian saat disimpan
+  const pB = {};
+  out.forEach((o) => { if (o.sudah || o.sumber || o.r.go || o.r.pos !== 'Keluar') return; const ba = String(o.r.bayarAkun || '').split('|').filter((x) => x && x !== 'saldo'); if (!ba.length) return;
+    const L = D.trx.filter((t) => !pB[t.id] && !pK[t.id] && ba.includes(t.akun) && t.pos === 'Keluar' && t.jml === o.r.sen && jarak(t, o.r.tgl) <= 4).sort((x, y) => jarak(x, o.r.tgl) - jarak(y, o.r.tgl));
+    const k = L.find((t) => !t.pindah), pd = L.find((t) => t.pindah && t.akunPindah === A);
+    if (k) { pB[k.id] = 1; o.sudah = k; } else if (pd) { pB[pd.id] = 1; o.sumberK = pd; } });
   return out;
 }
 const ketRinc = (r) => r.ket.length > 160 ? r.ket.slice(0, 157) + '…' : r.ket;
@@ -3716,12 +3760,14 @@ function vRincian() {
   const head = '<div class="ch"><b>Rincian belanja</b><span class="sm">rekap pesanan Shopee/Tokopedia, catatan sendiri (CSV/Excel: Tanggal, Jumlah, Keterangan, Merchant), atau PDF riwayat transaksi Gojek — bukan koran, tidak perlu saldo. Tiap baris dicocokkan ke transaksinya; pesanan Gojek hanya melengkapi keterangan & subjek transaksi GoPay/kartu yang sudah ada.</span>';
   if (!Rn) return '<section class="card">' + head + '<button class="btn pri" style="margin-left:auto" data-a="rincUnggah">⇪ Unggah rincian</button></div></section>';
   const M = cocokRincian(), siap = M.filter((o) => okRinc(o)).length, ag = (o) => Rn.pil[o.r.id] || (o.sudah ? o.sudah.angId : '');
-  const nS = M.filter((o) => o.sumber).length, nA = M.filter((o) => o.sudah).length, nG = M.filter((o) => !o.sudah && o.r.go).length, nT = M.length - nS - nA - nG;
-  const baris = M.map((o) => { const r = o.r, ak = Rn.aksi[r.id], perluPilih = !o.sudah && !o.sumber;
+  const nS = M.filter((o) => o.sumber || o.sumberK).length, nA = M.filter((o) => o.sudah).length, nG = M.filter((o) => !o.sudah && o.r.go).length, nT = M.length - nS - nA - nG;
+  const baris = M.map((o) => { const r = o.r, ak = Rn.aksi[r.id], perluPilih = !o.sudah && !o.sumber && !o.sumberK;
     const dana = o.sudah ? '<span class="pill p-hijau">sudah tercatat</span><div class="sm ell">' + (r.go ? esc(o.sudah.akun) + ' · ' : '') + esc(o.sudah.subj || '—') + ' · ' + esc(MZ.tglLabel(o.sudah.tgl)) + '</div>'
       : o.sumber ? '<span class="pill p-hijau">✓ cocok</span><div class="sm ell">dibayar ' + esc(o.sumber.akunPindah || '?') + ' · ' + esc(MZ.tglLabel(o.sumber.tgl)) + '</div>'
+      : o.sumberK ? '<span class="pill p-hijau">✓ cocok</span><div class="sm ell">dibayar ' + esc(o.sumberK.akun) + ' · ' + esc(MZ.tglLabel(o.sumberK.tgl)) + ' · sisi masuk ke ' + esc(Rn.akun) + ' ikut dicatat</div>'
+      : r.bayarAkun === 'saldo' ? '<span class="pill p-biru">dari saldo</span><div class="sm ell">' + esc(r.bayar) + ' — tidak perlu sumber dana</div>'
       : r.go ? '<span class="pill p-kuning">transaksinya belum ada</span><div class="sm">' + (r.go === 'gopay' ? 'koran GoPay' : 'tagihan kartu') + ' periode ini belum diimpor?</div>'
-      : '<span class="pill p-kuning">sumber dana belum ada</span><div class="sm">' + (r.pos === 'Masuk' ? 'uang masuk (refund?)' : 'mungkin dari saldo e-wallet / koran belum masuk') + '</div>';
+      : '<span class="pill p-kuning">sumber dana belum ada</span><div class="sm">' + (r.pos === 'Masuk' ? 'uang masuk (refund?)' : r.bayar ? 'dibayar ' + esc(r.bayar) + (r.bayarAkun ? ' — transaksinya belum ada di ' + esc(r.bayarAkun.split('|').join(' / ')) : ' — akunnya tidak dikenali') : 'mungkin dari saldo e-wallet / koran belum masuk') + '</div>';
     const aksi = o.sudah ? '<div class="segs"><button class="' + (ak !== 'lewati' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="">Lengkapi</button><button class="' + (ak === 'lewati' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="lewati">Lewati</button></div>'
       : r.go ? '<span class="sm faint">menunggu koran</span>' : perluPilih ? '<div class="segs"><button class="' + (ak === 'catat' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="catat">Catat</button><button class="' + (ak === 'lewati' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="lewati">Lewati dulu</button></div>' : '<span class="sm faint">dicatat</span>';
     const redup = ak === 'lewati' || (perluPilih && ak !== 'catat');
@@ -3735,6 +3781,7 @@ function vRincian() {
 function okRinc(o) {
   const Rn = S.rinc, r = o.r, ak = Rn.aksi[r.id], a = S.D.angBy[Rn.pil[r.id]];
   if (ak === 'lewati') return false;
+  if (o.sumberK) return !!a;
   if (o.sudah) { const t = o.sudah; return (a && a.id !== t.angId) || ((!t.ket || /^dibayar kartu/i.test(t.ket)) && ketRinc(r) !== t.ket) || (!!r.go && /^Kartu \d+/.test(t.ket) && t.ket.indexOf(r.layanan) < 0) || (!t.merch && !!r.merch); }
   return !!a && (!!o.sumber || ak === 'catat');
 }
@@ -4082,7 +4129,7 @@ function vAkunDr(a, ya) {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 07/12 21.59</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi v5 · 07/12 23.06</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & objek']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'foto') return h + vFoto();
   return h + vData();
@@ -4321,7 +4368,12 @@ const A = {
       if (o.sudah) { const t = o.sudah, set = (k, l, b) => { if (String(l) !== String(b)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama: l, baru: b }); };
         if (a && a.id !== t.angId) { angBaru(a); set('Anggaran Id', t.angId, a.id); set('Kategori', t.kat, a.kat); set('Subkategori', t.sub, a.sub); set('Subjek', t.subj, a.subj); set('Objek', t.obj, a.obj); set('Kelompok', t.kel, a.kel); }
         if (!t.ket || /^dibayar kartu/i.test(t.ket)) set('Keterangan', t.ket, ketRinc(r));
-        else if (r.go && /^Kartu \d+/.test(t.ket) && t.ket.indexOf(r.layanan) < 0) set('Keterangan', t.ket, t.ket + ' · ' + ketRinc(r));   // kartu tambahan: nama pemegang kartu tetap ada if (!t.merch && r.merch) set('Merchant', t.merch, r.merch);
+        else if (r.go && /^Kartu \d+/.test(t.ket) && t.ket.indexOf(r.layanan) < 0) set('Keterangan', t.ket, t.ket + ' · ' + ketRinc(r));   // kartu tambahan: nama pemegang kartu tetap ada
+        if (!t.merch && r.merch) set('Merchant', t.merch, r.merch);
+      } else if (o.sumberK) { const k = o.sumberK, angK = D.angBy[k.angId], angM = D.ang.find((x) => x.pos === 'Masuk' && MZ.isPindahKat(x.kat) && angK && x.subj === angK.subj) || D.ang.find((x) => x.pos === 'Masuk' && MZ.isPindahKat(x.kat));
+        const id = (!k.idPindahRumus && k.idPindah) || MZ.uid('P'); if (k.idPindahRumus || k.idPindah !== id) R.ubah.push({ sheet: 'Transaksi', row: k._r, kolom: 'Id Pindah', lama: k.idPindah, baru: id });
+        R.tambah.push(barisTrxBaru({ tgl: k.tgl, akun: Rn.akun, pos: 'Masuk', jml: k.bersih, angId: angM && angM.id, akunPindah: k.akun, idPindah: id, cb: k.cb, ket: 'isi saldo dari ' + k.akun }));
+        angBaru(a); R.tambah.push(barisTrxBaru({ tgl: k.tgl, akun: Rn.akun, pos: 'Keluar', jml: r.sen, angId: a.id, merch: r.merch, ket: ketRinc(r), cb: k.cb }));
       } else { angBaru(a); R.tambah.push(barisTrxBaru(o.sumber ? { tgl: o.sumber.tgl, akun: Rn.akun, pos: 'Keluar', jml: r.sen, angId: a.id, merch: r.merch, ket: ketRinc(r), cb: o.sumber.cb } : { tgl: r.tgl, akun: Rn.akun, pos: r.pos, jml: r.sen, angId: a.id, merch: r.merch, ket: ketRinc(r) })); }
       beres.add(r.id);
     });
