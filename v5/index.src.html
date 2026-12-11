@@ -1290,6 +1290,15 @@ label[style*="--fs-card-title"]{font-weight:750}
 .mlogo-b .mlogo{margin:0}
 .gbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:4px 16px 16px}
 @media (max-width:700px){.gbgrid{grid-template-columns:1fr;padding:4px 12px 12px}.mlogo.besar{width:64px;height:64px}.mlogo.besar img{width:54px;height:54px}}
+/* v7.6 · merchant kanonik: usulan gabung & kelompok merchant */
+.gabrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--color-border)}
+.gabnm{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 320px;min-width:0}
+.gabke{color:var(--color-text-muted);font-weight:700}
+.gchip{height:30px;padding:0 10px;border-radius:var(--radius-pill);border:1px dashed var(--color-border-strong);background:none;color:var(--color-text-muted);font:600 var(--fs-small) var(--font);cursor:pointer;text-decoration:line-through}
+.gchip.on{border-style:solid;border-color:var(--brand-primary-soft);background:var(--brand-primary-tint);color:var(--brand-primary);text-decoration:none}
+.gabbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 16px 10px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--brand-primary-tint)}
+.gabbar .sm{flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:700px){.gabrow input,.gabbar input{flex:1 1 100%;width:auto!important}}
 </style>
 </head>
 <body>
@@ -1716,12 +1725,50 @@ MZ.periksa = function (D) {
   return { isu, cocok: M, pasangan: pas };
 };
 
+/* bentrok = satu kata kunci, ARAH SAMA, beberapa subjek. Beda arah (beli Keluar vs refund Masuk) bukan bentrok. Aturan tanpa arah berlaku dua arah. */
 MZ.bentrokKata = function (D) {
   const by = {};
-  D.merch.forEach((m) => { if (m.kata) (by[m.kata] = by[m.kata] || []).push(m); });
+  D.merch.forEach((m) => { if (m.kata) (m.arah ? [m.arah] : ['Keluar', 'Masuk']).forEach((ar) => { const k = ar + '|' + m.kata; (by[k] = by[k] || []).push(m); }); });
   const out = {};
-  Object.keys(by).forEach((k) => { const ids = new Set(by[k].map((m) => m.angId)); if (ids.size > 1) out[k] = by[k]; });
+  Object.keys(by).forEach((k) => { if (new Set(by[k].map((m) => m.angId)).size > 1) { const kata = k.slice(k.indexOf('|') + 1), L = out[kata] = out[kata] || []; by[k].forEach((m) => { if (!L.includes(m)) L.push(m); }); } });
   return out;
+};
+MZ.bentrokArah = (kw, m, arah) => !!(kw[m.kata] && kw[m.kata].some((r) => r !== m && r.angId !== m.angId && (!r.arah || !arah || r.arah === arah)));
+
+/* ---------- merchant kanonik: SATU merchant (mis. Indomaret) boleh punya BANYAK kata kunci (idm indoma, klikindomare, indomaret tjgf…).
+   Nama baru dari catatan bank dicocokkan ke nama merchant yang sudah ada supaya daftar merchant tidak berlipat. ---------- */
+MZ.ringkasNama = (s) => MZ.norm(s || '').replace(/[^a-z0-9]/g, '');
+MZ.miripNama = function (a, b) {   // 0..1 — substring bersama terpanjang ÷ panjang nama terpendek (minimal 6 huruf); nama pendek yang terkandung utuh = 1
+  if (!a || !b) return 0; if (a === b) return 1;
+  const p = a.length <= b.length ? a : b, q = p === a ? b : a;
+  if (p.length >= 5 && q.indexOf(p) >= 0) return 1;
+  let best = 0; const row = new Array(q.length + 1).fill(0);
+  for (let i = 1; i <= p.length; i++) { let dg = 0; for (let j = 1; j <= q.length; j++) { const t = row[j]; row[j] = p[i - 1] === q[j - 1] ? dg + 1 : 0; if (row[j] > best) best = row[j]; dg = t; } }
+  return best >= 6 ? best / p.length : 0;
+};
+MZ.namaMerchantAda = function (D) {   // nama → bobot (aturan ×3, transaksi ×1)
+  if (D._mnama) return D._mnama;
+  const n = {}; D.merch.forEach((m) => { if (m.nama) n[m.nama] = (n[m.nama] || 0) + 3; }); D.trx.forEach((t) => { if (t.merch) n[t.merch] = (n[t.merch] || 0) + 1; });
+  return (D._mnama = Object.keys(n).map((k) => ({ nama: k, c: MZ.ringkasNama(k), n: n[k] })).filter((x) => x.c.length >= 4));
+};
+MZ.kanonMerchant = function (D, nama) {   // ketat (≥75%): dipakai otomatis saat impor
+  const c = MZ.ringkasNama(nama); if (!D || c.length < 4) return nama;
+  let best = null;
+  MZ.namaMerchantAda(D).forEach((x) => { const s = x.c === c ? 2 : MZ.miripNama(x.c, c); if (s >= 0.75 && (!best || s > best.s || (s === best.s && x.n > best.n))) best = { nama: x.nama, s, n: x.n }; });
+  return best ? best.nama : nama;
+};
+MZ.klasterMerchant = function (D) {   // usulan gabung (≥60%): nama-nama yang mirip → satu kelompok, dikonfirmasi pengguna
+  if (D._mklaster) return D._mklaster;
+  const L = MZ.namaMerchantAda(D), idx = {}, par = L.map((_, i) => i), cari = (i) => (par[i] === i ? i : (par[i] = cari(par[i])));
+  L.forEach((x, i) => { const s = new Set(); for (let k = 0; k + 5 <= x.c.length; k++) s.add(x.c.slice(k, k + 5)); s.forEach((g) => (idx[g] = idx[g] || []).push(i)); });
+  const sdh = new Set();
+  Object.values(idx).forEach((ii) => { if (ii.length > 40) return; for (let a = 0; a < ii.length; a++) for (let b = a + 1; b < ii.length; b++) { const k = ii[a] + ',' + ii[b]; if (sdh.has(k)) continue; sdh.add(k); if (MZ.miripNama(L[ii[a]].c, L[ii[b]].c) >= 0.6) par[cari(ii[a])] = cari(ii[b]); } });
+  const G = {}; L.forEach((x, i) => (G[cari(i)] = G[cari(i)] || []).push(x));
+  return (D._mklaster = Object.values(G).filter((g) => g.length > 1 && new Set(g.map((x) => x.c)).size > 1).map((g) => {
+    const skor = (x) => g.reduce((s, y) => s + (y === x ? 0 : MZ.miripNama(x.c, y.c)), 0) + x.n / 1000;
+    const utama = g.slice().sort((x, y) => skor(y) - skor(x) || x.nama.length - y.nama.length)[0];
+    return { utama: utama.nama, nama: g.sort((x, y) => y.n - x.n).map((x) => x.nama) };
+  }).sort((a, b) => b.nama.length - a.nama.length));
 };
 
 /* ringkasan per dokumen dari baris Konversi, dengan rantai saldo per akun */
@@ -3046,7 +3093,7 @@ IMPOR.klasifikasi = function (D, L) {
     const m = hit[0], r = suara(x);
     if (r && r.persis && r.baru && r.v !== 'A:' + m.angId && !(r.v.startsWith('P:') && r.v.slice(2).split('|')[0] === x.akun)) { set(x, 'riwayat', keputusanDari(x, r.v, r.info), 'keputusan terakhir untuk catatan bank yang sama (mengalahkan aturan "' + m.kata + '")'); return; }
     if (r && r.kuat && r.persis && r.n >= 3 && r.v !== 'A:' + m.angId) { set(x, 'riwayat', keputusanDari(x, r.v, r.info), 'riwayat ' + r.n + '× (mengalahkan aturan "' + m.kata + '")'); return; }
-    if (konflik[m.kata] || !m.angId || !D.angBy[m.angId]) set(x, 'ragu', { jenis: x.pos, merch: m.nama, merchId: '' }, 'merchant ' + m.nama + ' punya beberapa subjek');
+    if (MZ.bentrokArah(konflik, m, x.pos) || !m.angId || !D.angBy[m.angId]) set(x, 'ragu', { jenis: x.pos, merch: m.nama, merchId: '' }, 'merchant ' + m.nama + ' punya beberapa subjek');
     else set(x, 'aturan', { jenis: x.pos, angId: m.angId, merch: m.nama, merchId: m.id }, 'aturan "' + m.kata + '"');
   });
 
@@ -3066,8 +3113,9 @@ IMPOR.klasifikasi = function (D, L) {
   });
 
   // e. sisanya ditinjau
-  L.forEach((x) => { if (!usul[x.n]) set(x, 'ragu', { jenis: x.pos, angId: '', merch: IMPOR.namaTebak(x.cb) }, 'belum dikenal'); });
-  L.forEach((x) => { const u = usul[x.n]; if (!u.merch && u.jenis !== 'Pindah') u.merch = IMPOR.namaTebak(x.cb); });
+  const tebak = (cb) => MZ.kanonMerchant(D, IMPOR.namaTebak(cb));   // nama tebakan → nama merchant yang sudah ada bila mirip (Klikindomare → Indomaret)
+  L.forEach((x) => { if (!usul[x.n]) set(x, 'ragu', { jenis: x.pos, angId: '', merch: tebak(x.cb) }, 'belum dikenal'); });
+  L.forEach((x) => { const u = usul[x.n]; if (!u.merch && u.jenis !== 'Pindah') u.merch = tebak(x.cb); });
   return usul;
 };
 
@@ -3858,7 +3906,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['pinjaman', svg('koin') + ' Pinjaman'], ['akun', svg('wallet') + ' Akun'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 7.5 · 11/12"><b>M</b><span>Maalmizaniy</span></div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(diHP() ? labelBulan().replace(/^(\S{3})\S*/, '$1') : labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 7.6 · 11/12"><b>M</b><span>Maalmizaniy</span></div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(diHP() ? labelBulan().replace(/^(\S{3})\S*/, '$1') : labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + (diHP() ? '<button class="tab tplus" data-a="catatBuka" aria-label="Catat transaksi" style="order:3">' + svg('plus', 26) + '</button><button class="tab' + (['pinjaman', 'akun', 'tutup', 'pengaturan'].includes(S.view) ? ' on' : '') + '" data-a="lainnya" style="order:5">' + svg('menu3', 22) + '<i>Lainnya</i></button>' : '') + menu.map((m, ix) => '<button title="' + m[1].split('</svg> ')[1] + '"' + (diHP() ? ' style="order:' + (ix < 2 ? ix + 1 : 4) + '"' : '') + ' class="tab ' + (S.view === m[0] ? 'on' : '') + (['pinjaman', 'akun', 'tutup', 'pengaturan'].includes(m[0]) ? ' webonly' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '<button class="tab sbt webonly" data-a="sbToggle" title="' + (sbMin() ? 'Tampilkan menu' : 'Sembunyikan menu') + '" aria-label="' + (sbMin() ? 'Tampilkan menu' : 'Sembunyikan menu') + '">' + svg('panel') + '<i>Sembunyikan menu</i></button></nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:var(--color-danger)" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:var(--color-danger)"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:var(--brand-primary)"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span>Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:var(--color-warning)" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:var(--brand-orange)"></span><b>Google</b> Masuk lagi</button>') +
     (S.D ? (() => { const al = hitungAlert(), n = al.filter((x) => x.lvl !== 'biru').length; return '<span class="notifw"><button class="ib' + (S.notif ? ' on' : '') + '" data-a="notif" aria-label="Perlu ditindaklanjuti: ' + al.length + '" aria-expanded="' + !!S.notif + '" title="Perlu ditindaklanjuti">' + svg('bell') + (n ? '<i class="nbadge">' + n + '</i>' : '') + '</button>' + (S.notif ? vNotif() : '') + '</span>'; })() : '') + '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -5525,7 +5573,7 @@ function vAkunDr(a, ya) {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi 7.5 · 11/12</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & logo'], ['tampilan', 'Tampilan']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '' + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi 7.6 · 11/12</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & logo'], ['tampilan', 'Tampilan']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '' + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'foto') return h + vFoto();
   if (t === 'tampilan') return h + vTampilan();
@@ -5575,19 +5623,60 @@ function vRencana() {
 function vMerchant() {
   const D = S.D, kw = MZ.bentrokKata(D), q = MZ.norm(S.f.mq || ''), E = S.merEdit;
   const nmA = (id) => { const a = D.angBy[id] || {}; return a.subj ? (a.kat + ' › ' + a.subj + (a.obj ? ' · ' + a.obj : '')) : '—'; };
-  let h = '';
-  if (Object.keys(kw).length) h += '<section class="card pad" style="outline:1px solid var(--color-warning-soft)"><b style="font-size:var(--fs-card-title)">Kata kunci bentrok</b> ' + pill(Object.keys(kw).length, 'kuning') + '<div class="sm" style="margin:4px 0 8px">Satu kata kunci menunjuk ke beberapa subjek, jadi saat impor hanya nama merchant yang terisi dan subjek dipilih manual. Kalau merchant ini <b>hampir selalu</b> satu subjek, pilih subjek itu — aturan lain untuk kata kunci yang sama dihapus dan impor berikutnya otomatis.</div>' +
-    Object.keys(kw).map((k) => '<div class="fl" style="flex-wrap:wrap;gap:6px;justify-content:flex-start"><span class="mono" style="background:var(--color-surface-2);padding:2px 6px;border-radius:6px">' + esc(k) + '</span><span class="sm">pakai hanya:</span>' + kw[k].map((m) => '<button class="btn" style="height:28px" data-a="merPakai" data-v="' + esc(m.id) + '">' + esc(nmA(m.angId)) + ' · ' + D.trx.filter((t) => t.angId === m.angId && t.merch === m.nama).length + '×</button>').join('') + '<span class="sm" style="margin-left:auto">atau biarkan (pilih manual tiap impor)</span></div>').join('') + '</section>';
+  const nNama = {}, nRule = {}; D.trx.forEach((t) => { if (t.merch) nNama[t.merch] = (nNama[t.merch] || 0) + 1; if (t.merchId) nRule[t.merchId] = (nRule[t.merchId] || 0) + 1; else if (t.merch) nRule[t.merch + '|' + t.angId] = (nRule[t.merch + '|' + t.angId] || 0) + 1; });
+  const pakai = (m) => (nRule[m.id] || 0) + (nRule[m.nama + '|' + m.angId] || 0);
+  const semuaNama = [...new Set(D.merch.map((m) => m.nama).concat(Object.keys(nNama)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  const dl = '<datalist id="dlMerchNama">' + semuaNama.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist>';
+  let h = dl;
+  // 1. usulan gabung: nama-nama yang hampir sama → satu merchant (kata kunci & subjek masing-masing tetap)
+  const tolak = gabTolakAmbil(), KL = MZ.klasterMerchant(D).filter((g) => !tolak[g.nama.join('|')]);
+  if (KL.length) h += '<section class="card pad" style="outline:1px solid var(--color-info-bg)"><b style="font-size:var(--fs-card-title)">Kemungkinan merchant yang sama</b> ' + pill(KL.length, 'biru') +
+    '<div class="sm" style="margin:4px 0 10px">Satu merchant boleh punya <b>banyak kata kunci</b> (mis. Indomaret: "idm indoma", "klikindomare", "indomaret tjgf"). Gabungkan nama-nama di bawah supaya transaksi, saringan, dan logo menyatu. Kata kunci dan subjek tiap aturan <b>tidak berubah</b>; aturan yang jadi kembar dirapikan.</div>' +
+    KL.slice(0, S.gabN || 6).map((g) => { const key = g.nama.join('|'), x = (S.gabX || {})[key] || [], nm = (S.gabNm || {})[key] != null ? S.gabNm[key] : g.utama;
+      return '<div class="gabrow"><span class="gabnm">' + g.nama.map((n) => '<button type="button" class="gchip' + (x.includes(n) ? '' : ' on') + '" data-a="gabTog" data-k="' + esc(key) + '" data-v="' + esc(n) + '" aria-pressed="' + !x.includes(n) + '" title="' + (x.includes(n) ? 'ikutkan' : 'jangan ikutkan') + '">' + esc(n) + ' <span class="mute">' + (nNama[n] || 0) + '×</span></button>').join('') + '</span>' +
+        '<span class="gabke">→</span><input type="text" data-i="gabNama" data-n="' + esc(key) + '" value="' + esc(nm) + '" list="dlMerchNama" aria-label="Nama merchant hasil gabung" style="width:180px">' +
+        '<button class="btn pri" style="height:32px" data-a="merGabung" data-v="' + esc(key) + '">Gabungkan</button><button class="btn" style="height:32px" data-a="gabTolak" data-v="' + esc(key) + '">Beda merchant</button></div>'; }).join('') +
+    (KL.length > (S.gabN || 6) ? '<button class="btn" style="margin-top:8px" data-a="gabLagi">Tampilkan ' + (KL.length - (S.gabN || 6)) + ' usulan lagi</button>' : '') + '</section>';
+  // 2. kata kunci bentrok — hanya bila ARAH sama (beli vs refund bukan bentrok)
+  if (Object.keys(kw).length) h += '<section class="card pad" style="outline:1px solid var(--color-warning-soft)"><b style="font-size:var(--fs-card-title)">Kata kunci bentrok</b> ' + pill(Object.keys(kw).length, 'kuning') + '<div class="sm" style="margin:4px 0 8px">Satu kata kunci dengan <b>arah yang sama</b> menunjuk ke beberapa subjek, jadi saat impor subjek dipilih manual. Kalau merchant ini <b>hampir selalu</b> satu subjek, pilih subjek itu — aturan lain untuk kata kunci & arah yang sama dihapus dan impor berikutnya otomatis. Beda arah (mis. beli = Keluar, refund = Masuk) tidak dianggap bentrok.</div>' +
+    Object.keys(kw).map((k) => '<div class="fl" style="flex-wrap:wrap;gap:6px;justify-content:flex-start"><span class="mono" style="background:var(--color-surface-2);padding:2px 6px;border-radius:6px">' + esc(k) + '</span><span class="sm">pakai hanya:</span>' + kw[k].map((m) => '<button class="btn" style="height:28px" data-a="merPakai" data-v="' + esc(m.id) + '">' + (m.arah ? '<span class="sm mute">' + m.arah + '</span> ' : '') + esc(nmA(m.angId)) + ' · ' + pakai(m) + '×</button>').join('') + '<span class="sm" style="margin-left:auto">atau biarkan (pilih manual tiap impor)</span></div>').join('') + '</section>';
+  // 3. tabel: dikelompokkan per merchant, tiap merchant berisi kata kuncinya
   const tanpa = D.merch.filter((m) => !m.kata);
-  const L = D.merch.filter((m) => !q || MZ.norm(m.nama + ' ' + m.kata + ' ' + nmA(m.angId)).includes(q));
-  h += '<section class="card"><div class="ch"><b>Merchant &amp; kata kunci</b><span class="sm">kata kunci dicari di catatan bank (setelah dibersihkan dari kode bank & kota) · arah ikut koran</span>' +
+  const L = D.merch.filter((m) => !q || MZ.norm(m.nama + ' ' + m.kata + ' ' + nmA(m.angId)).includes(q)), GM = {};
+  L.forEach((m) => (GM[m.nama || '(tanpa nama)'] = GM[m.nama || '(tanpa nama)'] || []).push(m));
+  const G = Object.keys(GM).sort((a, b) => a.localeCompare(b, 'id')), P = S.gabPilih || [];
+  h += '<section class="card"><div class="ch"><b>Merchant &amp; kata kunci</b><span class="sm">' + G.length + ' merchant · ' + L.length + ' kata kunci · kata kunci dicari di catatan bank (setelah dibersihkan dari kode bank & kota) · arah ikut koran</span>' +
     (tanpa.length ? '<button class="btn" style="height:28px" data-a="merHapusKosong">Hapus ' + tanpa.length + ' aturan tanpa kata kunci</button>' : '') +
-    '<input type="text" data-i="mq" value="' + esc(S.f.mq || '') + '" placeholder="Cari merchant, kata kunci, subjek…" style="margin-left:auto;width:260px;border-radius:14px" aria-label="Cari merchant"></div><table class="tb" style="table-layout:fixed"><thead><tr><th style="width:180px">Merchant</th><th style="width:200px">Kata kunci</th><th style="width:90px">Arah</th><th>Hasil (subjek)</th><th class="r" style="width:80px">Dipakai</th><th style="width:170px"></th></tr></thead><tbody>' +
-    slice('mer', L, 25).map((m) => { const n = D.trx.filter((t) => t.merchId === m.id || (t.merch === m.nama && t.angId === m.angId)).length;
-      if (E && E.id === m.id) return '<tr style="background:var(--brand-primary-tint)"><td><input type="text" data-i="merNama" value="' + esc(E.nama) + '" style="width:100%"></td><td><input type="text" data-i="merKata" value="' + esc(E.kata) + '" style="width:100%" placeholder="kata kunci"></td><td><select data-i="merArah"><option ' + (E.arah === 'Keluar' ? 'selected' : '') + '>Keluar</option><option ' + (E.arah === 'Masuk' ? 'selected' : '') + '>Masuk</option></select></td><td>' + pemilih('merAng', m.id, E.arah, E.angId ? 'A:' + E.angId : '', '', 'full', 'trx') + '</td><td class="r num">' + n + '×</td><td class="r"><button class="btn" style="height:28px" data-a="merBatal">Batal</button> <button class="btn pri" style="height:28px" data-a="merSimpan">Simpan</button></td></tr>';
-      return '<tr><td class="ell"><button type="button" class="mlogo-b" data-a="fotoPilih" data-j="logo" data-v="' + esc(m.nama) + '" title="' + ((S.logo || {})[kunciLogo(m.nama)] ? 'ganti logo' : 'unggah logo') + '" aria-label="Logo ' + esc(m.nama) + '">' + (logo(m.nama, 20) || '+') + '</button><b>' + esc(m.nama) + '</b></td><td class="ell">' + (m.kata ? '<span class="mono">' + esc(m.kata) + '</span>' : pill('tanpa kata kunci', 'kuning')) + '</td><td>' + (m.arah ? pill(m.arah, m.arah === 'Keluar' ? 'merah' : 'hijau') : '') + '</td><td class="ell">' + esc(nmA(m.angId)) + (kw[m.kata] ? ' ' + pill('bentrok', 'kuning') : '') + '</td><td class="r num">' + n + '×</td><td class="r"><button class="btn" style="height:28px" data-a="merUbah" data-v="' + esc(m.id) + '">Ubah</button> <button class="btn" style="height:28px" data-a="merHapus" data-v="' + esc(m.id) + '">Hapus</button></td></tr>'; }).join('') +
-    '</tbody></table>' + pager('mer', L.length, 25) + '<div class="sm" style="padding:0 16px 12px">Aturan baru dibuat lewat "jadikan aturan" saat meninjau impor. Perubahan di sini langsung ditulis ke sheet Merchant (cadangan dibuat dulu).</div></section>';
+    '<input type="text" data-i="mq" value="' + esc(S.f.mq || '') + '" placeholder="Cari merchant, kata kunci, subjek…" style="margin-left:auto;width:260px;border-radius:14px" aria-label="Cari merchant"></div>' +
+    (P.length ? '<div class="gabbar"><b>' + P.length + ' merchant dipilih</b><span class="sm">' + esc(P.join(', ')) + '</span><span class="gabke">→</span><input type="text" data-i="gabNamaPilih" value="' + esc(S.gabNmPilih != null ? S.gabNmPilih : P[0]) + '" list="dlMerchNama" aria-label="Nama merchant hasil gabung" style="width:180px"><button class="btn pri" style="height:32px" data-a="merGabung" data-v="__pilih"' + (P.length < 2 ? ' disabled' : '') + '>Gabungkan</button><button class="btn" style="height:32px" data-a="gabBatal">Batal</button></div>' : '') +
+    '<table class="tb" style="table-layout:fixed"><thead><tr><th style="width:210px">Merchant / kata kunci</th><th style="width:200px">Kata kunci</th><th style="width:90px">Arah</th><th>Hasil (subjek)</th><th class="r" style="width:80px">Dipakai</th><th style="width:170px"></th></tr></thead>' +
+    slice('mer', G, 15).map((nm) => { const R = GM[nm], dip = P.includes(nm);
+      return '<tbody><tr class="grp"><td colspan="6"><span class="fl" style="justify-content:flex-start;gap:8px"><button type="button" class="cbx' + (dip ? ' on' : '') + '" data-a="gabPilih" data-v="' + esc(nm) + '" aria-label="Pilih ' + esc(nm) + ' untuk digabung" aria-pressed="' + dip + '"></button><button type="button" class="mlogo-b" data-a="fotoPilih" data-j="logo" data-v="' + esc(nm) + '" title="' + ((S.logo || {})[kunciLogo(nm)] ? 'ganti logo' : 'unggah logo') + '" aria-label="Logo ' + esc(nm) + '">' + (logo(nm, 20) || '+') + '</button><b>' + esc(nm) + '</b><span class="sm mute">' + R.length + ' kata kunci · ' + (nNama[nm] || 0) + ' transaksi</span></span></td></tr>' +
+        R.map((m) => { const n = pakai(m);
+          if (E && E.id === m.id) return '<tr style="background:var(--brand-primary-tint)"><td><input type="text" data-i="merNama" value="' + esc(E.nama) + '" list="dlMerchNama" style="width:100%" aria-label="Nama merchant"></td><td><input type="text" data-i="merKata" value="' + esc(E.kata) + '" style="width:100%" placeholder="kata kunci"></td><td><select data-i="merArah"><option ' + (E.arah === 'Keluar' ? 'selected' : '') + '>Keluar</option><option ' + (E.arah === 'Masuk' ? 'selected' : '') + '>Masuk</option></select></td><td>' + pemilih('merAng', m.id, E.arah, E.angId ? 'A:' + E.angId : '', '', 'full', 'trx') + '</td><td class="r num">' + n + '×</td><td class="r"><button class="btn" style="height:28px" data-a="merBatal">Batal</button> <button class="btn pri" style="height:28px" data-a="merSimpan">Simpan</button></td></tr>';
+          return '<tr><td class="sm mute" style="padding-left:44px">↳ kata kunci</td><td class="ell">' + (m.kata ? '<span class="mono">' + esc(m.kata) + '</span>' : pill('tanpa kata kunci', 'kuning')) + '</td><td>' + (m.arah ? pill(m.arah, m.arah === 'Keluar' ? 'abu' : 'hijau') : '') + '</td><td class="ell">' + esc(nmA(m.angId)) + (MZ.bentrokArah(kw, m, m.arah) ? ' ' + pill('bentrok', 'kuning') : '') + '</td><td class="r num">' + n + '×</td><td class="r"><button class="btn" style="height:28px" data-a="merUbah" data-v="' + esc(m.id) + '">Ubah</button> <button class="btn" style="height:28px" data-a="merHapus" data-v="' + esc(m.id) + '">Hapus</button></td></tr>'; }).join('') + '</tbody>'; }).join('') +
+    '</table>' + pager('mer', G.length, 15) + '<div class="sm" style="padding:0 16px 12px">Centang dua merchant atau lebih untuk menggabungkan manual. Aturan baru dibuat lewat "jadikan aturan" saat meninjau impor — nama merchant otomatis disamakan dengan merchant yang sudah ada bila mirip. Perubahan di sini langsung ditulis ke sheet (cadangan dibuat dulu).</div></section>';
   return h;
+}
+const gabTolakAmbil = () => { try { return JSON.parse(localStorage.getItem('mz5.gabTolak') || '{}'); } catch (e) { return {}; } };
+/* gabung merchant: ganti kolom Merchant di sheet Merchant & Transaksi ke satu nama; aturan yang jadi kembar (kata kunci + arah + subjek sama) dihapus */
+async function gabungMerchant(names, target) {
+  const D = S.D; target = String(target || '').trim(); names = names.filter(Boolean);
+  if (!target) return pesan('Isi nama merchant hasil gabung.', true);
+  if (names.length < 2 && names[0] === target) return pesan('Pilih minimal dua nama untuk digabung.', true);
+  const set = new Set(names), R = { ubah: [], tambah: [], hapusBaris: [] }, sdh = {};
+  D.merch.filter((m) => m.nama === target && !set.has(m.nama)).forEach((m) => { sdh[(m.arah || '') + '|' + m.kata + '|' + m.angId] = 1; });
+  let nAt = 0, nKembar = 0, nTrx = 0;
+  D.merch.filter((m) => set.has(m.nama) || m.nama === target).sort((a, b) => (b.nama === target) - (a.nama === target)).forEach((m) => {
+    const k = (m.arah || '') + '|' + m.kata + '|' + m.angId;
+    if (m.kata && sdh[k] && m.nama !== target) { R.hapusBaris.push({ sheet: 'Merchant', row: m._r }); nKembar++; return; }
+    sdh[k] = 1; if (m.nama !== target) { R.ubah.push({ sheet: 'Merchant', row: m._r, kolom: 'Merchant', lama: m.nama, baru: target }); nAt++; }
+  });
+  D.trx.forEach((t) => { if (t.merch && set.has(t.merch) && t.merch !== target) { R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Merchant', lama: t.merch, baru: target }); nTrx++; } });
+  if (!R.ubah.length && !R.hapusBaris.length) return pesan('Sudah bernama ' + target + ' — tidak ada yang berubah.');
+  if (!await tanya('Gabungkan merchant', names.filter((n) => n !== target).join(', ') + ' → ' + target + '\n\n' + nAt + ' aturan diganti namanya' + (nKembar ? ', ' + nKembar + ' aturan kembar dihapus' : '') + ', ' + nTrx + ' transaksi ikut diganti. Kata kunci & subjek tidak berubah.', 'Gabungkan')) return;
+  const lg = S.logo || {}, kt = kunciLogo(target), dari = names.map(kunciLogo).find((k) => k !== kt && lg[k]);
+  if (await tulis(R, names.length + ' nama digabung jadi ' + target)) { S.gabPilih = []; S.gabNmPilih = null; if (!lg[kt] && dari) await taruhGbr('logo', kt, lg[dari]); }
 }
 function vFoto() {
   const D = S.D, cnt = {}, cm = {}, nmM = {}; D.trx.forEach((t) => { if (t.obj) cnt[t.obj] = (cnt[t.obj] || 0) + 1; if (t.merch) { const k = kunciLogo(t.merch); cm[k] = (cm[k] || 0) + 1; nmM[k] = nmM[k] || t.merch; } });
@@ -6203,6 +6292,18 @@ const A = {
     if (await tulis(R, 'Aturan merchant diubah')) S.merEdit = null;
   },
   async merHapus(el) { const m = S.D.merch.find((x) => x.id === el.dataset.v); if (!await tanya('Konfirmasi', 'Hapus aturan ' + m.nama + (m.kata ? ' ("' + m.kata + '")' : '') + ' dari sheet Merchant?')) return; await tulis({ ubah: [], tambah: [], hapusBaris: [{ sheet: 'Merchant', row: m._r }] }, 'Aturan dihapus'); },
+  gabTog(el) { const k = el.dataset.k, n = el.dataset.v; S.gabX = S.gabX || {}; const x = S.gabX[k] = S.gabX[k] || []; const i = x.indexOf(n); if (i >= 0) x.splice(i, 1); else x.push(n); },
+  gabTolak(el) { const t = gabTolakAmbil(); t[el.dataset.v] = 1; try { localStorage.setItem('mz5.gabTolak', JSON.stringify(t)); } catch (e) {} pesan('Ditandai beda merchant — usulan ini tidak ditampilkan lagi.'); },
+  gabLagi() { S.gabN = (S.gabN || 6) + 10; },
+  gabPilih(el) { const n = el.dataset.v, P = S.gabPilih = S.gabPilih || [], i = P.indexOf(n); if (i >= 0) P.splice(i, 1); else P.push(n); if (!P.length) S.gabNmPilih = null; },
+  gabBatal() { S.gabPilih = []; S.gabNmPilih = null; },
+  async merGabung(el) {
+    const v = el.dataset.v;
+    if (v === '__pilih') { const P = S.gabPilih || []; return gabungMerchant(P, S.gabNmPilih != null ? S.gabNmPilih : P[0]); }
+    const g = MZ.klasterMerchant(S.D).find((x) => x.nama.join('|') === v); if (!g) return;
+    const x = (S.gabX || {})[v] || [], nm = (S.gabNm || {})[v] != null ? S.gabNm[v] : g.utama;
+    return gabungMerchant(g.nama.filter((n) => !x.includes(n)), nm);
+  },
   async merHapusKosong() { const L = S.D.merch.filter((m) => !m.kata); if (!await tanya('Konfirmasi', 'Hapus ' + L.length + ' aturan tanpa kata kunci? Aturan ini tidak pernah mengenali transaksi.')) return; await tulis({ ubah: [], tambah: [], hapusBaris: L.map((m) => ({ sheet: 'Merchant', row: m._r })) }, 'Aturan kosong dihapus'); },
   async merPakai(el) { const D = S.D, m = D.merch.find((x) => x.id === el.dataset.v), lain = D.merch.filter((x) => x.kata === m.kata && x.arah === m.arah && x.id !== m.id);
     if (!lain.length) return pesan('Kata kunci "' + m.kata + '" sudah hanya dipakai satu aturan — tidak ada yang perlu dihapus.');
@@ -6650,6 +6751,8 @@ function pasang() {
     if ((k === 'docSaldo' || k === 'pecahJml' || k === 'trxPecahJml') && ev.type !== 'change') return;
     if (typeof inputImpor === 'function' && inputImpor(el)) return;
     if (k === 'cid') return;
+    if (k === 'gabNama') { S.gabNm = S.gabNm || {}; S.gabNm[el.dataset.n] = el.value; return; }
+    if (k === 'gabNamaPilih') { S.gabNmPilih = el.value; return; }
     if (k === 'logoQ') { S.logoQ = el.value; S.logoN = 24; clearTimeout(inp.tl); inp.tl = setTimeout(render, 250); return; }
     if (k === 'catCepat' && S.catat) { S.catat.cq = el.value; clearTimeout(inp.tq); inp.tq = setTimeout(() => { const C = S.catat; if (!C || !C.cq || !C.cq.trim()) return; const o = cepatKeCatat(parseCepat(C.cq));
         Object.keys(o).forEach((x) => { if (o[x] !== undefined && o[x] !== '' && o[x] !== null) C[x] = o[x]; }); render(); }, 700); return; }
@@ -7000,6 +7103,7 @@ function vImpor() {
   const I = S.imp, D = S.D;
   let h = '<button class="btn pri" style="margin-left:auto;height:36px" data-a="pilihFile">⇪ Unggah koran<span class="dsk"> (PDF / CSV / Excel)</span></button></div><!--gulir-->';
   const Y = yms(), lepas = D.konv.filter((k) => Y.includes(k.rekon) && !X.cek.cocok.used[k.id]).length;
+  if (I) h += '<datalist id="dlMerchImp">' + [...new Set(D.merch.map((m) => m.nama).filter(Boolean))].sort().map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist>';
   if (!I) {
     h += vGerbangTersimpan();
     h += '<section class="card pad" style="display:flex;flex-wrap:wrap;align-items:center;gap:14px"><div style="flex:1 1 400px"><b style="font-size:var(--fs-card-title)">Baris koran yang belum jadi transaksi · ' + esc(labelBulan()) + '</b><div class="sm">' + lepas + ' baris sudah ada di sheet Konversi tetapi belum diklasifikasi.</div></div><button class="btn pri" data-a="prosesBacklog" ' + (lepas ? '' : 'disabled') + '>Proses ' + lepas + ' baris</button></section>';
@@ -7103,10 +7207,10 @@ function vTinjau() {
     const tot = g.rows.reduce((s, x) => s + x.jml, 0), pilih = g.pilih != null ? g.pilih : nilaiK(Object.assign({}, g.usul, g.usul.jenis === 'Pindah' ? {} : { jenis: g.pos }));
     const at = I.aturan[g.kunci];
     return '<div style="border-top:1px solid var(--color-surface-2);margin-top:10px;padding-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">' +
-      '<button class="ib" data-a="impBuka" data-v="' + gi + '" aria-label="Rincian">' + (op ? '▾' : '▸') + '</button>' + pill(g.pos, g.pos === 'Keluar' ? 'merah' : 'hijau') +
+      '<button class="ib" data-a="impBuka" data-v="' + gi + '" aria-label="Rincian">' + (op ? '▾' : '▸') + '</button>' + pill(g.pos, g.pos === 'Keluar' ? 'abu' : 'hijau') +
       '<b style="min-width:180px">' + esc(g.nama) + '</b><span class="sm" style="min-width:90px">' + esc([...new Set(g.rows.map((x) => x.akun))].join(', ')) + '</span><span class="mute" style="min-width:150px">' + g.rows.length + ' baris · ' + rp(tot) + '</span>' +
       '<span class="pkw2">' + pemilih('grpPilih', gi, g.pos, pilih, g.rows[0].akun, 300, g.rows.length === 1 ? 'bisaPecah' : '') + (g.rows.length === 1 ? '<button type="button" class="ib pcb" title="Pecah ke beberapa subjek" aria-label="Pecah" data-a="impPecah" data-k="grpPilih" data-n="' + gi + '">✂</button>' : '') + '</span>' +
-      (pilih.startsWith('A:') && g.rows.length ? '<label class="sm" style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-i="grpAturan" data-n="' + gi + '" ' + (at ? 'checked' : '') + '> jadikan aturan</label>' + (at ? '<input type="text" data-i="grpKata" data-n="' + gi + '" value="' + esc(at.kata) + '" style="width:150px" aria-label="Kata kunci">' : '') : '') +
+      (pilih.startsWith('A:') && g.rows.length ? '<label class="sm" style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-i="grpAturan" data-n="' + gi + '" ' + (at ? 'checked' : '') + '> jadikan aturan</label>' + (at ? '<input type="text" data-i="grpKata" data-n="' + gi + '" value="' + esc(at.kata) + '" style="width:150px" aria-label="Kata kunci" title="kata kunci (dicari di catatan bank)"><input type="text" data-i="grpMerch" data-n="' + gi + '" value="' + esc(g.nama) + '" list="dlMerchImp" style="width:150px" aria-label="Nama merchant" title="nama merchant — pilih yang sudah ada supaya tidak dobel">' : '') : '') +
       '<span class="sm faint">' + esc(g.usul.why || '') + '</span>' +
       '<button class="btn ' + (ok ? '' : 'pri') + '" data-a="grpTerap" data-v="' + gi + '" style="margin-left:auto;' + (ok ? 'background:var(--color-success-bg);color:var(--color-success);border-color:var(--color-success-bg)' : '') + '">' + (ok ? '✓ Diputuskan' : 'Terapkan ke ' + g.rows.length + ' baris') + '</button></div>' +
       (op ? '<table class="tb" style="margin:6px 0 0 40px;width:calc(100% - 40px);table-layout:fixed"><tbody>' + (I.semua && I.semua[g.kunci] ? g.rows : g.rows.slice(0, 10)).map((x) => '<tr><td style="width:70px" class="mute">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '')) + '</td><td style="width:90px">' + esc(x.akun) + '</td><td class="ell mono">' + esc(x.cb) + '</td><td class="r num" style="width:130px">' + rp(x.jml) + '</td><td style="width:350px"><span class="pkw2">' + pemilih('rowPilih', x.n, x.pos, nilaiK(I.K[x.n]) || '', x.akun, 300, 'bisaPecah') + '<button type="button" class="ib pcb" title="Pecah ke beberapa subjek" aria-label="Pecah" data-a="impPecah" data-k="rowPilih" data-n="' + x.n + '">✂</button>' + '</span></td></tr>' + ((I.K[x.n] || {}).jenis === 'pecah' ? vPecah(x) : '')).join('') + '</tbody></table>' + (g.rows.length > 10 && !(I.semua && I.semua[g.kunci]) ? '<button class="btn" style="margin:6px 0 0 40px;height:28px" data-a="grpSemua" data-v="' + gi + '">+ ' + (g.rows.length - 10) + ' baris lagi</button>' : '') : '') + '</div>';
@@ -7230,7 +7334,8 @@ function inputImpor(el) {
   if (k === 'tjIkutUsul') { I.ikutUsul = el.checked; render(); return true; }
   if (k === 'tjAturan') { I.massalAturan = el.checked; return true; }
   if (k === 'grpAturan') { const g = I.G[+el.dataset.n]; if (el.checked) I.aturan[g.kunci] = { kata: g.kata }; else delete I.aturan[g.kunci]; render(); return true; }
-  if (k === 'grpKata') { const g = I.G[+el.dataset.n]; I.aturan[g.kunci] = { kata: el.value }; return true; }
+  if (k === 'grpKata') { const g = I.G[+el.dataset.n]; I.aturan[g.kunci] = Object.assign({}, I.aturan[g.kunci], { kata: el.value }); return true; }
+  if (k === 'grpMerch') { const g = I.G[+el.dataset.n], v = el.value.trim(); if (!v) return true; g.nama = v; g.rows.forEach((x) => { if (I.U[x.n]) I.U[x.n].merch = v; if (I.K[x.n] && I.K[x.n].jenis !== 'Pindah') I.K[x.n].merch = v; }); return true; }
   if (k === 'peta') { const t = I.tabel[+el.dataset.n]; t.map = t.map || { header: 0 }; t.map[el.dataset.k] = el.dataset.k === 'header' ? Math.max(0, +el.value - 1) : el.value === '' ? null : +el.value; render(); return true; }
   if (k === 'tabAkun') { I.tabel[+el.dataset.n].akun = el.value; render(); return true; }
   return false;
