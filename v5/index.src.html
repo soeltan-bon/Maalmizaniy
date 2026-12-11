@@ -1311,6 +1311,9 @@ label[style*="--fs-card-title"]{font-weight:750}
 /* v7.8 · logo merchant sebagai ikon transaksi */
 .mlogo.ikon{margin:0;vertical-align:middle;border-radius:10px;padding:2px;box-sizing:border-box;background:#fff}
 @media (max-width:700px){.tcell .mlogo.ikon{display:none}}
+/* v7.8 · foto objek di kanan judul (kiri khusus logo merchant / ikon kategori) */
+.objav{display:inline-block;line-height:0;vertical-align:-6px;margin:-4px 0 -4px 6px}.objav .av{flex:none}
+@media (max-width:700px){.tcell .objav .av{display:inline-grid}}
 </style>
 </head>
 <body>
@@ -4484,7 +4487,7 @@ function vTransaksi() {
     const dua = (a1, a2, cls) => '<span class="l1' + (cls ? ' ' + cls : '') + '">' + a1 + '</span><span class="l2">' + (a2 || '&nbsp;') + '</span>';
     const rs = rsOf(o), dipilih = rs.every((x) => Sel.has(x));
     let r = '<tr class="click ' + (op ? 'sel' : '') + (dipilih ? ' pilih' : '') + '" data-a="co" data-co="trxrow" data-v="' + esc((tOpen || t).id + '#' + (tOpen || t)._r) + '"><td><button type="button" class="cbx' + (dipilih ? ' on' : '') + '" data-a="selTog" data-v="' + rs.join(',') + '" aria-label="Pilih"></button></td><td>' + dua(esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')), hari) + '</td>' +
-      '<td><span class="tcell">' + (ikLogo(t, 30) || (P ? ico(t.kat, 1) : t.obj || a.obj ? av(t.obj || a.obj, 36) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span></span></td>' +
+      '<td><span class="tcell">' + (ikLogo(t, 30) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objav">' + av(t.obj || a.obj, 20) + '</span>' : '') + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span></span></td>' +
       '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td>' + dua(esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</td>' +
       '<td class="ell">' + dua('<span class="mono">' + esc(t.cb) + '</span>', esc(ket || '')) + '</td><td class="r">' + dua('<b class="num ' + (t.pindah ? (pK ? 'pdk-t' : 'pdm-t') : t.pos === 'Masuk' ? 'in' : 'klr') + '">' + rp(t.pos === 'Masuk' ? jml : -jml) + '</b>', sub2) + '</td>' +
       '<td style="white-space:normal"><span style="display:flex;flex-wrap:wrap;gap:4px">' + stPill(t) + (fl ? pill(fl[0], fl[1]) : '') + '</span></td></tr>';
@@ -5967,7 +5970,7 @@ const A = {
     const lg = el.dataset.j === 'logo', nama = lg ? kunciLogo(el.dataset.v) : el.dataset.v, f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
     f.onchange = () => { const file = f.files[0]; if (!file) return; const rd = new FileReader();
       rd.onload = () => { const img = new Image(); img.onload = async () => { const c = document.createElement('canvas'), x = c.getContext('2d');
-        if (lg) { const z = 96, s = Math.min(z / img.width, z / img.height), w = img.width * s, h = img.height * s; c.width = c.height = z; x.drawImage(img, (z - w) / 2, (z - h) / 2, w, h); }
+        if (lg) { const z = 128, s = Math.min(z / img.width, z / img.height), w = img.width * s, h = img.height * s; c.width = c.height = z; x.drawImage(img, (z - w) / 2, (z - h) / 2, w, h); }
         else { const z = 128, m = Math.min(img.width, img.height); c.width = c.height = z; x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, z, z); }
         await taruhGbr(lg ? 'logo' : 'foto', nama, lg ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82)); }; img.src = rd.result; };
       rd.readAsDataURL(file); };
