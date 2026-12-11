@@ -1196,6 +1196,34 @@ html.filtered .kbesar{border-top:3px solid var(--color-filter-active)!important}
 html.dark .modal,[data-theme="dark"] .modal{background:var(--color-surface-2)}
 .modal .btn{min-height:40px}
 @media (max-width:700px){.modal-bg{place-items:end stretch;padding:0}.modal{width:100%!important;max-width:none;border-radius:20px 20px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
+/* laci paket: kolom nominal & status tetap, angka rata kanan satu garis walau keterangan/status berbeda */
+.pkk{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,auto) 132px;column-gap:12px}
+.pkk>span:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+.pkst{display:flex;justify-content:flex-end}
+@media (max-width:700px){.pkk{grid-template-columns:minmax(0,1fr) auto 92px}.pkst .pill{white-space:normal;text-align:center;line-height:1.2;font-size:11.5px}}
+/* Beranda desktop: kolom kanan (Analisa, Kesehatan keuangan) mengikuti baris kartu di kiri — tepi atas & bawah segaris */
+@media (min-width:1101px){
+  .ub{grid-template-rows:auto auto auto;align-items:stretch}
+  .ubm{grid-row:1/4;grid-template-rows:subgrid}
+  .uas{grid-row:1/4;display:grid;grid-template-rows:subgrid;gap:8px}
+  .uas>:first-child{grid-row:1/3}
+  .uas>:last-child:not(:first-child){grid-row:3}
+}
+/* callout & panel mengambang di mode gelap: permukaan lebih terang + bingkai tegas, tidak menyatu dengan kartu di belakangnya */
+:root{--color-surface-elev:var(--color-surface);--color-border-elev:var(--color-border)}
+html.dark,[data-theme="dark"]{--color-surface-elev:#232A4D;--color-border-elev:#4A5285}
+html.dark :is(.copop,#coinf,.notifp,.pkpop,.pop,.modal,.trxpanel),[data-theme="dark"] :is(.copop,#coinf,.notifp,.pkpop,.pop,.modal,.trxpanel){background:var(--color-surface-elev)!important;border-color:var(--color-border-elev)!important;box-shadow:0 0 0 1px var(--color-border-elev),0 24px 56px -12px rgb(0 0 0 / .85)!important}
+html.dark .trxpanel,[data-theme="dark"] .trxpanel{border-left:1px solid var(--color-border-elev)!important}
+html.dark :is(.copop,#coinf,.notifp,.pop,.trxpanel) :is(.coi:hover,.pkk:hover),[data-theme="dark"] :is(.copop,#coinf,.notifp,.pop,.trxpanel) :is(.coi:hover,.pkk:hover){background:color-mix(in srgb,var(--color-surface-elev) 70%,#fff 8%)}
+html.dark .trxpanel :is(.pkk,.pj3k,.pkkomp),[data-theme="dark"] .trxpanel :is(.pkk,.pj3k,.pkkomp){background:color-mix(in srgb,var(--color-surface-elev) 85%,#000);border-color:var(--color-border-elev)}
+/* latar redup di balik callout/lembar: selalu gelap (dulu memakai warna teks → di mode gelap malah memutihkan halaman) */
+:root{--scrim:rgb(15 21 53 / .28)}
+html.dark,[data-theme="dark"]{--scrim:rgb(3 5 14 / .62)}
+#coinfb{background:var(--scrim)!important}
+.cobg{background:var(--scrim)!important}
+@media (max-width:700px){.pkpop,.drawer .pkpop,.drawer.apung .pkpop,.trxpanel .pkpop{box-shadow:0 0 0 100vmax var(--scrim),var(--shadow-overlay)!important}}
+html.dark :is(#coinf,.copop)::before,[data-theme="dark"] :is(#coinf,.copop)::before{opacity:1}
+@media (max-width:700px){.pklaci .pj3k b{white-space:nowrap;font-size:clamp(13px,4vw,15.5px)!important}.pklaci .pj3k{padding:10px 10px;min-width:0}}
 </style>
 </head>
 <body>
@@ -4370,15 +4398,17 @@ const kpiK = (t, v, sub, cls, act, val, on, tip) => '<button type="button" class
 /* rincian satu paket (terbuka di bawah barisnya): tiap komponen dengan status, jatuh tempo, pembayaran & selisih */
 /* laci rincian paket (menutupi halaman, dari atas ke bawah) */
 function vPaketLaci(ym, L) {
+  // HP: kotak sempit → nominal ringkas (rb/jt) supaya angka tidak terpotong; nilai lengkap tetap di rincian
+  const rpK = (v) => { if (!diHP() || S.mask) return rp(v); const a = Math.abs(v); return a < 1e5 ? rp(v) : (v < 0 ? '−' : '') + 'Rp ' + (a >= 1e8 ? (a / 1e8).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' jt' : (a / 1e5).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' rb'); };
   const i = L.findIndex((o) => (o.p.id || 'A:' + o.p.komp[0].angId) === S.pkLaci.k); if (i < 0) return '';
   const o = L[i], D = S.D, kunci = (x) => ym + '|' + (x.p.id || 'A:' + x.p.komp[0].angId);
   return '<aside class="trxpanel pklaci" aria-label="Rincian paket"><div class="tph"><b>' + esc(o.p.nama) + '</b><span class="sm">' + (i + 1) + ' dari ' + L.length + '</span>' +
     '<button type="button" class="ib" data-a="pkLaci" data-v="' + esc(i > 0 ? kunci(L[i - 1]) : '') + '"' + (i > 0 ? '' : ' disabled') + ' aria-label="Paket sebelumnya">↑</button><button type="button" class="ib" data-a="pkLaci" data-v="' + esc(i < L.length - 1 ? kunci(L[i + 1]) : '') + '"' + (i < L.length - 1 ? '' : ' disabled') + ' aria-label="Paket berikutnya">↓</button><button type="button" class="ib" data-a="pkLaciTutup" aria-label="Tutup">✕</button></div>' +
     '<div style="padding:12px 14px;display:flex;flex-direction:column;gap:12px">' +
-    '<div class="pj3">' + [['TAGIHAN', rp(o.total), ''], ['TERBAYAR', rp(o.bayar), o.bayar ? 'in' : 'mute'], o.bayar >= o.total ? ['SELISIH', o.bayar > o.total ? rpSel(o.selisih) : '✓ Lunas', 'in'] : ['SISA', rp(o.total - o.bayar), o.st === 'lewat' ? 'out' : 'warn']].map((k) => '<div class="pj3k"><span class="cap">' + k[0] + '</span><b class="num ' + k[2] + '" style="font-size:15.5px">' + k[1] + '</b></div>').join('') + '</div>' +
+    '<div class="pj3">' + [['TAGIHAN', rpK(o.total), ''], ['TERBAYAR', rpK(o.bayar), o.bayar ? 'in' : 'mute'], o.bayar >= o.total ? ['SELISIH', o.bayar > o.total ? rpSel(o.selisih) : '✓ Lunas', 'in'] : ['SISA', rpK(o.total - o.bayar), o.st === 'lewat' ? 'out' : 'warn']].map((k) => '<div class="pj3k"><span class="cap">' + k[0] + '</span><b class="num ' + k[2] + '" style="font-size:15.5px">' + k[1] + '</b></div>').join('') + '</div>' +
     '<div class="sm">' + pillSt(o.st) + ' ' + (o.hari ? 'jatuh tempo tgl ' + o.hari : '') + ' · klik komponen untuk pembayaran & merchantnya</div>' +
     '<div class="pkkomp">' + o.K.map((k) => { const a = D.angBy[k.k.angId] || {};
-      return '<button class="pkk" data-a="co" data-co="komp" data-v="' + esc(ym + '|' + S.pkLaci.k + '|' + k.k.angId) + '"><span style="flex:1;min-width:0"><b>' + esc(a.subj || '?') + '</b>' + (a.obj ? ' ' + av(a.obj, 18) + ' <span class="mute">' + esc(a.obj) + '</span>' : '') + '<span class="sm" style="display:block">' + esc(a.kat || '') + (k.hari ? ' · tgl ' + k.hari : '') + (k.T.length ? ' · ' + k.T.length + ' pembayaran' : '') + '</span></span><span style="text-align:right"><b class="num" style="display:block">' + rp(k.k.jml) + '</b><span class="sm num">' + (k.bayar ? 'dibayar ' + rp(k.bayar) : 'belum dibayar') + '</span></span>' + (k.st === o.st ? '' : pillSt(k.st)) + '</button>'; }).join('') + '</div>' +
+      return '<button class="pkk" data-a="co" data-co="komp" data-v="' + esc(ym + '|' + S.pkLaci.k + '|' + k.k.angId) + '"><span style="flex:1;min-width:0"><b>' + esc(a.subj || '?') + '</b>' + (a.obj ? ' ' + av(a.obj, 18) + ' <span class="mute">' + esc(a.obj) + '</span>' : '') + '<span class="sm" style="display:block">' + esc(a.kat || '') + (k.hari ? ' · tgl ' + k.hari : '') + (k.T.length ? ' · ' + k.T.length + ' pembayaran' : '') + '</span></span><span style="text-align:right"><b class="num" style="display:block">' + rp(k.k.jml) + '</b><span class="sm num">' + (k.bayar ? 'dibayar ' + rp(k.bayar) : 'belum dibayar') + '</span></span><span class="pkst">' + (k.st === o.st ? '' : pillSt(k.st)) + '</span></button>'; }).join('') + '</div>' +
     '<div style="display:flex;gap:8px">' + (o.p.id ? '<button class="btn" data-a="paketEdit" data-v="' + esc(o.p.id) + '">✎ Ubah paket</button>' : '<button class="btn" data-a="tagForm" data-v="' + esc(o.p.komp[0].angId) + '">Masukkan ke paket</button>') + '<button class="btn" data-a="posForm" data-v="' + esc((D.angBy[o.K[0].k.angId] || {}).kat || '') + '">Anggaran pos</button></div></div></aside>';
 }
 function vPaketIsi(o, ym) {
