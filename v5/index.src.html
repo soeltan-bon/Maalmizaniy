@@ -1211,19 +1211,56 @@ html.dark .modal,[data-theme="dark"] .modal{background:var(--color-surface-2)}
 }
 /* callout & panel mengambang di mode gelap: permukaan lebih terang + bingkai tegas, tidak menyatu dengan kartu di belakangnya */
 :root{--color-surface-elev:var(--color-surface);--color-border-elev:var(--color-border)}
-html.dark,[data-theme="dark"]{--color-surface-elev:#232A4D;--color-border-elev:#4A5285}
+html.dark,[data-theme="dark"]{--color-surface-elev:#232A52;--color-border-elev:color-mix(in srgb,var(--brand-primary) 38%,transparent)}   /* #232a52 = --pri2 gelap report; bingkai dari --pri (#7d86ff) */
 html.dark :is(.copop,#coinf,.notifp,.pkpop,.pop,.modal,.trxpanel),[data-theme="dark"] :is(.copop,#coinf,.notifp,.pkpop,.pop,.modal,.trxpanel){background:var(--color-surface-elev)!important;border-color:var(--color-border-elev)!important;box-shadow:0 0 0 1px var(--color-border-elev),0 24px 56px -12px rgb(0 0 0 / .85)!important}
 html.dark .trxpanel,[data-theme="dark"] .trxpanel{border-left:1px solid var(--color-border-elev)!important}
 html.dark :is(.copop,#coinf,.notifp,.pop,.trxpanel) :is(.coi:hover,.pkk:hover),[data-theme="dark"] :is(.copop,#coinf,.notifp,.pop,.trxpanel) :is(.coi:hover,.pkk:hover){background:color-mix(in srgb,var(--color-surface-elev) 70%,#fff 8%)}
 html.dark .trxpanel :is(.pkk,.pj3k,.pkkomp),[data-theme="dark"] .trxpanel :is(.pkk,.pj3k,.pkkomp){background:color-mix(in srgb,var(--color-surface-elev) 85%,#000);border-color:var(--color-border-elev)}
 /* latar redup di balik callout/lembar: selalu gelap (dulu memakai warna teks → di mode gelap malah memutihkan halaman) */
-:root{--scrim:rgb(15 21 53 / .28)}
+:root{--scrim:rgb(15 21 53 / .18)}   /* = #cob di report */
 html.dark,[data-theme="dark"]{--scrim:rgb(3 5 14 / .62)}
 #coinfb{background:var(--scrim)!important}
 .cobg{background:var(--scrim)!important}
 @media (max-width:700px){.pkpop,.drawer .pkpop,.drawer.apung .pkpop,.trxpanel .pkpop{box-shadow:0 0 0 100vmax var(--scrim),var(--shadow-overlay)!important}}
 html.dark :is(#coinf,.copop)::before,[data-theme="dark"] :is(#coinf,.copop)::before{opacity:1}
 @media (max-width:700px){.pklaci .pj3k b{white-space:nowrap;font-size:clamp(13px,4vw,15.5px)!important}.pklaci .pj3k{padding:10px 10px;min-width:0}}
+/* ===== v7.3 · gerak mengikuti token Panduan RTM DEU (durasi + easing satu sumber) dan pola report v4.5–4.7 =====
+   hover/tekan 150 · callout & dialog 220 · lembar/laci 280 (sheetIn report) · halaman 380 · kartu 400 (stagger 60 ms, maks 240) · grafik 550 · angka 650 */
+:root{--motion-sheet:280ms}
+.card,.kt{transition:box-shadow var(--motion-fast) var(--ease),transform var(--motion-fast) var(--ease)}
+.qa button,.klip svg{transition:transform var(--motion-fast) var(--ease)}
+.klip,.gbar{transition:background var(--motion-fast),color var(--motion-fast),filter var(--motion-fast)}
+#app.sbOn{transition:padding-left var(--motion-standard) var(--ease)}
+#app.sbOn .top .logo,#app.sbOn nav.menu{transition:width var(--motion-standard) var(--ease)}
+#app.sbOn nav.menu .tab{transition:background var(--motion-fast),color var(--motion-fast)}
+#app.masuk .ubm>*,#app.masuk .uas>*{animation:uNaik var(--motion-card) var(--ease) both}
+#app.masuk .ubm>:nth-child(2){animation-delay:.06s}#app.masuk .ubm>:nth-child(3){animation-delay:.12s}#app.masuk .ubm>:nth-child(4){animation-delay:.18s}#app.masuk .ubm>:nth-child(n+5){animation-delay:.24s}
+#app.masuk .uas>:nth-child(2){animation-delay:.06s}
+#app.masuk .ubar i,#app.masuk .ubarp{animation:uIsi var(--motion-chart) var(--ease) .12s both}
+#app.masuk .ugaris{animation:uGambar var(--motion-chart) var(--ease) .12s both}
+#app.masuk .pbar>i,#app.masuk .bflow>i{animation:mzLebar var(--motion-chart) var(--ease) .12s both}
+#app.masuk .gbar{animation:mzTumbuh var(--motion-chart) var(--ease) both}
+.copop{animation:v7pop var(--motion-standard) var(--ease) both}
+.modal-bg{animation:fade var(--motion-standard) var(--ease)}
+.modal{animation:v7pop var(--motion-standard) var(--ease) both}
+.drawer-bg.anim{animation:fade var(--motion-standard) var(--ease)}
+.drawer.anim{animation:geser var(--motion-sheet) var(--ease)}
+.drawer.apung.anim{animation:muncul var(--motion-standard) var(--ease)}
+.trxpanel{animation:mzGeser var(--motion-sheet) var(--ease) backwards}
+.bkmod,.cepat>.cchips{animation:mzMuncul var(--motion-fast) var(--ease) both}
+@keyframes v7toast{from{opacity:0;transform:translate(-50%,12px)}}
+.toast{animation:v7toast var(--motion-standard) var(--ease)}
+@media (max-width:700px){
+  .btn,button,.fchip,.cchip,.kpic,.kbesar .kmh,.card[data-a]{transition:transform var(--motion-fast) var(--ease),background-color var(--motion-fast),opacity var(--motion-fast)}
+  .hfg{transition:transform var(--motion-standard) var(--ease)}
+  #app.masuk main.pg>*{animation:mzTab var(--motion-standard) var(--ease) both!important}
+  #app.masuk.dorong main.pg>*{animation:mzDorong var(--motion-page) var(--ease) both!important}
+  .trxpanel,.drawer,.drawer.apung,.drawer.lebar,.drawer.apung.lebar{animation:mzLembar var(--motion-sheet) var(--ease) backwards!important}
+  .copop{animation:mzLembar var(--motion-sheet) var(--ease) both!important}
+  #coinf.on,.pkpop,.drawer .pkpop,.drawer.apung .pkpop,.trxpanel .pkpop{animation:v7sheet var(--motion-sheet) var(--ease)}
+  .drawer-bg,.cobg{animation:mzRedup var(--motion-standard) var(--ease) both}
+  .modal{animation:v7sheet var(--motion-sheet) var(--ease) both}
+}
 </style>
 </head>
 <body>
@@ -5587,6 +5624,23 @@ function render() {
 }
 /* Pasang tampilan baru. Bila sedang mengetik di sebuah isian, isian itu (dan bingkai di atasnya) TIDAK diganti —
    hanya saudara-saudaranya — supaya keyboard HP tidak tertutup, kursor tidak lompat, dan layar tidak bergeser. */
+/* angka KPI naik dari 0 saat halaman dibuka (Panduan RTM DEU: --motion-count 650 ms, ease-out kubik; sama dengan countUp di report).
+   Hanya teks; nilai akhir persis teks aslinya. Dilewati bila nominal disamarkan atau pengguna memilih gerak dikurangi. */
+const GERAK_KURANG = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+function hitungNaik(root) {
+  if ((GERAK_KURANG && GERAK_KURANG.matches) || S.mask) return;
+  root.querySelectorAll('main .v.num, main .hhv').forEach((el) => {
+    if (el.children.length) return;
+    const asli = el.textContent, m = /^(\D*?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(\D*)$/.exec(asli);
+    if (!m) return;
+    const dec = m[3] ? m[3].length : 0, n = parseFloat(m[2].replace(/\./g, '') + (dec ? '.' + m[3] : ''));
+    if (!isFinite(n) || n === 0) return;
+    const fmt = (x) => m[1] + x.toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[4];
+    const t0 = performance.now(), d = 650;
+    const langkah = (now) => { if (!el.isConnected || el.dataset.naik !== String(t0)) return; const p = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - p, 3); el.textContent = p < 1 ? fmt(n * e) : asli; if (p < 1) requestAnimationFrame(langkah); };
+    el.dataset.naik = String(t0); el.textContent = fmt(0); requestAnimationFrame(langkah);
+  });
+}
 function pasangHtml(app, html, ae, sel) {
   if (!ae || !app.contains(ae) || !/^(INPUT|TEXTAREA)$/.test(ae.tagName)) { app.innerHTML = html; return; }
   const t = document.createElement('div'); t.innerHTML = html; const nb = t.querySelector(sel);
@@ -5643,8 +5697,10 @@ function renderInti() {
   if (beku && h.indexOf('<!--gulir-->') >= 0) h = h.replace('<!--gulir-->', '<div class="gulir">').replace(/<\/main>(?![\s\S]*<\/main>)/, '</div></main>');
   else h = h.replace('<!--gulir-->', '');
   app.className = (sb ? 'sbOn' : '') + (sb && sbMin() ? ' sbmin' : '') + (beku ? ' beku' : '') + (sb && S.view === 'transaksi' && document.body && h.indexOf('class="trxpanel"') >= 0 ? ' adapanel' : '') + (renderInti.hal !== kunciHal ? ' masuk' + (!sb && S.scr === 'app' && !['beranda', 'transaksi', 'anggaran'].includes(S.view) ? ' dorong' : '') : '');
+  const halBaru = renderInti.hal !== kunciHal;
   if (renderInti.hal !== kunciHal) { renderInti.hal = kunciHal; clearTimeout(renderInti.t); renderInti.t = setTimeout(() => app.classList.remove('masuk'), 900); }
   pasangHtml(app, warnaTema(h), fo ? ae : null, fo);
+  if (halBaru && S.scr === 'app') hitungNaik(app);
   if (gul.length) { const baru = [...app.querySelectorAll(SC)], dipakai = {}; baru.forEach((e) => { const k = e.className.split(' ')[0], n = dipakai[k] = (dipakai[k] || 0) + 1, lama = gul.filter((g) => g[0] === k)[n - 1]; if (lama && !e.classList.contains('anim')) { e.scrollTop = lama[1]; e.scrollLeft = lama[2]; } }); }
   KP.hias();   /* bungkus isian nominal SEBELUM fokus dipulihkan — memindah elemen membuang fokus & posisi kursor */
   if (fo) { const el = app.querySelector(fo); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
