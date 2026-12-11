@@ -1010,8 +1010,6 @@ th .iinfo{width:13px;height:13px;margin-left:3px;font-size:9px}
 #coinfb.on{opacity:1;pointer-events:auto}
 #coinf{position:fixed;z-index:131;display:none;width:min(var(--callout-max-width),calc(100vw - 24px));max-height:min(72vh,620px);overflow:auto;background:var(--color-surface);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-card);box-shadow:var(--shadow-overlay);padding:16px 16px 14px;font-size:var(--fs-body)}
 #coinf.on{display:block;animation:v7pop var(--motion-standard) var(--ease)}
-#coinf::before,.copop::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:var(--radius-card) var(--radius-card) 0 0;background:var(--grad-brand);pointer-events:none}
-.copop{overflow:hidden}
 #coinf .coh{display:flex;gap:10px;align-items:flex-start}
 #coinf .cosub{font-size:var(--fs-label);font-weight:750;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted)}
 #coinf h3{margin:2px 0 0;font-size:var(--fs-card-title);font-weight:750}
@@ -1023,7 +1021,7 @@ th .iinfo{width:13px;height:13px;margin-left:3px;font-size:9px}
 #coinf code{font:inherit;background:var(--color-surface-2);padding:1px 6px;border-radius:6px;color:var(--color-text);line-height:1.6}
 @keyframes v7pop{from{opacity:0;transform:translateY(6px) scale(.97)}}
 @keyframes v7sheet{from{transform:translateY(100%)}}
-@media (max-width:700px){#coinf{left:0;right:0;bottom:0;top:auto;width:100%;max-height:78vh;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}#coinf.on{animation:v7sheet var(--motion-page) var(--ease)}#coinf::before{border-radius:20px 20px 0 0}.iinfo{width:18px;height:18px;font-size:11px}}
+@media (max-width:700px){#coinf{left:0;right:0;bottom:0;top:auto;width:100%;max-height:78vh;border-radius:20px 20px 0 0;padding:24px 18px calc(18px + env(safe-area-inset-bottom))}#coinf.on{animation:v7sheet var(--motion-page) var(--ease)}.iinfo{width:18px;height:18px;font-size:11px}}
 /* garis merek di bawah header; jadi oranye–pink saat filter aktif */
 header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--grad-brand);opacity:.85;pointer-events:none}
 html.filtered header.top::after{background:linear-gradient(90deg,var(--brand-orange),var(--brand-pink));height:3px;opacity:1}
@@ -1038,6 +1036,62 @@ html.filtered .kbesar{border-top:3px solid var(--color-filter-active)!important}
 .card.ukc:hover{transform:translateY(-2px);box-shadow:var(--shadow-overlay)!important}
 /* gerak */
 @media (max-width:700px){.card{border-radius:var(--radius-card)!important}.tb th{font-size:var(--fs-label)!important}}
+
+/* ===== v7.1 · HP: rapi, ukuran tetap, lembar, tombol berwarna ===== */
+@media (min-width:701px){#coinf::before,.copop::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:var(--radius-card) var(--radius-card) 0 0;background:var(--grad-brand);pointer-events:none}}
+@media (max-width:700px){
+  /* 1. ukuran tetap: input ≥16px supaya iPhone tidak memperbesar sendiri saat diketuk */
+  input,select,textarea{font-size:16px!important}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  .dsk{display:none}
+  /* 5. garis warna callout → pegangan lembar berwarna merek (tidak terpotong sudut) */
+  #coinf::before,.copop::before,.trxpanel .tph::before,.drawer::before{content:""!important;position:absolute!important;top:8px!important;left:50%!important;right:auto!important;width:44px!important;height:5px!important;margin-left:-22px!important;border-radius:3px!important;background:var(--grad-brand)!important;opacity:.9}
+  .copop{overflow:auto!important}
+  .toast{z-index:110}
+  /* 4. menu bawah: sorotan penuh satu kolom */
+  nav.menu{padding:0 0 env(safe-area-inset-bottom)!important;align-items:stretch}
+  nav.menu .tab:not(.tplus){border-radius:0!important;padding:8px 0 7px!important;min-height:58px;box-shadow:none!important}
+  #app nav.menu .tab.on:not(.tplus){background:var(--action-bg)!important;color:var(--on-primary)!important;box-shadow:none!important;border-radius:0!important}
+  nav.menu .tab.tplus{margin-top:-18px!important;align-self:flex-start}
+  /* 9. kepala halaman: kembali (ikon) · judul · tombol aksi dalam satu baris */
+  main .head{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:10px}
+  main .head>*{grid-column:1/-1;min-width:0}
+  main .head>.kmb{grid-column:1;grid-row:1;width:40px;height:40px;padding:0!important;justify-content:center;font-size:20px;line-height:1}
+  main .head>.kmb span{display:none}
+  main .head>h1{grid-column:2;grid-row:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+  main .head>.btn:not(.kmb),main .head>span:not([class]),main .head>.pill{grid-column:3;grid-row:1;margin:0!important;justify-self:end;white-space:nowrap}
+  main .head>.mute,main .head>.sm{display:none}
+  main .head>.subtab,main .head>.seg{justify-self:start;max-width:100%}
+  /* 6. tombol sekunder berwarna supaya kelihatan */
+  .btn:not(.pri):not(.kmb):not(.ib):not(.dang):not([disabled]),.lnkbtn{background:var(--brand-primary-tint)!important;color:var(--brand-primary)!important;border-color:transparent!important;font-weight:650}
+  .btn.kmb{background:var(--color-surface)!important}
+  /* 1. kartu geser → baris (pinjaman) */
+  .pjgrid{display:flex!important;flex-direction:column!important;overflow:visible!important;gap:0!important;padding:0 16px!important;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+  .pjgrid>.pjk{flex:none!important;width:100%!important;border:0!important;border-top:1px solid var(--color-border)!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;padding:12px 0!important;animation:none!important}
+  .pjgrid>.pjk:first-child{border-top:0!important}
+  .pjgrid>.pjk.on{box-shadow:inset 3px 0 0 var(--brand-primary)!important;padding-left:12px!important}
+  .pjks{font-size:var(--fs-card-title)!important;font-weight:750}
+  /* 8. ukuran huruf sesuai panduan di tabel & kartu HP */
+  main table.tb td{font-size:var(--fs-body)!important}
+  main table.tb th{font-size:var(--fs-label)!important}
+  .pjdn{font-size:var(--fs-kpi)!important}
+  .pj3k b{font-size:var(--fs-card-title)!important}
+  .ch>b{font-size:var(--fs-card-title)}
+  /* 7. pemilih (kategori/subjek): lembar dari bawah, ada latar gelap, tidak menabrak header */
+  .pkpop,.drawer .pkpop,.drawer.apung .pkpop,.trxpanel .pkpop{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-width:none!important;max-height:82svh;display:flex;flex-direction:column;border-radius:20px 20px 0 0!important;padding-top:18px;padding-bottom:env(safe-area-inset-bottom);z-index:300!important;box-shadow:0 0 0 100vmax color-mix(in srgb,var(--color-text) 38%,transparent),var(--shadow-overlay)!important;animation:v7sheet var(--motion-page) var(--ease)}
+  .pkpop::before{content:"";position:absolute;top:8px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:var(--grad-brand)}
+  .pkpop .pkbody{flex:1 1 auto;min-height:0;height:auto!important;max-height:none}
+  .pkkat{width:44%!important}
+  .pkkat button,.pkopsi button{white-space:normal;line-height:1.3}
+  .pkkat button .ell,.pkopsi button .ell,.pkt b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  .pkb{height:auto!important;min-height:44px;white-space:normal;text-align:left}
+  .pkb b,.pkb span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  /* teks tidak keluar dari kotak */
+  .pill,.chip,.fchip,.cap{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .subtab{overflow-x:auto;scrollbar-width:none}
+  .top .mpick>.lbl{flex:1 1 auto;text-overflow:clip!important;padding:0 2px!important}
+  .top .mpick>.ib{width:30px!important;min-width:30px!important;flex:none}
+}
 </style>
 </head>
 <body>
@@ -3514,7 +3568,7 @@ const cekSandi = (p) => (String(p).length < 8 ? 'Kata sandi minimal 8 karakter.'
 function vKunci() {
   const baru = S.scr === 'buatpin';
   return '<div class="lock"><form class="card lockc" data-f="' + (baru ? 'buatpin' : 'pin') + '"><div class="kalig" role="img" aria-label="مَالُ المِيزَانِيَّة"></div><b style="font-size:20px">Maalmizaniy</b>' +
-    (baru ? '<div class="sm">Buat kata sandi minimal 8 karakter, campuran huruf dan angka. Dipakai untuk mengenkripsi data di perangkat ini dan tidak bisa dipulihkan.</div><input type="password" name="p1" autocomplete="new-password" placeholder="Kata sandi baru" required><input type="password" name="p2" autocomplete="new-password" placeholder="Ulangi PIN" required>'
+    (baru ? '<div class="sm">Buat kata sandi minimal 8 karakter, campuran huruf dan angka. Dipakai untuk mengenkripsi data di perangkat ini dan tidak bisa dipulihkan.</div><input type="password" name="p1" autocomplete="new-password" placeholder="Kata sandi baru" required><input type="password" name="p2" autocomplete="new-password" placeholder="Ulangi kata sandi" required>'
       : '<div class="sm">Masukkan kata sandi (atau PIN lama)</div><input type="password" name="p1" autocomplete="current-password" autofocus required>') +
     (S.err ? '<div class="out">' + esc(S.err) + '</div>' : '') + '<button class="btn pri" style="justify-content:center;height:40px">' + (baru ? 'Buat PIN' : 'Buka') + '</button>' +
     (baru ? '' : '<button type="button" class="btn" data-a="lupa" style="justify-content:center">Lupa PIN — hapus data di perangkat ini</button>') + '</form></div>';
@@ -3538,7 +3592,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['pinjaman', svg('koin') + ' Pinjaman'], ['akun', svg('wallet') + ' Akun'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 7.0 · 11/12"><b>M</b><span>Maalmizaniy</span></div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 7.1 · 11/12"><b>M</b><span>Maalmizaniy</span></div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(diHP() ? labelBulan().replace(/^(\S{3})\S*/, '$1') : labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + (diHP() ? '<button class="tab tplus" data-a="catatBuka" aria-label="Catat transaksi" style="order:3">' + svg('plus', 26) + '</button><button class="tab' + (['pinjaman', 'akun', 'tutup', 'pengaturan'].includes(S.view) ? ' on' : '') + '" data-a="lainnya" style="order:5">' + svg('menu3', 22) + '<i>Lainnya</i></button>' : '') + menu.map((m, ix) => '<button' + (diHP() ? ' style="order:' + (ix < 2 ? ix + 1 : 4) + '"' : '') + ' class="tab ' + (S.view === m[0] ? 'on' : '') + (['pinjaman', 'akun', 'tutup', 'pengaturan'].includes(m[0]) ? ' webonly' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '<button class="tab sbt webonly" data-a="sbToggle" title="' + (sbMin() ? 'Tampilkan menu' : 'Sembunyikan menu') + '" aria-label="' + (sbMin() ? 'Tampilkan menu' : 'Sembunyikan menu') + '">' + svg('panel') + '<i>Sembunyikan menu</i></button></nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:var(--color-danger)" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:var(--color-danger)"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:var(--brand-primary)"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span>Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:var(--color-warning)" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:var(--brand-orange)"></span><b>Google</b> Masuk lagi</button>') +
     (S.D ? (() => { const al = hitungAlert(), n = al.filter((x) => x.lvl !== 'biru').length; return '<span class="notifw"><button class="ib' + (S.notif ? ' on' : '') + '" data-a="notif" aria-label="Perlu ditindaklanjuti: ' + al.length + '" aria-expanded="' + !!S.notif + '" title="Perlu ditindaklanjuti">' + svg('bell') + (n ? '<i class="nbadge">' + n + '</i>' : '') + '</button>' + (S.notif ? vNotif() : '') + '</span>'; })() : '') + '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -3841,7 +3895,7 @@ function vBerandaHpAtas(o) {
   return '<section class="hsapa"><span class="hav">' + esc((o.nama || 'M').trim().charAt(0).toUpperCase()) + '</span><span><span class="sm">' + esc(o.salam) + '</span><b>' + esc(o.nama) + '</b></span></section>' +
     '<section class="hhero">' + hero + '<button type="button" class="hsaldo num" data-a="view" data-v="akun" title="Lihat saldo per akun">saldo ' + o.nAkun + ' akun ' + o.rpj(o.pos) + (o.minT ? ' · bisa dipakai ' + o.rpj(o.pos - o.minT) : '') + ' <b aria-hidden="true">›</b></button></section>' +
     '<nav class="haksi" aria-label="Aksi cepat">' + aksi.map((x) => '<button type="button" data-a="' + x[0] + '" data-v="' + x[1] + '"><span>' + svg(x[2], 22) + '</span>' + x[3] + '</button>').join('') + '</nav>' +
-    (al.length ? '<div class="hjud"><b>Perlu dicek</b><button type="button" class="lnk" data-a="notif">Semua ' + al.length + '</button></div><div class="hgeser">' + al.slice(0, 8).map((x, i) => { const w = wl[x.lvl] || wl.biru;
+    (false && al.length ? '<div class="hjud"><b>Perlu dicek</b><button type="button" class="lnk" data-a="notif">Semua ' + al.length + '</button></div><div class="hgeser">' + al.slice(0, 8).map((x, i) => { const w = wl[x.lvl] || wl.biru;
       return '<button type="button" class="hkartu" data-a="' + (x.aksi || 'keAlert') + '" data-v="' + (x.aksi ? esc(x.av) : i) + '"><span class="hlbl" style="background:' + w[0] + ';color:' + w[1] + '">' + w[2] + '</span><b>' + esc(x.judul) + '</b><span class="sm">' + esc(x.rinci) + '</span></button>'; }).join('') + '</div>' : '') + anl;
 }
 const vTemaHp = () => '<div class="temahp sm"><span>Tema</span>' + vPilihTema() + '<a href="#" class="lnk" data-a="keSet" data-v="data" style="margin-left:auto">Keamanan &amp; data →</a></div>';
@@ -5208,7 +5262,7 @@ function vAkunDr(a, ya) {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi 7.0 · 11/12</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & objek'], ['tampilan', 'Tampilan']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '' + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi 7.1 · 11/12</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & objek'], ['tampilan', 'Tampilan']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '' + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'foto') return h + vFoto();
   if (t === 'tampilan') return h + vTampilan();
@@ -6366,7 +6420,7 @@ function pasang() {
   document.addEventListener('click', (ev) => { if (S.fm && !ev.target.closest('.fmpop,[data-a=fmBuka],.kalk')) { S.fm = null; render(); } });
   document.addEventListener('click', (ev) => { if (S.notif && ev.target.isConnected && !ev.target.closest('.notifw')) { S.notif = false; render(); } });
   document.addEventListener('click', (ev) => { if (S.co && ev.target.isConnected && !ev.target.closest('.copop,[data-a=co]')) { S.co = null; render(); } });
-  window.addEventListener('scroll', (ev) => { if (S.co && !(ev.target.closest && ev.target.closest('.copop'))) { S.co = null; render(); } }, { capture: true, passive: true });
+  window.addEventListener('scroll', (ev) => { if (diHP()) return; if (S.co && !(ev.target.closest && ev.target.closest('.copop'))) { S.co = null; render(); } }, { capture: true, passive: true });   // v7.1: di HP lembar punya latar sendiri — scroll (bilah Safari muncul/hilang) tidak boleh menutupnya
   document.addEventListener('keydown', (ev) => {
     if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && S.view === 'transaksi' && S.open.trx && !S.pk && !S.form && !S.catat && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) && !ev.target.isContentEditable) {
       const i = TRXNAV.indexOf(S.open.trx), j = i + (ev.key === 'ArrowDown' ? 1 : -1); if (i >= 0 && TRXNAV[j]) { ev.preventDefault(); A.openTrx({ dataset: { v: TRXNAV[j], tetap: '1' } }); render(); }
@@ -6588,7 +6642,7 @@ function vPk(pos, pilih, akunSendiri, m) {
   return '<div class="pkpop" role="dialog" aria-label="Pilih subjek"><div class="pkq"><input type="text" data-i="pkCari" value="' + esc(P.q || '') + '" placeholder="Cari kategori, subkategori, subjek, objek, atau akun…"' + (diHP() ? '' : ' autofocus') + ' aria-label="Cari"></div><div class="pkbody">' +
     '<div class="pkkat">' + T.map((k) => '<button type="button" data-a="pkKat" data-v="' + esc(k.kat) + '" class="' + (!q && k.kat === K.kat ? 'on' : '') + '">' + ikPk(k.kat) + '<span class="ell">' + esc(k.kat) + '</span><i>' + (k.akun ? k.akun.length : k.subs.length) + '</i></button>').join('') + '</div>' +
     '<div class="pkopsi" role="listbox">' + isi + '</div></div>' +
-    '<div class="pkfoot" style="flex-wrap:wrap">' + '<button type="button" data-a="pkBaru" data-k="' + esc(K.kat && !K.akun ? K.kat + '|' : '') + '">+ Tambah kategori / subkategori / subjek baru…</button>' + (m === 'bisaPecah' ? '<button type="button" data-a="pkPilih" data-v="S:">✂ Pecah ke beberapa subjek…</button>' : '') + (m === 'pecah' || m === 'trx' ? '' : '<button type="button" data-a="pkPilih" data-v="L:">⤼ Lewati dulu</button>') + '<span class="sm faint" style="margin-left:auto">Enter = pilih teratas · Esc = tutup</span></div></div>';
+    '<div class="pkfoot" style="flex-wrap:wrap">' + '<button type="button" data-a="pkBaru" data-k="' + esc(K.kat && !K.akun ? K.kat + '|' : '') + '">+ Tambah kategori / subkategori / subjek baru…</button>' + (m === 'bisaPecah' ? '<button type="button" data-a="pkPilih" data-v="S:">✂ Pecah ke beberapa subjek…</button>' : '') + (m === 'pecah' || m === 'trx' ? '' : '<button type="button" data-a="pkPilih" data-v="L:">⤼ Lewati dulu</button>') + '<span class="sm faint dsk" style="margin-left:auto">Enter = pilih teratas · Esc = tutup</span></div></div>';
 }
 function vPkBaru(pos) {
   const D = S.D, b = S.pk.baru, kats = [...new Set(D.ang.filter((a) => a.pos === pos && !MZ.isPindahKat(a.kat)).map((a) => a.kat))];
@@ -6668,7 +6722,7 @@ function vPecah(x) {
 }
 function vImpor() {
   const I = S.imp, D = S.D;
-  let h = '<button class="btn pri" style="margin-left:auto;height:36px" data-a="pilihFile">⇪ Unggah koran (PDF / CSV / Excel)</button></div><!--gulir-->';
+  let h = '<button class="btn pri" style="margin-left:auto;height:36px" data-a="pilihFile">⇪ Unggah koran<span class="dsk"> (PDF / CSV / Excel)</span></button></div><!--gulir-->';
   const Y = yms(), lepas = D.konv.filter((k) => Y.includes(k.rekon) && !X.cek.cocok.used[k.id]).length;
   if (!I) {
     h += vGerbangTersimpan();
