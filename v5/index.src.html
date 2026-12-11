@@ -1299,6 +1299,7 @@ label[style*="--fs-card-title"]{font-weight:750}
 .gabbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 16px 10px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--brand-primary-tint)}
 .gabbar .sm{flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:700px){.gabrow input,.gabbar input{flex:1 1 100%;width:auto!important}}
+.kkl{font-size:var(--fs-label);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--color-text-muted);margin-right:2px}.kkl.in{color:var(--color-success)}
 </style>
 </head>
 <body>
@@ -1369,7 +1370,7 @@ MZ.uid = function (p) { const r = new Uint8Array(6); (globalThis.crypto || requi
 
 /* ---------- skema: nama kolom wajib per sheet (urutan bebas, kolom lain dibiarkan) ---------- */
 MZ.SCHEMA = {
-  Akun: ['Akun', 'Tipe', 'Aktif', 'Urutan', 'Ikon', 'Saldo Awal', 'Saldo Minimum', 'Tanggal Saldo Awal', 'Saldo Sementara', 'Tgl Saldo Sementara'],
+  Akun: ['Akun', 'Tipe', 'Aktif', 'Urutan', 'Ikon', 'Saldo Awal', 'Saldo Minimum', 'Tanggal Saldo Awal', 'Saldo Sementara', 'Tgl Saldo Sementara', 'Limit'],
   Anggaran: ['Anggaran Id', 'Pos', 'Kategori', 'Subkategori', 'Subjek', 'Objek', 'Kelompok', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   Merchant: ['Merchant Id', 'Anggaran Id', 'Merchant', 'Kata Kunci'],
   Konversi: ['Konversi Item Id', 'Id Konversi', 'Akun', 'Dokumen', 'Pola Konversi', 'Bulan Rekon', 'Bulan Transaksi', 'Tgl Mulai', 'Tgl Akhir', 'Tanggal', 'Debet', 'Kredit', 'Catatan Bank'],
@@ -1378,7 +1379,8 @@ MZ.SCHEMA = {
   Pinjaman: ['Id Pinjaman', 'Nama', 'Jenis (Hutang/Piutang)', 'Pokok Awal', 'Tgl Mulai', 'Akun'],
   Tagihan: ['Id Paket', 'Nama Paket', 'Cara', 'Akun Tujuan', 'Kata Kunci', 'Anggaran Id', 'Jumlah', 'Hari', 'Aktif']
 };
-MZ.OPSIONAL = ['Tagihan'];   // sheet opsional: aplikasi tetap jalan tanpanya
+MZ.OPSIONAL = ['Tagihan'];
+MZ.KOLOM_OPSIONAL = { Akun: ['Limit'] };   // kolom opsional: dibuat otomatis saat pertama dipakai, tidak dianggap rusak bila belum ada   // sheet opsional: aplikasi tetap jalan tanpanya
 MZ.MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /* tabel mentah → {header, col, rows[{_r, _v}]} ; _r = nomor baris di sheet (1 = header) */
@@ -1386,7 +1388,7 @@ MZ.tabel = function (name, values, formulas) {
   const header = (values[0] || []).map((h) => String(h == null ? '' : h).trim());
   const col = {};
   header.forEach((h, i) => { if (h && col[h] == null) col[h] = i; });
-  const missing = (MZ.OPSIONAL || []).includes(name) && !header.some(Boolean) ? [] : (MZ.SCHEMA[name] || []).filter((h) => col[h] == null);
+  const missing = (MZ.OPSIONAL || []).includes(name) && !header.some(Boolean) ? [] : (MZ.SCHEMA[name] || []).filter((h) => col[h] == null && !((MZ.KOLOM_OPSIONAL || {})[name] || []).includes(h));
   const rows = [];
   for (let i = 1; i < values.length; i++) {
     const v = values[i] || [];
@@ -1414,7 +1416,7 @@ MZ.bangun = function (raw) {
     const t = T.Akun;
     D.akun.push({ _r: r._r, nama: s(t, r, 'Akun'), tipe: s(t, r, 'Tipe'), jenis: MZ.tipeAkun(s(t, r, 'Tipe')), aktif: !/^(false|0|tidak)$/i.test(s(t, r, 'Aktif')),
       urutan: +c(t, r, 'Urutan') || 99, ikon: s(t, r, 'Ikon'), saldoAwal: MZ.sen(c(t, r, 'Saldo Awal')), saldoMin: MZ.sen(c(t, r, 'Saldo Minimum')),
-      tglAwal: MZ.tgl(c(t, r, 'Tanggal Saldo Awal')), sem: MZ.senOrNull(c(t, r, 'Saldo Sementara')), tglSem: MZ.tgl(c(t, r, 'Tgl Saldo Sementara')) });
+      tglAwal: MZ.tgl(c(t, r, 'Tanggal Saldo Awal')), sem: MZ.senOrNull(c(t, r, 'Saldo Sementara')), tglSem: MZ.tgl(c(t, r, 'Tgl Saldo Sementara')), limit: MZ.senOrNull(c(t, r, 'Limit')) });
   });
   D.akun.sort((a, b) => a.urutan - b.urutan);
 
@@ -3428,12 +3430,19 @@ const G = (() => {
     return { sel: data.length, baris: rencana.tambah.length, hapus: del.length, posisi };
   }
 
+  /* menambah satu kolom judul di ujung baris 1 (kolom opsional, mis. Limit di sheet Akun) — hanya bila belum ada */
+  async function tambahKolom(id, title, nama) {
+    const j = await req(API + encodeURIComponent(id) + '/values/' + encodeURIComponent(q(title) + '!1:1'));
+    const h = ((j.values || [])[0] || []).map((x) => String(x).trim()); if (h.includes(nama)) return false;
+    await req(API + encodeURIComponent(id) + '/values/' + encodeURIComponent(q(title) + '!' + kolom(h.length) + '1') + '?valueInputOption=RAW', { method: 'PUT', body: JSON.stringify({ values: [[nama]] }) });
+    return true;
+  }
   /* menambah satu tab di spreadsheet yang SAMA (hanya lewat tombol + konfirmasi pengguna) lalu mengisi baris judul */
   async function tambahSheet(id, title, header) {
     await req(API + encodeURIComponent(id) + ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title } } }] }) });
     await req(API + encodeURIComponent(id) + '/values/' + encodeURIComponent(q(title) + '!A1') + '?valueInputOption=RAW', { method: 'PUT', body: JSON.stringify({ values: [header] }) });
   }
-  return { tambahSheet, siapkan: () => gis().catch(() => {}), setClient(id) { if (id && /\.apps\.googleusercontent\.com$/.test(id) && id !== CLIENT_ID) { CLIENT_ID = id; client = null; token = null; } }, login, sesi, pakai, aktif, driveOk, izinDrive, unggahBukti, unduhBukti, infoBukti, buangBukti, unggahGambar, daftarGambar, email, meta, baca, tulis, kolom, nilai, logout() { token = null; },   // hanya melupakan token di perangkat — izin Google TIDAK dicabut, jadi login berikutnya tanpa layar izin (seperti aplikasi lama)
+  return { tambahSheet, tambahKolom, siapkan: () => gis().catch(() => {}), setClient(id) { if (id && /\.apps\.googleusercontent\.com$/.test(id) && id !== CLIENT_ID) { CLIENT_ID = id; client = null; token = null; } }, login, sesi, pakai, aktif, driveOk, izinDrive, unggahBukti, unduhBukti, infoBukti, buangBukti, unggahGambar, daftarGambar, email, meta, baca, tulis, kolom, nilai, logout() { token = null; },   // hanya melupakan token di perangkat — izin Google TIDAK dicabut, jadi login berikutnya tanpa layar izin (seperti aplikasi lama)
     cabutIzin() { if (token && window.google) google.accounts.oauth2.revoke(token, () => {}); token = null; } };
 })();
 
@@ -3574,6 +3583,12 @@ async function taruhGbr(j, k, dataUrl) {
     await simpanGbrLokal(); pesan(lbl + ' ' + (dataUrl ? 'disimpan ke Google Drive' : 'dihapus dari Google Drive') + ' — tampil di semua perangkat.'); render();
   } catch (e) { pesan(lbl + ' disimpan di perangkat; Google Drive gagal (' + (e.message === 'SESI_HABIS' ? 'sesi habis' : e.message) + ') — dicoba lagi saat sinkron.', true); }
 }
+/* kartu kredit: saldo minus = tagihan; plus = kelebihan bayar (memotong tagihan berikut). Dibandingkan dengan Limit → tersedia. Tidak ikut "saldo". */
+const kkInfo = (a, v) => { const lim = a.limit > 0 ? a.limit : null; return { tg: v < 0 ? -v : 0, lb: v > 0 ? v : 0, lim, ts: lim != null ? lim + v : null }; };
+const kkRingkas = (L, per) => L.reduce((o, a) => { const k = kkInfo(a, per(a)); o.n++; o.tg += k.tg; o.lb += k.lb; if (k.lim != null) { o.nLim++; o.lim += k.lim; o.ts += k.ts; } return o; }, { n: 0, tg: 0, lb: 0, lim: 0, ts: 0, nLim: 0 });
+const kkTeks = (o, f) => (!o.n ? '' : (o.tg ? 'tagihan kartu ' + f(o.tg) : 'tanpa tagihan kartu') + (o.lb ? ' · lebih bayar ' + f(o.lb) : '') + (o.nLim ? ' · tersedia ' + f(o.ts) : ''));
+const kkSaldo = (a, v, f) => { const k = kkInfo(a, v); return k.tg ? '<span class="kkl">tagihan</span> ' + f(k.tg) : k.lb ? '<span class="kkl in">lebih bayar</span> <span class="in">' + f(k.lb) + '</span>' : f(0); };
+const kkTersedia = (a, v, f) => { const k = kkInfo(a, v); return k.lim == null ? '<button type="button" class="lnk sm" data-a="formBuka" data-v="akun" data-k="' + esc(a.nama) + '" title="isi limit kartu untuk melihat sisa yang bisa dipakai">isi limit</button>' : '<span class="' + (k.ts < 0 ? 'out' : k.ts < k.lim * 0.1 ? 'warn' : '') + '">' + f(k.ts) + '</span><span class="sm" style="display:block">dari limit ' + f(k.lim) + '</span>'; };
 const stDok = (s) => (!s || !s.id ? ['Belum di sheet Dokumen', 'kuning'] : s.dikunci ? ['✓ Dikunci', 'hijau'] : /terverifikasi/i.test(s.status || '') ? ['✓ Terverifikasi', 'hijau'] : [s.status || 'Belum diverifikasi', 'kuning']);
 /* konfirmasi di dalam aplikasi (pengganti kotak OK/Cancel peramban) */
 function tanya(judul, isi, ok, bahaya) { return new Promise((res) => { S.tanya = { judul, isi, ok: ok || 'Lanjutkan', bahaya, res }; render(); }); }
@@ -3906,7 +3921,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['pinjaman', svg('koin') + ' Pinjaman'], ['akun', svg('wallet') + ' Akun'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 7.6 · 11/12"><b>M</b><span>Maalmizaniy</span></div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(diHP() ? labelBulan().replace(/^(\S{3})\S*/, '$1') : labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi 7.7 · 11/12"><b>M</b><span>Maalmizaniy</span></div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(diHP() ? labelBulan().replace(/^(\S{3})\S*/, '$1') : labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + (diHP() ? '<button class="tab tplus" data-a="catatBuka" aria-label="Catat transaksi" style="order:3">' + svg('plus', 26) + '</button><button class="tab' + (['pinjaman', 'akun', 'tutup', 'pengaturan'].includes(S.view) ? ' on' : '') + '" data-a="lainnya" style="order:5">' + svg('menu3', 22) + '<i>Lainnya</i></button>' : '') + menu.map((m, ix) => '<button title="' + m[1].split('</svg> ')[1] + '"' + (diHP() ? ' style="order:' + (ix < 2 ? ix + 1 : 4) + '"' : '') + ' class="tab ' + (S.view === m[0] ? 'on' : '') + (['pinjaman', 'akun', 'tutup', 'pengaturan'].includes(m[0]) ? ' webonly' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '<button class="tab sbt webonly" data-a="sbToggle" title="' + (sbMin() ? 'Tampilkan menu' : 'Sembunyikan menu') + '" aria-label="' + (sbMin() ? 'Tampilkan menu' : 'Sembunyikan menu') + '">' + svg('panel') + '<i>Sembunyikan menu</i></button></nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:var(--color-danger)" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:var(--color-danger)"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:var(--brand-primary)"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span>Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:var(--color-warning)" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:var(--brand-orange)"></span><b>Google</b> Masuk lagi</button>') +
     (S.D ? (() => { const al = hitungAlert(), n = al.filter((x) => x.lvl !== 'biru').length; return '<span class="notifw"><button class="ib' + (S.notif ? ' on' : '') + '" data-a="notif" aria-label="Perlu ditindaklanjuti: ' + al.length + '" aria-expanded="' + !!S.notif + '" title="Perlu ditindaklanjuti">' + svg('bell') + (n ? '<i class="nbadge">' + n + '</i>' : '') + '</button>' + (S.notif ? vNotif() : '') + '</span>'; })() : '') + '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -4016,8 +4031,9 @@ function vBeranda() {
   const geserYm = (ym, d) => { const n = +ym.slice(0, 4) * 12 + +ym.slice(4) - 1 + d; return Math.floor(n / 12) + String(n % 12 + 1).padStart(2, '0'); };
   const K = hit(Y), Kp = Y.length === 1 ? hit([geserYm(Y[0], -1)]) : null, year = (ya || '').slice(0, 4), ms12 = MZ.BLS.map((x, i) => year + String(i + 1).padStart(2, '0')), per = ms12.map((m) => hit([m]));
   const akAktif = D.akun.filter((a) => a.aktif && a.jenis !== 'aset' && X.saldo[a.nama]);
-  const akHitung = akAktif.filter(MZ.diSaldo), saldoPada = (ym) => akHitung.reduce((x, a) => x + (X.saldo[a.nama].per[ym] || 0), 0);
-  const posKK = akHitung.filter((a) => a.jenis === 'kartu').reduce((x, a) => x + (X.saldo[a.nama].per[ya] || 0), 0);
+  // saldo = bank & kas (tanpa tampungan, tanpa kartu kredit); kartu kredit terpisah: tagihan & sisa limit
+  const akHitung = akAktif.filter((a) => MZ.diSaldo(a) && a.jenis !== 'kartu'), saldoPada = (ym) => akHitung.reduce((x, a) => x + (X.saldo[a.nama].per[ym] || 0), 0);
+  const KK = kkRingkas(akAktif.filter((a) => a.jenis === 'kartu'), (a) => X.saldo[a.nama].per[ya] || 0);
   const pos = saldoPada(ya), posLalu = Kp ? saldoPada(geserYm(ya, -1)) : null, minT = akHitung.reduce((x, a) => x + (a.saldoMin || 0), 0);
   // anggaran per pos
   const rut = {}, SED = MZ.sederhana(D), PB = SED ? MZ.posBulan(D, X.real, Y) : null;
@@ -4040,16 +4056,16 @@ function vBeranda() {
     if (dekat) { const sel = dekat.s.hari - hke; kal += ' ' + esc(nmA(dekat.a)) + (sel < 0 ? ' lewat jatuh tempo.' : sel === 0 ? ' jatuh tempo hari ini.' : sel === 1 ? ' jatuh tempo besok.' : ' jatuh tempo ' + sel + ' hari lagi.'); }
   } else kal = esc(labelBulan()) + ': keluar ' + rpj(K.keluar) + ', masuk ' + rpj(K.masuk) + '.';
   const ANL = analisaBulan({ Y, ya, satu, hke, nHari, laju, totA, totR, pctT, rk, TG, tgBelum, sisaTg, K, akAktif, pos, geserYm, nmA });
-  if (!hp) return vBerandaDesk({ salam, nama, kal: kal + ' ' + statusBulan(Y), rpj, Y, ya, satu, hke, nHari, sisaHari, laju, totA, totR, pctT, jatah, sisaTg, K, per, ms12, TG, nmA, pos, minT, akAktif, nAkun: akHitung.length, posKK, ANL, hariIni });
+  if (!hp) return vBerandaDesk({ salam, nama, kal: kal + ' ' + statusBulan(Y), rpj, Y, ya, satu, hke, nHari, sisaHari, laju, totA, totR, pctT, jatah, sisaTg, K, per, ms12, TG, nmA, pos, minT, akAktif, nAkun: akHitung.length, KK, ANL, hariIni });
   let h = kepala(kal + ' ' + statusBulan(Y));
-  if (hp) h = vBerandaHpAtas({ ANL, salam, nama, rpj, totA, totR, pctT, laju, warnaT: totR > totA ? 'var(--color-danger)' : laju != null && pctT > laju + 15 ? 'var(--brand-orange)' : 'var(--color-surface)', jatah, sisaTg, sisaHari, pos, minT, nAkun: akHitung.length, posKK, K, satu });
+  if (hp) h = vBerandaHpAtas({ ANL, salam, nama, rpj, totA, totR, pctT, laju, warnaT: totR > totA ? 'var(--color-danger)' : laju != null && pctT > laju + 15 ? 'var(--brand-orange)' : 'var(--color-surface)', jatah, sisaTg, sisaHari, pos, minT, nAkun: akHitung.length, KK, K, satu });
   // 4 kartu
   const delta = (now, lalu, turunBagus) => { if (lalu == null || !lalu) return ['', '']; const d = (now - lalu) / Math.abs(lalu) * 100; if (Math.abs(d) < 0.5) return ['= bulan lalu', 'netral']; const bagus = turunBagus ? d < 0 : d > 0; return [(d > 0 ? '↗ +' : '↘ −') + Math.abs(d).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '%', bagus ? 'baik' : 'buruk']; };
   const kartu = (a, l, v, sub, pl, extra) => (a === 'masuk' || a === 'keluar' ? '<button class="card bk4 kt' + (S.berF === a ? ' on' : '') + '" data-a="berF" data-v="' + a + '" aria-pressed="' + (S.berF === a) + '" title="saring Transaksi terakhir">' : '<div class="card bk4">') + '<span class="bk4h"><span class="cap">' + l + '</span>' + (pl && pl[0] ? '<span class="dpill ' + pl[1] + '">' + esc(pl[0]) + '</span>' : '') + '</span><span class="bk4v num">' + v + '</span><span class="sm">' + sub + '</span>' + (extra || '') + (a === 'masuk' || a === 'keluar' ? '</button>' : '</div>');
   const warnaT = totR > totA ? 'var(--color-danger)' : laju != null && pctT > laju + 15 ? 'var(--brand-orange)' : warnaBar();
   const pbar = (re, an, warna, tinggi) => { const p = an ? Math.min(100, re / an * 100) : re ? 100 : 0; return '<span class="pbar"' + (tinggi ? ' style="height:' + tinggi + 'px"' : '') + '><i style="width:' + p.toFixed(1) + '%;background:' + warna + '"></i>' + (laju != null ? '<b style="left:' + laju.toFixed(1) + '%" title="hari ke-' + hke + ' dari ' + nHari + '"></b>' : '') + '</span>'; };
   if (!hp) h += '<section class="bk4s">' +
-    kartu('saldo', 'TOTAL SALDO', rpj(pos), akHitung.length + ' akun' + (minT ? ' · bisa dipakai ' + rpj(pos - minT) : ''), delta(pos, posLalu, false)) +
+    kartu('saldo', 'SALDO BANK & KAS', rpj(pos), akHitung.length + ' akun' + (minT ? ' · bisa dipakai ' + rpj(pos - minT) : '') + (KK.n ? '<br>' + kkTeks(KK, rpj) : ''), delta(pos, posLalu, false)) +
     // bulan berjalan tidak dibandingkan persen dengan bulan penuh (menyesatkan) — cukup sebut angka bulan lalu
     kartu('masuk', 'PEMASUKAN', rpj(K.masuk), 'tanpa uang pinjaman' + (Kp && satu ? ' · bulan lalu ' + rpj(Kp.masuk) : ''), Kp && !satu ? delta(K.masuk, Kp.masuk, false) : null) +
     kartu('keluar', 'PENGELUARAN', rpj(K.keluar), (Kp && satu ? 'bulan lalu ' + rpj(Kp.keluar) + ' · ' : '') + 'biaya hidup ' + rpj(K.bh), Kp && !satu ? delta(K.keluar, Kp.keluar, true) : null) +
@@ -4148,7 +4164,7 @@ function vBerandaDesk(o) {
       '<span class="ubarw"><span class="ubarp" style="width:' + pakai.toFixed(1) + '%"></span>' + (o.laju != null ? '<b style="left:' + o.laju.toFixed(1) + '%"></b>' : '') + '</span><span class="uhf"><span>terpakai ' + Math.round(o.pctT) + '%</span>' + (o.laju != null ? '<span>hari ke-' + o.hke + ' (' + Math.round(o.laju) + '%)</span>' : '') + '</span></div>'
     : '<div class="uhx"><span class="cap2">Keluar ' + esc(bln) + '</span><b class="v num">' + o.rpj(o.K.keluar) + '</b><span class="cap2">belum ada anggaran rutin</span></div>';
   const R = '<div class="uhx ukan">' + (o.jatah ? '<span class="cap2">Jatah hari ini</span><b class="v num">' + (mask ? 'Rp •••••' : 'Rp ' + Math.round(o.jatah / 100).toLocaleString('id-ID')) + '</b><span class="cap2">dipakai hari ini ' + (mask ? 'Rp •••••' : 'Rp ' + Math.round(hariIniK / 100).toLocaleString('id-ID')) + (o.sisaTg ? ' · tagihan disisihkan' : '') + '</span>'
-      : '<span class="cap2" title="bank + kas + kartu kredit (tagihan dikurangkan); akun tampungan tidak dihitung">Saldo ' + o.nAkun + ' akun · tanpa tampungan</span><b class="v num">' + o.rpj(o.pos) + '</b><span class="cap2">' + (o.posKK ? 'bank & kas ' + o.rpj(o.pos - o.posKK) + ' − tagihan kartu ' + o.rpj(-o.posKK) : o.minT ? 'bisa dipakai ' + o.rpj(o.pos - o.minT) : 'semua akun aktif') + '</span>') +
+      : '<span class="cap2" title="bank & kas; kartu kredit dan akun tampungan tidak dihitung">Saldo bank & kas · ' + o.nAkun + ' akun</span><b class="v num">' + o.rpj(o.pos) + '</b><span class="cap2">' + (o.minT ? 'bisa dipakai ' + o.rpj(o.pos - o.minT) : 'semua akun aktif') + '</span>' + (o.KK && o.KK.n ? '<span class="cap2">' + kkTeks(o.KK, o.rpj) + '</span>' : '')) +
     (harian.length > 1 ? '<svg class="uspark" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="' + sp(harian, 300, 40) + ' L300 40 L0 40 Z" fill="rgb(255 255 255 / .14)"></path><path class="ugaris" d="' + sp(harian, 300, 40) + '" fill="none" stroke="rgb(255 255 255)" stroke-width="2"></path></svg>' : '') + '</div>';
   const hero = '<section class="uhero" style="grid-column:1/3">' + L + R + '</section>';
   const kecil = (jenis, lbl, v, arr, warna, bg, ik, def) => { const lalu = arr.length > 1 ? arr[arr.length - 2] : 0, d = lalu && !o.satu ? (v - lalu) / lalu * 100 : null;
@@ -4207,7 +4223,7 @@ function vBerandaHpAtas(o) {
   const anl = A ? '<section class="hanl card"><div class="hanlh"><b>Analisa bulan ini</b><span class="hskor"><i style="background:conic-gradient(var(--brand-primary) 0 ' + A.skor + '%,var(--color-border) ' + A.skor + '% 100%)"><u></u></i>skor ' + A.skor + '</span></div>' +
     '<div class="uins"><b>' + esc(A.judul) + '</b><span>' + esc(A.sub) + '</span></div>' + A.item.slice(0, 2).map((x) => '<div class="hanli"><span class="uic" style="background:' + x.bg + ';color:' + x.fg + '">' + svg(x.ik, 14) + '</span><span><b>' + esc(x.j) + '</b> · <span class="mute">' + esc(x.r) + '</span></span></div>').join('') + '</section>' : '';
   return '<section class="hsapa"><span class="hav">' + esc((o.nama || 'M').trim().charAt(0).toUpperCase()) + '</span><span><span class="sm">' + esc(o.salam) + '</span><b>' + esc(o.nama) + '</b></span></section>' +
-    '<section class="hhero">' + hero + '<button type="button" class="hsaldo num" data-a="view" data-v="akun" title="Lihat saldo per akun">saldo ' + o.nAkun + ' akun ' + o.rpj(o.pos) + (o.minT ? ' · bisa dipakai ' + o.rpj(o.pos - o.minT) : '') + ' <b aria-hidden="true">›</b></button></section>' +
+    '<section class="hhero">' + hero + '<button type="button" class="hsaldo num" data-a="view" data-v="akun" title="Lihat saldo per akun">saldo bank & kas ' + o.rpj(o.pos) + (o.minT ? ' · bisa dipakai ' + o.rpj(o.pos - o.minT) : '') + (o.KK && o.KK.tg ? ' · tagihan kartu ' + o.rpj(o.KK.tg) : '') + ' <b aria-hidden="true">›</b></button></section>' +
     '<nav class="haksi" aria-label="Aksi cepat">' + aksi.map((x) => '<button type="button" data-a="' + x[0] + '" data-v="' + x[1] + '"><span>' + svg(x[2], 22) + '</span>' + x[3] + '</button>').join('') + '</nav>' +
     (false && al.length ? '<div class="hjud"><b>Perlu dicek</b><button type="button" class="lnk" data-a="notif">Semua ' + al.length + '</button></div><div class="hgeser">' + al.slice(0, 8).map((x, i) => { const w = wl[x.lvl] || wl.biru;
       return '<button type="button" class="hkartu" data-a="' + (x.aksi || 'keAlert') + '" data-v="' + (x.aksi ? esc(x.av) : i) + '"><span class="hlbl" style="background:' + w[0] + ';color:' + w[1] + '">' + w[2] + '</span><b>' + esc(x.judul) + '</b><span class="sm">' + esc(x.rinci) + '</span></button>'; }).join('') + '</div>' : '') + anl;
@@ -4972,6 +4988,7 @@ function vForm() {
       baris('Saldo awal (Rp)', '<input type="text" inputmode="decimal" class="nom" name="saldo" value="' + (a && a.saldoAwal ? esc((a.saldoAwal / 100).toLocaleString('id-ID')) : '') + '" style="text-align:right" placeholder="0">', 'boleh negatif — mis. hutang lama ke Erna, atau tagihan kartu · Aset: nilai taksiran') +
       baris('Tanggal saldo awal', '<input type="date" name="tgl" value="' + esc(a ? a.tglAwal || '' : '2026-01-01') + '">') +
       baris('Saldo minimum (Rp)', '<input type="text" inputmode="decimal" class="nom" name="min" value="' + (a && a.saldoMin ? esc((a.saldoMin / 100).toLocaleString('id-ID')) : '') + '" style="text-align:right" placeholder="0">') +
+      baris('Limit kartu (Rp)', '<input type="text" inputmode="decimal" class="nom" name="limit" value="' + (a && a.limit > 0 ? esc((a.limit / 100).toLocaleString('id-ID')) : '') + '" style="text-align:right" placeholder="khusus kartu kredit">', 'kartu kredit: tersedia = limit − tagihan · kolom Limit dibuat otomatis di sheet Akun bila belum ada') +
       baris('Aktif', '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="aktif" ' + (!a || a.aktif !== false ? 'checked' : '') + ' style="width:auto;height:auto"> tampil di daftar & form</label>');
   } else if (j === 'pinjaman') {
     judul = 'Pinjaman baru'; ik = 'list'; ket = 'menambah baris di sheet Pinjaman · transaksinya ditandai lewat kolom Pinjaman di detail transaksi';
@@ -5471,18 +5488,19 @@ function vAkunHal() { if (diHP()) return vAkunHp(); return '<div class="head">' 
 /* Akun di HP: daftar per jenis, ketuk baris = callout akun (transaksi, rincian, catat, ubah) */
 function vAkunHp() {
   const D = S.D, ya = ymAkhir(), hariIni = MZ.hariIni(), per = (a) => ((X.saldo[a.nama] || {}).per || {})[ya] || 0;
-  const hit = D.akun.filter((a) => a.aktif && MZ.diSaldo(a)), tot = hit.reduce((x, a) => x + per(a), 0), minT = hit.reduce((x, a) => x + (a.saldoMin > 0 ? a.saldoMin : 0), 0);
-  let h = '<section class="hhero"><span class="hhc"><span>Total saldo · ' + esc(MZ.ymLabel(ya)) + '</span></span><b class="hhv num">' + rp(tot) + '</b><span class="hhf"><span>' + hit.length + ' akun' + (minT ? ' · bisa dipakai ' + rp(tot - minT) : '') + '</span><span>tanpa tampungan</span></span></section>';
+  const hit = D.akun.filter((a) => a.aktif && MZ.diSaldo(a) && a.jenis !== 'kartu'), tot = hit.reduce((x, a) => x + per(a), 0), minT = hit.reduce((x, a) => x + (a.saldoMin > 0 ? a.saldoMin : 0), 0), KK = kkRingkas(D.akun.filter((a) => a.aktif && a.jenis === 'kartu'), per);
+  let h = '<section class="hhero"><span class="hhc"><span>Saldo bank &amp; kas · ' + esc(MZ.ymLabel(ya)) + '</span></span><b class="hhv num">' + rp(tot) + '</b><span class="hhf"><span>' + hit.length + ' akun' + (minT ? ' · bisa dipakai ' + rp(tot - minT) : '') + '</span><span>tanpa kartu & tampungan</span></span>' + (KK.n ? '<span class="hhf"><span>' + kkTeks(KK, rp) + '</span></span>' : '') + '</section>';
   JNS_GRUP.forEach(([j, nm]) => {
     const L = D.akun.filter((a) => a.aktif && ((a.jenis || 'bank') === j || (j === 'bank' && !JNS_GRUP.some((g) => g[0] === a.jenis)))); if (!L.length) return;
     const st = L.reduce((x, a) => x + per(a), 0);
-    h += '<div class="hday"><b>' + nm + '</b><span class="num">' + (j === 'tampungan' ? 'tidak dihitung · ' : '') + rp(st) + '</span></div><div class="hgrp">' + L.map((a) => {
+    const kkG = j === 'kartu' ? kkRingkas(L, per) : null;
+    h += '<div class="hday"><b>' + nm + '</b><span class="num">' + (kkG ? (kkG.tg ? 'tagihan ' + rp(kkG.tg) : 'tanpa tagihan') + (kkG.nLim ? ' · tersedia ' + rp(kkG.ts) : '') : (j === 'tampungan' ? (L.some((a) => MZ.diSaldo(a)) ? 'dihitung hanya ' + L.filter((a) => MZ.diSaldo(a)).map((a) => a.nama).join(', ') + ' · ' : 'tidak dihitung · ') : '') + rp(st)) + '</span></div><div class="hgrp">' + L.map((a) => {
       const v = per(a), dH = D.trx.filter((t) => t.akun === a.nama && t.tgl === hariIni).reduce((x, t) => x + (t.pos === 'Masuk' ? t.bersih : -t.bersih), 0);
       const kor = D.koranAkun[a.nama], nb = D.trx.filter((t) => t.akun === a.nama && t.rekon === ya && stTrx(t).includes('cekkoran')).length;
       const dot = !kor ? 'var(--brand-orange)' : nb ? 'var(--color-danger)' : 'var(--color-success-mid)', ket = !kor ? 'manual · tanpa koran' : nb ? nb + ' belum cocok koran' : 'cocok koran';
       return '<div class="hrow"><div class="hfg" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '"><span class="uic uak" style="background:color-mix(in srgb,var(--brand-primary) 14%,transparent);color:var(--brand-primary)">' + esc(a.nama.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'AK') + '</span>' +
         '<span class="hmid"><b class="ell">' + esc(a.nama) + '</b><span class="sm ell"><i class="udot" style="background:' + dot + ';color:' + dot + '"></i>' + esc(ket) + '</span></span>' +
-        '<span class="hamt"><b class="num' + (v < 0 ? ' out' : '') + '">' + rp(v) + '</b><span class="sm num ' + (dH > 0 ? 'in' : dH < 0 ? 'klr' : 'mute') + '">' + (dH ? (dH > 0 ? '+' : '−') + rp(Math.abs(dH)) + ' hari ini' : 'tetap hari ini') + '</span></span></div></div>'; }).join('') + '</div>';
+        '<span class="hamt"><b class="num' + (v < 0 && j !== 'kartu' ? ' out' : '') + '">' + (j === 'kartu' ? kkSaldo(a, v, rp) : rp(v)) + '</b>' + (j === 'kartu' && a.limit > 0 ? '<span class="sm num">tersedia ' + rp(kkInfo(a, v).ts) + '</span>' : '') + '<span class="sm num ' + (dH > 0 ? 'in' : dH < 0 ? 'klr' : 'mute') + '">' + (dH ? (dH > 0 ? '+' : '−') + rp(Math.abs(dH)) + ' hari ini' : 'tetap hari ini') + '</span></span></div></div>'; }).join('') + '</div>';
   });
   return '<div class="head">' + kembali() + '<h1>Akun &amp; saldo</h1><button class="btn" style="margin-left:auto" data-a="formBuka" data-v="akun">+ Akun</button></div>' + h +
     '<details class="card hkunci"><summary><b>Kunci bulan &amp; cek koran</b><span class="sm mute">ketuk untuk membuka</span></summary>' + vAkun(true) + '</details>';
@@ -5513,18 +5531,19 @@ function vTabelAkun(ya) {
   const lbl = MZ.ymLabel(ya, 1), cols = 11;
   let h = '<section class="card"><div class="ch"><b>Akun &amp; saldo</b><span class="sm">' + D.akun.length + ' akun · ' + esc(labelBulan()) + ' · per akhir ' + esc(MZ.ymLabel(ya)) + '</span><button class="lnk" data-a="saldoInfo" style="margin-left:auto">ⓘ cara hitung saldo</button><button class="btn" data-a="formBuka" data-v="akun">+ Akun</button></div>';
   if (S.saldoInfo) h += '<div class="stinfo" style="margin:0 16px 12px"><div class="stinfo-h"><b>Cara saldo dihitung</b><button class="ib" data-a="saldoInfo" aria-label="Tutup">✕</button></div><div class="stgrid">' +
-    '<div><b>Saldo akhir</b><span class="sm">Saldo awal akun (di tanggal saldo awal) + semua mutasi sampai akhir bulan terpilih. Kartu kredit minus = tagihan.</span></div><div><b>Total saldo (Beranda)</b><span class="sm">Bank + kas + kartu kredit aktif — tagihan kartu mengurangi total. Akun tampungan (e-wallet, belanja online, Erna) tidak ikut. Akun nonaktif tidak ikut. Kartu tanpa transaksi bulan ini tetap membawa tagihan dari bulan sebelumnya (tanda ≈ = sementara sampai koran masuk).</span></div>' +
+    '<div><b>Saldo akhir</b><span class="sm">Saldo awal akun (di tanggal saldo awal) + semua mutasi sampai akhir bulan terpilih. Kartu kredit minus = tagihan.</span></div><div><b>Saldo bank &amp; kas (Beranda)</b><span class="sm">Bank + kas aktif. Kartu kredit dan akun tampungan (e-wallet, belanja online, Erna) tidak ikut; akun nonaktif tidak ikut.</span></div><div><b>Kartu kredit</b><span class="sm">Ditampilkan terpisah: saldo minus = tagihan, plus = kelebihan bayar (memotong tagihan berikut). Tersedia = limit − tagihan (+ kelebihan bayar). Isi limit lewat ✎ di baris kartu. Kartu tanpa transaksi bulan ini tetap membawa tagihan dari bulan sebelumnya (≈ = sementara sampai koran masuk).</span></div>' +
     '<div><b>Akun ber-koran (bank, kartu)</b><span class="sm">Sampai tanggal terakhir koran, mutasinya dari rekening koran. Catatan manual dari web/HP setelah tanggal itu langsung ikut dihitung — saldo diberi tanda <span class="smt">≈</span> sementara dan otomatis diganti angka koran begitu koran masuk.</span></div>' +
     '<div><b>Akun tampungan</b><span class="sm">E-wallet, Belanja Online, Erna: tanpa koran, saldo dari semua transaksi yang dicatat.</span></div>' +
     '<div><b>Masuk · Keluar · Pindah bersih</b><span class="sm">Jumlah per bulan rekon pada periode terpilih. Pindah bersih = uang pindah masuk − pindah keluar antar akun sendiri. Saldo awal periode + masuk − keluar + pindah bersih = saldo akhir (kecuali baris "belum cocok" yang tidak dihitung pada akun ber-koran).</span></div>' +
     '<div><b>Bisa dipakai</b><span class="sm">Saldo akhir dikurangi saldo minimum (kolom Saldo Minimum di sheet Akun) yang ditahan bank. Ini yang terlihat di m-banking.</span></div>' +
     '<div><b>Koran</b><span class="sm">Saldo akhir menurut dokumen koran bulan itu. ✓ = sama dengan hitungan aplikasi; angka merah = selisih yang perlu dicek.</span></div>' +
     '<div><b>Rekon</b><span class="sm">Status koran bulan itu: dikunci, belum dikunci, belum ada koran, atau tanpa koran.</span></div></div></div>';
-  h += '<div class="tbsc"><table class="tb akt"><thead><tr><th>Akun</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Pindah bersih</th><th class="r">Saldo akhir</th><th class="r" title="saldo akhir dikurangi saldo minimum yang ditahan bank">Bisa dipakai</th><th class="r">Koran ' + esc(lbl) + '</th><th>Tren 6 bln</th><th>Rekon</th><th>Terakhir</th><th></th></tr></thead>';
+  h += '<div class="tbsc"><table class="tb akt"><thead><tr><th>Akun</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Pindah bersih</th><th class="r">Saldo akhir</th><th class="r" title="bank: saldo akhir dikurangi saldo minimum · kartu kredit: limit dikurangi tagihan">Bisa dipakai / tersedia</th><th class="r">Koran ' + esc(lbl) + '</th><th>Tren 6 bln</th><th>Rekon</th><th>Terakhir</th><th></th></tr></thead>';
   JNS_GRUP.forEach(([j, nm]) => {
     const L = D.akun.filter((a) => (a.jenis || 'bank') === j || (j === 'bank' && !JNS_GRUP.some((g) => g[0] === a.jenis))); if (!L.length) return;
-    const tot = L.reduce((x, a) => x + (per(a, ya) || 0), 0), totB = L.reduce((x, a) => x + (per(a, ya) || 0) - (a.saldoMin > 0 ? a.saldoMin : 0), 0);
-    h += '<tbody><tr class="grp"><td><b>' + nm + '</b> <span class="mute">' + L.length + ' akun' + (j === 'tampungan' ? (L.some((a) => a.aktif && MZ.diSaldo(a)) ? ' · tidak dihitung ke total saldo, kecuali ' + L.filter((a) => a.aktif && MZ.diSaldo(a)).map((a) => a.nama).join(', ') + ' (kas)' : ' · tidak dihitung ke total saldo') : '') + '</span></td><td colspan="3"></td><td class="r num"><b>' + rp(tot) + '</b></td><td class="r num"><b>' + rp(totB) + '</b></td><td colspan="' + (cols - 6) + '"></td></tr>';
+    const tot = L.reduce((x, a) => x + (per(a, ya) || 0), 0), totB = L.reduce((x, a) => x + (per(a, ya) || 0) - (a.saldoMin > 0 ? a.saldoMin : 0), 0), kkG = j === 'kartu' ? kkRingkas(L.filter((a) => a.aktif), (a) => per(a, ya) || 0) : null;
+    if (kkG) h += '<tbody><tr class="grp"><td><b>' + nm + '</b> <span class="mute">' + L.length + ' akun · terpisah dari saldo</span></td><td colspan="3"></td><td class="r num"><b>' + (kkG.tg ? 'tagihan ' + rp(kkG.tg) : rp(0)) + '</b>' + (kkG.lb ? '<span class="sm in" style="display:block">lebih bayar ' + rp(kkG.lb) + '</span>' : '') + '</td><td class="r num"><b>' + (kkG.nLim ? rp(kkG.ts) : '—') + '</b>' + (kkG.nLim ? '<span class="sm" style="display:block">tersedia dari ' + rp(kkG.lim) + '</span>' : '') + '</td><td colspan="' + (cols - 6) + '"></td></tr>';
+    else h += '<tbody><tr class="grp"><td><b>' + nm + '</b> <span class="mute">' + L.length + ' akun' + (j === 'tampungan' ? (L.some((a) => a.aktif && MZ.diSaldo(a)) ? ' · tidak dihitung ke total saldo, kecuali ' + L.filter((a) => a.aktif && MZ.diSaldo(a)).map((a) => a.nama).join(', ') + ' (kas)' : ' · tidak dihitung ke total saldo') : '') + '</span></td><td colspan="3"></td><td class="r num"><b>' + rp(tot) + '</b></td><td class="r num"><b>' + rp(totB) + '</b></td><td colspan="' + (cols - 6) + '"></td></tr>';
     L.forEach((a) => {
       const o = ar[a.nama], v = per(a, ya), op = S.akunDr === a.nama, sd = X.saldo[a.nama] || {}, d = sd.koran ? X.docs.find((x) => x.akun === a.nama && x.rekon === ya) : null, s = d ? D.dokBy[d.id] : null, aw = awal(a);
       const kor = !sd.koran ? '<span class="faint">—</span>' : !d ? '<span class="faint">belum ada</span>' : d.saldoAkhir === v - ((tSem(a.nama, ya) || {}).adj || 0) ? '<span class="num">' + rp(d.saldoAkhir) + '</span> <span class="in" title="sama dengan hitungan">✓</span>' : '<span class="num out" title="selisih ' + MZ.rp(v - d.saldoAkhir) + '">' + rp(d.saldoAkhir) + '</span>';
@@ -5533,13 +5552,13 @@ function vTabelAkun(ya) {
       const tip = aw != null ? 'awal periode ' + MZ.rp(aw) + ' + masuk ' + MZ.rp(o.masuk) + ' − keluar ' + MZ.rp(o.keluar) + ' ' + (o.pindah < 0 ? '− ' : '+ ') + 'pindah ' + MZ.rp(Math.abs(o.pindah)) : '';
       h += '<tr class="click' + (op ? ' sel' : '') + (a.aktif ? '' : ' redup') + '" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '"><td><span class="akn"><span class="akb">' + esc(a.nama.split(' ')[0].slice(0, 4)) + '</span><span style="min-width:0"><b>' + esc(a.nama) + '</b>' + (a.aktif ? '' : ' ' + pill('nonaktif')) + (!a.tglAwal ? ' ' + pill('tgl saldo awal kosong', 'kuning') : '') + '<span class="sm" style="display:block">' + esc(a.tipe || nm) + ' · ' + o.n + ' transaksi</span></span></span></td>' +
         '<td class="r num in">' + (o.masuk ? rp(o.masuk) : '<span class="faint">—</span>') + '</td><td class="r num">' + (o.keluar ? rp(o.keluar) : '<span class="faint">—</span>') + '</td><td class="r num mute">' + (o.pindah ? (o.pindah > 0 ? '+' : '−') + rp(Math.abs(o.pindah)) : '<span class="faint">—</span>') + '</td>' +
-        '<td class="r num" title="' + esc(tip) + '"><b class="' + (v < 0 ? 'out' : 'saldo') + '">' + rpSaldo(a.nama, ya, v) + '</b></td><td class="r num">' + (a.saldoMin > 0 ? rp(v - a.saldoMin) + '<span class="sm" style="display:block">min ' + rp(a.saldoMin) + '</span>' : '<span class="mute">' + rp(v) + '</span>') + '</td><td class="r">' + kor + '</td><td class="' + (naik ? 'in' : 'klr') + '">' + sparkline(tren) + '</td><td>' + rek + '</td><td class="sm mute">' + (o.akhir ? esc(MZ.tglLabel(o.akhir).replace(' ' + new Date().getFullYear(), '')) : '—') + '</td>' +
+        '<td class="r num" title="' + esc(tip) + '">' + (j === 'kartu' ? '<b>' + kkSaldo(a, v, (x) => (x === Math.abs(v) ? rpSaldo(a.nama, ya, x) : rp(x))) + '</b>' : '<b class="' + (v < 0 ? 'out' : 'saldo') + '">' + rpSaldo(a.nama, ya, v) + '</b>') + '</td><td class="r num">' + (j === 'kartu' ? kkTersedia(a, v, rp) : a.saldoMin > 0 ? rp(v - a.saldoMin) + '<span class="sm" style="display:block">min ' + rp(a.saldoMin) + '</span>' : '<span class="mute">' + rp(v) + '</span>') + '</td><td class="r">' + kor + '</td><td class="' + (naik ? 'in' : 'klr') + '">' + sparkline(tren) + '</td><td>' + rek + '</td><td class="sm mute">' + (o.akhir ? esc(MZ.tglLabel(o.akhir).replace(' ' + new Date().getFullYear(), '')) : '—') + '</td>' +
         '<td class="r"><button class="ib sm" data-a="formBuka" data-v="akun" data-k="' + esc(a.nama) + '" title="Ubah akun" aria-label="Ubah akun">✎</button></td></tr>';
     });
     h += '</tbody>';
   });
-  const hitT = D.akun.filter((a) => a.aktif && MZ.diSaldo(a) && X.saldo[a.nama]), totT = hitT.reduce((x, a) => x + (per(a, ya) || 0), 0), minTT = hitT.reduce((x, a) => x + (a.saldoMin > 0 ? a.saldoMin : 0), 0), kkT = hitT.filter((a) => a.jenis === 'kartu').reduce((x, a) => x + (per(a, ya) || 0), 0);
-  h += '<tfoot><tr class="grp tot"><td><b>Total saldo</b> <span class="mute">' + hitT.length + ' akun aktif · bank & kas ' + rp(totT - kkT) + (kkT ? ' − tagihan kartu ' + rp(-kkT) : '') + ' · tanpa tampungan · sama dengan Beranda</span></td><td colspan="3"></td><td class="r num"><b class="' + (totT < 0 ? 'out' : '') + '">' + rp(totT) + '</b></td><td class="r num"><b>' + rp(totT - minTT) + '</b></td><td colspan="' + (cols - 6) + '"></td></tr></tfoot>';
+  const hitT = D.akun.filter((a) => a.aktif && MZ.diSaldo(a) && a.jenis !== 'kartu' && X.saldo[a.nama]), totT = hitT.reduce((x, a) => x + (per(a, ya) || 0), 0), minTT = hitT.reduce((x, a) => x + (a.saldoMin > 0 ? a.saldoMin : 0), 0), kkT = kkRingkas(D.akun.filter((a) => a.aktif && a.jenis === 'kartu'), (a) => per(a, ya) || 0);
+  h += '<tfoot><tr class="grp tot"><td><b>Saldo bank &amp; kas</b> <span class="mute">' + hitT.length + ' akun · sama dengan Beranda</span></td><td colspan="3"></td><td class="r num"><b class="' + (totT < 0 ? 'out' : '') + '">' + rp(totT) + '</b></td><td class="r num"><b>' + rp(totT - minTT) + '</b></td><td colspan="' + (cols - 6) + '"></td></tr></tfoot>';
   return h + '</table></div></section>' + (S.akunDr && D.akunBy[S.akunDr] ? vAkunDr(D.akunBy[S.akunDr], ya) : '');
 }
 /* laci akun: bagaimana saldo akhir terbentuk, per bulan, koran, saldo m-banking, pengaturan */
@@ -5573,7 +5592,7 @@ function vAkunDr(a, ya) {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi 7.6 · 11/12</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & logo'], ['tampilan', 'Tampilan']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '' + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi 7.7 · 11/12</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & logo'], ['tampilan', 'Tampilan']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '' + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'foto') return h + vFoto();
   if (t === 'tampilan') return h + vTampilan();
@@ -6598,13 +6617,17 @@ const F = {
   },
   async form_akun(fd) {
     const D = S.D, a = S.form.d.nama ? D.akunBy[S.form.d.nama] : null, t = (k) => String(fd.get(k) || '').trim(), nama = t('nama');
-    const saldo = t('saldo') === '' ? 0 : MZ.sen(t('saldo')), min = t('min') === '' ? 0 : MZ.sen(t('min'));
+    const saldo = t('saldo') === '' ? 0 : MZ.sen(t('saldo')), min = t('min') === '' ? 0 : MZ.sen(t('min')), lim = t('limit') === '' ? null : MZ.sen(t('limit'));
+    if (lim != null && !isFinite(lim)) return pesan('Limit tidak terbaca.', true);
+    if (lim != null && S.D.T.Akun.col.Limit == null) { try { await pastikanLogin(); await G.tambahKolom(S.cfg.ssId, 'Akun', 'Limit'); await sinkron({ hanya: ['Akun'], diam: true }); } catch (e) { return pesan('Kolom Limit belum bisa dibuat: ' + e.message, true); } }
     if (!nama) return pesan('Isi nama akun.', true);
     if (!isFinite(saldo) || !isFinite(min)) return pesan('Saldo tidak terbaca.', true);
     if ((!a || a.nama !== nama) && D.akunBy[nama]) return pesan('Nama akun sudah dipakai.', true);
     const vals = { Akun: nama, Tipe: t('tipe'), Aktif: !!fd.get('aktif'), 'Saldo Awal': saldo / 100, 'Saldo Minimum': min / 100, 'Tanggal Saldo Awal': t('tgl') };
+    const a2 = a ? S.D.akunBy[a.nama] || a : null;   // baris akun dibaca ulang bila kolom Limit baru dibuat
+    if (lim != null || (a2 && a2.limit != null)) vals.Limit = lim == null ? '' : lim / 100;
     let R;
-    if (a) { const lama = { Akun: a.nama, Tipe: a.tipe, Aktif: a.aktif !== false, 'Saldo Awal': (a.saldoAwal || 0) / 100, 'Saldo Minimum': (a.saldoMin || 0) / 100, 'Tanggal Saldo Awal': a.tglAwal || '' };
+    if (a) { const a = a2, lama = { Akun: a.nama, Tipe: a.tipe, Aktif: a.aktif !== false, 'Saldo Awal': (a.saldoAwal || 0) / 100, 'Saldo Minimum': (a.saldoMin || 0) / 100, 'Tanggal Saldo Awal': a.tglAwal || '', Limit: a.limit == null ? '' : a.limit / 100 };
       R = { ubah: Object.keys(vals).filter((k) => String(vals[k]) !== String(lama[k])).map((k) => ({ sheet: 'Akun', row: a._r, kolom: k, lama: lama[k], baru: vals[k] })), tambah: [], hapusBaris: [] }; }
     else R = { ubah: [], tambah: [{ sheet: 'Akun', alasan: 'akun baru', values: Object.assign(vals, { Urutan: D.akun.length + 1, Ikon: MZ.tipeAkun(vals.Tipe) === 'aset' ? 'home' : 'bag' }) }], hapusBaris: [] };
     if (await tulis(R, 'Akun ' + nama + ' disimpan')) S.form = null;
