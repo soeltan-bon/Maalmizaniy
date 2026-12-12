@@ -1208,7 +1208,6 @@ html.dark .modal,[data-theme="dark"] .modal{background:var(--color-surface-2)}
   .uas{grid-row:1/4;display:grid;grid-template-rows:subgrid;gap:8px}
   .uas>:first-child{grid-row:1/3}
   .uas>:last-child:not(:first-child){grid-row:3}
-  .ub.o4{grid-template-rows:auto auto auto auto}.ub.o4 .ubm,.ub.o4 .uas{grid-row:1/5}.ub.o4 .uas>:first-child{grid-row:1/4}.ub.o4 .uas>:last-child:not(:first-child){grid-row:4}
 }
 /* callout & panel mengambang di mode gelap: permukaan lebih terang + bingkai tegas, tidak menyatu dengan kartu di belakangnya */
 :root{--color-surface-elev:var(--color-surface);--color-border-elev:var(--color-border)}
@@ -1344,26 +1343,6 @@ label[style*="--fs-card-title"]{font-weight:750}
 .kbt>.kak{margin-bottom:6px;transition:transform .15s}.kbt:hover>.kak{transform:translateY(-2px)}.kbt:focus-visible{outline:2px solid var(--brand-primary);outline-offset:3px}
 .kbt.redup{opacity:.62}
 .mlogo.ikon{border-radius:12px}
-/* v7.9b: logo bulat di latar abu lembut (gaya aplikasi keuangan) */
-.mlogo.ikon{border-radius:50%!important;padding:0;background:#f1f2f6;box-shadow:none;object-fit:cover}
-.mlogo.besar{border-radius:50%;background:#f1f2f6}.mlogo.besar img{width:100%;height:100%;object-fit:cover}
-.mlogo.dlogo{border-radius:50%;background:#f1f2f6}
-.mlogo{background:#f1f2f6;box-shadow:none;border-radius:50%}
-/* kartu mini: polos, logo kecil di kanan atas, gelombang nirkontak di kanan bawah */
-.kak:not(.kbs) .kak-l{left:auto;right:8%;top:12%;height:44%;max-width:48%;border-radius:3px}
-.kak:not(.kbs) .kak-i{left:auto;right:10%}
-.kak-w{position:absolute;right:8%;bottom:12%;width:12%;height:22%;border:1.5px solid rgba(255,255,255,.75);border-left:0;border-top-color:transparent;border-bottom-color:transparent;border-radius:0 50% 50% 0}
-.kak.kxs .kak-l{right:auto;left:10%;top:16%;height:68%;max-width:80%}
-.kak .kak-n{left:8%;right:auto}
-/* objek & orang — seperti "kontak terakhir" */
-.kontak{grid-column:1/-1;padding:12px 16px 8px}
-.kontak .uh{display:flex;align-items:center;margin-bottom:8px}
-.kstrip2{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
-.kon{all:unset;cursor:pointer;flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;text-align:center;scroll-snap-align:start}
-.kon:hover{background:var(--color-surface-2)}.kon:focus-visible{outline:2px solid var(--brand-primary)}
-.kon .av{margin-bottom:3px;box-shadow:0 0 0 3px var(--color-surface-2)}
-.kon b{max-width:80px;font-size:var(--fs-small)}.kon .sm{font-size:var(--fs-label)}
-.ico,.uic{border-radius:50%!important}
 </style>
 </head>
 <body>
@@ -3615,59 +3594,43 @@ function warnaLogo(f) {
     for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const r = d[i], g = d[i + 1], bb = d[i + 2], mx = Math.max(r, g, bb), mn = Math.min(r, g, bb), sat = mx ? (mx - mn) / mx : 0; if (sat < 0.3 || mx < 50) continue;
       const hu = mx === r ? ((g - bb) / (mx - mn) + 6) % 6 : mx === g ? (bb - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4, q = Math.floor(hu * 2) % 12, e = bk[q] || (bk[q] = [0, 0, 0, 0]); e[0] += r * sat; e[1] += g * sat; e[2] += bb * sat; e[3] += sat; }
     const t = Object.values(bk).sort((p, q) => q[3] - p[3])[0];
-    WRN[k] = t && t[3] > 1.5 ? 'rgb(' + [0, 1, 2].map((j) => Math.round(t[j] / t[3])).join(',') + ')' : 'netral';
+    WRN[k] = t && t[3] > 6 ? 'rgb(' + [0, 1, 2].map((j) => Math.round(t[j] / t[3])).join(',') + ')' : 'netral';
     if (!wrnJadwal) wrnJadwal = requestAnimationFrame(() => { wrnJadwal = 0; render(); }); } catch (e) { WRN[k] = 'netral'; } };
   img.src = f; return '';
-}
-// v7.9: "Objek & orang" — seperti daftar kontak: foto bulat + nama + pengeluaran bulan ini; klik → transaksi objek itu
-function stripObj(Y, rpj) {
-  const m = {}, n = {}; S.D.trx.forEach((t) => { if (t.obj && !t.pindah && t.pos === 'Keluar' && Y.includes(t.bln)) { m[t.obj] = (m[t.obj] || 0) + t.jml; n[t.obj] = (n[t.obj] || 0) + 1; } });
-  const L = Object.keys(m).sort((a, b) => m[b] - m[a]); if (!L.length) return '';
-  return '<section class="card kontak"><div class="uh"><b>Objek &amp; orang</b><span class="sm mute" style="margin-left:8px">pengeluaran bulan ini</span></div><div class="kstrip2">' +
-    L.slice(0, 14).map((o) => '<button type="button" class="kon" data-a="keObj" data-v="' + esc(o) + '" title="' + n[o] + ' transaksi">' + av(o, 54) + '<b class="ell">' + esc(o) + '</b><span class="sm num mute">' + rpj(m[o]) + '</span></button>').join('') + '</div></section>';
 }
 const inisial = (n) => esc(String(n || '').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'AK');
 const kartuAkun = (a, w, isi) => {
   const f = (S.logo || {})[kunciAkun(a.nama)], c = warnaLogo(f), no = (String(a.nama).match(/(\d{4})\D*$/) || [])[1], h = Math.round(w / 1.585);
   const bg = c && c !== 'netral' ? 'linear-gradient(135deg,' + c + ',color-mix(in srgb,' + c + ' 62%,#000))' : a.jenis === 'kartu' ? 'linear-gradient(135deg,#3a3f5c,#1b1e2e)' : a.jenis === 'tunai' ? 'linear-gradient(135deg,#2f6b55,#173a2e)' : 'linear-gradient(135deg,#4a5170,#262a3d)';
   return '<span class="kak' + (w >= 100 ? ' kbs' : w < 40 ? ' kxs' : '') + '" style="width:' + w + 'px;height:' + h + 'px;background:' + bg + '" title="' + esc(a.nama) + '">' +
-    (f ? '<img class="kak-l" src="' + f + '" alt="">' : '<b class="kak-i">' + inisial(a.nama) + '</b>') + (w >= 100 ? '<i class="kak-c"></i>' : w >= 40 ? '<i class="kak-w"></i>' : '') + (isi || (no && w >= 40 ? '<span class="kak-n">•• ' + no + '</span>' : '')) + '</span>';
+    (f ? '<img class="kak-l" src="' + f + '" alt="">' : '<b class="kak-i">' + inisial(a.nama) + '</b>') + (w >= 40 ? '<i class="kak-c"></i>' : '') + (isi || (no && w >= 40 ? '<span class="kak-n">•• ' + no + '</span>' : '')) + '</span>';
 };
 const ikAkun = (a, px) => kartuAkun(a, Math.round(px * 1.6));
 const logoAkun = (nama, px) => { const a = S.D && S.D.akun.find((x) => x.nama === nama); return a ? kartuAkun(a, Math.round(px * 1.5)) : ''; };
-// v7.9: logo dirapikan seperti ikon aplikasi keuangan: latar putih/transparan dibuang (logo "mengambang" di lingkaran abu lembut),
-// latar berwarna (mis. logo bank kotak biru) dibiarkan penuh; tepi kosong dipangkas lalu diberi jarak ±18% supaya pas di lingkaran
+// v7.9: logo dipangkas dari tepi kosong (putih/transparan) supaya mengisi kotak — dipakai saat unggah & sekali untuk logo lama
 function pangkasLogo(img) {
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, sk = Math.min(1, 512 / Math.max(W, H)), w = Math.max(1, Math.round(W * sk)), h = Math.max(1, Math.round(H * sk));
-  const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; const x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0, w, h); const id = x0.getImageData(0, 0, w, h), d = id.data;
-  // warna latar = rata-rata 4 sudut
-  const sd = [0, (w - 1) * 4, (h - 1) * w * 4, ((h - 1) * w + w - 1) * 4], bg = [0, 1, 2, 3].map((j) => Math.round(sd.reduce((x, i) => x + d[i + j], 0) / 4));
-  const beda = (i) => (d[i + 3] < 16 && bg[3] < 16 ? 0 : Math.max(Math.abs(d[i] - bg[0]), Math.abs(d[i + 1] - bg[1]), Math.abs(d[i + 2] - bg[2]), Math.abs(d[i + 3] - bg[3])));
-  const putih = bg[3] < 16 || (bg[0] > 228 && bg[1] > 228 && bg[2] > 228);
+  const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; const x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0, w, h); const d = x0.getImageData(0, 0, w, h).data;
+  const bg = [d[0], d[1], d[2], d[3]], beda = (i) => (d[i + 3] < 16 && bg[3] < 16 ? 0 : Math.max(Math.abs(d[i] - bg[0]), Math.abs(d[i + 1] - bg[1]), Math.abs(d[i + 2] - bg[2]), Math.abs(d[i + 3] - bg[3])));
   let x1 = w, y1 = h, x2 = -1, y2 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, e = beda(i);
-    if (e > 40) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
-    if (putih && bg[3] >= 16) d[i + 3] = Math.round(d[i + 3] * Math.min(1, Math.max(0, (e - 12) / 40))); }   // latar putih → transparan (tepi halus)
-  if (putih) x0.putImageData(id, 0, 0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (beda((y * w + x) * 4) > 40) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
   if (x2 < 0) { x1 = 0; y1 = 0; x2 = w - 1; y2 = h - 1; }
-  const bw = x2 - x1 + 1, bh = y2 - y1 + 1, z = 128, isi = putih ? 0.64 : 0.6, s = z * isi / Math.max(bw, bh);
+  const bw = x2 - x1 + 1, bh = y2 - y1 + 1, m = Math.round(Math.max(bw, bh) * 0.06), z = 128, s = (z - 2 * Math.round(z * 0.06)) / Math.max(bw, bh);
   const c = document.createElement('canvas'); c.width = c.height = z; const x = c.getContext('2d');
-  if (!putih) { x.fillStyle = 'rgb(' + bg.slice(0, 3).join(',') + ')'; x.fillRect(0, 0, z, z); }
+  if (bg[3] > 200) { x.fillStyle = 'rgb(' + bg.slice(0, 3).join(',') + ')'; x.fillRect(0, 0, z, z); }
   x.drawImage(c0, x1, y1, bw, bh, (z - bw * s) / 2, (z - bh * s) / 2, bw * s, bh * s);
-  // sudah rapi bila: latar sudah transparan/penuh berwarna dan isinya sudah ±isi ukuran → tidak perlu diganti (hindari unggah ulang bolak-balik antar perangkat)
-  const rapi = Math.abs(Math.max(bw / w, bh / h) - isi) < 0.06 && (putih ? bg[3] < 16 : true) && w === h;
-  return { url: c.toDataURL('image/png'), rapi };
+  return { url: c.toDataURL('image/png'), isi: (bw * bh) / (w * h), m };
 }
 async function rapikanLogoLama() {
   // sekali per logo (dicatat di perangkat); hanya diganti bila ruang kosongnya banyak — logo yang sudah dipangkas tidak berubah lagi
-  let cat = {}; try { cat = JSON.parse(localStorage.getItem('mz5.pangkas2') || '{}'); } catch (e) {}
+  let cat = {}; try { cat = JSON.parse(localStorage.getItem('mz5.pangkas') || '{}'); } catch (e) {}
   const L = Object.keys(S.logo || {}).filter((k) => cat[k] !== S.logo[k].length); if (!L.length) return;
   let n = 0;
   for (const k of L) { const u = S.logo[k];
     try { const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; }); const r = pangkasLogo(img);
-      if (!r.rapi && S.logo[k] === u) { S.logo[k] = r.url; S.gbr = S.gbr || {}; S.gbr['logo:' + k] = Object.assign({}, S.gbr['logo:' + k], { tunda: 1, hapus: 0 }); n++; }
+      if (r.isi < 0.72 && S.logo[k] === u) { S.logo[k] = r.url; S.gbr = S.gbr || {}; S.gbr['logo:' + k] = Object.assign({}, S.gbr['logo:' + k], { tunda: 1, hapus: 0 }); n++; }
       cat[k] = S.logo[k].length; } catch (e) { cat[k] = u.length; } }
-  try { localStorage.setItem('mz5.pangkas2', JSON.stringify(cat)); } catch (e) {}
+  try { localStorage.setItem('mz5.pangkas', JSON.stringify(cat)); } catch (e) {}
   if (n) { await simpanGbrLokal(); render(); }
 }
 const GBR = { jalan: false, t: 0 };
@@ -4231,7 +4194,7 @@ function vBeranda() {
   const cTg = TG.length ? '<div class="card btg kt"><div class="bch"><b>Tagihan ' + esc(labelBulan().split(' ')[0]) + '</b><span class="sm" style="margin-left:auto">' + TG.filter((x) => x.s.st === 'lunas').length + '/' + TG.length + ' lunas</span></div>' +
     TG.sort((x, y) => (x.s.st === 'lunas') - (y.s.st === 'lunas') || (x.s.hari || 99) - (y.s.hari || 99)).slice(0, 6).map((x) => { const p = pill2(x.s.st);
       return '<button class="btg2" data-a="co" data-co="tg" data-v="' + esc(x.a.id) + '"><span style="flex:1;min-width:0"><b class="ell" style="display:block">' + esc(nmA(x.a)) + '</b><span class="sm">' + (x.s.hari ? 'jatuh tempo ' + x.s.hari + ' ' + MZ.BLS[+Y[0].slice(4) - 1] : 'tanpa tanggal') + '</span></span><b class="num">' + rpj(x.s.jml) + '</b><span class="dpill ' + p[1] + '">' + p[0] + '</span></button>'; }).join('') + '</div>' : '';
-  h += stripObj(Y, rpj) + '<section class="bduo">' + cTrx + cTg + '</section>';
+  h += '<section class="bduo">' + cTrx + cTg + '</section>';
   return h;
 }
 /* ---------- Analisa bulan ini + skor kesehatan keuangan (dihitung dari data sendiri, aturan tetap) ----------
@@ -4345,9 +4308,8 @@ function vBerandaDesk(o) {
     '<button type="button" class="btn ubtn" data-a="notif">Semua catatan ›</button></section>' : '';
   const cSkor = A ? '<section class="card ul">' + '<div class="uskor"><span class="uring" style="background:conic-gradient(' + (A.skor >= 75 ? 'var(--color-success-mid)' : A.skor >= 45 ? 'var(--brand-orange)' : 'var(--color-danger)') + ' 0 ' + A.skor + '%,var(--color-border) ' + A.skor + '% 100%)"><b class="num uglow">' + A.skor + '</b></span><span><span class="sm mute">Kesehatan keuangan</span><b style="display:block;font-size:var(--fs-card-title)">' + A.label + '</b><span class="sm mute">skor 0–100 dari 4 hal di bawah</span></span></div>' +
     A.komp.map((x) => '<div class="ur ur3k" title="' + x.v + '/100"><span>' + x.l + '</span><span class="ubar"><i style="width:' + Math.max(4, x.v) + '%;background:' + x.w + ';color:' + x.w + '"></i></span><span class="r sm" style="color:' + x.w + ';font-weight:600">' + esc(x.st) + '</span></div>').join('') + '</section>' : '';
-  const cObj = stripObj(o.Y, o.rpj);
   return '<section class="usapa"><div><h1>' + esc(o.salam) + ', ' + esc(o.nama) + '</h1><p>' + o.kal + '</p></div>' + vCepat(false) + '</section>' +
-    '<div class="ub' + (cObj ? ' o4' : '') + '"><div class="ubm">' + hero + cMas + cKel + cObj + cKat + cTrx + cTg + cAk + '</div><aside class="uas">' + cAnl + cSkor + '</aside></div>';
+    '<div class="ub"><div class="ubm">' + hero + cMas + cKel + cKat + cTrx + cTg + cAk + '</div><aside class="uas">' + cAnl + cSkor + '</aside></div>';
 }
 /* Beranda HP: satu angka besar, aksi cepat, "Perlu dicek" sebagai kartu geser */
 function vBerandaHpAtas(o) {
@@ -6138,7 +6100,7 @@ const A = {
     const lg = el.dataset.j === 'logo', nama = lg ? kunciLogo(el.dataset.v) : el.dataset.v, f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
     f.onchange = () => { const file = f.files[0]; if (!file) return; const rd = new FileReader();
       rd.onload = () => { const img = new Image(); img.onload = async () => { const c = document.createElement('canvas'), x = c.getContext('2d');
-        if (lg) { const r = pangkasLogo(img); try { const cat = JSON.parse(localStorage.getItem('mz5.pangkas2') || '{}'); cat[nama] = r.url.length; localStorage.setItem('mz5.pangkas2', JSON.stringify(cat)); } catch (e) {} return taruhGbr('logo', nama, r.url); }
+        if (lg) { const r = pangkasLogo(img); try { const cat = JSON.parse(localStorage.getItem('mz5.pangkas') || '{}'); cat[nama] = r.url.length; localStorage.setItem('mz5.pangkas', JSON.stringify(cat)); } catch (e) {} return taruhGbr('logo', nama, r.url); }
         else { const z = 128, m = Math.min(img.width, img.height); c.width = c.height = z; x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, z, z); }
         await taruhGbr(lg ? 'logo' : 'foto', nama, lg ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82)); }; img.src = rd.result; };
       rd.readAsDataURL(file); };
@@ -6156,7 +6118,6 @@ const A = {
   berF(el) { S.berF = S.berF === el.dataset.v ? '' : el.dataset.v; },
   /* menu callout: klik baris/kartu → pilihan tujuan, bukan langsung pindah halaman */
   coTutup() { S.co = null; },
-  keObj(el) { ke('transaksi', { f: { q: el.dataset.v } }); },
   lainnya() { S.co = { k: 'lainnya', v: '', judul: 'Lainnya', x: 0, y: 0, it: [
     { ik: 'koin', l: 'Pinjaman', a: 'view', v: 'pinjaman' }, { ik: 'wallet', l: 'Akun & saldo', a: 'view', v: 'akun' }, { ik: 'scale', l: 'Tutup buku · impor koran', a: 'view', v: 'tutup' },
     { ik: 'cog', l: 'Pengaturan', a: 'view', v: 'pengaturan' }, { ik: gelapNow() ? 'sun' : 'moon', l: gelapNow() ? 'Mode terang' : 'Mode gelap', a: 'modeTukar', v: '' }, { ik: 'kunci', l: 'Kunci aplikasi', a: 'kunci', v: '' }] }; },
