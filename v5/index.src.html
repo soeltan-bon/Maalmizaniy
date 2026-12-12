@@ -1419,6 +1419,37 @@ html.dark .mlogo,[data-theme="dark"] .mlogo,html.dark .mlogo.ikon,[data-theme="d
 /* v8.3: pemberitahuan versi baru */
 .versibaru{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:140;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:14px;background:var(--color-surface);border:1px solid var(--color-border);box-shadow:0 12px 32px -10px rgba(16,24,40,.35);font-weight:600;white-space:nowrap}
 @media (max-width:700px){.versibaru{bottom:calc(84px + env(safe-area-inset-bottom))}}
+
+/* v8.4 iPad mendatar: Beranda 4 kolom seperti sketsa — baris 1: sisa anggaran & saldo · masuk/keluar bertumpuk · kesehatan; baris 2–3: kartu berpasangan; baris 4: analisa selebar layar */
+#app.ipadl .ub{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none!important;grid-template-areas:"h h m s" "h h k s" "c c t t" "g g a a" "n n n n";gap:10px;align-items:stretch}
+#app.ipadl .ubm,#app.ipadl .uas{display:contents!important}
+#app.ipadl .ubm>.uhero{grid-area:h!important;min-height:0}
+#app.ipadl .ubm>:nth-child(2){grid-area:m!important}
+#app.ipadl .ubm>:nth-child(3){grid-area:k!important}
+#app.ipadl .ubm>:nth-child(4){grid-area:c!important}
+#app.ipadl .ubm>:nth-child(5){grid-area:t!important}
+#app.ipadl .ubm>:nth-child(6){grid-area:g!important}
+#app.ipadl .ubm>:nth-child(7){grid-area:a!important}
+#app.ipadl .uas>.uanl{grid-area:n!important;display:grid;grid-template-columns:1fr 1fr;column-gap:20px;align-content:start}
+#app.ipadl .uas>.uanl>:not(.uai){grid-column:1/-1}
+#app.ipadl .uas>.uanl>.ubtn{justify-self:start}
+#app.ipadl .uas>:last-child:not(.uanl){grid-area:s!important}
+#app.ipadl .ubm>.ukc{min-height:0;padding:10px 14px;gap:2px}
+#app.ipadl .ubm>.ukc .v{font-size:var(--fs-card-title)}
+#app.ipadl .ubm>.ukc .uspark2{display:none}
+/* v8.4 iPad mendatar: tabel tanpa geser kanan-kiri — kolom rinci ada di laci/rincian */
+#app.ipadl .katrow{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));overflow:visible!important}
+#app.ipadl .katrow>.katc{width:auto!important;min-width:0!important}
+#app.ipadl .tb.korts :is(th,td):not([colspan]):is(:nth-child(1),:nth-child(5),:nth-child(6),:nth-child(7)){display:none}
+#app.ipadl .tb.korts td.ell{max-width:300px!important}
+#app.ipadl .tb.gbaru :is(th,td):not([colspan]):is(:nth-child(6),:nth-child(7)){display:none}
+#app.ipadl .tb.gbaru .pill{white-space:normal;height:auto;line-height:1.3;padding-top:3px;padding-bottom:3px}
+#app.ipadl .tb.gbaru select{max-width:150px}
+#app.ipadl .tb.gbaru :is(td,th){padding-left:8px;padding-right:8px}
+#app.ipadl .tb.akt tr.grp td:first-child{white-space:normal;max-width:300px}
+#app.ipadl .tb.akt th{white-space:normal}
+#app.ipadl .tb.akt td,#app.ipadl .tb.akt th{padding-left:10px;padding-right:10px}
+#app.ipadl .ur3k{grid-template-columns:minmax(0,1fr) auto!important}#app.ipadl .ur3k .ubar{display:none}
 </style>
 </head>
 <body>
@@ -3628,7 +3659,7 @@ function catatUrl(push) { const h = keUrl(); if (push) history.pushState({ mz: 1
 /* riwayat layar untuk tombol Kembali: tiap pindah layar/tautan menyimpan potret layar sebelumnya (bulan, tab, filter, drawer, posisi gulir) */
 const RIW = [];
 /* v8.3: penanda versi — dinaikkan setiap rilis; dipakai untuk memberi tahu bila halaman yang terbuka masih versi lama */
-const BUILD = 'MZBUILD:8.3-20261212b', VERSI = BUILD.slice(8).replace(/-(\d{4})(\d{2})(\d{2})\w?$/, ' · $3/$2');
+const BUILD = 'MZBUILD:8.4-20261212a', VERSI = BUILD.slice(8).replace(/-(\d{4})(\d{2})(\d{2})\w?$/, ' · $3/$2');
 async function cekVersiBaru() {
   if (!/^https?:/.test(location.protocol) || S.versiBaru) return;
   try { const r = await fetch(location.pathname + '?cek=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
@@ -4961,43 +4992,43 @@ function vAnggaran() {
   }
   h += '<section class="card"><div class="ftool angtool"><b style="font-size:var(--fs-card-title)">Anggaran ' + yr + '</b><span class="mute sm">' + rows.length + ' subjek · ' + (g.unit === 'Rp' ? 'rupiah' : g.unit.toLowerCase() + ' rupiah') + '</span>' +
     seg('angPos', [['Keluar', 'Keluar'], ['Masuk', 'Masuk']], g.pos) + seg('angKel', [['Semua', 'Semua'], ['Rutin', sd ? 'Tagihan' : 'Rutin'], ['Tidak rutin', sd ? 'Lainnya' : 'Tidak rutin'], ['Di luar', 'Di luar']], g.kel) + seg('angUnit', [['Rp', 'Rp'], ['Ribu', 'Ribu'], ['Juta', 'Juta']], g.unit) +
-    '<button class="btn" style="height:30px" data-a="formBuka" data-v="subjek">+ Subjek</button><button class="btn' + (g.b12 ? ' pri' : '') + '" style="height:30px" data-a="angB12">' + svg('cal') + ' 12 bulan</button><button class="btn" style="height:30px" data-a="angBukaSemua">' + (g.semuaBuka ? 'Tutup semua' : 'Buka semua') + '</button>' +
+    '<button class="btn" style="height:30px" data-a="formBuka" data-v="subjek">+ Subjek</button>' + (modeTab() ? '' : '<button class="btn' + (g.b12 ? ' pri' : '') + '" style="height:30px" data-a="angB12">' + svg('cal') + ' 12 bulan</button>') + '<button class="btn" style="height:30px" data-a="angBukaSemua">' + (g.semuaBuka ? 'Tutup semua' : 'Buka semua') + '</button>' +
     '<input type="text" data-i="aq" value="' + esc(g.q || '') + '" placeholder="Cari kategori, subjek, objek…" style="margin-left:auto;width:240px;border-radius:14px" aria-label="Cari anggaran"></div>';
   // pohon 1 baris per kategori → buka subkategori → buka subjek; kolom bulan bisa disembunyikan (tombol "12 bulan")
-  const kats = [...new Set(rows.map((a) => a.kat))], op = g.op || (g.op = {}), b12 = !!g.b12, cari = !!q;
+  const kats = [...new Set(rows.map((a) => a.kat))], op = g.op || (g.op = {}), rg = modeTab(), b12 = !!g.b12 && !rg, cari = !!q;   // v8.4 rg = iPad mendatar: tanpa Kelompok/Progres/12 bulan, tabel selebar kartu
   const fs = (v) => (v < 0 ? '<span class="out">−' + fu(-v) + '</span>' : fu(v));
   const sisaSel = (list) => { const A = sum(list, an), R = sum(list, re); return g.pos === 'Keluar' ? fs(A - R) : fu(A - R); };
   const prog = (list) => { const A = sum(list, an), R = sum(list, re), p = A ? R / A * 100 : R ? 100 : 0; const w = g.pos === 'Masuk' ? 'var(--color-success-mid)' : R > A ? 'var(--color-danger)' : p > 85 ? 'var(--brand-orange)' : 'var(--brand-primary)';
     return '<td><span style="display:flex;align-items:center;gap:8px"><span class="segbar">' + Array.from({ length: 12 }, (_, i) => '<i style="' + (p >= (i + 1) / 12 * 100 || (i === 0 && p > 0) ? 'background:' + w : '') + '"></i>').join('') + '</span><span class="num sm" style="width:42px;text-align:right">' + (A ? Math.round(p) + '%' : R ? '—' : '') + '</span></span></td>'; };
   const bulanSum = (list) => MI.map((i, n) => '<td class="r num' + (blnPilih.includes(i) ? ' selb' : '') + '"' + (n === 0 ? ' style="border-left:1px solid var(--color-surface-2)"' : '') + '>' + fu(list.some((a) => a.bulan[i] != null) ? sum(list, (a) => a.bulan[i] || 0) : null) + '</td>').join('') + '<td class="r num"><b>' + fu(list.some((a) => a.bulan.some((v) => v != null)) ? sum(list, (a) => a.bulan.reduce((x, v) => x + (v || 0), 0)) : null) + '</b></td>';
-  const sumKol = (list, tag) => '<td class="r num" style="border-left:1px solid var(--color-surface-2)">' + (sum(list, re) ? (tag ? '<b>' + fu(sum(list, re)) + '</b>' : fu(sum(list, re))) : '<span class="faint">—</span>') + '</td><td class="r num">' + fu(list.some((a) => a.bulan.some((v) => v != null)) ? sum(list, an) : null) + '</td><td class="r num">' + sisaSel(list) + '</td>' + (b12 ? bulanSum(list) : prog(list));
+  const sumKol = (list, tag) => '<td class="r num" style="border-left:1px solid var(--color-surface-2)">' + (sum(list, re) ? (tag ? '<b>' + fu(sum(list, re)) + '</b>' : fu(sum(list, re))) : '<span class="faint">—</span>') + '</td><td class="r num">' + fu(list.some((a) => a.bulan.some((v) => v != null)) ? sum(list, an) : null) + '</td><td class="r num">' + sisaSel(list) + '</td>' + (b12 ? bulanSum(list) : rg ? '' : prog(list));
     '<button class="btn" style="height:30px;margin-left:auto" data-a="angBukaSemua">' + (g.semuaBuka ? 'Tutup semua' : 'Buka semua') + '</button></div>';
     // lebar kolom angka mengikuti satuan; kolom bulan (atau Progres) yang mengambil sisa ruang, bukan kolom Subjek
   const W3 = { Rp: 126, Ribu: 104, Juta: 92 }[g.unit], WM = { Rp: 104, Ribu: 80, Juta: 68 }[g.unit];
-  h += '<div class="tbsc"><table class="tb tree" style="table-layout:fixed;min-width:' + (b12 ? 200 + 250 + 3 * W3 + 7 * WM + 24 : 200 + 260 + 100 + 3 * W3 + 200) + 'px"><thead><tr><th style="width:200px">Kategori › Subkategori</th><th style="width:' + (b12 ? 250 : 260) + 'px">Subjek · Objek</th>' + (b12 ? '' : '<th style="width:100px">Kelompok</th>') +
+  h += '<div class="tbsc"><table class="tb tree" style="table-layout:fixed;' + (rg ? 'width:100%' : 'min-width:' + (b12 ? 200 + 250 + 3 * W3 + 7 * WM + 24 : 200 + 260 + 100 + 3 * W3 + 200) + 'px') + '"><thead><tr><th style="width:' + (rg ? 190 : 200) + 'px">Kategori › Subkategori</th><th' + (rg ? '' : ' style="width:' + (b12 ? 250 : 260) + 'px"') + '>Subjek · Objek</th>' + (b12 || rg ? '' : '<th style="width:100px">Kelompok</th>') +
     '<th class="r" style="width:' + W3 + 'px;border-left:1px solid var(--color-border)">Realisasi</th><th class="r" style="width:' + W3 + 'px">Anggaran</th><th class="r" style="width:' + W3 + 'px">Sisa</th>' +
-    (b12 ? MI.map((i, n) => '<th class="r" style="min-width:' + WM + 'px;' + (n === 0 ? 'border-left:1px solid var(--color-border);' : '') + (blnPilih.includes(i) ? 'color:var(--brand-primary);' : '') + '">' + (n === 0 && g.half ? '<button class="ib" style="width:22px;height:22px;margin-right:4px" data-a="angHalf" data-v="0" aria-label="Jan–Jun">‹</button>' : '') + MZ.BLS[i] + (n === 5 && !g.half ? '<button class="ib" style="width:22px;height:22px;margin-left:4px" data-a="angHalf" data-v="1" aria-label="Jul–Des">›</button>' : '') + '</th>').join('') + '<th class="r" style="width:' + (WM + 24) + 'px">Setahun</th>' : '<th>Progres</th>') + '</tr></thead>';
+    (b12 ? MI.map((i, n) => '<th class="r" style="min-width:' + WM + 'px;' + (n === 0 ? 'border-left:1px solid var(--color-border);' : '') + (blnPilih.includes(i) ? 'color:var(--brand-primary);' : '') + '">' + (n === 0 && g.half ? '<button class="ib" style="width:22px;height:22px;margin-right:4px" data-a="angHalf" data-v="0" aria-label="Jan–Jun">‹</button>' : '') + MZ.BLS[i] + (n === 5 && !g.half ? '<button class="ib" style="width:22px;height:22px;margin-left:4px" data-a="angHalf" data-v="1" aria-label="Jul–Des">›</button>' : '') + '</th>').join('') + '<th class="r" style="width:' + (WM + 24) + 'px">Setahun</th>' : rg ? '' : '<th>Progres</th>') + '</tr></thead>';
   kats.forEach((k) => {
     const rk = rows.filter((a) => a.kat === k), subs = [...new Set(rk.map((a) => a.sub))], ko = cari || g.semuaBuka || op['k:' + k];
     // tertutup: 1 baris per kategori · terbuka: susunan Subkategori | Subjek | Objek seperti sebelumnya
-    h += '<tbody class="kgrp' + (ko ? ' buka' : '') + '"><tr class="lv0 click" data-a="angOp" data-v="k:' + esc(k) + '"><td colspan="' + (b12 ? 2 : 3) + '"><span class="kcell"><span class="tw">' + (ko ? '▾' : '▸') + '</span>' + ico(k) + '<b>' + esc(k) + '</b><span class="faint sm">' + subs.length + ' subkategori · ' + rk.length + ' subjek</span><button type="button" class="ib kedit" data-a="ubahKat" data-v="' + esc(k) + '" data-k="' + esc(g.pos) + '" title="Ubah kategori ' + esc(k) + ': nama, subkategori, subjek, objek, kelompok" aria-label="Ubah kategori">✎</button></span></td>' + sumKol(rk, 1) + '</tr>';
+    h += '<tbody class="kgrp' + (ko ? ' buka' : '') + '"><tr class="lv0 click" data-a="angOp" data-v="k:' + esc(k) + '"><td colspan="' + (b12 || rg ? 2 : 3) + '"><span class="kcell"><span class="tw">' + (ko ? '▾' : '▸') + '</span>' + ico(k) + '<b>' + esc(k) + '</b><span class="faint sm">' + subs.length + ' subkategori · ' + rk.length + ' subjek</span><button type="button" class="ib kedit" data-a="ubahKat" data-v="' + esc(k) + '" data-k="' + esc(g.pos) + '" title="Ubah kategori ' + esc(k) + ': nama, subkategori, subjek, objek, kelompok" aria-label="Ubah kategori">✎</button></span></td>' + sumKol(rk, 1) + '</tr>';
     if (ko) subs.forEach((sb) => {
       const rs = rk.filter((a) => a.sub === sb);
       rs.forEach((a, j) => {
         const A = an(a), R = re(a), nol = a.bulan.every((v) => v == null) && !R;
         h += '<tr class="lv2">' + (j === 0 ? '<td rowspan="' + rs.length + '" class="subc"><span style="display:flex;gap:8px;align-items:flex-start">' + ico(k) + '<span><b>' + esc(sb || '(tanpa subkategori)') + '</b><span class="sm num" style="display:block">' + fu(sum(rs, re)) + ' / ' + fu(sum(rs, an)) + '</span></span></span></td>' : '') +
-          '<td class="ell"><span class="sjo"><a href="#" data-a="angDet" data-v="' + esc(a.id) + '" title="Rincian, ubah anggaran & transaksi"><b>' + esc(a.subj) + '</b></a>' + (!A && R ? ' <span class="warn" title="tanpa anggaran">!</span>' : '') + (a.obj ? '<span class="objc">' + av(a.obj, 22) + esc(a.obj) + '</span>' : '') + '</span></td>' + (b12 ? '' : '<td class="mute sm">' + esc(a.kel) + '</td>') +
+          '<td class="ell"><span class="sjo"><a href="#" data-a="angDet" data-v="' + esc(a.id) + '" title="Rincian, ubah anggaran & transaksi"><b>' + esc(a.subj) + '</b></a>' + (!A && R ? ' <span class="warn" title="tanpa anggaran">!</span>' : '') + (a.obj ? '<span class="objc">' + av(a.obj, 22) + esc(a.obj) + '</span>' : '') + '</span></td>' + (b12 || rg ? '' : '<td class="mute sm">' + esc(a.kel) + '</td>') +
           '<td class="r num" style="border-left:1px solid var(--color-surface-2)">' + (R ? '<b>' + fu(R) + '</b>' : '<span class="faint">—</span>') + '</td>' +
           (Ym.length === 1 ? cellAng(a, blnPilih[0], nol ? '<span class="faint">—</span>' : fu(MZ.anggaranBulan(a, Ym[0])), 'r num') : '<td class="r num">' + fu(A) + '</td>') +
           '<td class="r num">' + (nol ? '<span class="faint">—</span>' : a.pos === 'Keluar' ? fs(A - R) : fu(A - R)) + '</td>' +
-          (b12 ? MI.map((i, n) => cellAng(a, i, fu(a.bulan[i]), 'r num' + (blnPilih.includes(i) ? ' selb' : ''), n === 0)).join('') + '<td class="r num"><b>' + fu(a.bulan.some((v) => v != null) ? a.bulan.reduce((x, v) => x + (v || 0), 0) : null) + '</b></td>' : prog([a])) + '</tr>';
+          (b12 ? MI.map((i, n) => cellAng(a, i, fu(a.bulan[i]), 'r num' + (blnPilih.includes(i) ? ' selb' : ''), n === 0)).join('') + '<td class="r num"><b>' + fu(a.bulan.some((v) => v != null) ? a.bulan.reduce((x, v) => x + (v || 0), 0) : null) + '</b></td>' : rg ? '' : prog([a])) + '</tr>';
       });
     });
     h += '</tbody>';
   });
   if (!kats.length) h += '<tbody><tr><td colspan="12" class="empty">Tidak ada yang cocok.</td></tr></tbody>';
   const inc = rows.filter((a) => kelV(a) !== 'Di luar');
-  h += '<tfoot><tr style="background:var(--color-surface-2)"><td colspan="' + (b12 ? 2 : 3) + '"><b>Total ' + inc.length + ' subjek</b> <span class="mute sm">(tanpa "Di luar biaya hidup")</span></td>' + sumKol(inc, 1) + '</tr></tfoot></table></div>';
+  h += '<tfoot><tr style="background:var(--color-surface-2)"><td colspan="' + (b12 || rg ? 2 : 3) + '"><b>Total ' + inc.length + ' subjek</b> <span class="mute sm">(tanpa "Di luar biaya hidup")</span></td>' + sumKol(inc, 1) + '</tr></tfoot></table></div>';
   if (S.angDet && D.angBy[S.angDet]) h += vAngDet(D.angBy[S.angDet]);
   h += '</section>';
   return h;
@@ -5747,7 +5778,7 @@ function vTabelAkun(ya) {
   D.trx.forEach((t) => { const o = ar[t.akun]; if (!o) return; if (!o.akhir || t.tgl > o.akhir) o.akhir = t.tgl; if (!Y.includes(t.rekon)) return; o.n++;
     if (t.pindah) o.pindah += (t.pos === 'Masuk' ? 1 : -1) * t.jml; else if (t.pos === 'Masuk') o.masuk += t.jml; else o.keluar += t.jml; });
   const per = (a, m) => ((X.saldo[a.nama] || {}).per || {})[m], awal = (a) => (X.bulan.includes(m0) ? per(a, m0) : null);
-  const lbl = MZ.ymLabel(ya, 1), cols = 11;
+  const lbl = MZ.ymLabel(ya, 1), cols = modeTab() ? 9 : 11, rg = modeTab();   // v8.4 iPad mendatar: tanpa Masuk/Keluar/Pindah/Tren/Terakhir (ada di laci akun)
   let h = '<section class="card"><div class="ch"><b>Akun &amp; saldo</b><span class="sm">' + D.akun.length + ' akun · ' + esc(labelBulan()) + ' · per akhir ' + esc(MZ.ymLabel(ya)) + '</span><button class="lnk" data-a="saldoInfo" style="margin-left:auto">ⓘ cara hitung saldo</button><button class="btn" data-a="formBuka" data-v="akun">+ Akun</button></div>';
   if (S.saldoInfo) h += '<div class="stinfo" style="margin:0 16px 12px"><div class="stinfo-h"><b>Cara saldo dihitung</b><button class="ib" data-a="saldoInfo" aria-label="Tutup">✕</button></div><div class="stgrid">' +
     '<div><b>Saldo akhir</b><span class="sm">Saldo awal akun (di tanggal saldo awal) + semua mutasi sampai akhir bulan terpilih. Kartu kredit minus = tagihan.</span></div><div><b>Saldo bank &amp; kas (Beranda)</b><span class="sm">Bank + kas aktif. Kartu kredit dan akun tampungan (e-wallet, belanja online, Erna) tidak ikut; akun nonaktif tidak ikut.</span></div><div><b>Kartu kredit</b><span class="sm">Ditampilkan terpisah: saldo minus = tagihan, plus = kelebihan bayar (memotong tagihan berikut). Tersedia = limit − tagihan (+ kelebihan bayar). Isi limit lewat ✎ di baris kartu. Kartu tanpa transaksi bulan ini tetap membawa tagihan dari bulan sebelumnya (≈ = sementara sampai koran masuk).</span></div>' +
@@ -5757,12 +5788,12 @@ function vTabelAkun(ya) {
     '<div><b>Bisa dipakai</b><span class="sm">Saldo akhir dikurangi saldo minimum (kolom Saldo Minimum di sheet Akun) yang ditahan bank. Ini yang terlihat di m-banking.</span></div>' +
     '<div><b>Koran</b><span class="sm">Saldo akhir menurut dokumen koran bulan itu. ✓ = sama dengan hitungan aplikasi; angka merah = selisih yang perlu dicek.</span></div>' +
     '<div><b>Rekon</b><span class="sm">Status koran bulan itu: dikunci, belum dikunci, belum ada koran, atau tanpa koran.</span></div></div></div>';
-  h += '<div class="tbsc"><table class="tb akt"><thead><tr><th>Akun</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Pindah bersih</th><th class="r">Saldo akhir</th><th class="r" title="bank: saldo akhir dikurangi saldo minimum · kartu kredit: limit dikurangi tagihan">Bisa dipakai / tersedia</th><th class="r">Koran ' + esc(lbl) + '</th><th>Tren 6 bln</th><th>Rekon</th><th>Terakhir</th><th></th></tr></thead>';
+  h += '<div class="tbsc"><table class="tb akt"><thead><tr><th>Akun</th>' + (rg ? '' : '<th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Pindah bersih</th>') + '<th class="r">Saldo akhir</th><th class="r" title="bank: saldo akhir dikurangi saldo minimum · kartu kredit: limit dikurangi tagihan">Bisa dipakai / tersedia</th><th class="r">Koran ' + esc(lbl) + '</th>' + (rg ? '' : '<th>Tren 6 bln</th>') + '<th>Rekon</th>' + (rg ? '' : '<th>Terakhir</th>') + '<th></th></tr></thead>';
   JNS_GRUP.forEach(([j, nm]) => {
     const L = D.akun.filter((a) => (a.jenis || 'bank') === j || (j === 'bank' && !JNS_GRUP.some((g) => g[0] === a.jenis))); if (!L.length) return;
     const tot = L.reduce((x, a) => x + (per(a, ya) || 0), 0), totB = L.reduce((x, a) => x + (per(a, ya) || 0) - (a.saldoMin > 0 ? a.saldoMin : 0), 0), kkG = j === 'kartu' ? kkRingkas(L.filter((a) => a.aktif), (a) => per(a, ya) || 0) : null;
-    if (kkG) h += '<tbody><tr class="grp"><td><b>' + nm + '</b> <span class="mute">' + L.length + ' akun · terpisah dari saldo</span></td><td colspan="3"></td><td class="r num"><b>' + (kkG.tg ? 'tagihan ' + rp(kkG.tg) : rp(0)) + '</b>' + (kkG.lb ? '<span class="sm in" style="display:block">lebih bayar ' + rp(kkG.lb) + '</span>' : '') + '</td><td class="r num"><b>' + (kkG.nLim ? rp(kkG.ts) : '—') + '</b>' + (kkG.nLim ? '<span class="sm" style="display:block">tersedia dari ' + rp(kkG.lim) + '</span>' : '') + '</td><td colspan="' + (cols - 6) + '"></td></tr>';
-    else h += '<tbody><tr class="grp"><td><b>' + nm + '</b> <span class="mute">' + L.length + ' akun' + (j === 'tampungan' ? (L.some((a) => a.aktif && MZ.diSaldo(a)) ? ' · tidak dihitung ke total saldo, kecuali ' + L.filter((a) => a.aktif && MZ.diSaldo(a)).map((a) => a.nama).join(', ') + ' (kas)' : ' · tidak dihitung ke total saldo') : '') + '</span></td><td colspan="3"></td><td class="r num"><b>' + rp(tot) + '</b></td><td class="r num"><b>' + rp(totB) + '</b></td><td colspan="' + (cols - 6) + '"></td></tr>';
+    if (kkG) h += '<tbody><tr class="grp"><td><b>' + nm + '</b> <span class="mute">' + L.length + ' akun · terpisah dari saldo</span></td>' + (rg ? '' : '<td colspan="3"></td>') + '<td class="r num"><b>' + (kkG.tg ? 'tagihan ' + rp(kkG.tg) : rp(0)) + '</b>' + (kkG.lb ? '<span class="sm in" style="display:block">lebih bayar ' + rp(kkG.lb) + '</span>' : '') + '</td><td class="r num"><b>' + (kkG.nLim ? rp(kkG.ts) : '—') + '</b>' + (kkG.nLim ? '<span class="sm" style="display:block">tersedia dari ' + rp(kkG.lim) + '</span>' : '') + '</td><td colspan="' + (cols - 6) + '"></td></tr>';
+    else h += '<tbody><tr class="grp"><td><b>' + nm + '</b> <span class="mute">' + L.length + ' akun' + (j === 'tampungan' ? (L.some((a) => a.aktif && MZ.diSaldo(a)) ? ' · tidak dihitung ke total saldo, kecuali ' + L.filter((a) => a.aktif && MZ.diSaldo(a)).map((a) => a.nama).join(', ') + ' (kas)' : ' · tidak dihitung ke total saldo') : '') + '</span></td>' + (rg ? '' : '<td colspan="3"></td>') + '<td class="r num"><b>' + rp(tot) + '</b></td><td class="r num"><b>' + rp(totB) + '</b></td><td colspan="' + (cols - 6) + '"></td></tr>';
     L.forEach((a) => {
       const o = ar[a.nama], v = per(a, ya), op = S.akunDr === a.nama, sd = X.saldo[a.nama] || {}, d = sd.koran ? X.docs.find((x) => x.akun === a.nama && x.rekon === ya) : null, s = d ? D.dokBy[d.id] : null, aw = awal(a);
       const kor = !sd.koran ? '<span class="faint">—</span>' : !d ? '<span class="faint">belum ada</span>' : d.saldoAkhir === v - ((tSem(a.nama, ya) || {}).adj || 0) ? '<span class="num">' + rp(d.saldoAkhir) + '</span> <span class="in" title="sama dengan hitungan">✓</span>' : '<span class="num out" title="selisih ' + MZ.rp(v - d.saldoAkhir) + '">' + rp(d.saldoAkhir) + '</span>';
@@ -5770,14 +5801,14 @@ function vTabelAkun(ya) {
       const tren = ms6.map((m) => per(a, m) || 0), naik = tren.length > 1 && tren[tren.length - 1] >= tren[0];
       const tip = aw != null ? 'awal periode ' + MZ.rp(aw) + ' + masuk ' + MZ.rp(o.masuk) + ' − keluar ' + MZ.rp(o.keluar) + ' ' + (o.pindah < 0 ? '− ' : '+ ') + 'pindah ' + MZ.rp(Math.abs(o.pindah)) : '';
       h += '<tr class="click' + (op ? ' sel' : '') + (a.aktif ? '' : ' redup') + '" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '"><td><span class="akn">' + ikAkun(a, 36, '<span class="akb">' + esc(a.nama.split(' ')[0].slice(0, 4)) + '</span>') + '<span style="min-width:0"><b>' + esc(a.nama) + '</b>' + (a.aktif ? '' : ' ' + pill('nonaktif')) + (!a.tglAwal ? ' ' + pill('tgl saldo awal kosong', 'kuning') : '') + '<span class="sm" style="display:block">' + esc(a.tipe || nm) + ' · ' + o.n + ' transaksi</span></span></span></td>' +
-        '<td class="r num in">' + (o.masuk ? rp(o.masuk) : '<span class="faint">—</span>') + '</td><td class="r num">' + (o.keluar ? rp(o.keluar) : '<span class="faint">—</span>') + '</td><td class="r num mute">' + (o.pindah ? (o.pindah > 0 ? '+' : '−') + rp(Math.abs(o.pindah)) : '<span class="faint">—</span>') + '</td>' +
-        '<td class="r num" title="' + esc(tip) + '">' + (j === 'kartu' ? '<b>' + kkSaldo(a, v, (x) => (x === Math.abs(v) ? rpSaldo(a.nama, ya, x) : rp(x))) + '</b>' : '<b class="' + (v < 0 ? 'out' : 'saldo') + '">' + rpSaldo(a.nama, ya, v) + '</b>') + '</td><td class="r num">' + (j === 'kartu' ? kkTersedia(a, v, rp) : a.saldoMin > 0 ? rp(v - a.saldoMin) + '<span class="sm" style="display:block">min ' + rp(a.saldoMin) + '</span>' : '<span class="mute">' + rp(v) + '</span>') + '</td><td class="r">' + kor + '</td><td class="' + (naik ? 'in' : 'klr') + '">' + sparkline(tren) + '</td><td>' + rek + '</td><td class="sm mute">' + (o.akhir ? esc(MZ.tglLabel(o.akhir).replace(' ' + new Date().getFullYear(), '')) : '—') + '</td>' +
+        (rg ? '' : '<td class="r num in">' + (o.masuk ? rp(o.masuk) : '<span class="faint">—</span>') + '</td><td class="r num">' + (o.keluar ? rp(o.keluar) : '<span class="faint">—</span>') + '</td><td class="r num mute">' + (o.pindah ? (o.pindah > 0 ? '+' : '−') + rp(Math.abs(o.pindah)) : '<span class="faint">—</span>') + '</td>') +
+        '<td class="r num" title="' + esc(tip) + '">' + (j === 'kartu' ? '<b>' + kkSaldo(a, v, (x) => (x === Math.abs(v) ? rpSaldo(a.nama, ya, x) : rp(x))) + '</b>' : '<b class="' + (v < 0 ? 'out' : 'saldo') + '">' + rpSaldo(a.nama, ya, v) + '</b>') + '</td><td class="r num">' + (j === 'kartu' ? kkTersedia(a, v, rp) : a.saldoMin > 0 ? rp(v - a.saldoMin) + '<span class="sm" style="display:block">min ' + rp(a.saldoMin) + '</span>' : '<span class="mute">' + rp(v) + '</span>') + '</td><td class="r">' + kor + '</td>' + (rg ? '' : '<td class="' + (naik ? 'in' : 'klr') + '">' + sparkline(tren) + '</td>') + '<td>' + rek + '</td>' + (rg ? '' : '<td class="sm mute">' + (o.akhir ? esc(MZ.tglLabel(o.akhir).replace(' ' + new Date().getFullYear(), '')) : '—') + '</td>') +
         '<td class="r"><button class="ib sm" data-a="formBuka" data-v="akun" data-k="' + esc(a.nama) + '" title="Ubah akun" aria-label="Ubah akun">✎</button></td></tr>';
     });
     h += '</tbody>';
   });
   const hitT = D.akun.filter((a) => a.aktif && MZ.diSaldo(a) && a.jenis !== 'kartu' && X.saldo[a.nama]), totT = hitT.reduce((x, a) => x + (per(a, ya) || 0), 0), minTT = hitT.reduce((x, a) => x + (a.saldoMin > 0 ? a.saldoMin : 0), 0), kkT = kkRingkas(D.akun.filter((a) => a.aktif && a.jenis === 'kartu'), (a) => per(a, ya) || 0);
-  h += '<tfoot><tr class="grp tot"><td><b>Saldo bank &amp; kas</b> <span class="mute">' + hitT.length + ' akun · sama dengan Beranda</span></td><td colspan="3"></td><td class="r num"><b class="' + (totT < 0 ? 'out' : '') + '">' + rp(totT) + '</b></td><td class="r num"><b>' + rp(totT - minTT) + '</b></td><td colspan="' + (cols - 6) + '"></td></tr></tfoot>';
+  h += '<tfoot><tr class="grp tot"><td><b>Saldo bank &amp; kas</b> <span class="mute">' + hitT.length + ' akun · sama dengan Beranda</span></td>' + (rg ? '' : '<td colspan="3"></td>') + '<td class="r num"><b class="' + (totT < 0 ? 'out' : '') + '">' + rp(totT) + '</b></td><td class="r num"><b>' + rp(totT - minTT) + '</b></td><td colspan="' + (cols - 6) + '"></td></tr></tfoot>';
   return h + '</table></div></section>' + (S.akunDr && D.akunBy[S.akunDr] ? vAkunDr(D.akunBy[S.akunDr], ya) : '');
 }
 /* laci akun: bagaimana saldo akhir terbentuk, per bulan, koran, saldo m-banking, pengaturan */
@@ -7513,7 +7544,7 @@ function vImpor() {
 }
 function vGerbangTersimpan() {
   const Y = yms(), D = S.D, docs = X.docs.filter((d) => Y.includes(d.rekon));
-  return '<section class="card"><div class="ch"><b>Koran tersimpan · ' + esc(labelBulan()) + '</b><span class="sm">unggah ulang PDF-nya untuk memverifikasi saldo; dokumen yang sama tidak akan digandakan</span></div><div class="tbsc"><table class="tb"><thead><tr><th>Bulan</th><th>Dokumen</th><th>Akun</th><th class="r">Baris</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">= Saldo akhir</th><th>Status</th></tr></thead><tbody>' +
+  return '<section class="card"><div class="ch"><b>Koran tersimpan · ' + esc(labelBulan()) + '</b><span class="sm">unggah ulang PDF-nya untuk memverifikasi saldo; dokumen yang sama tidak akan digandakan</span></div><div class="tbsc"><table class="tb korts"><thead><tr><th>Bulan</th><th>Dokumen</th><th>Akun</th><th class="r">Baris</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">= Saldo akhir</th><th>Status</th></tr></thead><tbody>' +
     docs.map((d) => { const s = D.dokBy[d.id]; const st = !s ? ['Belum di sheet Dokumen', 'kuning'] : s.dikunci ? ['✓ Dikunci', 'hijau'] : /terverifikasi/i.test(s.status) ? ['✓ Terverifikasi', 'hijau'] : [s.status || 'Belum diverifikasi', 'kuning'];
       return '<tr class="click" data-a="co" data-co="akun" data-v="' + esc(d.akun) + '"><td class="mute">' + MZ.ymLabel(d.rekon, 1) + '</td><td class="ell" style="max-width:260px">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + '</span></td><td><b>' + esc(d.akun) + '</b></td><td class="r num">' + d.baris + '</td><td class="r num">' + rp(d.saldoAwal) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num klr">' + rp(d.debet) + '</td><td class="r num"><b>' + rp(d.saldoAkhir) + '</b></td><td>' + pill(st[0], st[1]) + '</td></tr>'; }).join('') +
     (docs.length ? '' : '<tr><td colspan="9" class="empty">Belum ada koran untuk bulan ini.</td></tr>') + '</tbody></table></div></section>';
@@ -7533,7 +7564,7 @@ function vBarisDok(d) {
 }
 function vGerbangBaru() {
   const I = S.imp, D = S.D;
-  return '<section class="card"><div class="ch"><b>Gerbang validasi</b><span class="sm">saldo awal + kredit − debet = saldo akhir, dan saldo awal = saldo akhir bulan sebelumnya</span></div><table class="tb"><thead><tr><th>Dokumen</th><th>Akun</th><th>Bulan rekon</th><th class="r">Baris</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">= Saldo akhir</th><th>Hasil</th><th></th></tr></thead><tbody>' +
+  return '<section class="card"><div class="ch"><b>Gerbang validasi</b><span class="sm">saldo awal + kredit − debet = saldo akhir, dan saldo awal = saldo akhir bulan sebelumnya</span></div><div class="tbsc"><table class="tb gbaru"><thead><tr><th>Dokumen</th><th>Akun</th><th>Bulan rekon</th><th class="r">Baris</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">= Saldo akhir</th><th>Hasil</th><th></th></tr></thead><tbody>' +
     I.dok.map((d, i) => {
       const doc = I.docs[i], hasil = d.status === 'gagal' ? pill('✕ ' + d.masalah[0], 'merah') : d.status === 'verifikasi' ? pill('✓ Cocok · verifikasi ' + d.ada + ' baris tersimpan', 'hijau') : pill('✓ Cocok · ' + (d.tambahan ? d.tambahan + ' baris tambahan (' + (d.nDok - d.tambahan) + ' sudah tersimpan)' : d.rows.length + ' baris baru'), 'hijau');
       const saldoIn = (k, v) => '<input type="text" inputmode="decimal" class="nom" data-i="docSaldo" data-n="' + i + '" data-k="' + k + '" value="' + (v == null ? '' : (+v).toLocaleString('id-ID', { maximumFractionDigits: 2 })) + '" placeholder="isi dari koran" style="width:130px;text-align:right">';
@@ -7541,7 +7572,7 @@ function vGerbangBaru() {
         '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + esc(MZ.ymLabel(d.rekon, 1) || '—') + '</td><td class="r num">' + d.rows.length + '</td>' +
         '<td class="r num">' + (doc.saldoAwal == null || doc._manual ? saldoIn('saldoAwal', d.saldoAwal) : rp(d.saldoAwal)) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num klr">' + rp(d.debet) + '</td><td class="r num"><b>' + (doc.saldoAkhir == null || doc._manual ? saldoIn('saldoAkhir', d.saldoAkhir) : rp(d.saldoAkhir)) + '</b></td>' +
         '<td style="white-space:normal">' + hasil + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') + '<button class="btn" style="height:26px;margin-top:4px" data-a="docBaris" data-v="' + i + '">' + (I.lihat === d.file ? 'Tutup baris' : 'Lihat ' + d.rows.length + ' baris') + '</button></td><td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>' + (I.lihat === d.file ? vBarisDok(d) : '');
-    }).join('') + '</tbody></table></section>';
+    }).join('') + '</tbody></table></div></section>';
 }
 function vPeta(t, i) {
   const m = t.map || { header: 0 }, H = t.tabel[m.header] || [], D = S.D;
