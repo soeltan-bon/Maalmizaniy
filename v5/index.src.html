@@ -1371,7 +1371,8 @@ html.dark .mlogo,[data-theme="dark"] .mlogo,html.dark .mlogo.ikon,[data-theme="d
   input[type=text],input[type=search],input[type=password],input[type=number],select{min-height:42px}
   .tb td,.tb th{scroll-margin:8px}
   /* gulir dalam tabel/laci terasa native */
-  .tbsc,.tbscroll,.trxpanel,.drawer,.pkL,.pkR,main.pg,.gulir{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  /* catatan: jangan pakai -webkit-overflow-scrolling di sini — di iPad itu membuat laci (position:fixed) di dalam halaman tertutup bilah atas */
+  .tbsc,.tbscroll,.trxpanel,.drawer,.pkL,.pkR{overscroll-behavior:contain}
 }
 /* tanpa hover (jari): sorotan baris tidak "nyangkut" setelah disentuh; yang biasanya muncul saat hover langsung terlihat */
 @media (hover:none) and (min-width:701px){
@@ -1380,6 +1381,9 @@ html.dark .mlogo,[data-theme="dark"] .mlogo,html.dark .mlogo.ikon,[data-theme="d
   .kedit{opacity:1}
   .qa button:hover::after{display:none}
 }
+
+/* v8.1: iPad dari Layar Utama — laci rincian mulai di bawah status bar (jam/baterai), tombol ✕ tidak tertutup */
+@media (min-width:701px){.trxpanel{top:env(safe-area-inset-top)}#app.adapanel header.top{z-index:0}}
 </style>
 </head>
 <body>
