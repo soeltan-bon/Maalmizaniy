@@ -1330,6 +1330,11 @@ label[style*="--fs-card-title"]{font-weight:750}
 /* v7.9: logo tanpa garis tepi, sudut sedikit membulat */
 .mlogo,.mlogo.ikon,.tcell .mlogo.ikon,.mlogo.akl{box-shadow:none;padding:0}
 .mlogo.ikon,.tcell .mlogo.ikon{border-radius:6px}.mlogo.akl{border-radius:4px}.mlogo:not(.ikon):not(.akl):not(.besar){border-radius:4px}
+/* kolom Akun transaksi: logo di kiri setinggi dua baris, teks tidak terganggu */
+.akc{display:flex;align-items:center;gap:8px;min-width:0}.akc .mlogo{margin:0;flex:none}.akt{min-width:0;flex:1;display:flex;flex-direction:column}.akt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ukuran ikon seragam: ada logo atau tidak */
+.tcell .ico.l{width:36px;height:36px;border-radius:8px}.mlogo.ikon,.tcell .mlogo.ikon,.mlogo.akl,.akb.akx{border-radius:8px}
+.akb.akx{font-size:var(--fs-label);border:0}.akn .akb{width:36px;height:36px}.kh .akb{width:32px;height:32px}
 </style>
 </head>
 <body>
@@ -3573,7 +3578,7 @@ const ikLogo = (t, px) => { const f = t && !t.pindah && t.merch && (S.logo || {}
 // v7.8: logo bank/akun — disimpan di peta logo yang sama (ikut sinkron Drive) dengan kunci "akun <nama>"
 const kunciAkun = (n) => kunciLogo('akun ' + n);
 const ikAkun = (a, px, isi) => { const f = (S.logo || {})[kunciAkun(a.nama)]; return f ? '<img class="mlogo ikon" src="' + f + '" alt="' + esc(a.nama) + '" style="width:' + px + 'px;height:' + px + 'px">' : isi; };
-const logoAkun = (nama, px) => { const f = nama && (S.logo || {})[kunciAkun(nama)]; return f ? '<img class="mlogo akl" src="' + f + '" alt="" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
+const logoAkun = (nama, px) => { const f = nama && (S.logo || {})[kunciAkun(nama)]; return f ? '<img class="mlogo akl" src="' + f + '" alt="" style="width:' + px + 'px;height:' + px + 'px">' : nama ? '<span class="akb akx" style="width:' + px + 'px;height:' + px + 'px">' + esc(String(nama).replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'AK') + '</span>' : ''; };   // tanpa logo: kotak inisial seukuran logo
 // v7.9: logo dipangkas dari tepi kosong (putih/transparan) supaya mengisi kotak — dipakai saat unggah & sekali untuk logo lama
 function pangkasLogo(img) {
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, sk = Math.min(1, 512 / Math.max(W, H)), w = Math.max(1, Math.round(W * sk)), h = Math.max(1, Math.round(H * sk));
@@ -4533,8 +4538,8 @@ function vTransaksi() {
     const dua = (a1, a2, cls) => '<span class="l1' + (cls ? ' ' + cls : '') + '">' + a1 + '</span><span class="l2">' + (a2 || '&nbsp;') + '</span>';
     const rs = rsOf(o), dipilih = rs.every((x) => Sel.has(x));
     let r = '<tr class="click ' + (op ? 'sel' : '') + (dipilih ? ' pilih' : '') + '" data-a="co" data-co="trxrow" data-v="' + esc((tOpen || t).id + '#' + (tOpen || t)._r) + '"><td><button type="button" class="cbx' + (dipilih ? ' on' : '') + '" data-a="selTog" data-v="' + rs.join(',') + '" aria-label="Pilih"></button></td><td>' + dua(esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')), hari) + '</td>' +
-      '<td><span class="tcell">' + (ikLogo(t, 40) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span>' + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objtag" title="' + esc(t.obj || a.obj) + '">' + av(t.obj || a.obj, 34) + '</span>' : '') + '</span></td>' +
-      '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td>' + dua(logoAkun(t.akun, 20) + esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</td>' +
+      '<td><span class="tcell">' + (ikLogo(t, 36) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span>' + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objtag" title="' + esc(t.obj || a.obj) + '">' + av(t.obj || a.obj, 34) + '</span>' : '') + '</span></td>' +
+      '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td><span class="akc">' + logoAkun(t.akun, 30) + '<span class="akt">' + dua(esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</span></span></td>' +
       '<td class="ell">' + dua('<span class="mono">' + esc(t.cb) + '</span>', esc(ket || '')) + '</td><td class="r">' + dua('<b class="num ' + (t.pindah ? (pK ? 'pdk-t' : 'pdm-t') : t.pos === 'Masuk' ? 'in' : 'klr') + '">' + rp(t.pos === 'Masuk' ? jml : -jml) + '</b>', sub2) + '</td>' +
       '<td style="white-space:normal"><span style="display:flex;flex-wrap:wrap;gap:4px">' + stPill(t) + (fl ? pill(fl[0], fl[1]) : '') + '</span></td></tr>';
     if (op) panelT = tOpen || t;
@@ -4575,7 +4580,7 @@ function vTrxPanel(t) {
     '<button type="button" class="ib" data-a="trxTutup" aria-label="Tutup rincian" title="Tutup (Esc)">✕</button></div>' +
     // catatan bank selalu terlihat (menempel di atas) sebagai acuan saat mengisi subjek & merchant
     (diHP() ? (() => { const a = S.D.angBy[t.angId] || {}, pK = t.pindah && t.pos === 'Keluar', key = t.id + '#' + t._r;
-      return '<div class="hbesar">' + (ikLogo(t, 30) || (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1))) + '<b class="num ' + (t.pindah ? 'pd' : t.pos === 'Masuk' ? 'in' : '') + '">' + (t.pindah ? '' : t.pos === 'Masuk' ? '+' : '−') + rp(t.jml) + '</b><span class="sm">' + esc([t.merch || t.subj || a.subj, MZ.tglLabel(t.tgl), t.akun].filter(Boolean).join(' · ')) + '</span></div>'; })() : '') +
+      return '<div class="hbesar">' + (ikLogo(t, 48) || (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1))) + '<b class="num ' + (t.pindah ? 'pd' : t.pos === 'Masuk' ? 'in' : '') + '">' + (t.pindah ? '' : t.pos === 'Masuk' ? '+' : '−') + rp(t.jml) + '</b><span class="sm">' + esc([t.merch || t.subj || a.subj, MZ.tglLabel(t.tgl), t.akun].filter(Boolean).join(' · ')) + '</span></div>'; })() : '') +
     (t.cb ? '<div class="cbhl"><span class="cap">Catatan bank</span><div class="cbt">' + esc(t.cb) + '</div></div>' : '') + detTrx(t) +
     (diHP() ? '<div class="hbawah">' + (!t.biaya && !t.pindah ? '<button type="button" class="btn" data-a="trxPecahCo" data-v="' + esc(t.id + '#' + t._r) + '">Pecah</button>' : '') + '<button type="button" class="btn" data-a="trxDuplikat" data-v="' + t._r + '">Duplikat</button>' + (!t.kvId ? '<button type="button" class="btn hapus" data-a="trxHapus" data-v="' + t._r + '">Hapus</button>' : '') + '</div>' : '') + '</aside>';
 }
