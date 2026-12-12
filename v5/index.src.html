@@ -3028,8 +3028,20 @@ IMPOR.dokumen = function (D, doc, akun, sebelum) {
   const ada = D.konv.filter((k) => k.doc === id);
   if (ada.length) {
     const sama = ada.length === rows.length && ada.reduce((s, k) => s + k.kredit, 0) === kredit && ada.reduce((s, k) => s + k.debet, 0) === debet;
-    out.ada = ada.length; out.verifikasi = sama;
-    if (!sama) out.masalah.push('sudah ada ' + ada.length + ' baris koran untuk ' + id + ' dengan isi berbeda — hapus dulu di sheet Konversi bila memang mau diganti');
+    // v7.9: dokumen yang sama tapi kini terbaca lebih banyak baris (mis. setelah pembacaan diperbaiki) → baris lama tetap, hanya baris tambahan yang dicatat
+    let tambahan = null;
+    if (!sama && rows.length > ada.length) {
+      const sisa = {}; ada.forEach((k) => { const key = k.tgl + '|' + (k.kredit - k.debet); sisa[key] = (sisa[key] || 0) + 1; });
+      const baru = rows.filter((r) => { const key = r.tgl + '|' + r.sen; if (sisa[key]) { sisa[key]--; return false; } return true; });
+      if (!Object.values(sisa).some((n) => n > 0)) tambahan = baru;
+    }
+    if (tambahan) {
+      const maks = ada.reduce((m, k) => Math.max(m, +(String(k.id).match(/-(\d+)$/) || [0, 0])[1] || 0), 0);
+      out.nDok = rows.length; out.tambahan = tambahan.length; out.rows = tambahan.map((r, j) => Object.assign({}, r, { no: maks + j + 1 }));
+    } else {
+      out.ada = ada.length; out.verifikasi = sama;
+      if (!sama) out.masalah.push('sudah ada ' + ada.length + ' baris koran untuk ' + id + ' dengan isi berbeda — hapus dulu di sheet Konversi bila memang mau diganti');
+    }
   }
   out.status = out.masalah.length ? 'gagal' : out.ada ? 'verifikasi' : 'ok';
   return out;
@@ -3038,7 +3050,7 @@ IMPOR.dokumen = function (D, doc, akun, sebelum) {
 /* ---------- 2. baris koran yang perlu jadi transaksi ---------- */
 IMPOR.barisKoran = function (D, dokOk, bulanBacklog) {
   const terpakai = MZ.cocokkanKoran(D).used, L = [];
-  dokOk.filter((d) => d.status === 'ok').forEach((d) => d.rows.forEach((r, n) => L.push({ kvId: d.id + '-' + String(n + 1).padStart(3, '0'), doc: d.id, akun: d.akun, rekon: d.rekon, tgl: r.tgl,
+  dokOk.filter((d) => d.status === 'ok').forEach((d) => d.rows.forEach((r, n) => L.push({ kvId: d.id + '-' + String(r.no || n + 1).padStart(3, '0'), doc: d.id, akun: d.akun, rekon: d.rekon, tgl: r.tgl,
     cb: r.cb, ket: r.ket, sen: r.sen, baru: true })));
   D.konv.forEach((k) => {
     if (terpakai[k.id] || !(bulanBacklog || []).includes(k.rekon)) return;
@@ -3194,11 +3206,11 @@ IMPOR.rencana = function (D, dok, L, keputusan, aturanBaru, waktu) {
   dok.forEach((d) => {
     if (d.status === 'gagal') return;
     const v = { 'Id Dokumen': d.id, Akun: d.akun, 'Pola Konversi': d.pola, 'Nama File': d.file, 'Bulan Rekon': d.rekon, 'Tgl Mulai': d.mulai, 'Tgl Akhir': d.akhir,
-      'Saldo Awal': d.saldoAwal / 100, 'Total Kredit': d.kredit / 100, 'Total Debet': d.debet / 100, 'Saldo Akhir': d.saldoAkhir / 100, 'Jumlah Baris': d.rows.length, Status: 'Terverifikasi', 'Hash File': d.hash || '', 'Diimpor Pada': waktu };
+      'Saldo Awal': d.saldoAwal / 100, 'Total Kredit': d.kredit / 100, 'Total Debet': d.debet / 100, 'Saldo Akhir': d.saldoAkhir / 100, 'Jumlah Baris': d.nDok || d.rows.length, Status: 'Terverifikasi', 'Hash File': d.hash || '', 'Diimpor Pada': waktu };
     const ada = D.dokBy[d.id];
     if (ada) Object.keys(v).forEach((k) => { if (k !== 'Id Dokumen' && k !== 'Diimpor Pada') { const lama = { Akun: ada.akun, 'Pola Konversi': ada.pola, 'Nama File': ada.file, 'Bulan Rekon': ada.rekon, 'Tgl Mulai': ada.mulai, 'Tgl Akhir': ada.akhir, 'Saldo Awal': ada.saldoAwal == null ? '' : ada.saldoAwal / 100, 'Total Kredit': ada.kredit == null ? '' : ada.kredit / 100, 'Total Debet': ada.debet == null ? '' : ada.debet / 100, 'Saldo Akhir': ada.saldoAkhir == null ? '' : ada.saldoAkhir / 100, 'Jumlah Baris': ada.baris, Status: ada.status, 'Hash File': ada.hash }[k]; if (String(lama) !== String(v[k])) R.ubah.push({ sheet: 'Dokumen', row: ada._r, kolom: k, lama, baru: v[k], alasan: 'diverifikasi dari ' + d.file }); } });
     else R.tambah.push({ sheet: 'Dokumen', values: v, alasan: d.file });
-    if (d.status === 'ok') d.rows.forEach((r, n) => R.tambah.push({ sheet: 'Konversi', alasan: d.id, values: { 'Konversi Item Id': d.id + '-' + String(n + 1).padStart(3, '0'), 'Id Konversi': d.id, Akun: d.akun, Dokumen: d.file, 'Pola Konversi': d.pola,
+    if (d.status === 'ok') d.rows.forEach((r, n) => R.tambah.push({ sheet: 'Konversi', alasan: d.id, values: { 'Konversi Item Id': d.id + '-' + String(r.no || n + 1).padStart(3, '0'), 'Id Konversi': d.id, Akun: d.akun, Dokumen: d.file, 'Pola Konversi': d.pola,
       'Bulan Rekon': d.rekon, 'Bulan Transaksi': MZ.ymOfTgl(r.tgl), 'Tgl Mulai': d.mulai, 'Tgl Akhir': d.akhir, Tanggal: r.tgl, Debet: r.sen < 0 ? -r.sen / 100 : 0, Kredit: r.sen > 0 ? r.sen / 100 : 0, 'Catatan Bank': r.cb } }));
   });
   // transaksi
@@ -7351,15 +7363,16 @@ function vBarisDok(d) {
   const n = d.rows.filter(curiga).length;
   return '<tr><td colspan="10" style="background:var(--color-surface-2);padding:10px 16px">' +
     (sel ? '<div class="sm" style="margin-bottom:6px"><b class="out">Selisih ' + rp(sel) + '.</b> Cocokkan baris di bawah dengan PDF: biasanya ada <b>baris yang tidak terbaca senilai ' + rp(Math.abs(sel)) + '</b>' + (n ? ', atau <b>arah terbalik</b> pada baris bertanda ⚠ (senilai setengah selisih)' : '') + '. Saldo berjalan membantu menemukan titik mulai bedanya.</div>' : '') +
-    '<table class="tb" style="table-layout:fixed"><thead><tr><th style="width:44px">#</th><th style="width:90px">Tanggal</th><th>Catatan bank</th><th class="r" style="width:140px">Kredit (+)</th><th class="r" style="width:140px">Debet (−)</th><th class="r" style="width:150px">Saldo berjalan</th></tr></thead><tbody>' +
-    d.rows.map((r, k) => { run += r.sen; return '<tr' + (curiga(r) ? ' style="background:var(--color-warning-bg)"' : '') + '><td class="mute">' + (k + 1) + (curiga(r) ? ' ⚠' : '') + '</td><td class="mute">' + esc(MZ.tglLabel(r.tgl)) + '</td><td class="ell mono">' + esc(r.cb) + '</td><td class="r num in">' + (r.sen > 0 ? rp(r.sen) : '') + '</td><td class="r num klr">' + (r.sen < 0 ? rp(-r.sen) : '') + '</td><td class="r num">' + rp(run) + '</td></tr>'; }).join('') +
-    '<tr><td></td><td></td><td><b>Saldo akhir menurut dokumen</b></td><td></td><td></td><td class="r num"><b>' + rp(d.saldoAkhir) + '</b></td></tr></tbody></table></td></tr>';
+    (d.tambahan ? '<div class="sm" style="margin-bottom:6px">Hanya <b>' + d.tambahan + ' baris tambahan</b> yang ditampilkan — ' + (d.nDok - d.tambahan) + ' baris lain sudah tersimpan dari impor sebelumnya.</div>' : '') +
+    '<div style="overflow-x:auto"><table class="tb" style="table-layout:fixed;min-width:600px"><thead><tr><th style="width:44px">#</th><th style="width:90px">Tanggal</th><th>Catatan bank</th><th class="r" style="width:140px">Kredit (+)</th><th class="r" style="width:140px">Debet (−)</th><th class="r" style="width:150px">Saldo berjalan</th></tr></thead><tbody>' +
+    d.rows.map((r, k) => { run += r.sen; return '<tr' + (curiga(r) ? ' style="background:var(--color-warning-bg)"' : '') + '><td class="mute">' + (r.no || k + 1) + (curiga(r) ? ' ⚠' : '') + '</td><td class="mute">' + esc(MZ.tglLabel(r.tgl)) + '</td><td class="ell mono">' + esc(r.cb) + '</td><td class="r num in">' + (r.sen > 0 ? rp(r.sen) : '') + '</td><td class="r num klr">' + (r.sen < 0 ? rp(-r.sen) : '') + '</td><td class="r num">' + (d.tambahan ? '' : rp(run)) + '</td></tr>'; }).join('') +
+    '<tr><td></td><td></td><td><b>Saldo akhir menurut dokumen</b></td><td></td><td></td><td class="r num"><b>' + rp(d.saldoAkhir) + '</b></td></tr></tbody></table></div></td></tr>';
 }
 function vGerbangBaru() {
   const I = S.imp, D = S.D;
   return '<section class="card"><div class="ch"><b>Gerbang validasi</b><span class="sm">saldo awal + kredit − debet = saldo akhir, dan saldo awal = saldo akhir bulan sebelumnya</span></div><table class="tb"><thead><tr><th>Dokumen</th><th>Akun</th><th>Bulan rekon</th><th class="r">Baris</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">= Saldo akhir</th><th>Hasil</th><th></th></tr></thead><tbody>' +
     I.dok.map((d, i) => {
-      const doc = I.docs[i], hasil = d.status === 'gagal' ? pill('✕ ' + d.masalah[0], 'merah') : d.status === 'verifikasi' ? pill('✓ Cocok · verifikasi ' + d.ada + ' baris tersimpan', 'hijau') : pill('✓ Cocok · ' + d.rows.length + ' baris baru', 'hijau');
+      const doc = I.docs[i], hasil = d.status === 'gagal' ? pill('✕ ' + d.masalah[0], 'merah') : d.status === 'verifikasi' ? pill('✓ Cocok · verifikasi ' + d.ada + ' baris tersimpan', 'hijau') : pill('✓ Cocok · ' + (d.tambahan ? d.tambahan + ' baris tambahan (' + (d.nDok - d.tambahan) + ' sudah tersimpan)' : d.rows.length + ' baris baru'), 'hijau');
       const saldoIn = (k, v) => '<input type="text" inputmode="decimal" class="nom" data-i="docSaldo" data-n="' + i + '" data-k="' + k + '" value="' + (v == null ? '' : (+v).toLocaleString('id-ID', { maximumFractionDigits: 2 })) + '" placeholder="isi dari koran" style="width:130px;text-align:right">';
       return '<tr><td class="ell" style="max-width:240px;white-space:normal">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + (doc.kunci ? ' · no. ' + esc(String(doc.kunci).slice(-6)) : '') + '</span></td>' +
         '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + esc(MZ.ymLabel(d.rekon, 1) || '—') + '</td><td class="r num">' + d.rows.length + '</td>' +
