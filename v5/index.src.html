@@ -1348,6 +1348,38 @@ html.dark .mlogo,[data-theme="dark"] .mlogo,html.dark .mlogo.ikon,[data-theme="d
 
 /* v7.9: area gulir di halaman beku (Tutup buku › Rapikan tampungan) benar-benar mengisi sisa tinggi & bergulir — sebelumnya kalah oleh main.pg>*{flex:none} sehingga roda mouse tidak menggulir */
 @media (min-width:701px){#app.beku main.pg>.gulir{flex:1 1 auto;min-height:0}}
+
+/* ===== v8.0 · rasa aplikasi di iPad (layar sentuh lebar; HP punya blok sendiri di ≤700px) ===== */
+@media (min-width:701px) and (pointer:coarse){
+  html{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+  /* tidak menyeleksi teks / memunculkan menu salin saat tombol ditekan lama, tanpa jeda ketuk-ganda */
+  button,a,label,.btn,.tab,[data-a],[data-co]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+  input,textarea,select,.dbox,.cbhl,.rk{-webkit-user-select:text;user-select:text}
+  /* efek tekan */
+  .btn,button,.fchip,.cchip,.kpic,.card[data-a]{transition:transform .12s cubic-bezier(.2,.7,.2,1),background-color .12s,opacity .12s}
+  .btn:active,button:active,.fchip:active,.cchip:active,.card[data-a]:active,.kpic:active{transform:scale(.96)}
+  nav.menu .tab:active{transform:scale(.96);opacity:.75}
+  tr[data-a]:active>td,tr[data-co]:active>td,tr.click:active>td,.coi:active{background:var(--color-surface-2)!important}
+  /* target sentuh lebih besar */
+  .btn{height:auto;min-height:42px}
+  .pkb{height:42px!important}
+  .segs button{min-height:38px;padding:6px 14px}
+  .ib{min-width:40px;min-height:40px}
+  .info{position:relative}.info::after{content:"";position:absolute;inset:-12px}
+  .kedit{position:relative}.kedit::after{content:"";position:absolute;inset:-8px}
+  input[type=text],input[type=search],input[type=password],input[type=number],select{min-height:42px}
+  .tb td,.tb th{scroll-margin:8px}
+  /* gulir dalam tabel/laci terasa native */
+  .tbsc,.tbscroll,.trxpanel,.drawer,.pkL,.pkR,main.pg,.gulir{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+}
+/* tanpa hover (jari): sorotan baris tidak "nyangkut" setelah disentuh; yang biasanya muncul saat hover langsung terlihat */
+@media (hover:none) and (min-width:701px){
+  .tb tr.click:hover td{background:inherit}
+  .tb.trx>tbody>tr.click:hover{background:inherit}
+  .kedit{opacity:1}
+  .qa button:hover::after{display:none}
+}
 </style>
 </head>
 <body>
@@ -7037,6 +7069,49 @@ function pasang() {
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'q' && !ev.isComposing && diHP()) { ev.preventDefault(); ev.target.blur(); } });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'cepat' && !ev.isComposing) { ev.preventDefault(); A.cepatSimpan().then(render); } });
 }
+/* v8.0: iPad — tegak (sisi pendek ≤ 900px) memakai tampilan HP (menu bawah, daftar) dengan viewport 700px yang diperbesar mengisi layar;
+   mendatar memakai tampilan web (menu samping). Hanya perangkat sentuh dengan layar ≥ 700px — HP dan laptop tidak tersentuh. */
+const tabletSentuh = () => matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) >= 700;
+(function viewportTablet() {
+  const vp = document.querySelector('meta[name=viewport]'); if (!vp) return;
+  const BIASA = 'width=device-width,initial-scale=1,viewport-fit=cover';
+  const atur = () => {
+    const tegak = Math.min(screen.width, screen.height) <= 900 && matchMedia('(orientation:portrait)').matches;
+    const isi = tabletSentuh() && tegak ? 'width=680,viewport-fit=cover' : BIASA;
+    if (vp.getAttribute('content') !== isi) { vp.setAttribute('content', isi); setTimeout(() => { if (typeof render === 'function' && S.scr) render(); }, 60); }
+  };
+  atur(); window.addEventListener('orientationchange', () => setTimeout(atur, 120)); matchMedia('(orientation:portrait)').addEventListener('change', atur);
+})();
+/* v8.0: gestur di iPad tampilan web — geser laci/panel ke kanan untuk menutup; geser kiri/kanan di bilah atas untuk pindah bulan */
+(function gesturTablet() {
+  let g = null;
+  document.addEventListener('touchstart', (ev) => {
+    g = null; if (diHP() || !tabletSentuh() || ev.touches.length !== 1 || S.scr !== 'app') return;
+    const t = ev.touches[0], tg = ev.target;
+    if (tg.closest('input,textarea,select,.pkpop,.kalk,.tbsc,.tbscroll,.seg,.segs,.copop')) return;
+    const lb = tg.closest('.trxpanel,.drawer'), top = tg.closest('header.top');
+    if (lb) g = { jenis: 'laci', el: lb, x0: t.clientX, y0: t.clientY, t0: Date.now() };
+    else if (top && !tg.closest('.mpop,.pick')) g = { jenis: 'bulan', x0: t.clientX, y0: t.clientY, t0: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchmove', (ev) => {
+    if (!g) return; const t = ev.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+    if (!g.jalan) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; if (Math.abs(dx) < Math.abs(dy) * 1.5 || (g.jenis === 'laci' && dx < 0)) { g = null; return; } g.jalan = true; if (g.jenis === 'laci') g.el.style.transition = 'none'; }
+    ev.preventDefault(); g.d = dx;
+    if (g.jenis === 'laci') g.el.style.transform = 'translateX(' + Math.max(0, dx) + 'px)';
+  }, { passive: false });
+  const selesai = () => {
+    const o = g; g = null; if (!o || !o.jalan) return;
+    const cepat = Math.abs(o.d) / Math.max(1, Date.now() - o.t0) > 0.5;
+    if (o.jenis === 'bulan') { if (Math.abs(o.d) > 60 || (cepat && Math.abs(o.d) > 30)) { const b = document.querySelector('header.top [data-a=geser][data-v="' + (o.d < 0 ? 1 : -1) + '"]'); if (b) b.click(); } return; }
+    const el = o.el, lewat = o.d > 120 || (cepat && o.d > 50);
+    el.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; el.style.transform = lewat ? 'translateX(105%)' : '';
+    setTimeout(() => { el.style.transition = ''; el.style.transform = '';
+      if (!lewat) return;
+      if (el.classList.contains('drawer')) { const bg = el.previousElementSibling; if (bg && bg.dataset.a && A[bg.dataset.a]) A[bg.dataset.a](bg); else S.form = null; render(); }
+      else { const x = el.querySelector('.tph [aria-label^="Tutup"]'); if (x) x.click(); } }, 210);
+  };
+  document.addEventListener('touchend', selesai, { passive: true }); document.addEventListener('touchcancel', selesai, { passive: true });
+})();
 (function gesturHP() {
   document.addEventListener('touchstart', () => {}, { passive: true });   // supaya efek :active jalan di iPhone
   let g = null;
