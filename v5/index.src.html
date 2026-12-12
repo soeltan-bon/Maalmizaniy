@@ -2735,6 +2735,12 @@ var IMPB = (function () {
       if (amt == null) return;
       var dt = b.a.items[0].s.split('/'), m = joinTxt(met);
       var r = { tgl: ymd(+dt[2], +dt[1], +dt[0]), cb: joinTxt(trx), jml: amt, ref: id.join(''), ket: '' };
+      // v7.9: dibayar penuh pakai GoPay Coins → pengeluaran tetap dicatat (masuk anggaran) + pemasukan "GoPay Coins" sejumlah sama, saldo GoPay tidak berubah
+      if (/^gopay coins$/i.test(m.trim()) && amt < 0) {
+        d.rows.push({ tgl: r.tgl, cb: r.cb, jml: amt, ref: r.ref, ket: 'Dibayar pakai GoPay Coins' });
+        d.rows.push({ tgl: r.tgl, cb: 'GoPay Coins · ' + r.cb, jml: -amt, ref: r.ref + 'C', ket: 'GoPay Coins dipakai untuk ' + r.cb, coins: 1 });
+        return;
+      }
       if (!/GoPay Saldo/i.test(m)) r.lewati = 'Dibayar pakai ' + (m || 'metode lain');
       else if (/,|\+/.test(m) || met.length > 1) r.ket = 'Metode: ' + m;
       d.rows.push(r);
