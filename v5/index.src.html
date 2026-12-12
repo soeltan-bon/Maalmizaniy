@@ -6506,11 +6506,33 @@ const A = {
     if (await tulis(R, T.length + ' transaksi → ' + a.subj)) { S.sel = new Set(); S.massal = null; }
   },
   async massMerch() {
-    const D = S.D, inp = document.querySelector('[data-i="massMerch"]'), m = String(inp ? inp.value : S.massal.merch || '').replace(/\s+/g, ' ').trim(), T = D.trx.filter((t) => S.sel.has(t._r));
-    const R = { ubah: T.filter((t) => (t.merch || '') !== m).map((t) => ({ sheet: 'Transaksi', row: t._r, kolom: 'Merchant', lama: t.merch, baru: m })), tambah: [], hapusBaris: [] };
-    if (!R.ubah.length) return pesan('Semua yang dipilih sudah bermerchant itu.');
-    if (!m && !await tanya('Hapus merchant', 'Merchant ' + R.ubah.length + ' transaksi akan dikosongkan.', 'Kosongkan')) return;
-    if (await tulis(R, R.ubah.length + ' transaksi → merchant ' + (m || '(kosong)'))) { S.sel = new Set(); S.massal = null; }
+    // v7.8: ganti merchant massal ikut merapikan Merchant Id, aturan (kata kunci) dan logo — tidak perlu ditinjau satu per satu lagi
+    const D = S.D, inp = document.querySelector('[data-i="massMerch"]'), m0 = String(inp ? inp.value : S.massal.merch || '').replace(/\s+/g, ' ').trim(), T = D.trx.filter((t) => S.sel.has(t._r));
+    const kn = MZ.norm(m0), m = m0 ? ((D.merch.find((x) => MZ.norm(x.nama) === kn) || {}).nama || (D.trx.find((t) => t.merch && MZ.norm(t.merch) === kn) || {}).merch || m0) : '';   // ejaan disamakan dengan merchant yang sudah ada
+    const R = { ubah: [], tambah: [], hapusBaris: [] }, pilih = new Set(T.map((t) => t._r)), mBy = {}; D.merch.forEach((x) => { mBy[x.id] = x; });
+    const ub = (t, k, l, v) => { if (String(l || '') !== String(v || '')) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama: l, baru: v }); };
+    // aturan yang SEMUA transaksinya ikut diganti → namanya ikut diganti (impor berikutnya langsung benar); aturan yang masih dipakai transaksi lain dibiarkan
+    const ganti = {}; if (m) T.forEach((t) => { const r = mBy[t.merchId]; if (r && r.nama !== m && !D.trx.some((u) => u.merchId === r.id && !pilih.has(u._r))) ganti[r.id] = r; });
+    const sdh = {}; D.merch.filter((x) => x.nama === m).forEach((x) => { sdh[(x.arah || '') + '|' + x.kata + '|' + x.angId] = x.id; });
+    const pindah = {}; let nAt = 0, nKembar = 0;
+    Object.values(ganti).forEach((r) => { const k = (r.arah || '') + '|' + r.kata + '|' + r.angId;
+      if (r.kata && sdh[k]) { R.hapusBaris.push({ sheet: 'Merchant', row: r._r, alasan: 'aturan kembar setelah ganti merchant' }); pindah[r.id] = sdh[k]; nKembar++; }
+      else { sdh[k] = r.id; R.ubah.push({ sheet: 'Merchant', row: r._r, kolom: 'Merchant', lama: r.nama, baru: m }); nAt++; } });
+    T.forEach((t) => {
+      ub(t, 'Merchant', t.merch, m);
+      // Merchant Id: tetap bila aturannya ikut diganti; pindah ke aturan kembar; selain itu pakai aturan merchant baru yang subjeknya sama, atau dikosongkan
+      const r = mBy[t.merchId], id = !m ? '' : pindah[t.merchId] || (r && (r.nama === m || ganti[r.id]) ? r.id : ((D.merch.find((x) => x.nama === m && x.angId === t.angId) || {}).id || ''));
+      ub(t, 'Merchant Id', t.merchId, id);
+    });
+    if (!R.ubah.length && !R.hapusBaris.length) return pesan('Semua yang dipilih sudah bermerchant itu.');
+    const nT = T.filter((t) => (t.merch || '') !== m).length;
+    if (!m && !await tanya('Hapus merchant', 'Merchant ' + nT + ' transaksi akan dikosongkan.', 'Kosongkan')) return;
+    // logo: bila merchant baru belum punya logo, pakai logo nama lama yang paling banyak
+    const lg = S.logo || {}, kt = m && kunciLogo(m), hit = {}; T.forEach((t) => { const k = t.merch && kunciLogo(t.merch); if (k && k !== kt && lg[k]) hit[k] = (hit[k] || 0) + 1; });
+    const dari = Object.keys(hit).sort((x, y) => hit[y] - hit[x])[0];
+    if (await tulis(R, nT + ' transaksi → merchant ' + (m || '(kosong)') + (nAt ? ' · ' + nAt + ' aturan ikut' : '') + (nKembar ? ' · ' + nKembar + ' aturan kembar dirapikan' : ''))) {
+      S.sel = new Set(); S.massal = null; if (kt && !lg[kt] && dari) await taruhGbr('logo', kt, lg[dari]);
+    }
   },
   async massObj() {
     // v7.8: objek ikut baris Anggaran (varian subjek yang sama dengan objek berbeda); bila varian belum ada, dibuat baris Anggaran baru
