@@ -1314,6 +1314,17 @@ label[style*="--fs-card-title"]{font-weight:750}
 /* v7.8 · foto objek di kanan judul (kiri khusus logo merchant / ikon kategori) */
 .objav{display:inline-block;line-height:0;vertical-align:-6px;margin:-4px 0 -4px 6px}.objav .av{flex:none}
 @media (max-width:700px){.tcell .objav .av{display:inline-grid}}
+/* v7.8 · logo & foto lebih besar: logo persegi di kiri baris, foto orang seperti tag di kanan, keduanya juga di rincian */
+.tcell .mlogo.ikon{border-radius:10px}
+.objtag{flex:none;margin-left:auto;padding-left:8px;line-height:0}
+.objtag .av{box-shadow:0 0 0 2px var(--color-surface),0 2px 8px rgba(16,24,40,.25)}
+@media (max-width:700px){.tcell .objtag .av{display:inline-grid;width:28px!important;height:28px!important}}
+.dhrow{display:flex;align-items:flex-start;gap:12px}.dhrow .dh{flex:1;margin-top:2px}
+.dgbs{display:flex;gap:12px;flex:none}
+.dgb{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;width:72px}
+.dgb figcaption{max-width:72px;font-size:var(--fs-label);color:var(--color-text-muted)}
+.dgb .dlogo{width:64px;height:64px;margin:0;border-radius:var(--radius-card);padding:4px;box-sizing:border-box;background:#fff}
+.dgb .dfoto{width:64px;height:64px;border-radius:50%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -4490,7 +4501,7 @@ function vTransaksi() {
     const dua = (a1, a2, cls) => '<span class="l1' + (cls ? ' ' + cls : '') + '">' + a1 + '</span><span class="l2">' + (a2 || '&nbsp;') + '</span>';
     const rs = rsOf(o), dipilih = rs.every((x) => Sel.has(x));
     let r = '<tr class="click ' + (op ? 'sel' : '') + (dipilih ? ' pilih' : '') + '" data-a="co" data-co="trxrow" data-v="' + esc((tOpen || t).id + '#' + (tOpen || t)._r) + '"><td><button type="button" class="cbx' + (dipilih ? ' on' : '') + '" data-a="selTog" data-v="' + rs.join(',') + '" aria-label="Pilih"></button></td><td>' + dua(esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')), hari) + '</td>' +
-      '<td><span class="tcell">' + (ikLogo(t, 30) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objav">' + av(t.obj || a.obj, 20) + '</span>' : '') + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span></span></td>' +
+      '<td><span class="tcell">' + (ikLogo(t, 40) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span>' + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objtag" title="' + esc(t.obj || a.obj) + '">' + av(t.obj || a.obj, 34) + '</span>' : '') + '</span></td>' +
       '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td>' + dua(esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</td>' +
       '<td class="ell">' + dua('<span class="mono">' + esc(t.cb) + '</span>', esc(ket || '')) + '</td><td class="r">' + dua('<b class="num ' + (t.pindah ? (pK ? 'pdk-t' : 'pdm-t') : t.pos === 'Masuk' ? 'in' : 'klr') + '">' + rp(t.pos === 'Masuk' ? jml : -jml) + '</b>', sub2) + '</td>' +
       '<td style="white-space:normal"><span style="display:flex;flex-wrap:wrap;gap:4px">' + stPill(t) + (fl ? pill(fl[0], fl[1]) : '') + '</span></td></tr>';
@@ -4743,7 +4754,7 @@ function detTrx(t) {
     kon += '<div class="dbox"><b>' + esc(a.subj) + ' · 6 bulan</b><div class="m6">' + m6.map((m, i) => '<div class="' + (m === t.bln ? 'on' : '') + '" title="' + esc(MZ.ymLabel(m)) + ' ' + MZ.rp(v6[i]) + '"><span style="height:' + Math.max(2, Math.round(v6[i] / mx6 * 40)) + 'px"></span><em>' + MZ.BLS[+m.slice(4) - 1] + '</em></div>').join('') + '</div><span class="sm">' + (() => { const ada = m6.filter((m) => X.bulanData.includes(m)), n = ada.length || 1; return 'rata-rata ' + rp(Math.round(ada.reduce((x, m) => x + ((X.real[a.id] || {})[m] || 0), 0) / n)) + ' / bulan' + (ada.length < 6 ? ' · dari ' + ada.length + ' bln data' : ''); })() + '</span></div>'; }
   const seBulan = a.id && !t.pindah ? D.trx.filter((x) => x !== t && x.angId === a.id && x.bln === t.bln).sort((x, y) => y.tgl.localeCompare(x.tgl)) : [];
   if (seBulan.length) kon += '<div class="dbox"><b>Transaksi lain ' + esc(a.subj) + ' · ' + esc(MZ.ymLabel(t.bln)) + '</b>' + seBulan.slice(0, 4).map((x) => '<div class="sm" style="display:flex;justify-content:space-between;gap:8px"><span class="ell">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '') + ' · ' + (x.merch || x.cb)) + '</span><span class="num">' + rp(x.jml) + '</span></div>').join('') + (seBulan.length > 4 ? '<span class="sm faint">+' + (seBulan.length - 4) + ' lagi</span>' : '') + '</div>';
-  if (t.merch) kon += '<div class="dbox"><b>' + logo(t.merch, 20) + esc(t.merch) + '</b><div class="sm">' + (sama.length ? (sama.length + 1) + '× · total ' + rp(sama.reduce((s, x) => s + x.bersih, t.bersih)) + ' · rata-rata ' + rp(Math.round(sama.reduce((s, x) => s + x.bersih, t.bersih) / (sama.length + 1))) : 'transaksi pertama di merchant ini') + '</div>' +
+  if (t.merch) kon += '<div class="dbox"><b>' + logo(t.merch, 24) + esc(t.merch) + '</b><div class="sm">' + (sama.length ? (sama.length + 1) + '× · total ' + rp(sama.reduce((s, x) => s + x.bersih, t.bersih)) + ' · rata-rata ' + rp(Math.round(sama.reduce((s, x) => s + x.bersih, t.bersih) / (sama.length + 1))) : 'transaksi pertama di merchant ini') + '</div>' +
     sama.slice().sort((x, y) => y.tgl.localeCompare(x.tgl)).slice(0, 3).map((x) => '<div class="sm" style="display:flex;justify-content:space-between"><span>' + esc(MZ.tglLabel(x.tgl)) + ' · ' + esc(x.subj) + '</span><span class="num">' + rp(x.jml) + '</span></div>').join('') + (sama.length ? '<a href="#" class="sm lnk" data-a="keMerch" data-v="' + esc(t.merch) + '" data-ym="all" data-y="' + esc(t.tgl.slice(0, 4)) + '">Semua transaksi merchant ini · ' + esc(t.tgl.slice(0, 4)) + ' →</a>' : '') + '</div>';
   const selP = S.trxAng && S.trxAng.r === t._r ? S.trxAng : null, pindahKe = selP ? (selP.biasa ? null : selP.pindah || '') : t.pindah ? (t.akunPindah || '') : null;
   const jadiP = pindahKe != null;
@@ -4752,7 +4763,9 @@ function detTrx(t) {
   const manual = !t.kvId, bisaUbah = manual;
   const akOpt = D.akun.map((x) => '<option ' + (x.nama === t.akun ? 'selected' : '') + '>' + esc(x.nama) + '</option>').join('');
   return '<form class="det3" data-f="trx" data-r="' + t._r + '">' +
-    '<div class="dsec"><b class="dh">' + (manual ? 'Catatan manual · bisa diubah' : 'Dari koran · terkunci') + '</b>' +
+    '<div class="dsec">' + (() => { const ob = t.obj || a.obj, lg = !t.pindah && t.merch && (S.logo || {})[kunciLogo(t.merch)], ft = ob && (S.foto || {})[ob];
+      const g = (lg ? '<figure class="dgb"><img class="mlogo dlogo" src="' + lg + '" alt=""><figcaption class="ell">' + esc(t.merch) + '</figcaption></figure>' : '') + (ft ? '<figure class="dgb"><img class="av dfoto" src="' + ft + '" alt=""><figcaption class="ell">' + esc(ob) + '</figcaption></figure>' : '');
+      return '<div class="dhrow"><b class="dh">' + (manual ? 'Catatan manual · bisa diubah' : 'Dari koran · terkunci') + '</b>' + (g ? '<span class="dgbs">' + g + '</span>' : '') + '</div>'; })() +
     (bisaUbah ? fld('Tanggal', '<input type="date" name="tgl" value="' + esc(t.tgl) + '">') + (t.pindah ? kv('Akun', esc(t.akun + (t.akunPindah ? (t.pos === 'Keluar' ? ' → ' : ' ← ') + t.akunPindah : ''))) + '<input type="hidden" name="akun" value="' + esc(t.akun) + '">' : fld('Akun', '<select name="akun">' + akOpt + '</select>')) +
         fld('Jumlah (Rp)', '<input type="text" class="nom" name="jml" value="' + esc((t.jml / 100).toLocaleString('id-ID')) + '" style="text-align:right">') + fld('Biaya transfer', '<input type="text" class="nom" name="biaya" value="' + (t.biaya ? esc((t.biaya / 100).toLocaleString('id-ID')) : '') + '" placeholder="0" style="text-align:right">')
       : kv('Tanggal', esc(MZ.tglLabel(t.tgl))) + kv('Akun', esc(t.akun + (t.akunPindah ? (t.pos === 'Keluar' ? ' → ' : ' ← ') + t.akunPindah : ''))) + kv('Jumlah', rp(t.jml), 'num') + kv('Biaya transfer', rp(t.biaya), 'num')) + kv('Jumlah bersih', rp(t.bersih), 'num') +
