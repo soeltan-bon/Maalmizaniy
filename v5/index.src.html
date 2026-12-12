@@ -5925,7 +5925,7 @@ function renderInti() {
   /* posisi gulir di dalam tabel/laci tetap di tempatnya setelah layar digambar ulang (simpan, batal, ketik) */
   /* v7.8: laci/lembar yang sudah terbuka tidak dianimasikan ulang setiap layar digambar ulang (penyebab kedip) */
   const LACI = '.trxpanel,.drawer,.drawer-bg,.pkbg', kunciLaci = (e) => e.className.replace(/\s*\b(tetap|anim)\b/g, '') + '|' + (e.getAttribute('aria-label') || ''), adaLaci = new Set([...app.querySelectorAll(LACI)].map(kunciLaci));
-  const SC = '.tbsc,.tbscroll,.trxpanel,.drawer,.dkon .kgrid,.pkL,.pkR', gul = [...app.querySelectorAll(SC)].map((e) => [e.className.split(' ')[0], e.scrollTop, e.scrollLeft]);
+  const SC = '.tbsc,.tbscroll,.trxpanel,.drawer,.dkon .kgrid,.pkL,.pkR,main.pg', gul = [...app.querySelectorAll(SC)].map((e) => [e.className.split(' ')[0], e.scrollTop, e.scrollLeft]);
   // kelas tata letak: menu samping (web) dan animasi masuk saat pindah halaman
   const sb = S.scr === 'app' && !!S.D && !diHP(), kunciHal = S.scr + '|' + S.view + '|' + (S.sub[S.view] || '');
   // halaman bertabel: kepala & kartu diam, hanya tabel yang bergulir (satu batang gulir)
@@ -5938,7 +5938,7 @@ function renderInti() {
   pasangHtml(app, warnaTema(h), fo ? ae : null, fo);
   if (adaLaci.size) app.querySelectorAll(LACI).forEach((e) => { if (adaLaci.has(kunciLaci(e))) e.classList.add('tetap'); });
   if (halBaru && S.scr === 'app') hitungNaik(app);
-  if (gul.length) { const baru = [...app.querySelectorAll(SC)], dipakai = {}; baru.forEach((e) => { const k = e.className.split(' ')[0], n = dipakai[k] = (dipakai[k] || 0) + 1, lama = gul.filter((g) => g[0] === k)[n - 1]; if (lama && !e.classList.contains('anim')) { e.scrollTop = lama[1]; e.scrollLeft = lama[2]; } }); }
+  if (gul.length) { const baru = [...app.querySelectorAll(SC)], dipakai = {}; baru.forEach((e) => { const k = e.className.split(' ')[0], n = dipakai[k] = (dipakai[k] || 0) + 1, lama = gul.filter((g) => g[0] === k)[n - 1]; if (lama && !e.classList.contains('anim')) { e.scrollTop = lama[1]; e.scrollLeft = lama[2]; } }); renderInti.pulih = performance.now(); }
   KP.hias();   /* bungkus isian nominal SEBELUM fokus dipulihkan — memindah elemen membuang fokus & posisi kursor */
   if (fo) { const el = app.querySelector(fo); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
   const af = app.querySelector('[autofocus]'); if (af && !fo) af.focus();
@@ -6849,7 +6849,8 @@ function pasang() {
   document.addEventListener('click', (ev) => { if (S.fm && !ev.target.closest('.fmpop,[data-a=fmBuka],.kalk')) { S.fm = null; render(); } });
   document.addEventListener('click', (ev) => { if (S.notif && ev.target.isConnected && !ev.target.closest('.notifw')) { S.notif = false; render(); } });
   document.addEventListener('click', (ev) => { if (S.co && ev.target.isConnected && !ev.target.closest('.copop,[data-a=co]')) { S.co = null; render(); } });
-  window.addEventListener('scroll', (ev) => { if (diHP()) return; if (S.co && !(ev.target.closest && ev.target.closest('.copop'))) { S.co = null; render(); } }, { capture: true, passive: true });   // v7.1: di HP lembar punya latar sendiri — scroll (bilah Safari muncul/hilang) tidak boleh menutupnya
+  // v7.8: gulir yang dipulihkan aplikasi sesudah layar digambar ulang bukan gulir pengguna — jangan menutup callout
+  window.addEventListener('scroll', (ev) => { if (diHP() || performance.now() - (renderInti.pulih || 0) < 400) return; if (S.co && !(ev.target.closest && ev.target.closest('.copop'))) { S.co = null; render(); } }, { capture: true, passive: true });   // v7.1: di HP lembar punya latar sendiri — scroll (bilah Safari muncul/hilang) tidak boleh menutupnya
   document.addEventListener('keydown', (ev) => {
     if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && S.view === 'transaksi' && S.open.trx && !S.pk && !S.form && !S.catat && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) && !ev.target.isContentEditable) {
       const i = TRXNAV.indexOf(S.open.trx), j = i + (ev.key === 'ArrowDown' ? 1 : -1); if (i >= 0 && TRXNAV[j]) { ev.preventDefault(); A.openTrx({ dataset: { v: TRXNAV[j], tetap: '1' } }); render(); }
