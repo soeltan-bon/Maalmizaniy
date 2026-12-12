@@ -1397,6 +1397,24 @@ html.dark .mlogo,[data-theme="dark"] .mlogo,html.dark .mlogo.ikon,[data-theme="d
 @media (min-width:701px) and (max-width:1280px){.ur5{grid-template-columns:28px minmax(0,1fr) auto 38px}.ur5 .ubar{display:none}}
 /* v8.1: iPad tegak (tampilan HP, layar > 400px): callout & keterangan keluar dari bawah selebar layar seperti di iPhone */
 @media (max-width:700px){.copop,#coinf{max-width:none!important}}
+
+/* ===== v8.2 · Transaksi di iPad mendatar (#app.ipadl): ringkas — tanpa kolom merchant/akun/catatan bank, status berupa tanda, ringkasan satu baris ===== */
+#app.ipadl .gtrx{display:none}
+#app.ipadl .hring{display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:8px 4px;margin-bottom:10px}
+#app.ipadl .hring button{all:unset;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;cursor:pointer;min-width:0}
+#app.ipadl .hring button+button{border-left:1px solid var(--color-border)}
+#app.ipadl .hring b{font-size:var(--fs-card-title);white-space:nowrap}#app.ipadl .hring b.in{color:var(--color-success)}#app.ipadl .hring b.pd{color:var(--color-text-secondary)}
+#app.ipadl .hring .sm{white-space:nowrap}
+#app.ipadl .hring button.on{background:var(--brand-primary-tint)}
+#app.ipadl .tb.trx tr{grid-template-columns:38px 70px minmax(0,1fr) 150px 56px!important}
+#app.ipadl .tb.trx tr>:nth-child(4),#app.ipadl .tb.trx tr>:nth-child(5),#app.ipadl .tb.trx tr>:nth-child(6){display:none!important}
+#app.ipadl .tb.trx tr>:nth-child(8){text-align:center;padding-left:0;padding-right:0;overflow:hidden}
+#app.ipadl .tb.trx thead tr>:nth-child(8){font-size:0!important;letter-spacing:0!important}#app.ipadl .tb.trx thead tr>:nth-child(8) .info{font-size:var(--fs-label)}
+#app.ipadl .tb.trx .pill.st{padding:4px 8px;justify-content:center}#app.ipadl .tb.trx .pill.st .stl,#app.ipadl .tb.trx .pill.st .out{display:none}
+#app.ipadl .tb.trx .pill.st i{font-style:normal;margin:0}
+#app.ipadl .tb.trx tr>:nth-child(8)>span{justify-content:center}
+#app.ipadl .tb.trx .l2 .pill{font-size:var(--fs-label);padding:1px 6px;vertical-align:1px}
+#app.ipadl .ftool{gap:8px}
 </style>
 </head>
 <body>
@@ -4370,7 +4388,7 @@ const STATUS = {
   sementara: ['Sementara', 'kuning', '⟳', 'Catatan manual di akun ber-koran; koran yang mencakup tanggalnya belum diimpor. Sudah dihitung (saldo bertanda ≈), lalu dicocokkan saat koran masuk.'],
   tampung: ['Tercatat', 'abu', '✓', 'Akun tampungan (e-wallet, Belanja Online, Erna) yang memang tanpa koran. Catatan manual ini sudah final.']
 };
-const stPill = (t) => { const L = stTrx(t), x = STATUS[L[0]], cek = L.includes('cekkoran'); return '<span class="pill st p-' + x[1] + '" title="' + esc(cek ? 'Sementara — koran ' + t.akun + ' sudah masuk sampai ' + MZ.tglLabel(koranSampai(t.akun, t.rekon)) + ' tapi baris ini belum ditemukan di sana. Buka detail untuk mencocokkan.' : x[3]) + '"><i>' + x[2] + '</i>' + x[0] + (cek ? ' <b class="out" aria-label="belum ditemukan di koran">•</b>' : '') + '</span>'; };
+const stPill = (t) => { const L = stTrx(t), x = STATUS[L[0]], cek = L.includes('cekkoran'); return '<span class="pill st p-' + x[1] + '" title="' + esc(cek ? 'Sementara — koran ' + t.akun + ' sudah masuk sampai ' + MZ.tglLabel(koranSampai(t.akun, t.rekon)) + ' tapi baris ini belum ditemukan di sana. Buka detail untuk mencocokkan.' : x[3]) + '"><i>' + x[2] + '</i><span class="stl">' + x[0] + '</span>' + (cek ? ' <b class="out" aria-label="belum ditemukan di koran">•</b>' : '') + '</span>'; };
 function vStInfo() {
   const brs = (p, t) => '<div class="stb"><span>' + p + '</span><span class="sm">' + t + '</span></div>';
   return '<div class="stinfo"><div class="stinfo-h"><b>Arti status transaksi</b><span class="sm">semua status dihitung di ringkasan, anggaran, dan saldo</span><button class="ib" data-a="stInfo" aria-label="Tutup">✕</button></div><div class="stcols"><div><b class="sm stj">Status</b>' +
@@ -4554,15 +4572,16 @@ function vTransaksi() {
   const kKeluar = kBesar('Keluar', '↗', 'Uang keluar', rp(KA.keluar), 'klr', GK.length ? 'terbesar ' + esc(GK[0].nm) + ' ' + pct(GK[0], GK) + '% · ' + GK.reduce((x, o) => x + o.n, 0) + ' transaksi' : '—', GK, 'keluarKat', (o) => (o ? f.kat.length === 1 && f.kat[0] === o.k && f.jenis === 'Keluar' : f.kat.length > 0), 'var(--brand-primary)');
   const kMasuk = kBesar('Masuk', '↙', 'Uang masuk', rp(KA.masuk), 'in', mPj ? 'pemasukan <b class="num">' + rp(KA.masuk - mPj) + '</b> · pinjaman <b class="num">' + rp(mPj) + '</b> (bukan pemasukan)' : GM.reduce((x, o) => x + o.n, 0) + ' transaksi · tanpa uang pinjaman', GM, 'masukSub', (o) => (o ? f.sub.length === 1 && f.sub[0] === o.k : f.sub.length > 0), 'var(--color-success-mid)');
   const kPindah = kBesar('Pindah', '⇄', 'Pindah antar akun', rp(KA.pindah), '', 'antar akun sendiri · tidak dihitung keluar/masuk', GP, 'pindahSubj', (o) => (o ? f.angIds.length && o.ids.size && [...o.ids].every((id) => f.angIds.includes(id)) && f.jenis === 'Pindah' : f.angIds.length > 0), 'var(--color-text-faint)');
-  if (diHP()) h += '<section class="hring">' + [['Keluar', 'Keluar', KA.keluar, ''], ['Masuk', 'Masuk', KA.masuk, 'in'], ['Pindah', 'Pindah', KA.pindah, 'pd']].map((x) => '<button type="button" class="' + (f.jenis === x[0] ? 'on' : '') + '" data-a="jenis" data-v="' + (f.jenis === x[0] ? 'Semua' : x[0]) + '"><span class="sm">' + x[1] + ' · ' + cnt(x[0]) + '</span><b class="num ' + x[3] + '">' + rpjt(x[2]) + '</b></button>').join('') + '</section>';
+  const tab = modeTab();
+  if (diHP() || tab) h += '<section class="hring">' + [['Keluar', 'Keluar', KA.keluar, ''], ['Masuk', 'Masuk', KA.masuk, 'in'], ['Pindah', 'Pindah', KA.pindah, 'pd']].map((x) => '<button type="button" class="' + (f.jenis === x[0] ? 'on' : '') + '" data-a="jenis" data-v="' + (f.jenis === x[0] ? 'Semua' : x[0]) + '"><span class="sm">' + x[1] + ' · ' + cnt(x[0]) + '</span><b class="num ' + x[3] + '">' + rpjt(x[2]) + '</b></button>').join('') + '</section>';
   else h += '<section class="gtrx' + (S.kLipat ? ' lipat' : '') + '">' + kKeluar + kMasuk + kPindah + '</section>';
   // satu baris: jenis · urut · saringan · cari (pilihan bulan transaksi/rekon dihapus; bulan rekon hanya muncul sebagai chip bila datang dari Akun)
   if (f.basis === 'rekon') chips.unshift(chip('basis', 'Bulan', 'rekon'));
-  h += '<section class="card' + (chips.length ? ' fon' : '') + '"><div class="ftool">' + (diHP() ? '' : seg('jenis', ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => [j, j + ' ' + cnt(j)]), f.jenis)) +
-    (chips.length ? '<span class="fbadge" title="Tabel sedang disaring — angka di bawah hanya untuk baris yang cocok">FILTER AKTIF · ' + chips.length + '</span>' : '') + chips.join('') + '<span style="position:relative"><button type="button" class="fadd" data-a="fmBuka" data-v="">+ Tambah filter</button>' + (S.fm ? vFm() : '') + '</span>' +
-    (chips.length ? '<button type="button" class="btn" data-a="clrF" style="height:30px" title="Hapus semua filter">✕ Hapus filter</button>' : '') +
-    '<input type="text" data-i="q" enterkeyhint="search" value="' + esc(f.q) + '" placeholder="' + (diHP() ? 'Cari, atau nominal 28rb' : 'Cari… atau nominal: 28rb, >100rb, 100rb-500rb') + '" title="Nominal: 28rb (persis) · >100rb · <50rb · 100rb-500rb" style="margin-left:auto;width:340px;border-radius:14px" aria-label="Cari"></div>';
-  if (ROWC.D !== D || ROWC.mask !== S.mask || ROWC.X !== X.real) ROWC = { D, mask: S.mask, X: X.real, m: new Map() };
+  h += '<section class="card' + (chips.length ? ' fon' : '') + '"><div class="ftool">' + (diHP() || tab ? '' : seg('jenis', ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => [j, j + ' ' + cnt(j)]), f.jenis)) +
+    (chips.length && !tab ? '<span class="fbadge" title="Tabel sedang disaring — angka di bawah hanya untuk baris yang cocok">FILTER AKTIF · ' + chips.length + '</span>' : '') + chips.join('') + '<span style="position:relative"><button type="button" class="fadd" data-a="fmBuka" data-v="">+ Tambah filter</button>' + (S.fm ? vFm() : '') + '</span>' +
+    (chips.length ? '<button type="button" class="btn" data-a="clrF" style="height:30px" title="Hapus semua filter" aria-label="Hapus semua filter">✕' + (tab ? '' : ' Hapus filter') + '</button>' : '') +
+    '<input type="text" data-i="q" enterkeyhint="search" value="' + esc(f.q) + '" placeholder="' + (diHP() ? 'Cari, atau nominal 28rb' : 'Cari… atau nominal: 28rb, >100rb, 100rb-500rb') + '" title="Nominal: 28rb (persis) · >100rb · <50rb · 100rb-500rb" style="margin-left:auto;width:' + (tab ? 240 : 340) + 'px;border-radius:14px" aria-label="Cari"></div>';
+  if (ROWC.D !== D || ROWC.mask !== S.mask || ROWC.X !== X.real || ROWC.tab !== tab) ROWC = { D, mask: S.mask, X: X.real, tab, m: new Map() };
   const tampil = slice('trx', L, 50), Sel = S.sel || (S.sel = new Set()), rsOf = (o) => (o.parts || [o.t]).map((x) => x._r), semuaPilih = tampil.length && tampil.every((o) => rsOf(o).every((r) => Sel.has(r)));
   if (S.stInfo) h += vStInfo();
   if (Sel.size) h += vMassal(L);
@@ -4591,11 +4610,13 @@ function vTransaksi() {
     const hari = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][new Date(t.tgl + 'T00:00:00').getDay()], ak = D.akunBy[t.akun] || {};
     const dua = (a1, a2, cls) => '<span class="l1' + (cls ? ' ' + cls : '') + '">' + a1 + '</span><span class="l2">' + (a2 || '&nbsp;') + '</span>';
     const rs = rsOf(o), dipilih = rs.every((x) => Sel.has(x));
+    // v8.2: iPad — kolom Merchant/Akun digabung ke baris kedua judul; tanda (tanpa subjek dsb.) ikut di sana
+    if (tab) jalur = (t.pindah ? (pK ? t.akun + ' → ' + (t.akunPindah || '?') : (t.akunPindah || '?') + ' → ' + t.akun) : [t.merch, t.akun].filter(Boolean).join(' · ')) + (P ? ' · dipecah ' + P.length : '');
     let r = '<tr class="click ' + (op ? 'sel' : '') + (dipilih ? ' pilih' : '') + '" data-a="co" data-co="trxrow" data-v="' + esc((tOpen || t).id + '#' + (tOpen || t)._r) + '"><td><button type="button" class="cbx' + (dipilih ? ' on' : '') + '" data-a="selTog" data-v="' + rs.join(',') + '" aria-label="Pilih"></button></td><td>' + dua(esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')), hari) + '</td>' +
-      '<td><span class="tcell">' + (ikLogo(t, 36) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span>' + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objtag" title="' + esc(t.obj || a.obj) + '">' + av(t.obj || a.obj, 40) + '</span>' : '') + '</span></td>' +
+      '<td><span class="tcell">' + (ikLogo(t, 36) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur) + (tab && fl ? ' ' + pill(fl[0], fl[1]) : ''), 'b') + '</span>' + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objtag" title="' + esc(t.obj || a.obj) + '">' + av(t.obj || a.obj, 40) + '</span>' : '') + '</span></td>' +
       '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td><span class="akc">' + logoAkun(t.akun, 36) + '<span class="aktx">' + dua(esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</span></span></td>' +
       '<td class="ell">' + dua('<span class="mono">' + esc(t.cb) + '</span>', esc(ket || '')) + '</td><td class="r">' + dua('<b class="num ' + (t.pindah ? (pK ? 'pdk-t' : 'pdm-t') : t.pos === 'Masuk' ? 'in' : 'klr') + '">' + rp(t.pos === 'Masuk' ? jml : -jml) + '</b>', sub2) + '</td>' +
-      '<td style="white-space:normal"><span style="display:flex;flex-wrap:wrap;gap:4px">' + stPill(t) + (fl ? pill(fl[0], fl[1]) : '') + '</span></td></tr>';
+      '<td style="white-space:normal"><span style="display:flex;flex-wrap:wrap;gap:4px">' + stPill(t) + (fl && !tab ? pill(fl[0], fl[1]) : '') + '</span></td></tr>';
     if (op) panelT = tOpen || t;
     if (kc) ROWC.m.set(t, { k: kc, h: r });
     return r;
@@ -6099,7 +6120,7 @@ function renderInti() {
   const beku = sb && (['transaksi', 'anggaran', 'akun', 'tutup'].includes(S.view) || (S.view === 'pinjaman' && !S.pjTabel));
   if (beku && h.indexOf('<!--gulir-->') >= 0) h = h.replace('<!--gulir-->', '<div class="gulir">').replace(/<\/main>(?![\s\S]*<\/main>)/, '</div></main>');
   else h = h.replace('<!--gulir-->', '');
-  app.className = (sb ? 'sbOn' : '') + (sb && sbMin() ? ' sbmin' : '') + (beku ? ' beku' : '') + (sb && S.view === 'transaksi' && document.body && h.indexOf('class="trxpanel"') >= 0 ? ' adapanel' : '') + (renderInti.hal !== kunciHal ? ' masuk' + (!sb && S.scr === 'app' && !['beranda', 'transaksi', 'anggaran'].includes(S.view) ? ' dorong' : '') : '');
+  app.className = (sb ? 'sbOn' : '') + (sb && sbMin() ? ' sbmin' : '') + (beku ? ' beku' : '') + (sb && modeTab() ? ' ipadl' : '') + (sb && S.view === 'transaksi' && document.body && h.indexOf('class="trxpanel"') >= 0 ? ' adapanel' : '') + (renderInti.hal !== kunciHal ? ' masuk' + (!sb && S.scr === 'app' && !['beranda', 'transaksi', 'anggaran'].includes(S.view) ? ' dorong' : '') : '');
   const halBaru = renderInti.hal !== kunciHal;
   if (renderInti.hal !== kunciHal) { renderInti.hal = kunciHal; clearTimeout(renderInti.t); renderInti.t = setTimeout(() => app.classList.remove('masuk'), 900); }
   pasangHtml(app, warnaTema(h), fo ? ae : null, fo);
@@ -7099,6 +7120,7 @@ function pasang() {
 }
 /* v8.0: iPad — tegak (sisi pendek ≤ 900px) memakai tampilan HP (menu bawah, daftar) dengan viewport 700px yang diperbesar mengisi layar;
    mendatar memakai tampilan web (menu samping). Hanya perangkat sentuh dengan layar ≥ 700px — HP dan laptop tidak tersentuh. */
+const modeTab = () => !diHP() && tabletSentuh();   // iPad mendatar: tampilan web versi sentuh (lebih ringkas dari laptop)
 const tabletSentuh = () => matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) >= 700;
 (function viewportTablet() {
   const vp = document.querySelector('meta[name=viewport]'); if (!vp) return;
