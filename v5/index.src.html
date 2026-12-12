@@ -4562,10 +4562,12 @@ function vMassal(L) {
   else if (M.aksi === 'merch') { const nm = [...new Set(D.merch.map((m) => m.nama).concat(D.trx.map((t) => t.merch)).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'id'));
     isi = '<datalist id="dlMassMerch">' + nm.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><input type="text" data-i="massMerch" list="dlMassMerch" value="' + esc(M.merch || '') + '" placeholder="Nama merchant (kosongkan = hapus merchant)" style="width:320px" aria-label="Merchant baru"><button class="btn pri" data-a="massMerch">Terapkan ke ' + T.length + '</button><span class="sm mute">sekarang: ' + esc([...new Set(T.map((t) => t.merch || '—'))].slice(0, 4).join(', ')) + ([...new Set(T.map((t) => t.merch || '—'))].length > 4 ? ', …' : '') + '</span>'; }
   else if (M.aksi === 'ket') isi = '<input type="text" data-i="massKet" value="' + esc(M.ket || '') + '" placeholder="Keterangan" style="width:320px" aria-label="Keterangan"><span class="segs"><button class="' + (M.ketMode !== 'tambah' ? 'on' : '') + '" data-a="massKetMode" data-v="ganti">Ganti</button><button class="' + (M.ketMode === 'tambah' ? 'on' : '') + '" data-a="massKetMode" data-v="tambah">Tambahkan di akhir</button></span><button class="btn pri" data-a="massKet">Terapkan ke ' + T.length + '</button>';
+  else if (M.aksi === 'obj') { const nb = biasa.filter((t) => S.D.angBy[t.angId]), no = [...new Set(D.ang.map((x) => x.obj).concat(Object.keys(S.foto || {})).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'id'));
+    isi = '<datalist id="dlMassObj">' + no.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><input type="text" data-i="massObj" list="dlMassObj" value="' + esc(M.obj || '') + '" placeholder="Nama objek (kosongkan = tanpa objek)" style="width:320px" aria-label="Objek baru"><button class="btn pri" data-a="massObj"' + (nb.length ? '' : ' disabled') + '>Terapkan ke ' + nb.length + '</button>' + (nb.length < T.length ? '<span class="sm">' + (T.length - nb.length) + ' tanpa subjek/pindah dana dilewati</span>' : '') + '<span class="sm mute">sekarang: ' + esc([...new Set(nb.map((t) => t.obj || '—'))].slice(0, 4).join(', ')) + '</span>'; }
   else if (M.aksi === 'pinj') isi = '<select data-i="massPinj" style="width:260px"><option value="">— lepas tanda pinjaman —</option>' + D.pinj.map((p) => '<option value="' + esc(p.id) + '" ' + (M.pinj === p.id ? 'selected' : '') + '>' + esc(p.nama || p.id) + '</option>').join('') + '</select><button class="btn pri" data-a="massPinj">Terapkan ke ' + T.length + '</button>';
   return '<div class="massal"><b>' + T.length + ' dipilih</b>' + (keluar ? '<span class="klr num">−' + rp(keluar) + '</span>' : '') + (masuk ? '<span class="in num">+' + rp(masuk) + '</span>' : '') +
     (S.sel.size < nL ? '<a href="#" class="sm lnk" data-a="selSemua">pilih semua ' + nL + ' hasil filter</a>' : '') +
-    '<span class="massb"><button class="btn' + (M.aksi === 'subjek' ? ' on' : '') + '" data-a="massAksi" data-v="subjek">Ubah subjek</button><button class="btn' + (M.aksi === 'merch' ? ' on' : '') + '" data-a="massAksi" data-v="merch">Ubah merchant</button><button class="btn' + (M.aksi === 'ket' ? ' on' : '') + '" data-a="massAksi" data-v="ket">Ubah keterangan</button><button class="btn' + (M.aksi === 'pinj' ? ' on' : '') + '" data-a="massAksi" data-v="pinj">Tandai pinjaman</button>' +
+    '<span class="massb"><button class="btn' + (M.aksi === 'subjek' ? ' on' : '') + '" data-a="massAksi" data-v="subjek">Ubah subjek</button><button class="btn' + (M.aksi === 'merch' ? ' on' : '') + '" data-a="massAksi" data-v="merch">Ubah merchant</button><button class="btn' + (M.aksi === 'ket' ? ' on' : '') + '" data-a="massAksi" data-v="ket">Ubah keterangan</button><button class="btn' + (M.aksi === 'obj' ? ' on' : '') + '" data-a="massAksi" data-v="obj">Ubah objek</button><button class="btn' + (M.aksi === 'pinj' ? ' on' : '') + '" data-a="massAksi" data-v="pinj">Tandai pinjaman</button>' +
     '<button class="btn" data-a="massHapus"' + (manual.length ? '' : ' disabled title="hanya catatan manual yang bisa dihapus; baris koran terkunci"') + ' style="color:var(--color-danger)">Hapus ' + (manual.length ? manual.length + ' manual' : '') + '</button><button class="btn" data-a="selBatal">Batal pilih</button></span>' +
     (isi ? '<div class="massi">' + isi + '</div>' : '') + '</div>';
 }
@@ -6510,6 +6512,22 @@ const A = {
     if (!m && !await tanya('Hapus merchant', 'Merchant ' + R.ubah.length + ' transaksi akan dikosongkan.', 'Kosongkan')) return;
     if (await tulis(R, R.ubah.length + ' transaksi → merchant ' + (m || '(kosong)'))) { S.sel = new Set(); S.massal = null; }
   },
+  async massObj() {
+    // v7.8: objek ikut baris Anggaran (varian subjek yang sama dengan objek berbeda); bila varian belum ada, dibuat baris Anggaran baru
+    const D = S.D, inp = document.querySelector('[data-i="massObj"]'), o = String(inp ? inp.value : S.massal.obj || '').replace(/\s+/g, ' ').trim();
+    const ada = D.ang.find((x) => o && MZ.norm(x.obj) === MZ.norm(o)), obj = ada ? ada.obj : o;
+    const T = D.trx.filter((t) => S.sel.has(t._r) && !t.pindah && D.angBy[t.angId]), R = { ubah: [], tambah: [], hapusBaris: [] }, baru = {};
+    T.forEach((t) => {
+      const b = D.angBy[t.angId], kunci = [b.pos, b.kat, b.sub, b.subj].join('|');
+      let a = D.ang.find((x) => x.pos === b.pos && x.kat === b.kat && (x.sub || '') === (b.sub || '') && x.subj === b.subj && MZ.norm(x.obj) === MZ.norm(obj)) || baru[kunci];
+      if (!a) { a = baru[kunci] = { id: angIdBaru(Object.values(baru).map((x) => x.id)), pos: b.pos, kat: b.kat, sub: b.sub, subj: b.subj, obj, kel: b.kel }; R.tambah.push({ sheet: 'Anggaran', alasan: 'objek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } }); }
+      const set = (k, l, v) => { if (String(l || '') !== String(v || '')) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama: l, baru: v }); };
+      set('Anggaran Id', t.angId, a.id); set('Kategori', t.kat, a.kat); set('Subkategori', t.sub, a.sub); set('Subjek', t.subj, a.subj); set('Objek', t.obj, a.obj); set('Kelompok', t.kel, a.kel);
+    });
+    if (!T.length) return pesan('Yang dipilih belum bersubjek — isi subjek dulu.', true);
+    if (!R.ubah.length) return pesan('Semua yang dipilih sudah berobjek itu.');
+    if (await tulis(R, T.length + ' transaksi → objek ' + (obj || '(tanpa objek)'))) { S.sel = new Set(); S.massal = null; }
+  },
   massKetMode(el) { S.massal.ketMode = el.dataset.v; const i = document.querySelector('[data-i="massKet"]'); if (i) S.massal.ket = i.value; },
   async massKet() {
     const D = S.D, inp = document.querySelector('[data-i="massKet"]'), k = String(inp ? inp.value : S.massal.ket || '').trim(), tb = S.massal.ketMode === 'tambah', T = D.trx.filter((t) => S.sel.has(t._r));
@@ -6891,7 +6909,7 @@ function pasang() {
     if (k === 'pakaiJml' && S.pakai) { S.pakai.jml = el.value; return; }
     if (k === 'tagPaket') { const n = el.form && el.form.querySelector('[name=paketNama]'); if (n) { n.style.display = el.value === '__baru' ? '' : 'none'; n.required = el.value === '__baru'; if (el.value === '__baru') n.focus(); } return; }
     if (k === 'massAng' && S.massal) { S.massal.ang = el.value; render(); return; }
-    if ((k === 'massMerch' || k === 'massKet') && S.massal) { S.massal[k === 'massMerch' ? 'merch' : 'ket'] = el.value; return; }
+    if ((k === 'massMerch' || k === 'massKet' || k === 'massObj') && S.massal) { S.massal[k === 'massMerch' ? 'merch' : k === 'massKet' ? 'ket' : 'obj'] = el.value; return; }
     if (k === 'massPinj' && S.massal) { S.massal.pinj = el.value; return; }
     if (k === 'rincAkun' && S.rinc) { S.rinc.akun = el.value; render(); return; }
     if (k === 'rincKet' && S.rinc) { const r = S.rinc.rows.find((x) => x.id === el.dataset.n); if (!r) return; r.ket = el.value.replace(/\s+/g, ' ').trimStart();
