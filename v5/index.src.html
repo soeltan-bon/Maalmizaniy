@@ -5146,12 +5146,15 @@ function terimaGojek(d, nama) {
 /* v7.8: GoPay/Gojek hanya jalur bayar — bukan merchant. Transaksi kartu bermerchant "GoPay"/"Gojek" boleh diganti merchant asli dari rincian. */
 const GOPAY_M = /^\s*(go-?pay|gopayid|go-?jek|gojek indonesia|pt gojek)\b/i;
 const merchRinc = (t, r) => { const m = (r.merch || '').trim();
-  if (m && (!t.merch || (GOPAY_M.test(t.merch) && MZ.norm(t.merch) !== MZ.norm(m)))) return m;
+  if (m && MZ.norm(t.merch || '') !== MZ.norm(m) && (!t.merch || GOPAY_M.test(t.merch) || LAYANAN_GO.some((x) => x[1] === m))) return m;   // layanan Gojek menggantikan nama resto
   return /go-?pay/i.test(t.merch || '') ? 'Gojek' : null; };
 /* transaksi yang merchant-nya kosong atau "GoPay/Gojek" umum, padahal keterangan/catatan bank menyebut layanannya (GoFood, GoRide, …) */
 function merchGoKurang() {
-  return S.D.trx.filter((t) => !t.pindah && (!t.merch || GOPAY_M.test(t.merch)))
-    .map((t) => { const teks = (t.ket || '') + ' ' + (t.cb || ''), m = /\bgo-?\s?(ride|car|food|mart|send|box|shop|tix|pulsa|tagihan|bills|play)|bluebird/i.test(teks) ? merchGopay(teks) : ''; return { t, m }; })
+  // keterangan diawali layanan (GoFood …, Pembayaran GoRide …) → merchant = layanan itu, walau sekarang berisi nama resto;
+  // tanpa layanan di keterangan, merchant resto/toko dari catatan bank dibiarkan (hanya yang kosong/GoPay diisi dari catatan bank)
+  const AWAL = /^\s*((pembayaran|bayar|payment)\s+)?(go-?\s?(ride|car|food|mart|send|box|shop|tix|pulsa|tagihan|bills|play)|bluebird)/i, ADA = /\bgo-?\s?(ride|car|food|mart|send|box|shop|tix|pulsa|tagihan|bills|play)|bluebird/i;
+  return S.D.trx.filter((t) => !t.pindah)
+    .map((t) => ({ t, m: AWAL.test(t.ket || '') ? merchGopay(t.ket) : (!t.merch || GOPAY_M.test(t.merch)) && ADA.test((t.ket || '') + ' ' + (t.cb || '')) ? merchGopay((t.ket || '') + ' ' + (t.cb || '')) : '' }))
     .filter((o) => o.m && o.m !== o.t.merch);
 }
 /* koran GoPay: baris yang dibayar pakai kartu/metode lain tidak menambah transaksi (saldo GoPay tidak berubah),
@@ -5719,7 +5722,7 @@ function vMerchant() {
           return '<tr><td class="sm mute" style="padding-left:44px">↳ kata kunci</td><td class="ell">' + (m.kata ? '<span class="mono">' + esc(m.kata) + '</span>' : pill('tanpa kata kunci', 'kuning')) + '</td><td>' + (m.arah ? pill(m.arah, m.arah === 'Keluar' ? 'abu' : 'hijau') : '') + '</td><td class="ell">' + esc(nmA(m.angId)) + (MZ.bentrokArah(kw, m, m.arah) ? ' ' + pill('bentrok', 'kuning') : '') + '</td><td class="r num">' + n + '×</td><td class="r"><button class="btn" style="height:28px" data-a="merUbah" data-v="' + esc(m.id) + '">Ubah</button> <button class="btn" style="height:28px" data-a="merHapus" data-v="' + esc(m.id) + '">Hapus</button></td></tr>'; }).join('') + '</tbody>'; }).join('') +
     '</table>' + pager('mer', G.length, 15) + '<div class="sm" style="padding:0 16px 12px">Centang dua merchant atau lebih untuk menggabungkan manual. Aturan baru dibuat lewat "jadikan aturan" saat meninjau impor — nama merchant otomatis disamakan dengan merchant yang sudah ada bila mirip. Perubahan di sini langsung ditulis ke sheet (cadangan dibuat dulu).</div></section>';
   // v7.8: transaksi Gojek yang merchant-nya kosong/GoPay padahal layanannya tertulis di keterangan/catatan bank
-  const gL = merchGoKurang(); if (gL.length) h = '<section class="card pad" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--brand-primary-tint)"><span style="flex:1;min-width:0"><b>' + gL.length + ' transaksi Gojek belum bermerchant layanan</b><span class="sm" style="display:block">' + esc([...new Set(gL.map((o) => o.m))].join(', ')) + ' — dibaca dari keterangan / catatan bank (mis. GoFood, GoRide). Nama resto tetap di keterangan.</span></span><button class="btn pri" data-a="merchGoIsi">Isi merchant ' + gL.length + ' transaksi</button></section>' + h;
+  const gL = merchGoKurang(); if (gL.length) h = '<section class="card pad" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--brand-primary-tint)"><span style="flex:1;min-width:0"><b>' + gL.length + ' transaksi Gojek: merchant disamakan dengan layanan di keterangan</b><span class="sm" style="display:block">' + esc([...new Set(gL.map((o) => o.m))].join(', ')) + ' — dibaca dari keterangan / catatan bank (mis. GoFood, GoRide). Nama resto tetap di keterangan.</span></span><button class="btn pri" data-a="merchGoIsi">Isi merchant ' + gL.length + ' transaksi</button></section>' + h;
   return h;
 }
 const gabTolakAmbil = () => { try { return JSON.parse(localStorage.getItem('mz5.gabTolak') || '{}'); } catch (e) { return {}; } };
