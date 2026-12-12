@@ -5134,7 +5134,7 @@ function terimaGojek(d, nama) {
     const sen = Math.round(Math.abs(r.jml) * 100), k = 'GJ|' + (r.ref || r.tgl + '|' + sen + '|' + r.dari);
     if (!sen || R.rows.some((x) => x.k === k)) return;
     const antar = /ride|car|send|box/i.test(r.layanan), ket = r.layanan + ' · ' + r.dari + (antar ? ' → ' + r.tujuan : r.tujuan && r.tujuan !== rumah ? ' (ke ' + r.tujuan + ')' : '');
-    const o = { k, id: 'G' + (R.rows.length + 1) + '_' + sen, tgl: r.tgl, sen, pos: 'Keluar', ket, merch: /food|mart|shop/i.test(r.layanan) && r.dari ? String(r.dari).split(',')[0].trim() : 'Gojek', go: r.metode, akunGo: r.metode === 'gopay' ? ag : '', layanan: r.layanan, dari: r.dari, tujuan: r.tujuan };
+    const o = { k, id: 'G' + (R.rows.length + 1) + '_' + sen, tgl: r.tgl, sen, pos: 'Keluar', ket, merch: merchGopay(r.layanan), go: r.metode, akunGo: r.metode === 'gopay' ? ag : '', layanan: r.layanan, dari: r.dari, tujuan: r.tujuan };
     R.rows.push(o); const g = angLayanan(r.layanan, r.dari); if (g) { R.pil[o.id] = g; R.tebak[o.id] = 1; }
   });
   R.rows.sort((a, b) => a.tgl.localeCompare(b.tgl));
@@ -5150,11 +5150,11 @@ const merchRinc = (t, r) => { const m = (r.merch || '').trim();
   return /go-?pay/i.test(t.merch || '') ? 'Gojek' : null; };
 /* koran GoPay: baris yang dibayar pakai kartu/metode lain tidak menambah transaksi (saldo GoPay tidak berubah),
    tetapi dipakai MELENGKAPI transaksi kartunya yang sudah ada (merchant & keterangan), sama seperti riwayat pesanan Gojek */
-function merchGopay(cb) {
-  let x = String(cb || '').replace(/\s+/g, ' ').trim().replace(/^(pembayaran|bayar|payment|transaksi)\s+(ke|di|to|at)?\s*/i, '');
-  const sp = x.split(/\s+[-–·|]\s+/); if (sp.length > 1) x = sp[sp.length - 1];
-  x = x.replace(/^(go-?food|go-?mart|go-?shop|go-?pay later|go-?pay)\s*[:-]?\s*/i, '').trim();
-  return !x || GOJ_RE.test(x) && x.split(' ').length <= 2 ? 'Gojek' : x.slice(0, 60);
+// merchant = layanan Gojek (GoRide, GoCar, GoFood, GoMart, …); nama resto/toko cukup di keterangan
+const LAYANAN_GO = [['ride', 'GoRide'], ['car', 'GoCar'], ['food', 'GoFood'], ['mart', 'GoMart'], ['send', 'GoSend'], ['box', 'GoBox'], ['shop', 'GoShop'], ['tix', 'GoTix'], ['pulsa', 'GoPulsa'], ['tagihan', 'GoTagihan'], ['bills', 'GoTagihan'], ['play', 'GoPlay']];
+function merchGopay(teks) {
+  const t = String(teks || '').toLowerCase(), k = LAYANAN_GO.find((x) => new RegExp('\\bgo-?\\s?' + x[0]).test(t));
+  return k ? k[1] : /bluebird/.test(t) ? 'GoCar' : 'Gojek';
 }
 function terimaGopayKartu(d) {
   const L = (d.rows || []).filter((r) => r.lewati && r.jml < 0 && !/gopay saldo/i.test(r.lewati)); if (!L.length) return 0;
