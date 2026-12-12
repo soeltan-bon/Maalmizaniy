@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Maalmizaniy">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; connect-src https://cdnjs.cloudflare.com https://sheets.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; connect-src 'self' https://cdnjs.cloudflare.com https://sheets.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <title>Maalmizaniy</title>
 <style>
@@ -1415,6 +1415,10 @@ html.dark .mlogo,[data-theme="dark"] .mlogo,html.dark .mlogo.ikon,[data-theme="d
 #app.ipadl .tb.trx tr>:nth-child(8)>span{justify-content:center}
 #app.ipadl .tb.trx .l2 .pill{font-size:var(--fs-label);padding:1px 6px;vertical-align:1px}
 #app.ipadl .ftool{gap:8px}
+
+/* v8.3: pemberitahuan versi baru */
+.versibaru{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:140;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:14px;background:var(--color-surface);border:1px solid var(--color-border);box-shadow:0 12px 32px -10px rgba(16,24,40,.35);font-weight:600;white-space:nowrap}
+@media (max-width:700px){.versibaru{bottom:calc(84px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -3623,6 +3627,13 @@ function dariUrl(h) {
 function catatUrl(push) { const h = keUrl(); if (push) history.pushState({ mz: 1 }, '', h); else if (h !== location.hash) history.replaceState({ mz: 1 }, '', h); }
 /* riwayat layar untuk tombol Kembali: tiap pindah layar/tautan menyimpan potret layar sebelumnya (bulan, tab, filter, drawer, posisi gulir) */
 const RIW = [];
+/* v8.3: penanda versi — dinaikkan setiap rilis; dipakai untuk memberi tahu bila halaman yang terbuka masih versi lama */
+const BUILD = 'MZBUILD:8.3-20261212b', VERSI = BUILD.slice(8).replace(/-(\d{4})(\d{2})(\d{2})\w?$/, ' · $3/$2');
+async function cekVersiBaru() {
+  if (!/^https?:/.test(location.protocol) || S.versiBaru) return;
+  try { const r = await fetch(location.pathname + '?cek=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const m = (await r.text()).match(/MZBUILD:([\w.-]+)/); if (m && 'MZBUILD:' + m[1] !== BUILD) { S.versiBaru = m[1]; render(); } } catch (e) { /* luring */ }
+}
 const NAMA_V = { beranda: 'Beranda', transaksi: 'Transaksi', anggaran: 'Anggaran', tutup: 'Tutup buku', pengaturan: 'Pengaturan' };
 const SUB_L = { pinjaman: 'Evaluasi pinjaman', impor: 'Impor koran', akun: 'Akun & saldo', tampung: 'Rapikan tampungan', merchant: 'Merchant', struktur: 'Struktur', foto: 'Foto' };
 function potret() { return { view: S.view, sub: Object.assign({}, S.sub), ym: S.ym, pickY: S.pickY, f: JSON.parse(JSON.stringify(S.f)), ang: JSON.parse(JSON.stringify(S.ang)), berKat: S.berKat, open: Object.assign({}, S.open), angDet: S.angDet, akunDr: S.akunDr, page: Object.assign({}, S.page), y: window.scrollY }; }
@@ -4061,7 +4072,7 @@ function vTop() {
     '</div><button class="btn ' + (all ? 'pri' : '') + '" style="width:100%;justify-content:center" data-a="ym" data-v="all" data-y="' + y + '">Semua bulan ' + y + '</button></div>' : '';
   const menu = [['beranda', svg('home') + ' Beranda'], ['transaksi', svg('list') + ' Transaksi'], ['anggaran', svg('pie') + ' Anggaran'], ['pinjaman', svg('koin') + ' Pinjaman'], ['akun', svg('wallet') + ' Akun'], ['tutup', svg('scale') + ' Tutup buku'], ['pengaturan', svg('cog') + ' Pengaturan']];
   const galat = X.cek ? X.cek.isu.filter((i) => i.level === 'galat').length : 0;
-  return '<header class="top"><div class="logo" title="Versi 7.8 · 11/12"><b>M</b><span>Maalmizaniy</span></div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(diHP() ? labelBulan().replace(/^(\S{3})\S*/, '$1') : labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
+  return '<header class="top"><div class="logo" title="Versi ' + VERSI + '"><b>M</b><span>Maalmizaniy</span></div><div class="mpick"><button class="ib" style="box-shadow:none" data-a="geser" data-v="-1" aria-label="Bulan sebelumnya">‹</button><button class="lbl" data-a="pick">' + esc(diHP() ? labelBulan().replace(/^(\S{3})\S*/, '$1') : labelBulan()) + ' ⌄</button><button class="ib" style="box-shadow:none" data-a="geser" data-v="1" aria-label="Bulan berikutnya">›</button>' + pop + '</div>' +
     '<nav class="menu" aria-label="Menu utama">' + (diHP() ? '<button class="tab tplus" data-a="catatBuka" aria-label="Catat transaksi" style="order:3">' + svg('plus', 26) + '</button><button class="tab' + (['pinjaman', 'akun', 'tutup', 'pengaturan'].includes(S.view) ? ' on' : '') + '" data-a="lainnya" style="order:5">' + svg('menu3', 22) + '<i>Lainnya</i></button>' : '') + menu.map((m, ix) => '<button title="' + m[1].split('</svg> ')[1] + '"' + (diHP() ? ' style="order:' + (ix < 2 ? ix + 1 : 4) + '"' : '') + ' class="tab ' + (S.view === m[0] ? 'on' : '') + (['pinjaman', 'akun', 'tutup', 'pengaturan'].includes(m[0]) ? ' webonly' : '') + '" data-a="view" data-v="' + m[0] + '">' + m[1].replace(/<\/svg> /, '</svg><i>') + '</i>' + (m[0] === 'pengaturan' && galat ? ' ' + pill(galat, 'merah') : '') + '</button>').join('') + '<button class="tab sbt sbmode webonly" data-a="modeTukar" title="' + (gelapNow() ? 'Ganti ke mode terang' : 'Ganti ke mode gelap') + '" aria-label="' + (gelapNow() ? 'Ganti ke mode terang' : 'Ganti ke mode gelap') + '">' + svg(gelapNow() ? 'sun' : 'moon') + '<i>' + (gelapNow() ? 'Mode terang' : 'Mode gelap') + '</i></button><button class="tab sbt webonly" data-a="sbToggle" title="' + (sbMin() ? 'Tampilkan menu' : 'Sembunyikan menu') + '" aria-label="' + (sbMin() ? 'Tampilkan menu' : 'Sembunyikan menu') + '">' + svg('panel') + '<i>Sembunyikan menu</i></button></nav>' +
     '<div style="display:flex;gap:8px;align-items:center">' + (ANTRI.err ? '<button class="stat" data-a="antriCoba" style="color:var(--color-danger)" title="' + esc(ANTRI.err) + '"><span class="dot" style="background:var(--color-danger)"></span><b>' + ANTRI.L.length + '</b> belum terkirim · coba lagi</button>' : ANTRI.L.length ? '<button class="stat" data-a="antriCoba" title="perubahan tersimpan di perangkat, sedang/akan dikirim ke Google Sheet"><span class="dot" style="background:var(--brand-primary)"></span>' + (ANTRI.jalan ? 'Mengirim ' : 'Menunggu ') + '<b>' + ANTRI.L.length + '</b>' + (G.aktif() ? '' : ' · klik untuk masuk') + '</button>' : '') + (G.aktif() ? '<button class="stat" data-a="sinkron" title="Baca ulang dari Google Sheet' + (S.waktu ? ' · terakhir ' + new Date(S.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '"><span class="dot"></span>Tersambung</button>' : '<button class="stat" data-a="masuk" style="color:var(--color-warning)" title="Sesi Google berakhir — data yang tampil dari salinan terakhir"><span class="dot" style="background:var(--brand-orange)"></span><b>Google</b> Masuk lagi</button>') +
     (S.D ? (() => { const al = hitungAlert(), n = al.filter((x) => x.lvl !== 'biru').length; return '<span class="notifw"><button class="ib' + (S.notif ? ' on' : '') + '" data-a="notif" aria-label="Perlu ditindaklanjuti: ' + al.length + '" aria-expanded="' + !!S.notif + '" title="Perlu ditindaklanjuti">' + svg('bell') + (n ? '<i class="nbadge">' + n + '</i>' : '') + '</button>' + (S.notif ? vNotif() : '') + '</span>'; })() : '') + '<button class="ib" data-a="mask" aria-label="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '">' + svg(S.mask ? 'eyeOff' : 'eye') + '</button><button class="ib" data-a="kunci" aria-label="Kunci" title="Kunci">' + svg('lock') + '</button></div>' + '</header>';
@@ -5800,7 +5811,7 @@ function vAkunDr(a, ya) {
 /* ---------- Pengaturan ---------- */
 function vPengaturan() {
   const t = S.sub.set;
-  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi 7.8 · 11/12</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & logo']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '' + '">' + x[1] + '</button>').join('') + '</div></div>';
+  let h = '<div class="head">' + kembali() + '<h1>Pengaturan</h1><span class="mute">versi ' + VERSI + '</span><div class="subtab">' + [['data', 'Data & keamanan'], ['merchant', 'Merchant & aturan'], ['foto', 'Foto & logo']].map((x) => '<button data-a="sub" data-k="set" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '' + '">' + x[1] + '</button>').join('') + '</div></div>';
   if (t === 'merchant') return h + vMerchant();
   if (t === 'foto') return h + vFoto();
   return h + vData();
@@ -6108,6 +6119,7 @@ function renderInti() {
   if (S.co && S.scr === 'app') h += '<div class="copop" role="menu" style="left:' + S.co.x + 'px;top:' + S.co.y + 'px">' + (S.co.judul ? '<div class="coj ell">' + esc(S.co.judul) + '</div>' : '') + S.co.it.map((i) => i.cls === 'info' ? '<div class="coinfo">' + esc(i.l) + '</div>' : '<button role="menuitem" class="coi ' + (i.cls || '') + '" data-a="' + i.a + '" data-v="' + esc(i.v) + '"' + (i.cls === 'tetap' ? ' data-tetap="1"' : '') + '>' + svg(i.ik, 16) + '<span>' + esc(i.l) + '</span></button>').join('') + '</div>';
   if (S.sandiPdf) h += vSandiPdf();
   if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + esc(S.tanya.isi) + '</div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button><button class="btn pri" data-a="tanyaJawab" data-v="1" autofocus style="' + (S.tanya.bahaya ? 'background:var(--color-danger)!important' : '') + '">' + esc(S.tanya.ok) + '</button></div></div></div>';
+  if (S.versiBaru && S.scr === 'app') h += '<div class="versibaru" role="status"><span>Versi baru tersedia (' + esc(S.versiBaru.replace(/-.*/, '')) + ')</span><button class="btn pri" data-a="muatUlang">Muat ulang</button></div>';
   if (S.toast) h += '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.t) + '</div>';
   const ae = document.activeElement, fo = ae && ae.dataset && ae.dataset.i && !ae.classList.contains('pk') ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') : null, pos = fo ? ae.selectionStart : null;
   /* posisi gulir di dalam tabel/laci tetap di tempatnya setelah layar digambar ulang (simpan, batal, ketik) */
@@ -6633,6 +6645,7 @@ const A = {
     if (await tulis(R, ket)) { S.open.trx = k.id + '#' + (k._r > t._r ? k._r - 1 : k._r); }
   },
   stInfo() { S.stInfo = !S.stInfo; },
+  muatUlang() { simpanSegera(); location.replace(location.pathname + '?v=' + Date.now() + location.hash); },
   selTog(el) { const S2 = S.sel || (S.sel = new Set()), rs = el.dataset.v.split(',').map(Number), on = rs.every((r) => S2.has(r)); rs.forEach((r) => (on ? S2.delete(r) : S2.add(r))); if (!S2.size) S.massal = null; },
   selHal() { const L = gabungPecah(trxFilter()), tp = slice('trx', L, 50), rs = tp.flatMap((o) => (o.parts || [o.t]).map((x) => x._r)), S2 = S.sel || (S.sel = new Set()), on = rs.length && rs.every((r) => S2.has(r)); rs.forEach((r) => (on ? S2.delete(r) : S2.add(r))); if (!S2.size) S.massal = null; },
   selSemua() { const S2 = S.sel || (S.sel = new Set()); gabungPecah(trxFilter()).forEach((o) => (o.parts || [o.t]).forEach((x) => S2.add(x._r))); },
@@ -7229,7 +7242,7 @@ const tabletSentuh = () => matchMedia('(pointer:coarse)').matches && Math.min(sc
 })();
 window.addEventListener('popstate', () => { if (S.scr !== 'app' || !S.D) return; if (RIW.length) { pulihkan(RIW.pop()); render(); window.scrollTo(0, S.gulir || 0); S.gulir = null; } else if (dariUrl(location.hash)) { S.edit = null; S.pick = false; render(); } });
 function simpanSegera() { if (simpanSnap.t) { clearTimeout(simpanSnap.t); simpanSnapNow(); } if (ANTRI.L.length) simpanAntri(); }
-function boot() { terapkanTema(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') simpanSegera(); }); window.addEventListener('pagehide', simpanSegera); pasang(); S.scr = SEC.adaPin() ? 'pin' : 'buatpin'; render(); }
+function boot() { terapkanTema(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') simpanSegera(); else cekVersiBaru(); }); setTimeout(cekVersiBaru, 4000); window.addEventListener('pagehide', simpanSegera); pasang(); S.scr = SEC.adaPin() ? 'pin' : 'buatpin'; render(); }
 
 /* Layar Tutup buku › Impor koran: unggah → gerbang → klasifikasi → tinjau → simpan. */
 const CDN = {
