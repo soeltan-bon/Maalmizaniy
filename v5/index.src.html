@@ -5148,6 +5148,12 @@ const GOPAY_M = /^\s*(go-?pay|gopayid|go-?jek|gojek indonesia|pt gojek)\b/i;
 const merchRinc = (t, r) => { const m = (r.merch || '').trim();
   if (m && (!t.merch || (GOPAY_M.test(t.merch) && MZ.norm(t.merch) !== MZ.norm(m)))) return m;
   return /go-?pay/i.test(t.merch || '') ? 'Gojek' : null; };
+/* transaksi yang merchant-nya kosong atau "GoPay/Gojek" umum, padahal keterangan/catatan bank menyebut layanannya (GoFood, GoRide, …) */
+function merchGoKurang() {
+  return S.D.trx.filter((t) => !t.pindah && (!t.merch || GOPAY_M.test(t.merch)))
+    .map((t) => { const teks = (t.ket || '') + ' ' + (t.cb || ''), m = /\bgo-?\s?(ride|car|food|mart|send|box|shop|tix|pulsa|tagihan|bills|play)|bluebird/i.test(teks) ? merchGopay(teks) : ''; return { t, m }; })
+    .filter((o) => o.m && o.m !== o.t.merch);
+}
 /* koran GoPay: baris yang dibayar pakai kartu/metode lain tidak menambah transaksi (saldo GoPay tidak berubah),
    tetapi dipakai MELENGKAPI transaksi kartunya yang sudah ada (merchant & keterangan), sama seperti riwayat pesanan Gojek */
 // merchant = layanan Gojek (GoRide, GoCar, GoFood, GoMart, …); nama resto/toko cukup di keterangan
@@ -5712,6 +5718,8 @@ function vMerchant() {
           if (E && E.id === m.id) return '<tr style="background:var(--brand-primary-tint)"><td><input type="text" data-i="merNama" value="' + esc(E.nama) + '" list="dlMerchNama" style="width:100%" aria-label="Nama merchant"></td><td><input type="text" data-i="merKata" value="' + esc(E.kata) + '" style="width:100%" placeholder="kata kunci"></td><td><select data-i="merArah"><option ' + (E.arah === 'Keluar' ? 'selected' : '') + '>Keluar</option><option ' + (E.arah === 'Masuk' ? 'selected' : '') + '>Masuk</option></select></td><td>' + pemilih('merAng', m.id, E.arah, E.angId ? 'A:' + E.angId : '', '', 'full', 'trx') + '</td><td class="r num">' + n + '×</td><td class="r"><button class="btn" style="height:28px" data-a="merBatal">Batal</button> <button class="btn pri" style="height:28px" data-a="merSimpan">Simpan</button></td></tr>';
           return '<tr><td class="sm mute" style="padding-left:44px">↳ kata kunci</td><td class="ell">' + (m.kata ? '<span class="mono">' + esc(m.kata) + '</span>' : pill('tanpa kata kunci', 'kuning')) + '</td><td>' + (m.arah ? pill(m.arah, m.arah === 'Keluar' ? 'abu' : 'hijau') : '') + '</td><td class="ell">' + esc(nmA(m.angId)) + (MZ.bentrokArah(kw, m, m.arah) ? ' ' + pill('bentrok', 'kuning') : '') + '</td><td class="r num">' + n + '×</td><td class="r"><button class="btn" style="height:28px" data-a="merUbah" data-v="' + esc(m.id) + '">Ubah</button> <button class="btn" style="height:28px" data-a="merHapus" data-v="' + esc(m.id) + '">Hapus</button></td></tr>'; }).join('') + '</tbody>'; }).join('') +
     '</table>' + pager('mer', G.length, 15) + '<div class="sm" style="padding:0 16px 12px">Centang dua merchant atau lebih untuk menggabungkan manual. Aturan baru dibuat lewat "jadikan aturan" saat meninjau impor — nama merchant otomatis disamakan dengan merchant yang sudah ada bila mirip. Perubahan di sini langsung ditulis ke sheet (cadangan dibuat dulu).</div></section>';
+  // v7.8: transaksi Gojek yang merchant-nya kosong/GoPay padahal layanannya tertulis di keterangan/catatan bank
+  const gL = merchGoKurang(); if (gL.length) h = '<section class="card pad" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--brand-primary-tint)"><span style="flex:1;min-width:0"><b>' + gL.length + ' transaksi Gojek belum bermerchant layanan</b><span class="sm" style="display:block">' + esc([...new Set(gL.map((o) => o.m))].join(', ')) + ' — dibaca dari keterangan / catatan bank (mis. GoFood, GoRide). Nama resto tetap di keterangan.</span></span><button class="btn pri" data-a="merchGoIsi">Isi merchant ' + gL.length + ' transaksi</button></section>' + h;
   return h;
 }
 const gabTolakAmbil = () => { try { return JSON.parse(localStorage.getItem('mz5.gabTolak') || '{}'); } catch (e) { return {}; } };
@@ -6552,6 +6560,9 @@ const A = {
   saldoInfo() { S.saldoInfo = !S.saldoInfo; },
   akunDr(el) { S.akunDr = el.dataset.v; S.drawerBuka = Date.now(); },
   akunDrTutup() { S.akunDr = null; },
+  async merchGoIsi() { const L = merchGoKurang(); if (!L.length) return;
+    const R = { ubah: L.map((o) => ({ sheet: 'Transaksi', row: o.t._r, kolom: 'Merchant', lama: o.t.merch, baru: o.m })), tambah: [], hapusBaris: [] };
+    await tulis(R, L.length + ' merchant Gojek diisi'); },
   akunLogo(el) { A.fotoPilih({ dataset: { j: 'logo', v: 'akun ' + el.dataset.v } }); },
   async semHapus(el) { const a = S.D.akunBy[el.dataset.v]; if (!a) return; await tulis({ ubah: [{ sheet: 'Akun', row: a._r, kolom: 'Saldo Sementara', lama: a.sem, baru: '' }, { sheet: 'Akun', row: a._r, kolom: 'Tgl Saldo Sementara', lama: a.tglSem, baru: '' }], tambah: [], hapusBaris: [] }, 'Penyesuaian m-banking dihapus'); },
   openAkun(el) { S.open.akun = S.open.akun === el.dataset.v ? '' : el.dataset.v; },
