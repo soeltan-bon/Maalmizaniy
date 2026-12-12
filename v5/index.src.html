@@ -4556,12 +4556,16 @@ function vMassal(L) {
   const keluar = T.filter((t) => !t.pindah && t.pos === 'Keluar').reduce((x, t) => x + t.jml, 0), masuk = T.filter((t) => !t.pindah && t.pos === 'Masuk').reduce((x, t) => x + t.jml, 0);
   const biasa = T.filter((t) => !t.pindah), pos = [...new Set(biasa.map((t) => t.pos))], manual = T.filter((t) => !t.kvId), nL = L.reduce((x, o) => x + (o.parts ? o.parts.length : 1), 0);
   let isi = '';
-  if (M.aksi === 'subjek') isi = pos.length === 1 ? '<select data-i="massAng" style="width:320px"><option value="">— pilih subjek ' + pos[0].toLowerCase() + ' —</option>' + [...new Set(D.ang.filter((a) => a.pos === pos[0] && !MZ.isPindahKat(a.kat)).map((a) => a.kat))].map((k) => '<optgroup label="' + esc(k) + '">' + D.ang.filter((a) => a.pos === pos[0] && a.kat === k).map((a) => '<option value="' + esc(a.id) + '" ' + (M.ang === a.id ? 'selected' : '') + '>' + esc(a.sub + ' › ' + a.subj + (a.obj ? ' · ' + a.obj : '')) + '</option>').join('') + '</optgroup>').join('') + '</select><button class="btn pri" data-a="massSubjek"' + (M.ang ? '' : ' disabled') + '>Terapkan ke ' + biasa.length + '</button>' + (biasa.length < T.length ? '<span class="sm">' + (T.length - biasa.length) + ' pindah dana dilewati</span>' : '')
+  // v7.8: pilih subjek dengan pemilih bertingkat + cari (sama seperti di rincian transaksi), bukan daftar panjang
+  if (M.aksi === 'subjek') isi = pos.length === 1 ? pemilih('massAng', 0, pos[0], M.ang ? 'A:' + M.ang : '', '', 340, 'pecah') + '<button class="btn pri" data-a="massSubjek"' + (M.ang ? '' : ' disabled') + '>Terapkan ke ' + biasa.length + '</button>' + (biasa.length < T.length ? '<span class="sm">' + (T.length - biasa.length) + ' pindah dana dilewati</span>' : '')
     : '<span class="sm warn">Pilihan berisi uang masuk dan keluar — subjek hanya bisa diubah untuk yang searah.</span>';
+  else if (M.aksi === 'merch') { const nm = [...new Set(D.merch.map((m) => m.nama).concat(D.trx.map((t) => t.merch)).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'id'));
+    isi = '<datalist id="dlMassMerch">' + nm.map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist><input type="text" data-i="massMerch" list="dlMassMerch" value="' + esc(M.merch || '') + '" placeholder="Nama merchant (kosongkan = hapus merchant)" style="width:320px" aria-label="Merchant baru"><button class="btn pri" data-a="massMerch">Terapkan ke ' + T.length + '</button><span class="sm mute">sekarang: ' + esc([...new Set(T.map((t) => t.merch || '—'))].slice(0, 4).join(', ')) + ([...new Set(T.map((t) => t.merch || '—'))].length > 4 ? ', …' : '') + '</span>'; }
+  else if (M.aksi === 'ket') isi = '<input type="text" data-i="massKet" value="' + esc(M.ket || '') + '" placeholder="Keterangan" style="width:320px" aria-label="Keterangan"><span class="segs"><button class="' + (M.ketMode !== 'tambah' ? 'on' : '') + '" data-a="massKetMode" data-v="ganti">Ganti</button><button class="' + (M.ketMode === 'tambah' ? 'on' : '') + '" data-a="massKetMode" data-v="tambah">Tambahkan di akhir</button></span><button class="btn pri" data-a="massKet">Terapkan ke ' + T.length + '</button>';
   else if (M.aksi === 'pinj') isi = '<select data-i="massPinj" style="width:260px"><option value="">— lepas tanda pinjaman —</option>' + D.pinj.map((p) => '<option value="' + esc(p.id) + '" ' + (M.pinj === p.id ? 'selected' : '') + '>' + esc(p.nama || p.id) + '</option>').join('') + '</select><button class="btn pri" data-a="massPinj">Terapkan ke ' + T.length + '</button>';
   return '<div class="massal"><b>' + T.length + ' dipilih</b>' + (keluar ? '<span class="klr num">−' + rp(keluar) + '</span>' : '') + (masuk ? '<span class="in num">+' + rp(masuk) + '</span>' : '') +
     (S.sel.size < nL ? '<a href="#" class="sm lnk" data-a="selSemua">pilih semua ' + nL + ' hasil filter</a>' : '') +
-    '<span class="massb"><button class="btn' + (M.aksi === 'subjek' ? ' on' : '') + '" data-a="massAksi" data-v="subjek">Ubah subjek</button><button class="btn' + (M.aksi === 'pinj' ? ' on' : '') + '" data-a="massAksi" data-v="pinj">Tandai pinjaman</button>' +
+    '<span class="massb"><button class="btn' + (M.aksi === 'subjek' ? ' on' : '') + '" data-a="massAksi" data-v="subjek">Ubah subjek</button><button class="btn' + (M.aksi === 'merch' ? ' on' : '') + '" data-a="massAksi" data-v="merch">Ubah merchant</button><button class="btn' + (M.aksi === 'ket' ? ' on' : '') + '" data-a="massAksi" data-v="ket">Ubah keterangan</button><button class="btn' + (M.aksi === 'pinj' ? ' on' : '') + '" data-a="massAksi" data-v="pinj">Tandai pinjaman</button>' +
     '<button class="btn" data-a="massHapus"' + (manual.length ? '' : ' disabled title="hanya catatan manual yang bisa dihapus; baris koran terkunci"') + ' style="color:var(--color-danger)">Hapus ' + (manual.length ? manual.length + ' manual' : '') + '</button><button class="btn" data-a="selBatal">Batal pilih</button></span>' +
     (isi ? '<div class="massi">' + isi + '</div>' : '') + '</div>';
 }
@@ -6499,6 +6503,23 @@ const A = {
     if (!R.ubah.length) return pesan('Semua yang dipilih sudah bersubjek itu.');
     if (await tulis(R, T.length + ' transaksi → ' + a.subj)) { S.sel = new Set(); S.massal = null; }
   },
+  async massMerch() {
+    const D = S.D, inp = document.querySelector('[data-i="massMerch"]'), m = String(inp ? inp.value : S.massal.merch || '').replace(/\s+/g, ' ').trim(), T = D.trx.filter((t) => S.sel.has(t._r));
+    const R = { ubah: T.filter((t) => (t.merch || '') !== m).map((t) => ({ sheet: 'Transaksi', row: t._r, kolom: 'Merchant', lama: t.merch, baru: m })), tambah: [], hapusBaris: [] };
+    if (!R.ubah.length) return pesan('Semua yang dipilih sudah bermerchant itu.');
+    if (!m && !await tanya('Hapus merchant', 'Merchant ' + R.ubah.length + ' transaksi akan dikosongkan.', 'Kosongkan')) return;
+    if (await tulis(R, R.ubah.length + ' transaksi → merchant ' + (m || '(kosong)'))) { S.sel = new Set(); S.massal = null; }
+  },
+  massKetMode(el) { S.massal.ketMode = el.dataset.v; const i = document.querySelector('[data-i="massKet"]'); if (i) S.massal.ket = i.value; },
+  async massKet() {
+    const D = S.D, inp = document.querySelector('[data-i="massKet"]'), k = String(inp ? inp.value : S.massal.ket || '').trim(), tb = S.massal.ketMode === 'tambah', T = D.trx.filter((t) => S.sel.has(t._r));
+    if (!k && tb) return pesan('Isi dulu teks yang mau ditambahkan.', true);
+    const baru = (t) => (tb ? ((t.ket || '').trim() && (t.ket || '').indexOf(k) < 0 ? t.ket.trim() + ' · ' + k : (t.ket || '').indexOf(k) >= 0 ? t.ket : k) : k);
+    const R = { ubah: T.filter((t) => (t.ket || '') !== baru(t)).map((t) => ({ sheet: 'Transaksi', row: t._r, kolom: 'Keterangan', lama: t.ket, baru: baru(t) })), tambah: [], hapusBaris: [] };
+    if (!R.ubah.length) return pesan('Tidak ada yang berubah.');
+    if (!k && !await tanya('Hapus keterangan', 'Keterangan ' + R.ubah.length + ' transaksi akan dikosongkan.', 'Kosongkan')) return;
+    if (await tulis(R, R.ubah.length + ' keterangan transaksi diubah')) { S.sel = new Set(); S.massal = null; }
+  },
   async massPinj() {
     const D = S.D, id = S.massal.pinj || '', T = D.trx.filter((t) => S.sel.has(t._r)), R = { ubah: T.filter((t) => String(t.idPinjaman || '') !== id).map((t) => ({ sheet: 'Transaksi', row: t._r, kolom: 'Id Pinjaman', lama: t.idPinjaman, baru: id })), tambah: [], hapusBaris: [] };
     if (!R.ubah.length) return pesan('Tidak ada yang berubah.');
@@ -6870,6 +6891,7 @@ function pasang() {
     if (k === 'pakaiJml' && S.pakai) { S.pakai.jml = el.value; return; }
     if (k === 'tagPaket') { const n = el.form && el.form.querySelector('[name=paketNama]'); if (n) { n.style.display = el.value === '__baru' ? '' : 'none'; n.required = el.value === '__baru'; if (el.value === '__baru') n.focus(); } return; }
     if (k === 'massAng' && S.massal) { S.massal.ang = el.value; render(); return; }
+    if ((k === 'massMerch' || k === 'massKet') && S.massal) { S.massal[k === 'massMerch' ? 'merch' : 'ket'] = el.value; return; }
     if (k === 'massPinj' && S.massal) { S.massal.pinj = el.value; return; }
     if (k === 'rincAkun' && S.rinc) { S.rinc.akun = el.value; render(); return; }
     if (k === 'rincKet' && S.rinc) { const r = S.rinc.rows.find((x) => x.id === el.dataset.n); if (!r) return; r.ket = el.value.replace(/\s+/g, ' ').trimStart();
@@ -7151,6 +7173,7 @@ function terapkanPilih(key, n, v) {
   if (key === 'trxPakai') { if (S.pakai) S.pakai.angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
   if (key === 'rincAng') { if (S.rinc) { S.rinc.pil[n] = v && v.startsWith('A:') ? v.slice(2) : ''; delete S.rinc.tebak[n]; } return; }
   if (key === 'catAng') { if (S.catat) S.catat.angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
+  if (key === 'massAng') { if (S.massal) S.massal.ang = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
   if (key === 'merAng') { if (S.merEdit) S.merEdit.angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
   const I = S.imp; if (!I) return;
   if (key === 'tjMassal') { I.massal = v; return; }
@@ -7179,7 +7202,15 @@ document.addEventListener('keydown', (ev) => {
   else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkBaru') { ev.preventDefault(); A.pkBaruSimpan(); render(); }   // Enter di isian subjek baru: jangan ikut menyimpan formulir transaksi
   else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkCari' && S.pk.pertama) { ev.preventDefault(); if (S.pkPart) delete S.pkPart[S.pk.key + '|' + S.pk.n]; terapkanPilih(S.pk.key, S.pk.n, S.pk.pertama); S.pk = null; render(); }
 });
-function posPk() { const p = document.querySelector('.pkpop'); if (!p) return; const r = p.getBoundingClientRect(); if (r.bottom > innerHeight - 8 && r.top - r.height - 44 > 0) p.classList.add('atas'); if (r.right > innerWidth - 8) p.style.left = (innerWidth - 8 - r.right) + 'px'; }
+function posPk() { const p = document.querySelector('.pkpop'); if (!p) return;
+  // v7.8: pemilih di bilah aksi massal → melayang (fixed) di bawah/atas tombolnya, tidak terpotong bingkai tabel
+  const bm = p.closest('.massal') && p.parentElement.querySelector('.pkb');
+  if (bm) { const b = bm.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, w = Math.min(p.offsetWidth || 580, vw - 16), bawah = vh - b.bottom - 12, atas = b.top - 12;
+    Object.assign(p.style, { position: 'fixed', left: Math.max(8, Math.min(b.left, vw - w - 8)) + 'px', width: w + 'px', zIndex: 130 });
+    if (bawah >= Math.min(p.offsetHeight, 300) || bawah >= atas) Object.assign(p.style, { top: (b.bottom + 4) + 'px', bottom: 'auto', maxHeight: bawah + 'px', overflow: 'auto' });
+    else Object.assign(p.style, { top: 'auto', bottom: (vh - b.top + 4) + 'px', maxHeight: atas + 'px', overflow: 'auto' });
+    return; }
+  const r = p.getBoundingClientRect(); if (r.bottom > innerHeight - 8 && r.top - r.height - 44 > 0) p.classList.add('atas'); if (r.right > innerWidth - 8) p.style.left = (innerWidth - 8 - r.right) + 'px'; }
 const nilaiK = (k) => (!k ? '' : k.jenis === 'pecah' ? 'S:' : k.jenis === 'lewati' ? 'L:' : k.jenis === 'Pindah' ? 'P:' + (k.akunPindah || '') : k.angId ? 'A:' + k.angId : '');
 function kDari(v, x, dasar) {
   const D = S.D;
