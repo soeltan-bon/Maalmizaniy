@@ -1327,21 +1327,6 @@ label[style*="--fs-card-title"]{font-weight:750}
 .dgb .dfoto{width:64px;height:64px;border-radius:50%;object-fit:cover}
 /* v7.8 · logo bank kecil di kolom Akun */
 .mlogo.akl{border-radius:5px;vertical-align:-5px;margin-right:6px;padding:1px;box-sizing:border-box;background:#fff}
-/* v7.9: akun sebagai kartu ATM */
-.kak{position:relative;display:inline-block;flex:none;border-radius:6px;overflow:hidden;vertical-align:middle;box-shadow:0 1px 3px rgba(0,0,0,.3),inset 0 0 0 1px rgba(255,255,255,.16);color:#fff;text-align:left;box-sizing:border-box}
-.kak-l{position:absolute;left:7%;top:10%;height:50%;max-width:60%;width:auto;object-fit:contain;background:#fff;border-radius:3px;padding:1.5px;box-sizing:border-box}
-.kak-i{position:absolute;left:9%;top:9%;font-size:10px;font-weight:800;letter-spacing:.5px}
-.kak-c{position:absolute;left:8%;top:68%;width:15%;height:18%;border-radius:2px;background:linear-gradient(135deg,#f3d58a,#b8913c)}
-.kak-n{position:absolute;right:7%;bottom:7%;font:600 8px/1 ui-monospace,monospace;letter-spacing:.3px;opacity:.92}
-.kak.kxs{border-radius:4px;margin-right:6px;vertical-align:-5px}.kak.kxs .kak-l{left:10%;top:16%;height:68%;max-width:80%;padding:1px;border-radius:2px}.kak.kxs .kak-i{font-size:8px;left:12%;top:18%}
-.kak.kbs{border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.18)}
-.kak.kbs .kak-l{left:7%;top:9%;height:30%;border-radius:6px;padding:3px}.kak.kbs .kak-i{font-size:15px;left:8%;top:10%}.kak.kbs .kak-c{top:45%;width:14%;height:17%;border-radius:3px}
-.kak-t{position:absolute;left:8%;bottom:30%;font-size:9px;font-weight:700;letter-spacing:.6px;opacity:.85}
-.kak-s{position:absolute;left:8%;right:7%;bottom:9%;font-size:15px;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kstrip{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
-.kbt{all:unset;cursor:pointer;flex:none;width:176px;display:flex;flex-direction:column;gap:2px;scroll-snap-align:start;border-radius:12px}
-.kbt>.kak{margin-bottom:6px;transition:transform .15s}.kbt:hover>.kak{transform:translateY(-2px)}.kbt:focus-visible{outline:2px solid var(--brand-primary);outline-offset:3px}
-.kbt.redup{opacity:.62}
 .mlogo.ikon{border-radius:12px}
 </style>
 </head>
@@ -3585,28 +3570,8 @@ const logo = (nama, px) => { const f = nama && (S.logo || {})[kunciLogo(nama)], 
 const ikLogo = (t, px) => { const f = t && !t.pindah && t.merch && (S.logo || {})[kunciLogo(t.merch)]; return f ? '<img class="mlogo ikon" src="' + f + '" alt="' + esc(t.merch) + '" title="' + esc(t.merch) + '" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
 // v7.8: logo bank/akun — disimpan di peta logo yang sama (ikut sinkron Drive) dengan kunci "akun <nama>"
 const kunciAkun = (n) => kunciLogo('akun ' + n);
-// v7.9: akun tampil sebagai kartu (rasio kartu ATM 85,6×54 mm ≈ 1,585) — warna dari logo bank, logo di pojok, chip, 4 digit akhir bila ada di nama
-const WRN = {}; let wrnJadwal = 0;
-function warnaLogo(f) {
-  if (!f) return ''; const k = f.length + ':' + f.slice(-48); if (k in WRN) return WRN[k];
-  WRN[k] = ''; const img = new Image();
-  img.onload = () => { try { const z = 24, c = document.createElement('canvas'); c.width = c.height = z; const x = c.getContext('2d'); x.drawImage(img, 0, 0, z, z); const d = x.getImageData(0, 0, z, z).data, bk = {};
-    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const r = d[i], g = d[i + 1], bb = d[i + 2], mx = Math.max(r, g, bb), mn = Math.min(r, g, bb), sat = mx ? (mx - mn) / mx : 0; if (sat < 0.3 || mx < 50) continue;
-      const hu = mx === r ? ((g - bb) / (mx - mn) + 6) % 6 : mx === g ? (bb - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4, q = Math.floor(hu * 2) % 12, e = bk[q] || (bk[q] = [0, 0, 0, 0]); e[0] += r * sat; e[1] += g * sat; e[2] += bb * sat; e[3] += sat; }
-    const t = Object.values(bk).sort((p, q) => q[3] - p[3])[0];
-    WRN[k] = t && t[3] > 6 ? 'rgb(' + [0, 1, 2].map((j) => Math.round(t[j] / t[3])).join(',') + ')' : 'netral';
-    if (!wrnJadwal) wrnJadwal = requestAnimationFrame(() => { wrnJadwal = 0; render(); }); } catch (e) { WRN[k] = 'netral'; } };
-  img.src = f; return '';
-}
-const inisial = (n) => esc(String(n || '').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'AK');
-const kartuAkun = (a, w, isi) => {
-  const f = (S.logo || {})[kunciAkun(a.nama)], c = warnaLogo(f), no = (String(a.nama).match(/(\d{4})\D*$/) || [])[1], h = Math.round(w / 1.585);
-  const bg = c && c !== 'netral' ? 'linear-gradient(135deg,' + c + ',color-mix(in srgb,' + c + ' 62%,#000))' : a.jenis === 'kartu' ? 'linear-gradient(135deg,#3a3f5c,#1b1e2e)' : a.jenis === 'tunai' ? 'linear-gradient(135deg,#2f6b55,#173a2e)' : 'linear-gradient(135deg,#4a5170,#262a3d)';
-  return '<span class="kak' + (w >= 100 ? ' kbs' : w < 40 ? ' kxs' : '') + '" style="width:' + w + 'px;height:' + h + 'px;background:' + bg + '" title="' + esc(a.nama) + '">' +
-    (f ? '<img class="kak-l" src="' + f + '" alt="">' : '<b class="kak-i">' + inisial(a.nama) + '</b>') + (w >= 40 ? '<i class="kak-c"></i>' : '') + (isi || (no && w >= 40 ? '<span class="kak-n">•• ' + no + '</span>' : '')) + '</span>';
-};
-const ikAkun = (a, px) => kartuAkun(a, Math.round(px * 1.6));
-const logoAkun = (nama, px) => { const a = S.D && S.D.akun.find((x) => x.nama === nama); return a ? kartuAkun(a, Math.round(px * 1.5)) : ''; };
+const ikAkun = (a, px, isi) => { const f = (S.logo || {})[kunciAkun(a.nama)]; return f ? '<img class="mlogo ikon" src="' + f + '" alt="' + esc(a.nama) + '" style="width:' + px + 'px;height:' + px + 'px">' : isi; };
+const logoAkun = (nama, px) => { const f = nama && (S.logo || {})[kunciAkun(nama)]; return f ? '<img class="mlogo akl" src="' + f + '" alt="" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
 // v7.9: logo dipangkas dari tepi kosong (putih/transparan) supaya mengisi kotak — dipakai saat unggah & sekali untuk logo lama
 function pangkasLogo(img) {
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, sk = Math.min(1, 512 / Math.max(W, H)), w = Math.max(1, Math.round(W * sk)), h = Math.max(1, Math.round(H * sk));
@@ -4293,15 +4258,12 @@ function vBerandaDesk(o) {
   const akL = o.akAktif.slice().sort((a, b) => (grpAk(a) - grpAk(b)) || ((X.saldo[b.nama].per[o.ya] || 0) - (X.saldo[a.nama].per[o.ya] || 0)));
   // v7.8: semua akun yang dihitung selalu tampil (jumlah di judul = jumlah baris); tampungan menyusul bila masih ada tempat
   const nAkS = akL.filter((a) => grpAk(a) === 0).length; akL.splice(Math.max(nAkS + o.akAktif.filter((a) => grpAk(a) === 1).length, 6));
-  const cAk = '<section class="card ul" style="grid-column:3/5">' + hdr('Saldo akun', '<span class="sm mute" style="margin-left:8px" title="bank & kas · tidak termasuk kartu kredit dan akun tampungan">' + nAkS + ' akun · ' + o.rpj(o.pos) + '</span><span class="fl" style="gap:12px;margin-left:auto"><a href="#" class="ulnk" data-a="sinkron" title="Ambil ulang data dari Google Sheets">⟳ Perbarui</a>' + lnk('view', 'akun') + '</span>') + '<div class="kstrip">' + akL.map((a) => {
+  const cAk = '<section class="card ul" style="grid-column:3/5">' + hdr('Saldo akun', '<span class="sm mute" style="margin-left:8px" title="bank & kas · tidak termasuk kartu kredit dan akun tampungan">' + nAkS + ' akun · ' + o.rpj(o.pos) + '</span><span class="fl" style="gap:12px;margin-left:auto"><a href="#" class="ulnk" data-a="sinkron" title="Ambil ulang data dari Google Sheets">⟳ Perbarui</a>' + lnk('view', 'akun') + '</span>') + akL.map((a) => {
     const v = X.saldo[a.nama].per[o.ya] || 0, dH = D.trx.filter((t) => t.akun === a.nama && t.tgl === hariIni).reduce((x, t) => x + (t.pos === 'Masuk' ? t.bersih : -t.bersih), 0);
     const nb = D.trx.filter((t) => t.akun === a.nama && o.Y.includes(t.bln) && stTrx(t).includes('cekkoran')).length, kor = D.koranAkun[a.nama], ks = kor ? koranSampai(a.nama, o.ya) : '';
     const dot = !kor ? 'var(--brand-orange)' : nb ? 'var(--color-danger)' : 'var(--color-success-mid)', ket = !MZ.diSaldo(a) ? 'tampungan · tidak dihitung ke saldo' : a.jenis === 'kartu' ? 'kartu kredit · terpisah dari saldo' + (a.limit > 0 ? ' · tersedia ' + o.rpj(a.limit + Math.min(0, v)) : '') : !kor ? 'manual · tanpa koran' : nb ? nb + ' transaksi belum cocok' : 'cocok koran' + (ks ? ' s/d ' + MZ.tglLabel(ks) : '');
-    // v7.9: deretan kartu (bisa digeser) — saldo di kartu, status & perubahan hari ini di bawahnya
-    const sal = (a.jenis === 'kartu' && v ? '<span class="kak-t">' + (v > 0 ? 'LEBIH BAYAR' : 'TAGIHAN') + '</span>' : '') + '<b class="kak-s num">' + o.rpj(a.jenis === 'kartu' ? Math.abs(v) : v) + '</b>';
-    return '<button type="button" class="kbt' + (MZ.diSaldo(a) ? '' : ' redup') + '" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '">' + kartuAkun(a, 176, sal) +
-      '<b class="ell">' + esc(a.nama) + '</b><span class="sm mute ell"><i class="udot" style="background:' + dot + ';color:' + dot + '"></i>' + esc(ket) + '</span>' +
-      '<span class="sm num ' + (dH > 0 ? 'in' : dH < 0 ? 'klr' : 'mute') + '">' + (dH ? (dH > 0 ? '+' : '−') + (mask ? 'Rp •••••' : rp(Math.abs(dH))) + ' hari ini' : 'tetap hari ini') + '</span></button>'; }).join('') + '</div></section>';
+    return '<button type="button" class="ur ur3" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '">' + ikAkun(a, 32, '<span class="uic uak" style="background:color-mix(in srgb,var(--brand-primary) 14%,transparent);color:var(--brand-primary)">' + esc(a.nama.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'AK') + '</span>') + '<span class="ell2"><b class="ell">' + esc(a.nama) + '</b><span class="sm mute ell"><i class="udot" style="background:' + dot + ';color:' + dot + '"></i>' + esc(ket) + '</span></span>' +
+      '<span class="r"' + (MZ.diSaldo(a) ? '' : ' style="opacity:.6"') + '>' + '<b class="num" style="display:block">' + (a.jenis === 'kartu' && v ? '<span class="cap" style="margin-right:6px">' + (v > 0 ? 'LEBIH BAYAR' : 'TAGIHAN') + '</span>' : '') + o.rpj(a.jenis === 'kartu' ? Math.abs(v) : v) + '</b><span class="sm num ' + (dH > 0 ? 'in' : dH < 0 ? 'klr' : 'mute') + '">' + (dH ? (dH > 0 ? '+' : '−') + (mask ? 'Rp •••••' : rp(Math.abs(dH))) + ' hari ini' : 'tetap hari ini') + '</span></span></button>'; }).join('') + '</section>';
   // kolom analisa
   const cAnl = A ? '<section class="card ul uanl">' + hdr('Analisa ' + esc(bln)) + '<div class="uins"><b class="uglow">' + esc(A.judul) + '</b><span>' + esc(A.sub) + '</span></div>' +
     (A.item.length ? A.item.map((x) => '<div class="ur uai"><span class="uic" style="background:' + x.bg + ';color:' + x.fg + '">' + svg(x.ik, 16) + '</span><span><b>' + esc(x.j) + '</b><span class="sm mute" style="display:block">' + esc(x.r) + '</span></span></div>').join('') : '<div class="ur mute">Tidak ada catatan khusus bulan ini.</div>') +
