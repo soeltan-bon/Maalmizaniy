@@ -1338,6 +1338,8 @@ label[style*="--fs-card-title"]{font-weight:750}
 /* foto orang/objek: bulat tanpa garis tepi */
 .av,.objtag .av,.objav .av{box-shadow:none!important;border:0!important}
 .akb.akx{background:var(--color-surface-2);box-shadow:inset 0 0 0 1px var(--color-border)}
+/* HP: ikon daftar seragam 40px (logo maupun ikon kategori/inisial) */
+@media (max-width:700px){.hfg .ico.l,.hfg .uic,.hfg .mlogo.ikon,.btr2 .ico,.btr2 .mlogo.ikon{width:40px!important;height:40px!important;border-radius:8px!important;font-size:var(--fs-body)}.hfg .mlogo.ikon,.btr2 .mlogo.ikon{box-shadow:none!important;padding:0!important}}
 </style>
 </head>
 <body>
@@ -3582,32 +3584,6 @@ const ikLogo = (t, px) => { const f = t && !t.pindah && t.merch && (S.logo || {}
 const kunciAkun = (n) => kunciLogo('akun ' + n);
 const ikAkun = (a, px, isi) => { const f = (S.logo || {})[kunciAkun(a.nama)]; return f ? '<img class="mlogo ikon" src="' + f + '" alt="' + esc(a.nama) + '" style="width:' + px + 'px;height:' + px + 'px">' : isi; };
 const logoAkun = (nama, px) => { const f = nama && (S.logo || {})[kunciAkun(nama)]; return f ? '<img class="mlogo akl" src="' + f + '" alt="" style="width:' + px + 'px;height:' + px + 'px">' : nama ? '<span class="akb akx" style="width:' + px + 'px;height:' + px + 'px">' + esc(String(nama).replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'AK') + '</span>' : ''; };   // tanpa logo: kotak inisial seukuran logo
-// v7.9: logo dipangkas dari tepi kosong (putih/transparan) supaya mengisi kotak — dipakai saat unggah & sekali untuk logo lama
-function pangkasLogo(img) {
-  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, sk = Math.min(1, 512 / Math.max(W, H)), w = Math.max(1, Math.round(W * sk)), h = Math.max(1, Math.round(H * sk));
-  const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; const x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0, w, h); const d = x0.getImageData(0, 0, w, h).data;
-  const bg = [d[0], d[1], d[2], d[3]], beda = (i) => (d[i + 3] < 16 && bg[3] < 16 ? 0 : Math.max(Math.abs(d[i] - bg[0]), Math.abs(d[i + 1] - bg[1]), Math.abs(d[i + 2] - bg[2]), Math.abs(d[i + 3] - bg[3])));
-  let x1 = w, y1 = h, x2 = -1, y2 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (beda((y * w + x) * 4) > 40) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
-  if (x2 < 0) { x1 = 0; y1 = 0; x2 = w - 1; y2 = h - 1; }
-  const bw = x2 - x1 + 1, bh = y2 - y1 + 1, m = Math.round(Math.max(bw, bh) * 0.06), z = 128, s = (z - 2 * Math.round(z * 0.06)) / Math.max(bw, bh);
-  const c = document.createElement('canvas'); c.width = c.height = z; const x = c.getContext('2d');
-  if (bg[3] > 200) { x.fillStyle = 'rgb(' + bg.slice(0, 3).join(',') + ')'; x.fillRect(0, 0, z, z); }
-  x.drawImage(c0, x1, y1, bw, bh, (z - bw * s) / 2, (z - bh * s) / 2, bw * s, bh * s);
-  return { url: c.toDataURL('image/png'), isi: (bw * bh) / (w * h), m };
-}
-async function rapikanLogoLama() {
-  // sekali per logo (dicatat di perangkat); hanya diganti bila ruang kosongnya banyak — logo yang sudah dipangkas tidak berubah lagi
-  let cat = {}; try { cat = JSON.parse(localStorage.getItem('mz5.pangkas') || '{}'); } catch (e) {}
-  const L = Object.keys(S.logo || {}).filter((k) => cat[k] !== S.logo[k].length); if (!L.length) return;
-  let n = 0;
-  for (const k of L) { const u = S.logo[k];
-    try { const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; }); const r = pangkasLogo(img);
-      if (r.isi < 0.72 && S.logo[k] === u) { S.logo[k] = r.url; S.gbr = S.gbr || {}; S.gbr['logo:' + k] = Object.assign({}, S.gbr['logo:' + k], { tunda: 1, hapus: 0 }); n++; }
-      cat[k] = S.logo[k].length; } catch (e) { cat[k] = u.length; } }
-  try { localStorage.setItem('mz5.pangkas', JSON.stringify(cat)); } catch (e) {}
-  if (n) { await simpanGbrLokal(); render(); }
-}
 const GBR = { jalan: false, t: 0 };
 const petaGbr = (j) => (j === 'logo' ? (S.logo = S.logo || {}) : (S.foto = S.foto || {}));
 const pecahKey = (key) => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
@@ -3634,7 +3610,7 @@ async function syncGambar(paksa) {
       petaGbr(j)[k] = await keDataUrl(await G.unduhBukti(f.id)); S.gbr[key] = { id: f.id, mt: f.modifiedTime }; turun++; }
     // 3) dihapus dari perangkat lain
     for (const key of Object.keys(S.gbr)) { const m = S.gbr[key]; if (m.id && !m.tunda && !baru[key]) { const [j, k] = pecahKey(key); delete petaGbr(j)[k]; delete S.gbr[key]; buang++; } }
-    GBR.t = Date.now(); await simpanGbrLokal(); if (turun) setTimeout(() => rapikanLogoLama().catch(() => {}), 50);
+    GBR.t = Date.now(); await simpanGbrLokal();
     if (naik + turun + buang) { if (paksa) pesan('Gambar tersinkron dengan Google Drive · ' + [naik && naik + ' diunggah', turun && turun + ' diambil', buang && buang + ' dihapus'].filter(Boolean).join(', ') + '.'); render(); }
     else if (paksa) pesan('Gambar sudah sama dengan Google Drive.');
   } catch (e) { if (paksa) pesan(e.message === 'SESI_HABIS' ? 'Sesi Google habis — klik Sinkron dulu, lalu coba lagi.' : 'Gambar belum tersinkron: ' + e.message, true); }
@@ -4565,7 +4541,7 @@ function vTrxHp(tampil, L) {
     const jml = P ? o.cocok.reduce((s, y) => s + y.jml, 0) : t.jml, judul = t.pindah ? (pK ? 'Pindah ke ' : 'Pindah dari ') + (t.akunPindah || '?') : P ? (t.merch || 'Dipecah ' + P.length) : so || t.merch || '(belum diklasifikasi)';
     const sub = [P ? 'dipecah ' + P.length : '', t.pindah ? t.merch : so ? t.merch : t.merch ? 'belum ada subjek' : '', t.akun].filter(Boolean).join(' · ');   // v7.2: judul = subjek · objek, merchant di bawah
     const st = stTrx(t), warn = st.includes('cekkoran') ? 'belum cocok koran' : st.includes('perhatian') ? 'perlu dicek' : '';
-    const ik = ikLogo(t, 30) || (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '">' + (pK ? '↗' : '↙') + '</span>' : P ? ico(t.kat, 1) : ico(a.kat || t.kat, 1));
+    const ik = ikLogo(t, 40) || (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '">' + (pK ? '↗' : '↙') + '</span>' : P ? ico(t.kat, 1) : ico(a.kat || t.kat, 1));
     const aksi = (!t.biaya && !t.pindah ? '<button type="button" class="ha1" data-a="trxPecahCo" data-v="' + esc(key) + '">Pecah</button>' : '<button type="button" class="ha1" data-a="trxDuplikat" data-v="' + t._r + '">Duplikat</button>') +
       (!t.kvId ? '<button type="button" class="ha2" data-a="trxHapus" data-v="' + t._r + '">Hapus</button>' : '<button type="button" class="ha3" data-a="openTrx" data-v="' + esc(key) + '">Ubah</button>');
     return '<div class="hrow"><div class="hacts">' + aksi + '</div><div class="hfg" data-a="co" data-co="trxrow" data-v="' + esc(key) + '">' + ik +
@@ -5614,7 +5590,7 @@ function vAkunHp() {
       const v = per(a), dH = D.trx.filter((t) => t.akun === a.nama && t.tgl === hariIni).reduce((x, t) => x + (t.pos === 'Masuk' ? t.bersih : -t.bersih), 0);
       const kor = D.koranAkun[a.nama], nb = D.trx.filter((t) => t.akun === a.nama && t.rekon === ya && stTrx(t).includes('cekkoran')).length;
       const dot = !kor ? 'var(--brand-orange)' : nb ? 'var(--color-danger)' : 'var(--color-success-mid)', ket = !kor ? 'manual · tanpa koran' : nb ? nb + ' belum cocok koran' : 'cocok koran';
-      return '<div class="hrow"><div class="hfg" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '">' + ikAkun(a, 32, '<span class="uic uak" style="background:color-mix(in srgb,var(--brand-primary) 14%,transparent);color:var(--brand-primary)">' + esc(a.nama.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'AK') + '</span>') + '' +
+      return '<div class="hrow"><div class="hfg" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '">' + ikAkun(a, 40, '<span class="uic uak" style="background:color-mix(in srgb,var(--brand-primary) 14%,transparent);color:var(--brand-primary)">' + esc(a.nama.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'AK') + '</span>') + '' +
         '<span class="hmid"><b class="ell">' + esc(a.nama) + '</b><span class="sm ell"><i class="udot" style="background:' + dot + ';color:' + dot + '"></i>' + esc(ket) + '</span></span>' +
         '<span class="hamt"><b class="num' + (v < 0 && j !== 'kartu' ? ' out' : '') + '">' + (j === 'kartu' ? kkSaldo(a, v, rp) : rp(v)) + '</b>' + (j === 'kartu' && a.limit > 0 ? '<span class="sm num">tersedia ' + rp(kkInfo(a, v).ts) + '</span>' : '') + '<span class="sm num ' + (dH > 0 ? 'in' : dH < 0 ? 'klr' : 'mute') + '">' + (dH ? (dH > 0 ? '+' : '−') + rp(Math.abs(dH)) + ' hari ini' : 'tetap hari ini') + '</span></span></div></div>'; }).join('') + '</div>';
   });
@@ -6072,7 +6048,7 @@ const A = {
     const lg = el.dataset.j === 'logo', nama = lg ? kunciLogo(el.dataset.v) : el.dataset.v, f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
     f.onchange = () => { const file = f.files[0]; if (!file) return; const rd = new FileReader();
       rd.onload = () => { const img = new Image(); img.onload = async () => { const c = document.createElement('canvas'), x = c.getContext('2d');
-        if (lg) { const r = pangkasLogo(img); try { const cat = JSON.parse(localStorage.getItem('mz5.pangkas') || '{}'); cat[nama] = r.url.length; localStorage.setItem('mz5.pangkas', JSON.stringify(cat)); } catch (e) {} return taruhGbr('logo', nama, r.url); }
+        if (lg) { const z = 128, s = Math.min(z / img.width, z / img.height), w = img.width * s, h = img.height * s; c.width = c.height = z; x.drawImage(img, (z - w) / 2, (z - h) / 2, w, h); }
         else { const z = 128, m = Math.min(img.width, img.height); c.width = c.height = z; x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, z, z); }
         await taruhGbr(lg ? 'logo' : 'foto', nama, lg ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82)); }; img.src = rd.result; };
       rd.readAsDataURL(file); };
@@ -6849,7 +6825,6 @@ const F = {
     try { G.pakai(await SEC.ambil('tok')); } catch (e) {}
     try { S.foto = (await SEC.ambil('foto')) || {}; } catch (e) { S.foto = {}; }
     try { S.logo = (await SEC.ambil('logo')) || {}; S.gbr = (await SEC.ambil('gbr')) || {}; } catch (e) { S.logo = {}; S.gbr = {}; }
-    setTimeout(() => rapikanLogoLama().catch(() => {}), 1500);
     const snap = await SEC.ambil('snap');
     if (snap) { S.raw = snap.raw; S.waktu = snap.waktu; S.meta = { title: snap.title, sheets: snap.sheets }; dariUrl(location.hash); if (diHP()) S.view = 'beranda'; hitung(); }   // HP selalu dibuka di Beranda
     if (S.cfg.clientId) G.setClient(S.cfg.clientId);
