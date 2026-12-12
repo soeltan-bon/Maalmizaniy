@@ -1327,6 +1327,22 @@ label[style*="--fs-card-title"]{font-weight:750}
 .dgb .dfoto{width:64px;height:64px;border-radius:50%;object-fit:cover}
 /* v7.8 · logo bank kecil di kolom Akun */
 .mlogo.akl{border-radius:5px;vertical-align:-5px;margin-right:6px;padding:1px;box-sizing:border-box;background:#fff}
+/* v7.9: akun sebagai kartu ATM */
+.kak{position:relative;display:inline-block;flex:none;border-radius:6px;overflow:hidden;vertical-align:middle;box-shadow:0 1px 3px rgba(0,0,0,.3),inset 0 0 0 1px rgba(255,255,255,.16);color:#fff;text-align:left;box-sizing:border-box}
+.kak-l{position:absolute;left:7%;top:10%;height:50%;max-width:60%;width:auto;object-fit:contain;background:#fff;border-radius:3px;padding:1.5px;box-sizing:border-box}
+.kak-i{position:absolute;left:9%;top:9%;font-size:10px;font-weight:800;letter-spacing:.5px}
+.kak-c{position:absolute;left:8%;top:68%;width:15%;height:18%;border-radius:2px;background:linear-gradient(135deg,#f3d58a,#b8913c)}
+.kak-n{position:absolute;right:7%;bottom:7%;font:600 8px/1 ui-monospace,monospace;letter-spacing:.3px;opacity:.92}
+.kak.kxs{border-radius:4px;margin-right:6px;vertical-align:-5px}.kak.kxs .kak-l{left:10%;top:16%;height:68%;max-width:80%;padding:1px;border-radius:2px}.kak.kxs .kak-i{font-size:8px;left:12%;top:18%}
+.kak.kbs{border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.18)}
+.kak.kbs .kak-l{left:7%;top:9%;height:30%;border-radius:6px;padding:3px}.kak.kbs .kak-i{font-size:15px;left:8%;top:10%}.kak.kbs .kak-c{top:45%;width:14%;height:17%;border-radius:3px}
+.kak-t{position:absolute;left:8%;bottom:30%;font-size:9px;font-weight:700;letter-spacing:.6px;opacity:.85}
+.kak-s{position:absolute;left:8%;right:7%;bottom:9%;font-size:15px;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kstrip{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+.kbt{all:unset;cursor:pointer;flex:none;width:176px;display:flex;flex-direction:column;gap:2px;scroll-snap-align:start;border-radius:12px}
+.kbt>.kak{margin-bottom:6px;transition:transform .15s}.kbt:hover>.kak{transform:translateY(-2px)}.kbt:focus-visible{outline:2px solid var(--brand-primary);outline-offset:3px}
+.kbt.redup{opacity:.62}
+.mlogo.ikon{border-radius:12px}
 </style>
 </head>
 <body>
@@ -3569,8 +3585,54 @@ const logo = (nama, px) => { const f = nama && (S.logo || {})[kunciLogo(nama)], 
 const ikLogo = (t, px) => { const f = t && !t.pindah && t.merch && (S.logo || {})[kunciLogo(t.merch)]; return f ? '<img class="mlogo ikon" src="' + f + '" alt="' + esc(t.merch) + '" title="' + esc(t.merch) + '" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
 // v7.8: logo bank/akun — disimpan di peta logo yang sama (ikut sinkron Drive) dengan kunci "akun <nama>"
 const kunciAkun = (n) => kunciLogo('akun ' + n);
-const ikAkun = (a, px, isi) => { const f = (S.logo || {})[kunciAkun(a.nama)]; return f ? '<img class="mlogo ikon" src="' + f + '" alt="' + esc(a.nama) + '" style="width:' + px + 'px;height:' + px + 'px">' : isi; };
-const logoAkun = (nama, px) => { const f = nama && (S.logo || {})[kunciAkun(nama)]; return f ? '<img class="mlogo akl" src="' + f + '" alt="" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
+// v7.9: akun tampil sebagai kartu (rasio kartu ATM 85,6×54 mm ≈ 1,585) — warna dari logo bank, logo di pojok, chip, 4 digit akhir bila ada di nama
+const WRN = {}; let wrnJadwal = 0;
+function warnaLogo(f) {
+  if (!f) return ''; const k = f.length + ':' + f.slice(-48); if (k in WRN) return WRN[k];
+  WRN[k] = ''; const img = new Image();
+  img.onload = () => { try { const z = 24, c = document.createElement('canvas'); c.width = c.height = z; const x = c.getContext('2d'); x.drawImage(img, 0, 0, z, z); const d = x.getImageData(0, 0, z, z).data, bk = {};
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const r = d[i], g = d[i + 1], bb = d[i + 2], mx = Math.max(r, g, bb), mn = Math.min(r, g, bb), sat = mx ? (mx - mn) / mx : 0; if (sat < 0.3 || mx < 50) continue;
+      const hu = mx === r ? ((g - bb) / (mx - mn) + 6) % 6 : mx === g ? (bb - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4, q = Math.floor(hu * 2) % 12, e = bk[q] || (bk[q] = [0, 0, 0, 0]); e[0] += r * sat; e[1] += g * sat; e[2] += bb * sat; e[3] += sat; }
+    const t = Object.values(bk).sort((p, q) => q[3] - p[3])[0];
+    WRN[k] = t && t[3] > 6 ? 'rgb(' + [0, 1, 2].map((j) => Math.round(t[j] / t[3])).join(',') + ')' : 'netral';
+    if (!wrnJadwal) wrnJadwal = requestAnimationFrame(() => { wrnJadwal = 0; render(); }); } catch (e) { WRN[k] = 'netral'; } };
+  img.src = f; return '';
+}
+const inisial = (n) => esc(String(n || '').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'AK');
+const kartuAkun = (a, w, isi) => {
+  const f = (S.logo || {})[kunciAkun(a.nama)], c = warnaLogo(f), no = (String(a.nama).match(/(\d{4})\D*$/) || [])[1], h = Math.round(w / 1.585);
+  const bg = c && c !== 'netral' ? 'linear-gradient(135deg,' + c + ',color-mix(in srgb,' + c + ' 62%,#000))' : a.jenis === 'kartu' ? 'linear-gradient(135deg,#3a3f5c,#1b1e2e)' : a.jenis === 'tunai' ? 'linear-gradient(135deg,#2f6b55,#173a2e)' : 'linear-gradient(135deg,#4a5170,#262a3d)';
+  return '<span class="kak' + (w >= 100 ? ' kbs' : w < 40 ? ' kxs' : '') + '" style="width:' + w + 'px;height:' + h + 'px;background:' + bg + '" title="' + esc(a.nama) + '">' +
+    (f ? '<img class="kak-l" src="' + f + '" alt="">' : '<b class="kak-i">' + inisial(a.nama) + '</b>') + (w >= 40 ? '<i class="kak-c"></i>' : '') + (isi || (no && w >= 40 ? '<span class="kak-n">•• ' + no + '</span>' : '')) + '</span>';
+};
+const ikAkun = (a, px) => kartuAkun(a, Math.round(px * 1.6));
+const logoAkun = (nama, px) => { const a = S.D && S.D.akun.find((x) => x.nama === nama); return a ? kartuAkun(a, Math.round(px * 1.5)) : ''; };
+// v7.9: logo dipangkas dari tepi kosong (putih/transparan) supaya mengisi kotak — dipakai saat unggah & sekali untuk logo lama
+function pangkasLogo(img) {
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, sk = Math.min(1, 512 / Math.max(W, H)), w = Math.max(1, Math.round(W * sk)), h = Math.max(1, Math.round(H * sk));
+  const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; const x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0, w, h); const d = x0.getImageData(0, 0, w, h).data;
+  const bg = [d[0], d[1], d[2], d[3]], beda = (i) => (d[i + 3] < 16 && bg[3] < 16 ? 0 : Math.max(Math.abs(d[i] - bg[0]), Math.abs(d[i + 1] - bg[1]), Math.abs(d[i + 2] - bg[2]), Math.abs(d[i + 3] - bg[3])));
+  let x1 = w, y1 = h, x2 = -1, y2 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (beda((y * w + x) * 4) > 40) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
+  if (x2 < 0) { x1 = 0; y1 = 0; x2 = w - 1; y2 = h - 1; }
+  const bw = x2 - x1 + 1, bh = y2 - y1 + 1, m = Math.round(Math.max(bw, bh) * 0.06), z = 128, s = (z - 2 * Math.round(z * 0.06)) / Math.max(bw, bh);
+  const c = document.createElement('canvas'); c.width = c.height = z; const x = c.getContext('2d');
+  if (bg[3] > 200) { x.fillStyle = 'rgb(' + bg.slice(0, 3).join(',') + ')'; x.fillRect(0, 0, z, z); }
+  x.drawImage(c0, x1, y1, bw, bh, (z - bw * s) / 2, (z - bh * s) / 2, bw * s, bh * s);
+  return { url: c.toDataURL('image/png'), isi: (bw * bh) / (w * h), m };
+}
+async function rapikanLogoLama() {
+  // sekali per logo (dicatat di perangkat); hanya diganti bila ruang kosongnya banyak — logo yang sudah dipangkas tidak berubah lagi
+  let cat = {}; try { cat = JSON.parse(localStorage.getItem('mz5.pangkas') || '{}'); } catch (e) {}
+  const L = Object.keys(S.logo || {}).filter((k) => cat[k] !== S.logo[k].length); if (!L.length) return;
+  let n = 0;
+  for (const k of L) { const u = S.logo[k];
+    try { const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; }); const r = pangkasLogo(img);
+      if (r.isi < 0.72 && S.logo[k] === u) { S.logo[k] = r.url; S.gbr = S.gbr || {}; S.gbr['logo:' + k] = Object.assign({}, S.gbr['logo:' + k], { tunda: 1, hapus: 0 }); n++; }
+      cat[k] = S.logo[k].length; } catch (e) { cat[k] = u.length; } }
+  try { localStorage.setItem('mz5.pangkas', JSON.stringify(cat)); } catch (e) {}
+  if (n) { await simpanGbrLokal(); render(); }
+}
 const GBR = { jalan: false, t: 0 };
 const petaGbr = (j) => (j === 'logo' ? (S.logo = S.logo || {}) : (S.foto = S.foto || {}));
 const pecahKey = (key) => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
@@ -3597,7 +3659,7 @@ async function syncGambar(paksa) {
       petaGbr(j)[k] = await keDataUrl(await G.unduhBukti(f.id)); S.gbr[key] = { id: f.id, mt: f.modifiedTime }; turun++; }
     // 3) dihapus dari perangkat lain
     for (const key of Object.keys(S.gbr)) { const m = S.gbr[key]; if (m.id && !m.tunda && !baru[key]) { const [j, k] = pecahKey(key); delete petaGbr(j)[k]; delete S.gbr[key]; buang++; } }
-    GBR.t = Date.now(); await simpanGbrLokal();
+    GBR.t = Date.now(); await simpanGbrLokal(); if (turun) setTimeout(() => rapikanLogoLama().catch(() => {}), 50);
     if (naik + turun + buang) { if (paksa) pesan('Gambar tersinkron dengan Google Drive · ' + [naik && naik + ' diunggah', turun && turun + ' diambil', buang && buang + ' dihapus'].filter(Boolean).join(', ') + '.'); render(); }
     else if (paksa) pesan('Gambar sudah sama dengan Google Drive.');
   } catch (e) { if (paksa) pesan(e.message === 'SESI_HABIS' ? 'Sesi Google habis — klik Sinkron dulu, lalu coba lagi.' : 'Gambar belum tersinkron: ' + e.message, true); }
@@ -4231,12 +4293,15 @@ function vBerandaDesk(o) {
   const akL = o.akAktif.slice().sort((a, b) => (grpAk(a) - grpAk(b)) || ((X.saldo[b.nama].per[o.ya] || 0) - (X.saldo[a.nama].per[o.ya] || 0)));
   // v7.8: semua akun yang dihitung selalu tampil (jumlah di judul = jumlah baris); tampungan menyusul bila masih ada tempat
   const nAkS = akL.filter((a) => grpAk(a) === 0).length; akL.splice(Math.max(nAkS + o.akAktif.filter((a) => grpAk(a) === 1).length, 6));
-  const cAk = '<section class="card ul" style="grid-column:3/5">' + hdr('Saldo akun', '<span class="sm mute" style="margin-left:8px" title="bank & kas · tidak termasuk kartu kredit dan akun tampungan">' + nAkS + ' akun · ' + o.rpj(o.pos) + '</span><span class="fl" style="gap:12px;margin-left:auto"><a href="#" class="ulnk" data-a="sinkron" title="Ambil ulang data dari Google Sheets">⟳ Perbarui</a>' + lnk('view', 'akun') + '</span>') + akL.map((a) => {
+  const cAk = '<section class="card ul" style="grid-column:3/5">' + hdr('Saldo akun', '<span class="sm mute" style="margin-left:8px" title="bank & kas · tidak termasuk kartu kredit dan akun tampungan">' + nAkS + ' akun · ' + o.rpj(o.pos) + '</span><span class="fl" style="gap:12px;margin-left:auto"><a href="#" class="ulnk" data-a="sinkron" title="Ambil ulang data dari Google Sheets">⟳ Perbarui</a>' + lnk('view', 'akun') + '</span>') + '<div class="kstrip">' + akL.map((a) => {
     const v = X.saldo[a.nama].per[o.ya] || 0, dH = D.trx.filter((t) => t.akun === a.nama && t.tgl === hariIni).reduce((x, t) => x + (t.pos === 'Masuk' ? t.bersih : -t.bersih), 0);
     const nb = D.trx.filter((t) => t.akun === a.nama && o.Y.includes(t.bln) && stTrx(t).includes('cekkoran')).length, kor = D.koranAkun[a.nama], ks = kor ? koranSampai(a.nama, o.ya) : '';
     const dot = !kor ? 'var(--brand-orange)' : nb ? 'var(--color-danger)' : 'var(--color-success-mid)', ket = !MZ.diSaldo(a) ? 'tampungan · tidak dihitung ke saldo' : a.jenis === 'kartu' ? 'kartu kredit · terpisah dari saldo' + (a.limit > 0 ? ' · tersedia ' + o.rpj(a.limit + Math.min(0, v)) : '') : !kor ? 'manual · tanpa koran' : nb ? nb + ' transaksi belum cocok' : 'cocok koran' + (ks ? ' s/d ' + MZ.tglLabel(ks) : '');
-    return '<button type="button" class="ur ur3" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '">' + ikAkun(a, 32, '<span class="uic uak" style="background:color-mix(in srgb,var(--brand-primary) 14%,transparent);color:var(--brand-primary)">' + esc(a.nama.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'AK') + '</span>') + '<span class="ell2"><b class="ell">' + esc(a.nama) + '</b><span class="sm mute ell"><i class="udot" style="background:' + dot + ';color:' + dot + '"></i>' + esc(ket) + '</span></span>' +
-      '<span class="r"' + (MZ.diSaldo(a) ? '' : ' style="opacity:.6"') + '>' + '<b class="num" style="display:block">' + (a.jenis === 'kartu' && v ? '<span class="cap" style="margin-right:6px">' + (v > 0 ? 'LEBIH BAYAR' : 'TAGIHAN') + '</span>' : '') + o.rpj(a.jenis === 'kartu' ? Math.abs(v) : v) + '</b><span class="sm num ' + (dH > 0 ? 'in' : dH < 0 ? 'klr' : 'mute') + '">' + (dH ? (dH > 0 ? '+' : '−') + (mask ? 'Rp •••••' : rp(Math.abs(dH))) + ' hari ini' : 'tetap hari ini') + '</span></span></button>'; }).join('') + '</section>';
+    // v7.9: deretan kartu (bisa digeser) — saldo di kartu, status & perubahan hari ini di bawahnya
+    const sal = (a.jenis === 'kartu' && v ? '<span class="kak-t">' + (v > 0 ? 'LEBIH BAYAR' : 'TAGIHAN') + '</span>' : '') + '<b class="kak-s num">' + o.rpj(a.jenis === 'kartu' ? Math.abs(v) : v) + '</b>';
+    return '<button type="button" class="kbt' + (MZ.diSaldo(a) ? '' : ' redup') + '" data-a="co" data-co="akun" data-v="' + esc(a.nama) + '">' + kartuAkun(a, 176, sal) +
+      '<b class="ell">' + esc(a.nama) + '</b><span class="sm mute ell"><i class="udot" style="background:' + dot + ';color:' + dot + '"></i>' + esc(ket) + '</span>' +
+      '<span class="sm num ' + (dH > 0 ? 'in' : dH < 0 ? 'klr' : 'mute') + '">' + (dH ? (dH > 0 ? '+' : '−') + (mask ? 'Rp •••••' : rp(Math.abs(dH))) + ' hari ini' : 'tetap hari ini') + '</span></button>'; }).join('') + '</div></section>';
   // kolom analisa
   const cAnl = A ? '<section class="card ul uanl">' + hdr('Analisa ' + esc(bln)) + '<div class="uins"><b class="uglow">' + esc(A.judul) + '</b><span>' + esc(A.sub) + '</span></div>' +
     (A.item.length ? A.item.map((x) => '<div class="ur uai"><span class="uic" style="background:' + x.bg + ';color:' + x.fg + '">' + svg(x.ik, 16) + '</span><span><b>' + esc(x.j) + '</b><span class="sm mute" style="display:block">' + esc(x.r) + '</span></span></div>').join('') : '<div class="ur mute">Tidak ada catatan khusus bulan ini.</div>') +
@@ -6035,7 +6100,7 @@ const A = {
     const lg = el.dataset.j === 'logo', nama = lg ? kunciLogo(el.dataset.v) : el.dataset.v, f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
     f.onchange = () => { const file = f.files[0]; if (!file) return; const rd = new FileReader();
       rd.onload = () => { const img = new Image(); img.onload = async () => { const c = document.createElement('canvas'), x = c.getContext('2d');
-        if (lg) { const z = 128, s = Math.min(z / img.width, z / img.height), w = img.width * s, h = img.height * s; c.width = c.height = z; x.drawImage(img, (z - w) / 2, (z - h) / 2, w, h); }
+        if (lg) { const r = pangkasLogo(img); try { const cat = JSON.parse(localStorage.getItem('mz5.pangkas') || '{}'); cat[nama] = r.url.length; localStorage.setItem('mz5.pangkas', JSON.stringify(cat)); } catch (e) {} return taruhGbr('logo', nama, r.url); }
         else { const z = 128, m = Math.min(img.width, img.height); c.width = c.height = z; x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, z, z); }
         await taruhGbr(lg ? 'logo' : 'foto', nama, lg ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82)); }; img.src = rd.result; };
       rd.readAsDataURL(file); };
@@ -6812,6 +6877,7 @@ const F = {
     try { G.pakai(await SEC.ambil('tok')); } catch (e) {}
     try { S.foto = (await SEC.ambil('foto')) || {}; } catch (e) { S.foto = {}; }
     try { S.logo = (await SEC.ambil('logo')) || {}; S.gbr = (await SEC.ambil('gbr')) || {}; } catch (e) { S.logo = {}; S.gbr = {}; }
+    setTimeout(() => rapikanLogoLama().catch(() => {}), 1500);
     const snap = await SEC.ambil('snap');
     if (snap) { S.raw = snap.raw; S.waktu = snap.waktu; S.meta = { title: snap.title, sheets: snap.sheets }; dariUrl(location.hash); if (diHP()) S.view = 'beranda'; hitung(); }   // HP selalu dibuka di Beranda
     if (S.cfg.clientId) G.setClient(S.cfg.clientId);
