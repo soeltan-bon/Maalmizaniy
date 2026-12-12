@@ -1384,6 +1384,19 @@ html.dark .mlogo,[data-theme="dark"] .mlogo,html.dark .mlogo.ikon,[data-theme="d
 
 /* v8.1: iPad dari Layar Utama — laci rincian mulai di bawah status bar (jam/baterai), tombol ✕ tidak tertutup */
 @media (min-width:701px){.trxpanel{top:env(safe-area-inset-top)}#app.adapanel header.top{z-index:0}}
+
+/* v8.1: tabel transaksi berupa grid — lebar kolom diatur grid, bukan style width di judul kolom (judul "Status" 132px di kolom 122px membuat tabel bisa digeser 10px ke samping) */
+.tb.trx tr>th{width:auto!important}
+/* v8.1: iPad mendatar (≤1280px, layar sentuh): Beranda memakai susunan tablet — kartu tidak bertumpuk/terpotong */
+@media (min-width:1101px) and (max-width:1280px) and (pointer:coarse){
+  .ubm{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px}
+  .ubm>.uhero{grid-column:1/-1!important;min-height:0}
+  .ubm>.ul{grid-column:auto!important}
+}
+/* v8.1: kartu "Pengeluaran per kategori" yang sempit (tablet / laptop kecil): nama kategori lentur, batang disembunyikan — persen tidak terpotong / menimpa kartu sebelah */
+@media (min-width:701px) and (max-width:1280px){.ur5{grid-template-columns:28px minmax(0,1fr) auto 38px}.ur5 .ubar{display:none}}
+/* v8.1: iPad tegak (tampilan HP, layar > 400px): callout & keterangan keluar dari bawah selebar layar seperti di iPhone */
+@media (max-width:700px){.copop,#coinf{max-width:none!important}}
 </style>
 </head>
 <body>
@@ -7097,6 +7110,16 @@ const tabletSentuh = () => matchMedia('(pointer:coarse)').matches && Math.min(sc
   };
   atur(); window.addEventListener('orientationchange', () => setTimeout(atur, 120)); matchMedia('(orientation:portrait)').addEventListener('change', atur);
 })();
+/* v8.1: iPad — halaman bertabel tidak bergulir sebagai dokumen; iOS kadang menggeser seluruh halaman (mis. saat keyboard muncul untuk kotak cari)
+   dan tidak mengembalikannya, sehingga bilah atas terselip di bawah jam/status bar. Kembalikan ke atas setelah keyboard tertutup / jari dilepas. */
+(function rapikanGeserIOS() {
+  const balik = () => { if (!tabletSentuh() || diHP()) return; const a = document.getElementById('app'); if (!a || !a.classList.contains('beku')) return;
+    const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    if (window.scrollY || document.scrollingElement.scrollTop) window.scrollTo(0, 0); };
+  document.addEventListener('focusout', () => setTimeout(balik, 350), true);
+  document.addEventListener('touchend', () => setTimeout(balik, 400), { passive: true });
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(balik, 200));
+})();
 /* v8.0: gestur di iPad tampilan web — geser laci/panel ke kanan untuk menutup; geser kiri/kanan di bilah atas untuk pindah bulan */
 (function gesturTablet() {
   let g = null;
@@ -7455,10 +7478,10 @@ function vImpor() {
 }
 function vGerbangTersimpan() {
   const Y = yms(), D = S.D, docs = X.docs.filter((d) => Y.includes(d.rekon));
-  return '<section class="card"><div class="ch"><b>Koran tersimpan · ' + esc(labelBulan()) + '</b><span class="sm">unggah ulang PDF-nya untuk memverifikasi saldo; dokumen yang sama tidak akan digandakan</span></div><table class="tb"><thead><tr><th>Bulan</th><th>Dokumen</th><th>Akun</th><th class="r">Baris</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">= Saldo akhir</th><th>Status</th></tr></thead><tbody>' +
+  return '<section class="card"><div class="ch"><b>Koran tersimpan · ' + esc(labelBulan()) + '</b><span class="sm">unggah ulang PDF-nya untuk memverifikasi saldo; dokumen yang sama tidak akan digandakan</span></div><div class="tbsc"><table class="tb"><thead><tr><th>Bulan</th><th>Dokumen</th><th>Akun</th><th class="r">Baris</th><th class="r">Saldo awal</th><th class="r">+ Kredit</th><th class="r">− Debet</th><th class="r">= Saldo akhir</th><th>Status</th></tr></thead><tbody>' +
     docs.map((d) => { const s = D.dokBy[d.id]; const st = !s ? ['Belum di sheet Dokumen', 'kuning'] : s.dikunci ? ['✓ Dikunci', 'hijau'] : /terverifikasi/i.test(s.status) ? ['✓ Terverifikasi', 'hijau'] : [s.status || 'Belum diverifikasi', 'kuning'];
       return '<tr class="click" data-a="co" data-co="akun" data-v="' + esc(d.akun) + '"><td class="mute">' + MZ.ymLabel(d.rekon, 1) + '</td><td class="ell" style="max-width:260px">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + '</span></td><td><b>' + esc(d.akun) + '</b></td><td class="r num">' + d.baris + '</td><td class="r num">' + rp(d.saldoAwal) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num klr">' + rp(d.debet) + '</td><td class="r num"><b>' + rp(d.saldoAkhir) + '</b></td><td>' + pill(st[0], st[1]) + '</td></tr>'; }).join('') +
-    (docs.length ? '' : '<tr><td colspan="9" class="empty">Belum ada koran untuk bulan ini.</td></tr>') + '</tbody></table></section>';
+    (docs.length ? '' : '<tr><td colspan="9" class="empty">Belum ada koran untuk bulan ini.</td></tr>') + '</tbody></table></div></section>';
 }
 /* rincian baris dokumen + saldo berjalan; tandai baris yang mungkin penyebab selisih */
 function vBarisDok(d) {
