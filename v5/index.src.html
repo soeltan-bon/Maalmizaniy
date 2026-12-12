@@ -5254,7 +5254,8 @@ function vRincian() {
       : r.bayarAkun === 'saldo' ? '<span class="pill p-biru">dari saldo</span><div class="sm ell">' + esc(r.bayar) + ' — tidak perlu sumber dana</div>'
       : r.go ? '<span class="pill p-kuning">transaksinya belum ada</span><div class="sm">' + (r.go === 'gopay' ? 'koran GoPay' : 'tagihan kartu') + ' periode ini belum diimpor?</div>'
       : '<span class="pill p-kuning">sumber dana belum ada</span><div class="sm">' + (r.pos === 'Masuk' ? 'uang masuk (refund?)' : r.bayar ? 'dibayar ' + esc(r.bayar) + (r.bayarAkun ? ' — transaksinya belum ada di ' + esc(r.bayarAkun.split('|').join(' / ')) : ' — akunnya tidak dikenali') : 'mungkin dari saldo e-wallet / koran belum masuk') + '</div>';
-    const aksi = o.sudah ? '<div class="segs"><button class="' + (ak !== 'lewati' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="">Lengkapi</button><button class="' + (ak === 'lewati' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="lewati">Lewati</button></div>'
+    const U = o.sudah && ak !== 'lewati' ? ubahRinc(o) : null, uL = U ? [U.subj && 'subjek', U.ket && 'keterangan', U.merch && 'merchant ' + U.merch].filter(Boolean) : [];
+    const aksi = o.sudah ? (U ? '<div class="sm ' + (uL.length ? 'in' : 'faint') + '" style="margin-bottom:4px">' + (uL.length ? '+ ' + esc(uL.join(', ')) : 'sudah lengkap') + '</div>' : '') + '<div class="segs"><button class="' + (ak !== 'lewati' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="">Lengkapi</button><button class="' + (ak === 'lewati' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="lewati">Lewati</button></div>'
       : r.go ? '<span class="sm faint">menunggu koran</span>' : perluPilih ? '<div class="segs"><button class="' + (ak === 'catat' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="catat">Catat</button><button class="' + (ak === 'lewati' ? 'on' : '') + '" data-a="rincAksi" data-k="' + r.id + '" data-v="lewati">Lewati dulu</button></div>' : '<span class="sm faint">dicatat</span>';
     const redup = ak === 'lewati' || (perluPilih && ak !== 'catat');
     return '<tr class="' + (redup ? 'redup' : '') + '"><td class="mute" style="width:84px">' + esc(MZ.tglLabel(r.tgl)) + '</td><td>' + (r.ket && !r.ketUbah ? '<div class="rk" title="' + esc(r.ket) + ' · klik untuk mengubah" data-a="rincKetUbah" data-v="' + r.id + '">' + esc(r.ket) + '</div>' : '<input type="text" class="rkin' + (r.ket ? '' : ' kosong') + '" data-i="rincKet" data-n="' + r.id + '" value="' + esc(r.ket) + '" placeholder="keterangan kosong di file — ketik nama barang" autocomplete="off">') + (r.merch ? '<span class="sm faint">' + esc(r.merch) + '</span>' : '') + '</td><td class="r num" style="width:120px">' + (r.pos === 'Masuk' ? '+' : '') + rp(r.sen) + '</td><td style="width:200px">' + dana + '</td><td style="width:330px">' + pemilih('rincAng', r.id, r.pos, ag(o) ? 'A:' + ag(o) : '', Rn.akun, 310, 'trx') + (Rn.tebak[r.id] && Rn.pil[r.id] && !o.sudah ? '<div class="sm faint" style="margin-top:2px">tebakan dari riwayat</div>' : '') + '</td><td style="width:170px">' + aksi + '</td></tr>'; }).join('');
@@ -5264,11 +5265,21 @@ function vRincian() {
     '<span style="margin-left:auto;display:flex;gap:8px"><button class="btn" data-a="rincUnggah">+ File lain</button><button class="btn" data-a="rincBuang">Buang</button><button class="btn pri" data-a="rincSimpan"' + (siap ? '' : ' disabled') + '>Simpan ' + siap + ' baris</button></span></div>' +
     '<div class="tbsc"><table class="tb rinc"><thead><tr><th>Tanggal</th><th>Barang</th><th class="r">Jumlah</th><th>Dana</th><th>Subjek</th><th>Aksi</th></tr></thead><tbody>' + baris + '</tbody></table></div></section>';
 }
+// v7.9: "Lengkapi" = pembaruan sebagian — subjek (bila diganti), keterangan (diisi, atau ditambahkan di belakang bila belum memuat rincian), merchant
+function ubahRinc(o) {
+  const Rn = S.rinc, r = o.r, t = o.sudah, a = S.D.angBy[Rn.pil[r.id]], U = {}; if (!t) return U;
+  if (a && a.id !== t.angId) U.subj = a;
+  const kr = ketRinc(r), ada = MZ.norm(t.ket || ''), inti = MZ.norm(kr).slice(0, 24);
+  if (kr && (!t.ket || /^dibayar kartu/i.test(t.ket))) { if (kr !== t.ket) U.ket = kr; }
+  else if (kr && inti && ada.indexOf(inti) < 0) U.ket = (t.ket.trim() + ' · ' + kr).slice(0, 300);
+  const mB = merchRinc(t, r); if (mB) U.merch = mB;
+  return U;
+}
 function okRinc(o) {
   const Rn = S.rinc, r = o.r, ak = Rn.aksi[r.id], a = S.D.angBy[Rn.pil[r.id]];
   if (ak === 'lewati') return false;
   if (o.sumberK) return !!a;
-  if (o.sudah) { const t = o.sudah; return (a && a.id !== t.angId) || ((!t.ket || /^dibayar kartu/i.test(t.ket)) && ketRinc(r) !== t.ket) || (!!r.go && /^Kartu \d+/.test(t.ket) && t.ket.indexOf(r.layanan) < 0) || !!merchRinc(t, r); }
+  if (o.sudah) return Object.keys(ubahRinc(o)).length > 0;
   return !!a && (!!o.sumber || ak === 'catat');
 }
 async function unggahRincian(files) {
@@ -6261,10 +6272,10 @@ const A = {
     M.forEach((o) => {
       if (!okRinc(o)) return; const r = o.r, a = D.angBy[Rn.pil[r.id]];
       if (o.sudah) { const t = o.sudah, set = (k, l, b) => { if (String(l) !== String(b)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama: l, baru: b }); };
-        if (a && a.id !== t.angId) { angBaru(a); set('Anggaran Id', t.angId, a.id); set('Kategori', t.kat, a.kat); set('Subkategori', t.sub, a.sub); set('Subjek', t.subj, a.subj); set('Objek', t.obj, a.obj); set('Kelompok', t.kel, a.kel); }
-        if (!t.ket || /^dibayar kartu/i.test(t.ket)) set('Keterangan', t.ket, ketRinc(r));
-        else if (r.go && /^Kartu \d+/.test(t.ket) && t.ket.indexOf(r.layanan) < 0) set('Keterangan', t.ket, t.ket + ' · ' + ketRinc(r));   // kartu tambahan: nama pemegang kartu tetap ada
-        const mB = merchRinc(t, r); if (mB) set('Merchant', t.merch, mB);
+        const U = ubahRinc(o);
+        if (U.subj) { angBaru(a); set('Anggaran Id', t.angId, a.id); set('Kategori', t.kat, a.kat); set('Subkategori', t.sub, a.sub); set('Subjek', t.subj, a.subj); set('Objek', t.obj, a.obj); set('Kelompok', t.kel, a.kel); }
+        if (U.ket) set('Keterangan', t.ket, U.ket);   // keterangan lama tetap ada, rincian ditambahkan di belakang
+        if (U.merch) set('Merchant', t.merch, U.merch);
       } else if (o.sumberK) { const k = o.sumberK, angK = D.angBy[k.angId], angM = D.ang.find((x) => x.pos === 'Masuk' && MZ.isPindahKat(x.kat) && angK && x.subj === angK.subj) || D.ang.find((x) => x.pos === 'Masuk' && MZ.isPindahKat(x.kat));
         const id = (!k.idPindahRumus && k.idPindah) || MZ.uid('P'); if (k.idPindahRumus || k.idPindah !== id) R.ubah.push({ sheet: 'Transaksi', row: k._r, kolom: 'Id Pindah', lama: k.idPindah, baru: id });
         R.tambah.push(barisTrxBaru({ tgl: k.tgl, akun: Rn.akun, pos: 'Masuk', jml: k.bersih, angId: angM && angM.id, akunPindah: k.akun, idPindah: id, cb: k.cb, ket: 'isi saldo dari ' + k.akun }));
