@@ -3649,6 +3649,7 @@ function dariUrl(h) {
   S.view = p.get('v'); if (p.get('ym')) { S.ym = p.get('ym'); S.ymPilih = true; } S.pickY = p.get('y') || null;
   const sub = p.get('s'); if (sub) S.sub[{ anggaran: 'anggaran', tutup: 'tutup', pengaturan: 'set' }[S.view]] = sub;
   S.berKat = p.get('kat') && S.view === 'beranda' ? p.get('kat') : '';
+  if (p.get('catat')) S.mauCatat = true;
   const f = F0();
   if (S.view === 'transaksi') { ['jenis', 'q', 'basis', 'urut', 'min', 'max'].forEach((k) => { if (p.get(k)) f[k] = p.get(k); }); F_LIST.forEach((k) => { if (p.get(k)) f[k] = p.get(k).split('~'); }); if (p.get('anom') === '1') f.anom = true; }
   S.f = normF(f);
@@ -3659,7 +3660,7 @@ function catatUrl(push) { const h = keUrl(); if (push) history.pushState({ mz: 1
 /* riwayat layar untuk tombol Kembali: tiap pindah layar/tautan menyimpan potret layar sebelumnya (bulan, tab, filter, drawer, posisi gulir) */
 const RIW = [];
 /* v8.3: penanda versi — dinaikkan setiap rilis; dipakai untuk memberi tahu bila halaman yang terbuka masih versi lama */
-const BUILD = 'MZBUILD:8.4-20261212a', VERSI = BUILD.slice(8).replace(/-(\d{4})(\d{2})(\d{2})\w?$/, ' · $3/$2');
+const BUILD = 'MZBUILD:8.5-20261212a', VERSI = BUILD.slice(8).replace(/-(\d{4})(\d{2})(\d{2})\w?$/, ' · $3/$2');
 async function cekVersiBaru() {
   if (!/^https?:/.test(location.protocol) || S.versiBaru) return;
   try { const r = await fetch(location.pathname + '?cek=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
@@ -5989,7 +5990,7 @@ function terapkanTema() {
   if (CSS0 == null) CSS0 = st.textContent;
   const g = gelapNow(); st.textContent = CSS0; terapkanTampilan();
   document.documentElement.classList.toggle('dark', g); document.documentElement.dataset.theme = g ? 'dark' : 'light';
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', g ? '#0E1222' : '#F7F8FC');
+  warnaBilah(S.scr === 'app' && !diHP() && document.querySelector('header.top'));
 }
 
 /* ===== v7 · kamus definisi (ikon ⓘ → callout), pola dari RTM DEU Report ===== */
@@ -6125,6 +6126,7 @@ function pasangHtml(app, html, ae, sel) {
 }
 function renderInti() {
   const app = $('#app');
+  if (S.mauCatat && S.scr === 'app' && S.D) { S.mauCatat = false; if (!S.catat) bukaCatat(); }   // v8.5: pintasan "Catat transaksi" dari ikon aplikasi
   let h;
   /* tampilan HP: hanya Beranda, Catat, Transaksi, Anggaran — Tutup buku, Pengaturan & evaluasi pinjaman dikerjakan di web */
   if (S.view === 'tutup' && S.sub.tutup === 'akun') { S.view = 'akun'; S.sub.tutup = 'impor'; }   // Akun & saldo kini menu utama
@@ -6182,6 +6184,13 @@ function renderInti() {
     const x = Math.max(8, Math.min(S.co.x, vw - w - 8)), y = S.co.y + hh > vh - 8 ? Math.max(8, vh - hh - 8) : S.co.y;
     if (x !== S.co.x || y !== S.co.y) { cop.style.left = x + 'px'; cop.style.top = y + 'px'; S.co.x = x; S.co.y = y; } }
   const hd = document.querySelector('header.top'); if (hd) document.documentElement.style.setProperty('--toph', hd.offsetHeight + 'px');
+  warnaBilah(sb && hd);
+}
+/* v8.5: warna bilah judul jendela (aplikasi terpasang di laptop) = warna header, ikut mode terang/gelap; HP tetap memakai warna latar */
+function warnaBilah(hd) {
+  const m = document.querySelector('meta[name=theme-color]'); if (!m) return;
+  const c = hd ? getComputedStyle(hd).backgroundColor : gelapNow() ? '#0E1222' : '#F7F8FC';
+  if (c && !/^rgba\(.*,\s*0\)$|transparent/.test(c) && m.getAttribute('content') !== c) m.setAttribute('content', c);
 }
 async function muatCadangan() {
   const ks = (await SEC.daftar()).filter((k) => String(k).startsWith('cad:')).sort().reverse();
@@ -7149,6 +7158,21 @@ function pasang() {
     if (S.bkLihat) { if (ev.key === 'Escape') { S.bkLihat = null; render(); ev.stopImmediatePropagation(); return; } if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { A.bkGeser({ dataset: { v: ev.key === 'ArrowLeft' ? '-1' : '1' } }); render(); ev.preventDefault(); return; } }
     if (ev.key === 'Escape' && S.catat && !S.pk && !S.tanya) { buangBuktiCatat(); S.catat = null; }
     if (ev.key === 'Escape') { const lapisAtas = !!(S.tanya || S.pk || S.sandiPdf || KP.terbuka()); if (S.sandiPdf) A.sandiPdfBatal(); if (S.tanya) { const t = S.tanya; S.tanya = null; t.res(false); } S.pick = false; S.edit = null; S.fm = null; S.angDet = null; S.akunDr = null; S.notif = false; S.pjUbah = false; S.co = null; if (!lapisAtas && !S.form) S.pkLaci = null; if (S.form && !lapisAtas) S.form = null; else if (!lapisAtas && !S.form && !S.catat && S.view === 'transaksi' && S.open.trx) A.trxTutup(); render(); } });
+  // v8.5: pintasan keyboard di laptop — / cari · ← → ganti bulan · ? daftar pintasan (N = catat, Esc = tutup sudah ada)
+  document.addEventListener('keydown', (ev) => {
+    if (S.scr !== 'app' || !S.D || diHP() || ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing || ev.defaultPrevented) return;
+    const t = ev.target || {}; if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || '') || t.isContentEditable) return;
+    const lapis = S.catat || S.form || S.pk || S.tanya || S.co || S.angDet || S.akunDr || S.bkLihat || S.notif || S.sandiPdf || S.edit || KP.terbuka();
+    if (ev.key === '/' && !lapis) {
+      ev.preventDefault();
+      let q = document.querySelector('main [data-i="q"], main [data-i="aq"]');
+      if (!q) { S.view = 'transaksi'; catatUrl(true); render(); q = document.querySelector('main [data-i="q"]'); }
+      if (q) { q.focus(); q.select(); }
+    } else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !lapis && !ev.shiftKey) {
+      const b = document.querySelector('header.top [data-a="geser"][data-v="' + (ev.key === 'ArrowLeft' ? '-1' : '1') + '"]');
+      if (b) { ev.preventDefault(); b.click(); }
+    } else if (ev.key === '?') { ev.preventDefault(); pesan('Pintasan: N = catat transaksi · / = cari · ← → = bulan sebelum/berikut · Esc = tutup'); }
+  });
   document.addEventListener('click', (ev) => { if (S.fm && !ev.target.closest('.fmpop,[data-a=fmBuka],.kalk')) { S.fm = null; render(); } });
   document.addEventListener('click', (ev) => { if (S.notif && ev.target.isConnected && !ev.target.closest('.notifw')) { S.notif = false; render(); } });
   document.addEventListener('click', (ev) => { if (S.co && ev.target.isConnected && !ev.target.closest('.copop,[data-a=co]')) { S.co = null; render(); } });

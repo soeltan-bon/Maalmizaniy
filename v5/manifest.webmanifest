@@ -3,13 +3,20 @@
   "short_name": "Maalmizaniy",
   "description": "Keuangan keluarga — data di Google Spreadsheet milik sendiri",
   "lang": "id",
+  "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#EEF0F5",
-  "theme_color": "#2F6FEB",
+  "background_color": "#0E1222",
+  "theme_color": "#1C2240",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Catat transaksi", "short_name": "Catat", "url": "./index.html#v=beranda&catat=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Transaksi", "url": "./index.html#v=transaksi", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Anggaran", "url": "./index.html#v=anggaran", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Impor koran", "short_name": "Impor", "url": "./index.html#v=tutup&s=impor", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
 }
