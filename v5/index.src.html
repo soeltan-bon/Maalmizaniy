@@ -1325,6 +1325,8 @@ label[style*="--fs-card-title"]{font-weight:750}
 .dgb figcaption{max-width:72px;font-size:var(--fs-label);color:var(--color-text-muted)}
 .dgb .dlogo{width:64px;height:64px;margin:0;border-radius:var(--radius-card);padding:4px;box-sizing:border-box;background:#fff}
 .dgb .dfoto{width:64px;height:64px;border-radius:50%;object-fit:cover}
+/* v7.8 · logo bank kecil di kolom Akun */
+.mlogo.akl{border-radius:5px;vertical-align:-5px;margin-right:6px;padding:1px;box-sizing:border-box;background:#fff}
 </style>
 </head>
 <body>
@@ -3568,6 +3570,7 @@ const ikLogo = (t, px) => { const f = t && !t.pindah && t.merch && (S.logo || {}
 // v7.8: logo bank/akun — disimpan di peta logo yang sama (ikut sinkron Drive) dengan kunci "akun <nama>"
 const kunciAkun = (n) => kunciLogo('akun ' + n);
 const ikAkun = (a, px, isi) => { const f = (S.logo || {})[kunciAkun(a.nama)]; return f ? '<img class="mlogo ikon" src="' + f + '" alt="' + esc(a.nama) + '" style="width:' + px + 'px;height:' + px + 'px">' : isi; };
+const logoAkun = (nama, px) => { const f = nama && (S.logo || {})[kunciAkun(nama)]; return f ? '<img class="mlogo akl" src="' + f + '" alt="" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
 const GBR = { jalan: false, t: 0 };
 const petaGbr = (j) => (j === 'logo' ? (S.logo = S.logo || {}) : (S.foto = S.foto || {}));
 const pecahKey = (key) => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
@@ -4502,7 +4505,7 @@ function vTransaksi() {
     const rs = rsOf(o), dipilih = rs.every((x) => Sel.has(x));
     let r = '<tr class="click ' + (op ? 'sel' : '') + (dipilih ? ' pilih' : '') + '" data-a="co" data-co="trxrow" data-v="' + esc((tOpen || t).id + '#' + (tOpen || t)._r) + '"><td><button type="button" class="cbx' + (dipilih ? ' on' : '') + '" data-a="selTog" data-v="' + rs.join(',') + '" aria-label="Pilih"></button></td><td>' + dua(esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')), hari) + '</td>' +
       '<td><span class="tcell">' + (ikLogo(t, 40) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span>' + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objtag" title="' + esc(t.obj || a.obj) + '">' + av(t.obj || a.obj, 34) + '</span>' : '') + '</span></td>' +
-      '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td>' + dua(esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</td>' +
+      '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td>' + dua(logoAkun(t.akun, 20) + esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</td>' +
       '<td class="ell">' + dua('<span class="mono">' + esc(t.cb) + '</span>', esc(ket || '')) + '</td><td class="r">' + dua('<b class="num ' + (t.pindah ? (pK ? 'pdk-t' : 'pdm-t') : t.pos === 'Masuk' ? 'in' : 'klr') + '">' + rp(t.pos === 'Masuk' ? jml : -jml) + '</b>', sub2) + '</td>' +
       '<td style="white-space:normal"><span style="display:flex;flex-wrap:wrap;gap:4px">' + stPill(t) + (fl ? pill(fl[0], fl[1]) : '') + '</span></td></tr>';
     if (op) panelT = tOpen || t;
@@ -4764,7 +4767,7 @@ function detTrx(t) {
   const akOpt = D.akun.map((x) => '<option ' + (x.nama === t.akun ? 'selected' : '') + '>' + esc(x.nama) + '</option>').join('');
   return '<form class="det3" data-f="trx" data-r="' + t._r + '">' +
     '<div class="dsec">' + (() => { const ob = t.obj || a.obj, lg = !t.pindah && t.merch && (S.logo || {})[kunciLogo(t.merch)], ft = ob && (S.foto || {})[ob];
-      const g = (lg ? '<figure class="dgb"><img class="mlogo dlogo" src="' + lg + '" alt=""><figcaption class="ell">' + esc(t.merch) + '</figcaption></figure>' : '') + (ft ? '<figure class="dgb"><img class="av dfoto" src="' + ft + '" alt=""><figcaption class="ell">' + esc(ob) + '</figcaption></figure>' : '');
+      const lb = (S.logo || {})[kunciAkun(t.akun)], g = (lb ? '<figure class="dgb"><img class="mlogo dlogo" src="' + lb + '" alt=""><figcaption class="ell">' + esc(t.akun) + '</figcaption></figure>' : '') + (lg ? '<figure class="dgb"><img class="mlogo dlogo" src="' + lg + '" alt=""><figcaption class="ell">' + esc(t.merch) + '</figcaption></figure>' : '') + (ft ? '<figure class="dgb"><img class="av dfoto" src="' + ft + '" alt=""><figcaption class="ell">' + esc(ob) + '</figcaption></figure>' : '');
       return '<div class="dhrow"><b class="dh">' + (manual ? 'Catatan manual · bisa diubah' : 'Dari koran · terkunci') + '</b>' + (g ? '<span class="dgbs">' + g + '</span>' : '') + '</div>'; })() +
     (bisaUbah ? fld('Tanggal', '<input type="date" name="tgl" value="' + esc(t.tgl) + '">') + (t.pindah ? kv('Akun', esc(t.akun + (t.akunPindah ? (t.pos === 'Keluar' ? ' → ' : ' ← ') + t.akunPindah : ''))) + '<input type="hidden" name="akun" value="' + esc(t.akun) + '">' : fld('Akun', '<select name="akun">' + akOpt + '</select>')) +
         fld('Jumlah (Rp)', '<input type="text" class="nom" name="jml" value="' + esc((t.jml / 100).toLocaleString('id-ID')) + '" style="text-align:right">') + fld('Biaya transfer', '<input type="text" class="nom" name="biaya" value="' + (t.biaya ? esc((t.biaya / 100).toLocaleString('id-ID')) : '') + '" placeholder="0" style="text-align:right">')
@@ -5332,7 +5335,7 @@ function rutinDari(nama) {
 function vTampung() {
   const D = S.D, O = dataTampung(), T = S.tamp || (S.tamp = { grp: {}, row: {}, buka: {} }), ya = ymAkhir();
   let h = '<section class="grid3" style="grid-template-columns:repeat(' + Math.max(1, O.tp.length) + ',minmax(0,1fr))">' + O.tp.map((a) => { const sl = (X.saldo[a.nama] || {}).per || {}, L = D.trx.filter((t) => t.akun === a.nama);
-    return '<div class="card bk"><div class="kh"><span class="akb">' + esc(a.nama.split(' ')[0]) + '</span><b>' + esc(a.nama) + '</b><span class="sm faint" style="margin-left:auto">' + L.length + ' transaksi</span></div><div class="kv2 num ' + ((sl[ya] || 0) < 0 ? 'out' : '') + '">' + rp(sl[ya] || 0) + '</div><span class="sm">' + (/\bern|erna/i.test(a.nama) ? ((sl[ya] || 0) < 0 ? '<b class="out">kamu berhutang ke Erna ' + rp(-(sl[ya] || 0)) + '</b>' : 'Erna memegang / ditalangi ' + rp(sl[ya] || 0)) + ' · ' : '') + 'saldo dari transaksi · akhir ' + esc(MZ.ymLabel(ya)) + '</span><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" data-a="catatBuka" data-v="' + esc(a.nama) + '">+ Catat transaksi</button><a href="#" class="btn" data-a="keAkun" data-v="' + esc(a.nama) + '">Lihat transaksi</a>' + (rutinDari(a.nama) ? '<button class="btn" data-a="ulangRutin" data-v="' + esc(a.nama) + '" title="salin pengeluaran manual bulan terakhir ke bulan berikutnya (mis. kewajiban bulanan)">⟳ Ulangi ' + rutinDari(a.nama).L.length + ' catatan ' + esc(MZ.ymLabel(rutinDari(a.nama).m)) + '</button>' : '') + '<button class="lnk" data-a="formBuka" data-v="akun" data-k="' + esc(a.nama) + '">saldo awal / ubah</button></div></div>'; }).join('') + '</section>';
+    return '<div class="card bk"><div class="kh">' + ikAkun(a, 32, '<span class="akb">' + esc(a.nama.split(' ')[0]) + '</span>') + '<b>' + esc(a.nama) + '</b><span class="sm faint" style="margin-left:auto">' + L.length + ' transaksi</span></div><div class="kv2 num ' + ((sl[ya] || 0) < 0 ? 'out' : '') + '">' + rp(sl[ya] || 0) + '</div><span class="sm">' + (/\bern|erna/i.test(a.nama) ? ((sl[ya] || 0) < 0 ? '<b class="out">kamu berhutang ke Erna ' + rp(-(sl[ya] || 0)) + '</b>' : 'Erna memegang / ditalangi ' + rp(sl[ya] || 0)) + ' · ' : '') + 'saldo dari transaksi · akhir ' + esc(MZ.ymLabel(ya)) + '</span><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" data-a="catatBuka" data-v="' + esc(a.nama) + '">+ Catat transaksi</button><a href="#" class="btn" data-a="keAkun" data-v="' + esc(a.nama) + '">Lihat transaksi</a>' + (rutinDari(a.nama) ? '<button class="btn" data-a="ulangRutin" data-v="' + esc(a.nama) + '" title="salin pengeluaran manual bulan terakhir ke bulan berikutnya (mis. kewajiban bulanan)">⟳ Ulangi ' + rutinDari(a.nama).L.length + ' catatan ' + esc(MZ.ymLabel(rutinDari(a.nama).m)) + '</button>' : '') + '<button class="lnk" data-a="formBuka" data-v="akun" data-k="' + esc(a.nama) + '">saldo awal / ubah</button></div></div>'; }).join('') + '</section>';
   h = vSemua(O) + h + vEwa() + vRincian();
   // pembelian kartu
   const G = {}; O.beli.forEach((t) => { const k = IMPOR.potong(t.cb) || t.cb; (G[k] = G[k] || []).push(t); });
