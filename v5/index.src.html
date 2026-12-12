@@ -1327,7 +1327,9 @@ label[style*="--fs-card-title"]{font-weight:750}
 .dgb .dfoto{width:64px;height:64px;border-radius:50%;object-fit:cover}
 /* v7.8 · logo bank kecil di kolom Akun */
 .mlogo.akl{border-radius:5px;vertical-align:-5px;margin-right:6px;padding:1px;box-sizing:border-box;background:#fff}
-.mlogo.ikon{border-radius:12px}
+/* v7.9: logo tanpa garis tepi, sudut sedikit membulat */
+.mlogo,.mlogo.ikon,.tcell .mlogo.ikon,.mlogo.akl{box-shadow:none;padding:0}
+.mlogo.ikon,.tcell .mlogo.ikon{border-radius:6px}.mlogo.akl{border-radius:4px}.mlogo:not(.ikon):not(.akl):not(.besar){border-radius:4px}
 </style>
 </head>
 <body>
