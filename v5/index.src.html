@@ -388,7 +388,7 @@ body{overflow-x:clip}
 .tb.trx tr>td,.tb.trx tr>th{display:block;min-width:0;border-bottom:0}
 .tb.trx tr.detrow>td,.tb.trx td.empty{grid-column:1/-1}
 .tb.trx>tbody>tr:not(.sel):not(.detrow){content-visibility:auto;contain-intrinsic-size:auto 58px}
-@media (min-width:701px){.tb.trx tr{grid-template-columns:38px 78px minmax(0,2.2fr) minmax(0,160px) 110px minmax(0,1.7fr) 150px 140px}}
+@media (min-width:701px){.tb.trx tr{grid-template-columns:38px 78px minmax(0,2.2fr) minmax(0,150px) 165px minmax(0,1.5fr) 150px 140px}}
 @media (max-width:700px){.tb.trx tr{grid-template-columns:66px minmax(0,1fr) auto}.tb.trx tr>td:nth-child(2){padding-left:12px;padding-right:4px}}
 .tb a.lnk,.dbox a.lnk{color:var(--brand-primary);margin-left:0;padding:2px 0}
 
@@ -1135,12 +1135,12 @@ html.filtered .kbesar{border-top:3px solid var(--color-filter-active)!important}
 .tbsc,.card:has(>table.tb){overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 /* tablet & laptop kecil: tabel transaksi tanpa kolom catatan bank (kolom judul tidak tergencet) */
 @media (min-width:701px) and (max-width:1280px){
-  .tb.trx tr{grid-template-columns:38px 76px minmax(0,1fr) minmax(0,140px) minmax(0,130px) 152px 128px}
+  .tb.trx tr{grid-template-columns:38px 76px minmax(0,1fr) minmax(0,120px) 170px 148px 124px}
   .tb.trx tr>:nth-child(6){display:none}
 }
 /* tablet potret / HP mendatar: tanpa kolom merchant juga */
 @media (min-width:701px) and (max-width:1100px){
-  .tb.trx tr{grid-template-columns:40px 76px minmax(0,1fr) minmax(0,120px) 146px 108px}
+  .tb.trx tr{grid-template-columns:40px 76px minmax(0,1fr) 150px 140px 104px}
   .tb.trx tr>:nth-child(4){display:none}
   #app.sbOn .top{padding:10px 16px;gap:10px}
   main.pg{padding-left:16px!important;padding-right:16px!important}
@@ -1331,10 +1331,12 @@ label[style*="--fs-card-title"]{font-weight:750}
 .mlogo,.mlogo.ikon,.tcell .mlogo.ikon,.mlogo.akl{box-shadow:none;padding:0}
 .mlogo.ikon,.tcell .mlogo.ikon{border-radius:6px}.mlogo.akl{border-radius:4px}.mlogo:not(.ikon):not(.akl):not(.besar){border-radius:4px}
 /* kolom Akun transaksi: logo di kiri setinggi dua baris, teks tidak terganggu */
-.akc{display:flex;align-items:center;gap:8px;min-width:0}.akc .mlogo{margin:0;flex:none}.akt{min-width:0;flex:1;display:flex;flex-direction:column}.akt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.akc{display:flex;align-items:center;gap:8px;min-width:0}.akc .mlogo{margin:0;flex:none}.akt{min-width:0;flex:1;display:flex;flex-direction:column}.akt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tb.trx .akt>.l1{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:17px;word-break:break-word}
 /* ukuran ikon seragam: ada logo atau tidak */
 .tcell .ico.l{width:36px;height:36px;border-radius:8px}.mlogo.ikon,.tcell .mlogo.ikon,.mlogo.akl,.akb.akx{border-radius:8px}
 .akb.akx{font-size:var(--fs-label);border:0}.akn .akb{width:36px;height:36px}.kh .akb{width:32px;height:32px}
+/* foto orang/objek: bulat tanpa garis tepi */
+.av,.objtag .av,.objav .av{box-shadow:none!important;border:0!important}
 </style>
 </head>
 <body>
