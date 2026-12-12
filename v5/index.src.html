@@ -388,7 +388,7 @@ body{overflow-x:clip}
 .tb.trx tr>td,.tb.trx tr>th{display:block;min-width:0;border-bottom:0}
 .tb.trx tr.detrow>td,.tb.trx td.empty{grid-column:1/-1}
 .tb.trx>tbody>tr:not(.sel):not(.detrow){content-visibility:auto;contain-intrinsic-size:auto 58px}
-@media (min-width:701px){.tb.trx tr{grid-template-columns:38px 78px minmax(0,2.2fr) minmax(0,150px) 165px minmax(0,1.5fr) 150px 140px}}
+@media (min-width:701px){.tb.trx tr{grid-template-columns:38px 78px minmax(0,2.2fr) minmax(0,145px) 180px minmax(0,1.5fr) 150px 140px}}
 @media (max-width:700px){.tb.trx tr{grid-template-columns:66px minmax(0,1fr) auto}.tb.trx tr>td:nth-child(2){padding-left:12px;padding-right:4px}}
 .tb a.lnk,.dbox a.lnk{color:var(--brand-primary);margin-left:0;padding:2px 0}
 
@@ -1135,12 +1135,12 @@ html.filtered .kbesar{border-top:3px solid var(--color-filter-active)!important}
 .tbsc,.card:has(>table.tb){overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 /* tablet & laptop kecil: tabel transaksi tanpa kolom catatan bank (kolom judul tidak tergencet) */
 @media (min-width:701px) and (max-width:1280px){
-  .tb.trx tr{grid-template-columns:38px 76px minmax(0,1fr) minmax(0,120px) 170px 148px 124px}
+  .tb.trx tr{grid-template-columns:38px 76px minmax(0,1fr) minmax(0,115px) 178px 146px 122px}
   .tb.trx tr>:nth-child(6){display:none}
 }
 /* tablet potret / HP mendatar: tanpa kolom merchant juga */
 @media (min-width:701px) and (max-width:1100px){
-  .tb.trx tr{grid-template-columns:40px 76px minmax(0,1fr) 150px 140px 104px}
+  .tb.trx tr{grid-template-columns:40px 76px minmax(0,1fr) 160px 140px 104px}
   .tb.trx tr>:nth-child(4){display:none}
   #app.sbOn .top{padding:10px 16px;gap:10px}
   main.pg{padding-left:16px!important;padding-right:16px!important}
@@ -1337,6 +1337,7 @@ label[style*="--fs-card-title"]{font-weight:750}
 .akb.akx{font-size:var(--fs-label);border:0}.akn .akb{width:36px;height:36px}.kh .akb{width:32px;height:32px}
 /* foto orang/objek: bulat tanpa garis tepi */
 .av,.objtag .av,.objav .av{box-shadow:none!important;border:0!important}
+.akb.akx{background:var(--color-surface-2);box-shadow:inset 0 0 0 1px var(--color-border)}
 </style>
 </head>
 <body>
@@ -4541,7 +4542,7 @@ function vTransaksi() {
     const rs = rsOf(o), dipilih = rs.every((x) => Sel.has(x));
     let r = '<tr class="click ' + (op ? 'sel' : '') + (dipilih ? ' pilih' : '') + '" data-a="co" data-co="trxrow" data-v="' + esc((tOpen || t).id + '#' + (tOpen || t)._r) + '"><td><button type="button" class="cbx' + (dipilih ? ' on' : '') + '" data-a="selTog" data-v="' + rs.join(',') + '" aria-label="Pilih"></button></td><td>' + dua(esc(MZ.tglLabel(t.tgl).replace(/ \d{4}$/, '')), hari) + '</td>' +
       '<td><span class="tcell">' + (ikLogo(t, 36) || (P ? ico(t.kat, 1) : (t.pindah ? '<span class="ico l ' + (pK ? 'pdk' : 'pdm') + '" title="' + (pK ? 'pindah keluar' : 'pindah masuk') + '">' + (pK ? '↗' : '↙') + '</span>' : ico(a.kat || t.kat, 1)))) + '<span style="min-width:0;flex:1">' + dua(esc(judul) + (t.bukti ? '<span class="bkic" title="ada bukti pembayaran" aria-label="ada bukti">' + svg('bukti', 12) + '</span>' : ''), esc(jalur), 'b') + '</span>' + (!P && (S.foto || {})[t.obj || a.obj] ? '<span class="objtag" title="' + esc(t.obj || a.obj) + '">' + av(t.obj || a.obj, 34) + '</span>' : '') + '</span></td>' +
-      '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td><span class="akc">' + logoAkun(t.akun, 30) + '<span class="akt">' + dua(esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</span></span></td>' +
+      '<td class="ell">' + dua(t.merch ? esc(t.merch) : '<span class="faint">—</span>', '') + '</td><td><span class="akc">' + logoAkun(t.akun, 36) + '<span class="akt">' + dua(esc(t.akun), esc(JENIS_AKUN[ak.jenis] || ak.tipe || '')) + '</span></span></td>' +
       '<td class="ell">' + dua('<span class="mono">' + esc(t.cb) + '</span>', esc(ket || '')) + '</td><td class="r">' + dua('<b class="num ' + (t.pindah ? (pK ? 'pdk-t' : 'pdm-t') : t.pos === 'Masuk' ? 'in' : 'klr') + '">' + rp(t.pos === 'Masuk' ? jml : -jml) + '</b>', sub2) + '</td>' +
       '<td style="white-space:normal"><span style="display:flex;flex-wrap:wrap;gap:4px">' + stPill(t) + (fl ? pill(fl[0], fl[1]) : '') + '</span></td></tr>';
     if (op) panelT = tOpen || t;
