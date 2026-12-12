@@ -388,7 +388,7 @@ body{overflow-x:clip}
 .tb.trx tr>td,.tb.trx tr>th{display:block;min-width:0;border-bottom:0}
 .tb.trx tr.detrow>td,.tb.trx td.empty{grid-column:1/-1}
 .tb.trx>tbody>tr:not(.sel):not(.detrow){content-visibility:auto;contain-intrinsic-size:auto 58px}
-@media (min-width:701px){.tb.trx tr{grid-template-columns:38px 78px minmax(0,2.2fr) minmax(0,145px) 180px minmax(0,1.5fr) 150px 140px}}
+@media (min-width:701px){.tb.trx tr{grid-template-columns:38px 78px minmax(0,2.2fr) 190px 180px minmax(0,1.3fr) 150px 140px}}
 @media (max-width:700px){.tb.trx tr{grid-template-columns:66px minmax(0,1fr) auto}.tb.trx tr>td:nth-child(2){padding-left:12px;padding-right:4px}}
 .tb a.lnk,.dbox a.lnk{color:var(--brand-primary);margin-left:0;padding:2px 0}
 
@@ -1135,7 +1135,7 @@ html.filtered .kbesar{border-top:3px solid var(--color-filter-active)!important}
 .tbsc,.card:has(>table.tb){overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 /* tablet & laptop kecil: tabel transaksi tanpa kolom catatan bank (kolom judul tidak tergencet) */
 @media (min-width:701px) and (max-width:1280px){
-  .tb.trx tr{grid-template-columns:38px 76px minmax(0,1fr) minmax(0,115px) 178px 146px 122px}
+  .tb.trx tr{grid-template-columns:38px 76px minmax(0,1fr) 175px 178px 146px 122px}
   .tb.trx tr>:nth-child(6){display:none}
 }
 /* tablet potret / HP mendatar: tanpa kolom merchant juga */
