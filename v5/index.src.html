@@ -5921,6 +5921,7 @@ function infoBuka(anchor, k) {
 window.addEventListener('click', (e) => { const i = e.target.closest('.iinfo[data-inf]'); if (!i) return; e.preventDefault(); e.stopPropagation(); infoBuka(i, i.dataset.inf); }, true);
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape') infoTutup(); else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.iinfo[data-inf]')) { e.preventDefault(); e.stopPropagation(); infoBuka(e.target, e.target.dataset.inf); } }, true);
 window.addEventListener('scroll', () => { if (!diHP()) infoTutup(); }, { passive: true });
+document.addEventListener('scroll', () => { const p = document.querySelector('.pkpop'); if (p && p.style.position === 'fixed') posPk(); }, { capture: true, passive: true });
 { let jadwal = 0; new MutationObserver(() => { if (jadwal) return; jadwal = requestAnimationFrame(() => { jadwal = 0; try { infoPasang(); } catch (e) { console.warn(e); } }); }).observe(document.documentElement, { childList: true, subtree: true }); }
 /* font & ukuran teks per perangkat */
 const FONTS = { sistem: ['Segoe UI (panduan)', "'Segoe UI Variable Text','Segoe UI Variable','Segoe UI',system-ui,-apple-system,Roboto,sans-serif", ''], inter: ['Inter', "Inter,system-ui,sans-serif", 'Inter:wght@400;500;600;700'], source: ['Source Sans 3', "'Source Sans 3',system-ui,sans-serif", 'Source+Sans+3:wght@400;500;600;700'], jakarta: ['Plus Jakarta Sans', "'Plus Jakarta Sans',system-ui,sans-serif", 'Plus+Jakarta+Sans:wght@400;500;600;700'] };
@@ -7291,7 +7292,8 @@ document.addEventListener('keydown', (ev) => {
 });
 function posPk() { const p = document.querySelector('.pkpop'); if (!p) return;
   // v7.8: pemilih di bilah aksi massal → melayang (fixed) di bawah/atas tombolnya, tidak terpotong bingkai tabel
-  const bm = p.closest('.massal') && p.parentElement.querySelector('.pkb');
+  // v7.9: juga pemilih di dalam tabel (mis. Rincian belanja) — bingkai tabel/header lengket tidak lagi menutupi daftar yang membuka ke atas
+  const bm = (p.closest('.massal') || (p.closest('table') && !p.closest('.drawer,.modal,.trxpanel'))) && p.parentElement.querySelector('.pkb');
   if (bm) { const b = bm.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, w = Math.min(p.offsetWidth || 580, vw - 16), bawah = vh - b.bottom - 12, atas = b.top - 12;
     Object.assign(p.style, { position: 'fixed', left: Math.max(8, Math.min(b.left, vw - w - 8)) + 'px', width: w + 'px', zIndex: 130 });
     if (bawah >= Math.min(p.offsetHeight, 300) || bawah >= atas) Object.assign(p.style, { top: (b.bottom + 4) + 'px', bottom: 'auto', maxHeight: bawah + 'px', overflow: 'auto' });
