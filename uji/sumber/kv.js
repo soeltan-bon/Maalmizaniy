@@ -1,4 +1,4 @@
-/* ===== KV · Konversi-A (uji) — logika murni, tanpa DOM/jaringan; bisa diuji di Node =====
+/* ===== KV · Konversi-A (uji; dipakai juga oleh Konversi-B) — logika murni, tanpa DOM/jaringan; bisa diuji di Node =====
    - status koran per akun-bulan (lengkap / belum / dikunci) — kunci per akun-bulan, bukan per bulan
    - baris koran per dokumen + saldo berjalan (lihat ulang setelah simpan)
    - rencana hapus impor (hanya dokumen terakhir di rantai akun; yang lain lewat "timpa")
@@ -49,11 +49,12 @@ KV.rencanaHapus = function (D, docId) {
   const sesudah = docs.filter((x) => x.akun === d.akun && x.rekon > d.rekon);
   if (d.status === 'dikunci') alasan.push('Dokumen ini dikunci — buka kuncinya dulu.');
   if (sesudah.length) alasan.push('Sudah ada koran sesudahnya (' + sesudah.map((x) => MZ.ymLabel(x.rekon, 1)).join(', ') + '). Menghapus yang di tengah memutus rantai saldo — pakai "Timpa dengan koran baru", atau hapus dari bulan terakhir.');
-  if (d.tertaut) alasan.push(d.tertaut + ' transaksi sudah tertaut ke baris koran ini — penanganannya ada di tahap Konversi-B.');
-  const R = { ubah: [], tambah: [], hapusBaris: [] };
+  // Konversi-B: transaksi dari koran ini (dan sisi lawan pindah yang masih "sementara") ikut dihapus — ditampilkan dulu di pratinjau
+  const Kt = KVB.rencanaKosongkan(D, [docId]); Kt.alasan.filter((x) => /^sisi lawan/.test(x)).forEach((x) => alasan.push('Tidak bisa menghapus transaksinya: ' + x));
+  const R = { ubah: [], tambah: [], hapusBaris: Kt.R.hapusBaris.slice() };
   D.konv.filter((k) => k.doc === docId).forEach((k) => R.hapusBaris.push({ sheet: 'Konversi', row: k._r, alasan: docId }));
   D.dok.filter((s) => s.id === docId).forEach((s) => R.hapusBaris.push({ sheet: 'Dokumen', row: s._r, alasan: docId }));
-  return { dok: d, R, alasan, nKonv: R.hapusBaris.filter((h) => h.sheet === 'Konversi').length, nDok: R.hapusBaris.filter((h) => h.sheet === 'Dokumen').length };
+  return { dok: d, R, alasan, nKonv: R.hapusBaris.filter((h) => h.sheet === 'Konversi').length, nDok: R.hapusBaris.filter((h) => h.sheet === 'Dokumen').length, nTrx: Kt.nTrx, nSem: Kt.nSem };
 };
 
 /* kunci / buka kunci per akun-bulan (satu baris Dokumen) */
@@ -61,6 +62,8 @@ KV.rencanaKunci = function (D, docId, kunci, waktu) {
   const docs = KV.dokumen(D), d = docs.find((x) => x.id === docId), s = D.dokBy[docId];
   if (!d || !s) return { alasan: ['Dokumen belum ada di sheet Dokumen.'] };
   if (kunci && !d.cocok) return { alasan: ['Saldo/jumlah baris di sheet Dokumen belum sama dengan baris koran — unggah ulang PDF-nya untuk verifikasi dulu.'] };
+  const st = (KVB.status(D)[docId] || {});
+  if (kunci && st.belum) return { alasan: [st.belum + ' baris koran belum jadi transaksi — buat transaksinya dulu, baru dikunci.'] };
   const R = { ubah: [
     { sheet: 'Dokumen', row: s._r, kolom: 'Dikunci Pada', lama: s.dikunci, baru: kunci ? waktu : '' },
     { sheet: 'Dokumen', row: s._r, kolom: 'Status', lama: s.status, baru: kunci ? 'Dikunci' : 'Terverifikasi' }], tambah: [], hapusBaris: [] };
