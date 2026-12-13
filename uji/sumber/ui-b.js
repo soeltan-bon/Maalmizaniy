@@ -54,7 +54,15 @@ function vTrx() {
             '<td class="r">' + (bisa(d) ? '<button class="btn" data-a="trxMulai" data-docs="' + esc(d.id) + '">Proses</button>' : '') + '</td></tr>'; }).join('');
     }).join('') + '</tbody></table></div></section>';
   if (S.statB) h += vStatSesi();
-  return h;
+  return vLama() + h;
+}
+/* transaksi lama (salinan file lama) di periode koran: dihitung bentrok — riwayat hanya sebelum koran pertama */
+function vLama() {
+  const P = KVB.pisah(S.D); if (!P.lama.length && !P.riwayat.length) return '';
+  if (!P.lama.length) return '<section class="card pad kv-kepala"><div>' + badge('↺', P.riwayat.length + ' transaksi riwayat', 'abu') + ' <span class="t-muted">dari file lama, sebelum koran pertama (' + esc(MZ.tglLabel(P.batas)) + ') — dipakai mengajari klasifikasi, tidak menautkan koran.</span></div></section>';
+  const akun = {}; P.lama.forEach((t) => { akun[t.akun] = (akun[t.akun] || 0) + 1; });
+  return '<section class="card pad kv-kepala kv-peringatan"><div>' + badge('!', P.lama.length + ' transaksi lama di periode koran', 'merah') + '<div class="t-muted" style="margin-top:6px">Salinan dari file lama bertanggal sejak ' + esc(MZ.tglLabel(P.batas)) + ' (' + esc(Object.keys(akun).map((a) => a + ' ' + akun[a]).join(', ')) + '). Konversi Item Id-nya dari impor lain, jadi tidak menautkan baris koran UJI — itu sebabnya baris koran tampil "belum transaksi". Kalau dibiarkan, transaksinya akan dobel dengan yang dibuat dari koran. ' +
+    P.riwayat.length + ' transaksi sebelum tanggal itu tetap dipakai sebagai riwayat.</div></div><span class="kv-kanan"><button class="btn" data-a="hapusLama" style="color:var(--color-danger)">Hapus ' + P.lama.length + ' transaksi lama…</button></span></section>';
 }
 function vStatSesi() {
   const s = S.statB, pc = (n) => (s.total ? Math.round((n / s.total) * 100) : 0) + '%';
@@ -282,7 +290,7 @@ function vCek() {
         (op ? '<tr><td colspan="4" class="kv-cekisi"><table class="tb"><colgroup><col style="width:130px"><col style="width:90px"><col><col style="width:140px"><col style="width:280px"></colgroup><tbody>' + c.contoh.map((e) => '<tr><td>' + esc(e.akun) + '</td><td>' + (e.tgl ? tglPendek(e.tgl) : '') + '</td><td class="kv-cb"><span>' + esc(e.cb) + '</span></td><td class="r num">' + rp(e.jml) + '</td><td class="t-err">' + esc(e.teks) + '</td></tr>').join('') + '</tbody></table>' + (c.n > c.contoh.length ? '<div class="sm t-muted" style="padding:8px 0">… dan ' + (c.n - c.contoh.length) + ' lainnya</div>' : '') + '</td></tr>' : ''); }).join('') +
     '</tbody></table></div></section>';
   if (S.statB) h += vStatSesi();
-  return h;
+  return h.replace('</section>', '</section>' + vLama());
 }
 
 /* ---------- aksi ---------- */
@@ -353,6 +361,11 @@ Object.assign(A, {
       otomatis: dis.filter(sama).length, ubah: dis.filter((x) => I.U[x.n].tier !== 'ragu' && !sama(x)).length, tinjau: dis.filter((x) => I.U[x.n].tier === 'ragu').length,
       aturan: R.tambah.filter((t) => t.sheet === 'Merchant').length, sem: R.tambah.filter((t) => t.sheet === 'Transaksi' && !t.values['Konversi Item Id']).length };
     if (await tulis(R, 'Transaksi ' + I.lingkup)) { S.trx = null; S.statB = stat; S.anim.view = true; }
+  },
+  async hapusLama() {
+    const H = KVB.rencanaHapusLama(S.D), P = KVB.pisah(S.D); if (!H.n) return pesan('Tidak ada transaksi lama yang bisa dihapus' + (H.kunci ? ' (' + H.kunci + ' di bulan terkunci).' : '.'), true);
+    if (!await tanya('Hapus ' + H.n + ' transaksi lama?', 'Dihapus dari sheet Transaksi UJI: transaksi salinan file lama bertanggal sejak ' + MZ.tglLabel(P.batas) + ' yang tidak tertaut ke koran UJI.' + (H.kunci ? '\n' + H.kunci + ' di bulan terkunci dilewati.' : '') + '\n\n' + P.riwayat.length + ' transaksi sebelum tanggal itu tetap ada sebagai riwayat. Spreadsheet asli tidak tersentuh. Cadangan dibuat otomatis.', 'Hapus', true)) return;
+    await tulis(H.R, 'Hapus ' + H.n + ' transaksi lama');
   },
   cekBuka(el) { S.cekBuka = S.cekBuka === el.dataset.v ? '' : el.dataset.v; },
   dokTrx(el) { const id = el.dataset.v; S.dok = null; S.dokDari = null; trxMulai(id); },

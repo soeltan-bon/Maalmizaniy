@@ -58,7 +58,7 @@ cek('B aturan merchant baru',RB.tambah.some(t=>t.sheet==='Merchant'&&/belanja/.t
 raw4=MZ.terapkanLokal(raw4,RB); D4=MZ.bangun(raw4);
 cek('B status Sep 4/4',KVB.status(D4)['KV-BCA5142-202609'].belum===0&&KVB.status(D4)['KV-BCA5142-202609'].sudah===4);
 let C=KVB.cek(D4); const cB=(id)=>C.find(c=>c.id===id);
-cek('B cek nominal/pindah/subjek/mutasi Sep ok',cB('nominal').ok&&cB('pindah').ok&&cB('subjek').ok&&cB('tautan').ok&&cB('mutasi').ok);
+cek('B cek nominal/pindah/subjek/mutasi Sep ok',cB('nominal').ok&&cB('pindah').ok&&cB('subjek').ok&&cB('lama').ok&&cB('mutasi').ok);
 cek('B cek lengkap belum (Okt belum)',!cB('lengkap').ok&&cB('lengkap').n===2);
 // B2. timpa Sep dengan transaksi: BELANJA B nominal 50.000→ tetap; GAJI pindah tgl 05→06; BELANJA A hilang (diganti C)
 let rowsT=[{tgl:'2026-09-06',cb:'GAJI',sen:50000000},{tgl:'2026-09-10',cb:'BIAYA ADM',sen:-100000},{tgl:'2026-09-20',cb:'TRSF KARTU 8058',sen:-15000000},{tgl:'2026-09-27',cb:'BELANJA C',sen:-9900000},{tgl:'2026-09-26',cb:'BELANJA B',sen:-5000000}];
@@ -110,5 +110,20 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   const rr=MZ.terapkanLokal(MZ.terapkanLokal(r,IMPOR.rencana(MZ.bangun(r),[oa,ob],[],{},[],'t')),R1),dd=MZ.bangun(rr);
   const q2=KVB.antrean(dd,{}),u2=KVB.klasifikasi(dd,q2.L,[]),R2=KVB.rencana(dd,q2.L,{0:Object.assign({},u2[0])},u2,[],'t');
   cek('B sisi kedua: Id Pindah sama dengan sisi pertama',R2.tambah[0].values['Id Pindah']===R1.tambah[0].values['Id Pindah']);
+}
+// B8. transaksi lama disalin dari file lama: id impor lain → tidak dihitung tertaut; sebelum koran pertama = riwayat; di periode koran = lama (bentrok)
+{ const r=JSON.parse(JSON.stringify(raw4)); const tr=(o)=>r.values.Transaksi.push(row('Transaksi',Object.assign({'Bulan Rekon':'202608','Pos':'Keluar','Anggaran Id':'A02',Kategori:'Belanja',Subjek:'Belanja'},o)));
+  tr({Id:'OLD1',Tanggal:'2026-08-10',Akun:'BCA 5142',Jumlah:12,'Catatan Bank':'KOPI SENJA','Konversi Item Id':'KV-BCA5142-202608-004'});
+  tr({Id:'OLD2',Tanggal:'2026-08-20',Akun:'BCA 5142',Jumlah:15,'Catatan Bank':'KOPI SENJA'});
+  tr({Id:'OLD3',Tanggal:'2026-09-25',Akun:'BCA 5142',Jumlah:1000,'Catatan Bank':'BELANJA A','Konversi Item Id':'KV-BCA5142-202609-001','Bulan Rekon':'202609'});
+  let d=MZ.bangun(r),P=KVB.pisah(d);
+  cek('B8 riwayat 2 (sebelum koran pertama), lama 1 (id dari impor lain)',P.riwayat.length===2&&P.lama.length===1&&P.lama[0].id==='OLD3');
+  cek('B8 transaksi lama tidak menautkan baris koran',!(KVB.tertaut(d)['KV-BCA5142-202609-001']||[]).some(t=>t.id==='OLD3'));
+  cek('B8 cek menandai transaksi lama',!KVB.cek(d).find(c=>c.id==='lama').ok);
+  const H=KVB.rencanaHapusLama(d); cek('B8 hapus lama: 1 baris',H.n===1&&H.R.hapusBaris.length===1);
+  // riwayat mengajari: koran Okt baru "KOPI SENJA" → usulan dari riwayat (2×)
+  let d10b=doc('202610',1200000,1199973,[{tgl:'2026-10-05',cb:'KOPI SENJA',jml:-27}],'2026-10-01','2026-10-31'); const r2=MZ.terapkanLokal(r,KV.rencanaHapus(MZ.bangun(r),'KV-BCA5142-202610').R); let d2=MZ.bangun(r2);
+  const o=IMPOR.dokumen(d2,d10b,'BCA 5142',null,{}); d2=MZ.bangun(MZ.terapkanLokal(r2,IMPOR.rencana(d2,[o],[],{},[],'t')));
+  const q=KVB.antrean(d2,{yms:['202610']}),u=KVB.klasifikasi(d2,q.L,[]); cek('B8 riwayat lama dipakai klasifikasi',u[0].angId==='A02'&&/riwayat|mirip/.test(u[0].why));
 }
 console.log('lulus',ok,'gagal',fail);
