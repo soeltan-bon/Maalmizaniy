@@ -1,0 +1,130 @@
+/* ===== KV · Konversi-A (uji) — logika murni, tanpa DOM/jaringan; bisa diuji di Node =====
+   - status koran per akun-bulan (lengkap / belum / dikunci) — kunci per akun-bulan, bukan per bulan
+   - baris koran per dokumen + saldo berjalan (lihat ulang setelah simpan)
+   - rencana hapus impor (hanya dokumen terakhir di rantai akun; yang lain lewat "timpa")
+   - pindah antar-koran: tersimpan 2 baris, ditampilkan 1 baris; sisi yang belum ada korannya = "menunggu" */
+const KV = {};
+KV.HARI_PINDAH = 3; KV.HARI_PINDAH_KARTU = 7;
+
+/* ringkasan per dokumen: hitungan dari baris Konversi + baris Dokumen yang tersimpan */
+KV.dokumen = function (D) {
+  const hit = MZ.ringkasDokumen(D);
+  return hit.map((d) => {
+    const s = D.dokBy[d.id] || null, a = D.akunBy[d.akun];
+    const cocok = !!s && s.saldoAkhir != null && s.saldoAkhir === d.saldoAkhir && (s.baris || 0) === d.baris;
+    const tertaut = D.trx.filter((t) => t.kvId && t.kvId.indexOf(d.id + '-') === 0).length;
+    const status = !s ? 'tanpa-dok' : s.dikunci ? 'dikunci' : !cocok ? 'selisih' : /terverifikasi/i.test(s.status || '') ? 'lengkap' : 'belum-verif';
+    return Object.assign({}, d, { simpan: s, cocok, tertaut, status, jenis: a ? a.jenis : '' });
+  });
+};
+KV.LABEL = { lengkap: ['✓ Koran lengkap', 'hijau'], dikunci: ['🔒 Dikunci', 'biru'], selisih: ['! Saldo beda dengan sheet Dokumen', 'merah'], 'tanpa-dok': ['! Belum di sheet Dokumen', 'kuning'], 'belum-verif': ['Belum diverifikasi', 'kuning'], kosong: ['Belum ada koran', 'kuning'] };
+
+/* kisi akun × bulan untuk akun ber-koran: bulan kosong di antara koran pertama & bulan terakhir = "belum ada koran" */
+KV.kisi = function (D, docs) {
+  docs = docs || KV.dokumen(D);
+  const akun = [...new Set(docs.map((d) => d.akun))].sort((x, y) => ((D.akunBy[x] || {}).urutan || 99) - ((D.akunBy[y] || {}).urutan || 99) || x.localeCompare(y));
+  const bulan = [...new Set(docs.map((d) => d.rekon))].sort(), akhir = bulan[bulan.length - 1];
+  const sel = {};
+  akun.forEach((a) => {
+    const L = docs.filter((d) => d.akun === a), awal = L.map((d) => d.rekon).sort()[0];
+    sel[a] = {}; bulan.forEach((m) => { const d = L.find((x) => x.rekon === m); sel[a][m] = d || (m > awal && m <= akhir ? { status: 'kosong', akun: a, rekon: m } : null); });
+  });
+  return { akun, bulan, sel };
+};
+
+KV.terkunci = (D, akun, ym) => !!D.dok.find((d) => d.akun === akun && d.rekon === ym && d.dikunci);
+
+/* baris satu dokumen dengan saldo berjalan */
+KV.baris = function (D, docId) {
+  const d = KV.dokumen(D).find((x) => x.id === docId); if (!d) return null;
+  let run = d.saldoAwal;
+  const rows = D.konv.filter((k) => k.doc === docId).map((k) => { run += k.kredit - k.debet; return { id: k.id, no: +(String(k.id).match(/-(\d+)$/) || [0, 0])[1], tgl: k.tgl, cb: k.cb, kredit: k.kredit, debet: k.debet, saldo: run, tertaut: D.trx.some((t) => t.kvId === k.id) }; });
+  return { dok: d, rows };
+};
+
+/* hapus impor: Konversi + Dokumen dokumen itu sekaligus. Hanya dokumen TERAKHIR akun itu (rantai saldo tidak bolong). */
+KV.rencanaHapus = function (D, docId) {
+  const docs = KV.dokumen(D), d = docs.find((x) => x.id === docId), alasan = [];
+  if (!d) return { alasan: ['Dokumen tidak ditemukan.'] };
+  const sesudah = docs.filter((x) => x.akun === d.akun && x.rekon > d.rekon);
+  if (d.status === 'dikunci') alasan.push('Dokumen ini dikunci — buka kuncinya dulu.');
+  if (sesudah.length) alasan.push('Sudah ada koran sesudahnya (' + sesudah.map((x) => MZ.ymLabel(x.rekon, 1)).join(', ') + '). Menghapus yang di tengah memutus rantai saldo — pakai "Timpa dengan koran baru", atau hapus dari bulan terakhir.');
+  if (d.tertaut) alasan.push(d.tertaut + ' transaksi sudah tertaut ke baris koran ini — penanganannya ada di tahap Konversi-B.');
+  const R = { ubah: [], tambah: [], hapusBaris: [] };
+  D.konv.filter((k) => k.doc === docId).forEach((k) => R.hapusBaris.push({ sheet: 'Konversi', row: k._r, alasan: docId }));
+  D.dok.filter((s) => s.id === docId).forEach((s) => R.hapusBaris.push({ sheet: 'Dokumen', row: s._r, alasan: docId }));
+  return { dok: d, R, alasan, nKonv: R.hapusBaris.filter((h) => h.sheet === 'Konversi').length, nDok: R.hapusBaris.filter((h) => h.sheet === 'Dokumen').length };
+};
+
+/* kunci / buka kunci per akun-bulan (satu baris Dokumen) */
+KV.rencanaKunci = function (D, docId, kunci, waktu) {
+  const docs = KV.dokumen(D), d = docs.find((x) => x.id === docId), s = D.dokBy[docId];
+  if (!d || !s) return { alasan: ['Dokumen belum ada di sheet Dokumen.'] };
+  if (kunci && !d.cocok) return { alasan: ['Saldo/jumlah baris di sheet Dokumen belum sama dengan baris koran — unggah ulang PDF-nya untuk verifikasi dulu.'] };
+  const R = { ubah: [
+    { sheet: 'Dokumen', row: s._r, kolom: 'Dikunci Pada', lama: s.dikunci, baru: kunci ? waktu : '' },
+    { sheet: 'Dokumen', row: s._r, kolom: 'Status', lama: s.status, baru: kunci ? 'Dikunci' : 'Terverifikasi' }], tambah: [], hapusBaris: [] };
+  return { dok: d, R, alasan: [] };
+};
+
+/* kunci / buka banyak dokumen sekaligus (mis. semua bulan satu akun). Yang belum cocok dilewati, tidak menggagalkan yang lain. */
+KV.rencanaKunciBanyak = function (D, ids, kunci, waktu) {
+  const R = { ubah: [], tambah: [], hapusBaris: [] }, lewat = [], kena = [];
+  ids.forEach((id) => { const K = KV.rencanaKunci(D, id, kunci, waktu); if (K.alasan.length) lewat.push(id); else { R.ubah.push(...K.R.ubah); kena.push(id); } });
+  return { R, kena, lewat };
+};
+
+/* ---------- pindah antar-koran ----------
+   pasangan: 2 baris koran di akun berbeda, nominal sama, arah berlawanan, selisih ≤ 3 hari (≤ 7 bila ada kartu).
+   menunggu: baris yang catatan banknya menyebut 4 digit akun sendiri lain, tetapi sisi lawannya belum ada. */
+/* catatan bank yang menyebut nomor akun sendiri tetapi BUKAN pindah antar akun (mis. pembayaran Cashline DBS ke rekening BCA) */
+KV.BUKAN_PINDAH = /\bcashline\b/i;
+KV.petunjukAkun = function (D, k) {
+  if (KV.BUKAN_PINDAH.test(String(k.cb || ''))) return [];
+  // hanya nomor yang berdiri sendiri (bukan bagian kode referensi huruf+angka seperti "307LIABICLPDGIDR…"),
+  // panjang 4 atau 10–16 digit (nomor rekening/kartu), dan bukan stempel tanggal/waktu (diawali 20yy).
+  const angka = (String(k.cb || '').match(/(?<![A-Za-z0-9])\d{4,16}(?![A-Za-z0-9])/g) || [])
+    .filter((n) => (n.length === 4 || n.length >= 10) && !(n.length >= 8 && /^20[2-3]\d(0[1-9]|1[0-2])/.test(n)));
+  return D.akun.filter((a) => a.nama !== k.akun && a.jenis !== 'aset').filter((a) => { const d4 = a.nama.replace(/\D/g, '').slice(-4); return d4.length === 4 && angka.some((n) => n.slice(-4) === d4); }).map((a) => a.nama);
+};
+KV.pindah = function (D) {
+  const K = D.konv.filter((k) => k.akun && k.tgl && (k.kredit || k.debet)), pakai = {}, pas = [];
+  const kartu = (n) => (D.akunBy[n] || {}).jenis === 'kartu';
+  const byNom = {}; K.forEach((k) => { const v = k.kredit || k.debet; (byNom[v] = byNom[v] || []).push(k); });
+  K.filter((k) => k.debet > 0).sort((a, b) => a.tgl.localeCompare(b.tgl)).forEach((k) => {
+    if (pakai[k.id]) return;
+    const hint = KV.petunjukAkun(D, k);
+    const calon = (byNom[k.debet] || []).filter((m) => m.kredit === k.debet && m.akun !== k.akun && !pakai[m.id] && Math.abs(MZ.hariSelisih(k.tgl, m.tgl)) <= (kartu(k.akun) || kartu(m.akun) ? KV.HARI_PINDAH_KARTU : KV.HARI_PINDAH))
+      .sort((a, b) => (hint.includes(b.akun) - hint.includes(a.akun)) || Math.abs(MZ.hariSelisih(k.tgl, a.tgl)) - Math.abs(MZ.hariSelisih(k.tgl, b.tgl)));
+    if (!calon.length) return;
+    const m = calon[0]; pakai[k.id] = pakai[m.id] = 1;
+    pas.push({ dari: k.akun, ke: m.akun, jml: k.debet, kKeluar: k, kMasuk: m, status: 'lengkap' });
+  });
+  // menunggu: sisi lawan yang disebut catatan bank belum punya koran pada tanggal itu
+  const cakup = (akun, tgl) => D.dok.some((d) => d.akun === akun && d.mulai && d.akhir && d.mulai <= tgl && tgl <= d.akhir) || D.konv.some((x) => x.akun === akun && x.tgl >= tgl);
+  K.forEach((k) => {
+    if (pakai[k.id]) return;
+    const hint = KV.petunjukAkun(D, k); if (hint.length !== 1) return;
+    const lawan = hint[0], keluar = k.debet > 0;
+    if (!D.koranAkun[lawan] && (D.akunBy[lawan] || {}).jenis === 'tampungan') return;   // tampungan tanpa koran: sisi lawan dicatat di tahap B
+    pas.push({ dari: keluar ? k.akun : lawan, ke: keluar ? lawan : k.akun, jml: k.debet || k.kredit, kKeluar: keluar ? k : null, kMasuk: keluar ? null : k, status: cakup(lawan, k.tgl) ? 'tidak-ketemu' : 'menunggu', lawan });
+  });
+  return pas.sort((a, b) => ((a.kKeluar || a.kMasuk).tgl).localeCompare((b.kKeluar || b.kMasuk).tgl));
+};
+
+/* isu pindah per akun-bulan: pindah yang belum lengkap dihitung di akun sisi yang ada (bulan rekon dokumennya)
+   dan di akun lawan (bulan tanggal barisnya) — supaya kisi & daftar dokumen bisa menunjukkan jumlahnya */
+KV.bulanPindah = (p) => { const k = p.kKeluar || p.kMasuk; return { akun: k.akun, ym: String(k.doc || '').slice(-6) || MZ.ym(k.tgl), ymLawan: String(k.tgl || '').slice(0, 7).replace('-', '') }; };
+KV.isuPindah = function (P) {
+  const n = {};
+  const tambah = (akun, ym, p) => { const k = akun + '|' + ym; (n[k] = n[k] || { isu: 0, semua: 0 }).semua++; if (p.status !== 'lengkap') n[k].isu++; };
+  P.forEach((p) => { const b = KV.bulanPindah(p), lawan = p.kKeluar && p.kMasuk ? null : p.lawan;
+    if (p.kKeluar) tambah(p.kKeluar.akun, String(p.kKeluar.doc).slice(-6), p);
+    if (p.kMasuk) tambah(p.kMasuk.akun, String(p.kMasuk.doc).slice(-6), p);
+    if (lawan) tambah(lawan, b.ymLawan, p); });
+  return n;
+};
+KV.pindahDi = (P, akun, ym) => P.filter((p) => { const b = KV.bulanPindah(p);
+  return (!akun || [p.dari, p.ke].includes(akun)) && (!ym || (p.kKeluar && p.kKeluar.akun === (akun || p.kKeluar.akun) && String(p.kKeluar.doc).slice(-6) === ym) || (p.kMasuk && p.kMasuk.akun === (akun || p.kMasuk.akun) && String(p.kMasuk.doc).slice(-6) === ym) || (p.lawan && (!akun || p.lawan === akun) && b.ymLawan === ym)); });
+
+if (typeof module !== 'undefined') module.exports = KV;
