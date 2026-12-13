@@ -1489,6 +1489,9 @@ html.dark .mlogo,[data-theme="dark"] .mlogo,html.dark .mlogo.ikon,[data-theme="d
 .num{font-variant-numeric:tabular-nums}
 .kv-ik{width:13px;height:13px;flex:none}
 .pill.st i{display:inline-flex;justify-content:center;width:14px}
+/* panduan §4: badge/pill memakai --radius-pill (999px); §8: warna aksi mode gelap #7D86FF */
+.pill{border-radius:var(--radius-pill)}
+html.dark,html[data-theme="dark"]{--action-bg:var(--brand-primary);--action-bg-strong:color-mix(in srgb,var(--brand-primary) 85%,#fff)}
 .kv-klik{border:0;font:inherit;font-size:var(--fs-small);font-weight:600;cursor:pointer}
 .kv-klik:hover{box-shadow:inset 0 0 0 1px currentColor}.kv-klik:focus-visible{outline:2px solid var(--brand-primary);outline-offset:1px}
 .kv-lebar{display:flex;width:100%;justify-content:flex-start;box-sizing:border-box}
@@ -3835,7 +3838,7 @@ if (typeof module !== 'undefined') module.exports = KV;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:konversi-a-20261213g';
+const BUILD = 'MZUJI:konversi-a-20261213h';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'koran', imp: null, dok: null, pd: null, thn: '', buka: {}, form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
