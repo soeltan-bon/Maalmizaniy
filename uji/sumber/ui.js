@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:konversi-b-20261214d';
+const BUILD = 'MZUJI:konversi-b-20261215a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: '', hist: [], imp: null, dok: null, pd: null, thn: '', buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -321,34 +321,32 @@ function vPeta(t, i) {
 const kunciLogo = (nama) => MZ.norm('akun ' + nama);
 const logoAkun = (nama, px) => { const f = nama && (S.logo || {})[kunciLogo(nama)], z = px || 22; return f ? '<img class="kv-logo" src="' + f + '" alt="" style="width:' + z + 'px;height:' + z + 'px">' : '<span class="kv-logo kv-logo0" style="width:' + z + 'px;height:' + z + 'px;font-size:' + Math.max(8, Math.round(z * .3)) + 'px">' + esc(String(nama || '?').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || '?') + '</span>'; };
 const JTIPE = ['Bank', 'Kartu Kredit', 'Tampungan', 'Aset'];
-const nomIsi = (v) => (v == null || v === '' ? '' : (v / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 }));
+const nomIsi = (v) => (v == null || v === '' ? '' : (v / 100).toLocaleString('id-ID', { minimumFractionDigits: v % 100 ? 2 : 0, maximumFractionDigits: 2 }));
 function vForm() {
   const D = S.D, a = S.form.nama ? D.akunBy[S.form.nama] : null, adaTrx = a && (D.trx.some((t) => t.akun === a.nama || t.akunPindah === a.nama) || D.konv.some((k) => k.akun === a.nama));
   const tipe = S.form.tipe || (a ? JTIPE.find((k) => MZ.tipeAkun(k) === a.jenis) || 'Bank' : 'Bank'), kartu = MZ.tipeAkun(tipe) === 'kartu';
-  const sal = a && X.saldo[a.nama], adj = sal && sal.adj, nTrx = a ? D.trx.filter((t) => t.akun === a.nama).length : 0;
-  const baris = (l, isi, cat) => '<div class="kv-fr"><label>' + l + '</label><div>' + isi + (cat ? '<small>' + cat + '</small>' : '') + '</div></div>';
+  const sal = a && X.saldo[a.nama], adj = sal && sal.adj, nTrx = a ? D.trx.filter((t) => t.akun === a.nama).length : 0, adaLogo = a && (S.logo || {})[kunciLogo(a.nama)];
+  const f = (l, isi, cat, cls) => '<label class="kv4-f' + (cls ? ' ' + cls : '') + '"><span>' + l + (cat ? ' <i class="kv4-i" title="' + esc(cat) + '">ⓘ</i>' : '') + '</span>' + isi + '</label>';
   const nom = (n, v, ph) => '<input type="text" inputmode="decimal" name="' + n + '" value="' + esc(nomIsi(v)) + '" placeholder="' + (ph || '0') + '" class="kv-angka">';
-  const bag = (j, isi) => '<section class="kv-bag"><h3>' + j + '</h3>' + isi + '</section>';
-  const logo = a ? '<div class="kv-logobar">' + logoAkun(a.nama, 48) + '<button type="button" class="btn" data-a="logoPilih">' + ((S.logo || {})[kunciLogo(a.nama)] ? 'Ganti logo' : 'Pilih logo') + '</button>' + ((S.logo || {})[kunciLogo(a.nama)] ? '<button type="button" class="btn" data-a="logoHapus" style="color:var(--color-danger)">Hapus</button>' : '') + '</div>' : '<span class="t-muted">bisa diisi setelah akun disimpan</span>';
-  const isi = bag('Identitas',
-      baris('Nama akun', '<input type="text" name="nama" value="' + esc(a ? a.nama : '') + '" ' + (adaTrx ? 'readonly' : 'required') + ' placeholder="mis. BCA 1234" autocomplete="off">', adaTrx ? 'terkunci: sudah dipakai koran/transaksi (relasi lewat nama)' : '4 digit terakhir dipakai mencocokkan file koran') +
-      baris('Tipe', '<select name="tipe" data-i="akunTipe">' + JTIPE.map((k) => '<option ' + (k === tipe ? 'selected' : '') + '>' + k + '</option>').join('') + '</select>') +
-      baris('Urutan', '<input type="number" name="urutan" min="1" value="' + esc(a ? a.urutan : D.akun.length + 1) + '" class="kv-angka" style="max-width:120px">', 'urutan tampil di semua daftar') +
-      baris('Aktif', '<label class="kv-cek"><input type="checkbox" name="aktif" value="1"' + (!a || a.aktif !== false ? ' checked' : '') + '> akun masih dipakai</label>') +
-      baris('Logo', logo, 'disimpan di perangkat ini (UJI); tidak menyentuh logo aplikasi harian')) +
-    bag('Saldo awal',
-      baris('Saldo awal (Rp)', nom('saldo', a ? a.saldoAwal : null), 'sama dengan saldo awal koran bulan pertama (termasuk saldo minimum)') +
-      baris('Tanggal saldo awal', '<input type="date" name="tgl" value="' + esc(a ? a.tglAwal || '' : '') + '">', 'awal periode koran pertama') +
-      baris('Saldo minimum (Rp)', nom('min', a ? a.saldoMin : null), 'ditahan bank, tidak tampil di m-banking') +
-      '<div class="kv-limit"' + (kartu ? '' : ' hidden') + '>' + baris('Limit kartu (Rp)', nom('limit', a ? a.limit : null, 'kosong')) + '</div>') +
-    bag('Saldo sementara',
-      '<p class="t-muted kv-ket">Saldo tersedia di m-banking pada tanggal tertentu. Dipakai sampai koran yang mencakup tanggal itu diimpor, lalu hilang sendiri.</p>' +
-      baris('Saldo m-banking (Rp)', nom('sem', a ? a.sem : null, 'kosong')) +
-      baris('Tanggal', '<input type="date" name="tglSem" value="' + esc(a ? a.tglSem || '' : '') + '">') +
-      (adj ? '<div class="kv-adj"><span>Tercatat s.d. ' + esc(MZ.tglLabel(adj.tgl)) + '</span><b class="num">' + rp(adj.tercatat) + '</b><span>m-banking + saldo minimum</span><b class="num">' + rp(adj.nyata) + '</b><span>Selisih (ikut dihitung di saldo)</span><b class="num ' + (adj.v ? 't-warn' : 't-ok') + '">' + (adj.v > 0 ? '+' : '') + rp(adj.v) + '</b></div>'
-        : a && a.sem != null && a.tglSem ? '<p class="t-muted kv-ket">Koran sudah mencakup ' + esc(MZ.tglLabel(a.tglSem)) + ' — saldo sementara tidak dipakai lagi.</p>' : ''));
-  return '<div class="drawer-bg kv-bg' + S.drAnim + '" data-a="formTutup"></div><aside class="drawer lebar kv-laci kv-laci-akun' + S.drAnim + '" role="dialog" aria-label="Akun"><div class="dr-h"><div class="kv-kak" style="flex:1;min-width:0">' + (a ? logoAkun(a.nama, 40) : '') + '<div style="min-width:0"><b class="kv-judul">' + (a ? esc(a.nama) : 'Akun baru') + '</b><div class="t-muted">' + (a ? esc(JENIS[a.jenis] || a.tipe) + (sal && X.bulan.length ? ' · saldo ' + esc(MZ.ymLabel(X.bulan[X.bulan.length - 1], 1)) + ' ' + rp(sal.per[X.bulan[X.bulan.length - 1]]) : '') : 'baris baru di sheet Akun (spreadsheet UJI)') + '</div></div></div><button class="ib" data-a="formTutup" aria-label="Tutup">✕</button></div>' +
-    '<form data-f="akun" data-k="' + esc(S.form.nama || '') + '" class="kv-formlaci"><div class="dr-s">' + isi + '</div><div class="catft">' + (a ? '<button type="button" class="btn" data-a="akunTrx" data-v="' + esc(a.nama) + '" style="margin-right:auto">≡ Lihat transaksi (' + nTrx + ')</button>' : '<span style="margin-right:auto"></span>') + '<button type="button" class="btn" data-a="formTutup">Batal</button><button class="btn pri">Simpan ke sheet</button></div></form></aside>';
+  const kartuF = (j, isi) => '<section class="kv4-kartu"><h3>' + j + '</h3><div class="kv4-grid">' + isi + '</div></section>';
+  const isi = kartuF('Identitas',
+      f('Nama akun', '<input type="text" name="nama" value="' + esc(a ? a.nama : '') + '" ' + (adaTrx ? 'readonly' : 'required') + ' placeholder="mis. BCA 1234" autocomplete="off">', adaTrx ? 'Terkunci: sudah dipakai koran/transaksi (relasi lewat nama).' : '4 digit terakhir dipakai mencocokkan file koran.') +
+      f('Tipe', '<select name="tipe" data-i="akunTipe">' + JTIPE.map((k) => '<option ' + (k === tipe ? 'selected' : '') + '>' + k + '</option>').join('') + '</select>') +
+      f('Urutan', '<input type="number" name="urutan" min="1" value="' + esc(a ? a.urutan : D.akun.length + 1) + '" class="kv-angka">', 'Urutan tampil di semua daftar.') +
+      f('Status', '<span class="kv4-sw"><input type="checkbox" name="aktif" value="1"' + (!a || a.aktif !== false ? ' checked' : '') + '><span>Aktif</span></span>')) +
+    kartuF('Saldo awal',
+      f('Saldo awal (Rp)', nom('saldo', a ? a.saldoAwal : null), 'Sama dengan saldo awal koran bulan pertama (termasuk saldo minimum).') +
+      f('Tanggal', '<input type="date" name="tgl" value="' + esc(a ? a.tglAwal || '' : '') + '">', 'Awal periode koran pertama.') +
+      f('Saldo minimum (Rp)', nom('min', a ? a.saldoMin : null), 'Ditahan bank, tidak tampil di m-banking.') +
+      '<div class="kv-limit"' + (kartu ? '' : ' hidden') + '>' + f('Limit kartu (Rp)', nom('limit', a ? a.limit : null, 'kosong')) + '</div>') +
+    kartuF('Saldo sementara <small>m-banking</small>',
+      f('Saldo m-banking (Rp)', nom('sem', a ? a.sem : null, 'kosong'), 'Saldo tersedia di m-banking pada tanggal tertentu. Dipakai sampai koran yang mencakup tanggal itu diimpor, lalu hilang sendiri.') +
+      f('Per tanggal', '<input type="date" name="tglSem" value="' + esc(a ? a.tglSem || '' : '') + '">') +
+      (adj ? '<div class="kv4-adj"><div><span>Tercatat s.d. ' + esc(MZ.tglLabel(adj.tgl)) + '</span><b class="num">' + rp(adj.tercatat) + '</b></div><div><span>m-banking + minimum</span><b class="num">' + rp(adj.nyata) + '</b></div><div><span>Selisih</span><b class="num ' + (adj.v ? 't-warn' : 't-ok') + '">' + (adj.v > 0 ? '+' : '') + rp(adj.v) + '</b></div></div>'
+        : a && a.sem != null && a.tglSem ? '<p class="t-muted sm kv4-span">Koran sudah mencakup ' + esc(MZ.tglLabel(a.tglSem)) + ' — saldo sementara tidak dipakai lagi.</p>' : ''));
+  const logo = a ? '<button type="button" class="kv4-logo" data-a="logoPilih" title="' + (adaLogo ? 'Ganti logo' : 'Pilih logo') + ' (disimpan di perangkat ini)">' + logoAkun(a.nama, 56) + '<span class="kv4-lg">' + (adaLogo ? 'Ganti' : '+ Logo') + '</span></button>' : '';
+  return '<div class="drawer-bg kv-bg' + S.drAnim + '" data-a="formTutup"></div><aside class="drawer lebar kv-laci kv-laci-akun' + S.drAnim + '" role="dialog" aria-label="Akun"><div class="dr-h kv4-fh">' + logo + '<div style="flex:1;min-width:0"><b class="kv-judul">' + (a ? esc(a.nama) : 'Akun baru') + '</b><div class="t-muted ell">' + (a ? esc(JENIS[a.jenis] || a.tipe) + (sal && X.bulan.length ? ' · saldo ' + esc(MZ.ymLabel(X.bulan[X.bulan.length - 1], 1)) + ' ' + rp(sal.per[X.bulan[X.bulan.length - 1]]) : '') : 'baris baru di sheet Akun (spreadsheet UJI)') + '</div>' + (adaLogo ? '<button type="button" class="kv4-link" data-a="logoHapus">hapus logo</button>' : '') + '</div><button class="ib" data-a="formTutup" aria-label="Tutup">✕</button></div>' +
+    '<form data-f="akun" data-k="' + esc(S.form.nama || '') + '" class="kv-formlaci"><div class="dr-s kv4-fs">' + isi + '</div><div class="catft">' + (a ? '<button type="button" class="btn" data-a="akunTrx" data-v="' + esc(a.nama) + '" style="margin-right:auto">≡ Transaksi (' + nTrx + ')</button>' : '<span style="margin-right:auto"></span>') + '<button type="button" class="btn" data-a="formTutup">Batal</button><button class="btn pri">Simpan ke sheet</button></div></form></aside>';
 }
 /* laci daftar transaksi satu akun (per bulan, tahun terpilih); ditutup → kembali ke laci akun */
 function vAkunTrx() {
@@ -464,7 +462,7 @@ const A = {
     const peta = Object.assign({}, S.cfg.peta); I.docs.forEach((d) => { if (d.kunci && d.akun) peta[d.kunci] = d.akun; });
     if (JSON.stringify(peta) !== JSON.stringify(S.cfg.peta || {})) { S.cfg.peta = peta; await SEC.simpanCfg(S.cfg); }
     const ids = I.dok.filter((d) => d.status === 'ok' || d.status === 'verifikasi').map((d) => d.id);
-    if (await tulis(R, 'Impor koran')) { S.imp = null; if (rvMulai(ids, { urut: 'kelompok' })) { S.view = 'review'; S.anim.view = true; } else pesan('Koran tersimpan.'); }
+    if (await tulis(R, 'Impor koran')) { S.imp = null; if (rvMulai(ids)) { S.view = 'review'; S.anim.view = true; } else pesan('Koran tersimpan.'); }
   },
   async hapusImpor(el) {
     const H = KV.rencanaHapus(S.D, el.dataset.v); if (H.alasan.length) return pesan(H.alasan.join(' '), true);
