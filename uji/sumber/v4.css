@@ -73,3 +73,20 @@ td>.kv4-atr{margin-top:4px;display:flex!important}td>.kv4-atr input.kv4-kata{fle
 @media (max-width:1100px){.drawer.kv3-lkoran,.drawer.kv-laci-akun{width:min(600px,94vw)!important}}
 @media (max-width:699px){.kv4-grid{grid-template-columns:1fr}.kv4-perb span:not(.t-muted){font-size:13px}.kv4-perb{padding:0 8px;gap:6px}.kv4-perb>span.t-muted{display:none}.kv4-adj{grid-template-columns:1fr}}
 #app.kv2-hpmode .kv3-alat>.sm{display:none}#app.kv2-hpmode .kv3-alat .kv-cari{min-width:0;flex:1 1 120px}
+/* v4.1: sorotan baris yang ditunjuk/diisi, isu pindah */
+.tb.kv3-ktb tbody tr.kv3-r>td{transition:background-color var(--motion-fast) var(--ease)}
+.tb.kv3-ktb tbody tr.kv3-r:hover>td{background:color-mix(in srgb,var(--brand-primary) 7%,var(--color-surface))}
+.tb.kv3-ktb tbody tr.kv3-r:focus-within>td,.tb.kv3-ktb tbody tr.kv3-r:has([aria-expanded=true])>td{background:color-mix(in srgb,var(--brand-primary) 18%,var(--color-surface));border-top:1px solid var(--brand-primary);border-bottom:1px solid var(--brand-primary)}
+html.dark .tb.kv3-ktb tbody tr.kv3-r:focus-within>td,html.dark .tb.kv3-ktb tbody tr.kv3-r:has([aria-expanded=true])>td{background:color-mix(in srgb,var(--brand-primary) 26%,var(--color-surface))}
+.tb.kv3-ktb tbody tr.kv3-r:focus-within>td:first-child,.tb.kv3-ktb tbody tr.kv3-r:has([aria-expanded=true])>td:first-child,.tb.kv3-ktb tbody tr.kv3-r:hover>td:first-child{box-shadow:inset 6px 0 0 var(--brand-primary)}
+.tb.kv3-ktb tr.kv4-gh:hover>td,.tb.kv3-ktb tr.kv4-gh:focus-within>td{background:color-mix(in srgb,var(--brand-primary) 16%,var(--color-surface-2))}
+.tb.kv3-akt tbody tr.click:hover>td{background:color-mix(in srgb,var(--brand-primary) 7%,var(--color-surface))}
+.tb.kv3-akt tbody tr.click:hover>td:first-child{box-shadow:inset 4px 0 0 var(--brand-primary)}
+.tb.kv3-ktb tr.kv4-pisu:not(:hover):not(:focus-within)>td{background:color-mix(in srgb,var(--color-danger) 7%,var(--color-surface))}
+.tb.kv3-ktb tr.kv4-pisu>td:first-child{box-shadow:inset 4px 0 0 var(--color-danger)}
+.kv3-st .pill.kv-klik{cursor:pointer}.kv3-st .pill.kv-klik:hover{filter:brightness(.96);text-decoration:underline}
+.kv4-isu{padding:12px 16px;border-left:4px solid var(--color-danger);display:flex;flex-direction:column;gap:8px}
+.kv4-isuh{display:flex;align-items:center;gap:10px}.kv4-isuh .btn{margin-left:auto}
+.kv4-isur{display:grid;grid-template-columns:auto 64px minmax(140px,auto) 120px 1fr auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--color-border)}
+.kv4-isur .num{text-align:right}.kv4-isut{font-size:13px;color:var(--color-text-secondary);min-width:0}
+@media (max-width:1100px){.kv4-isur{grid-template-columns:auto 1fr auto;}.kv4-isut{grid-column:1/-1}}
