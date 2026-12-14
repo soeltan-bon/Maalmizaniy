@@ -126,4 +126,14 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   const o=IMPOR.dokumen(d2,d10b,'BCA 5142',null,{}); d2=MZ.bangun(MZ.terapkanLokal(r2,IMPOR.rencana(d2,[o],[],{},[],'t')));
   const q=KVB.antrean(d2,{yms:['202610']}),u=KVB.klasifikasi(d2,q.L,[]); cek('B8 riwayat lama dipakai klasifikasi',u[0].angId==='A02'&&/riwayat|mirip/.test(u[0].why));
 }
+// B9. nama merchant sebagai kata kunci (tanpa riwayat & tanpa kata kunci)
+{ const r=JSON.parse(JSON.stringify(raw4)); r.values.Merchant.push(row('Merchant',{'Merchant Id':'MR9','Anggaran Id':'A03',Merchant:'Toko Lampu','Kata Kunci':''}));
+  r.values.Merchant.push(row('Merchant',{'Merchant Id':'MR8','Anggaran Id':'ZZZ',Merchant:'Hilang Jaya','Kata Kunci':''}));
+  let d=MZ.bangun(r); const d10c=doc('202610',1200000,1189000,[{tgl:'2026-10-05',cb:'KARTU DEBIT TOKO LAMPU TERANG',jml:-10000},{tgl:'2026-10-06',cb:'KARTU DEBIT HILANG JAYA',jml:-1000}],'2026-10-01','2026-10-31');
+  const r2=MZ.terapkanLokal(r,KV.rencanaHapus(d,'KV-BCA5142-202610').R); d=MZ.bangun(r2); const o=IMPOR.dokumen(d,d10c,'BCA 5142',null,{}); d=MZ.bangun(MZ.terapkanLokal(r2,IMPOR.rencana(d,[o],[],{},[],'t')));
+  const q=KVB.antrean(d,{yms:['202610']}),u=KVB.klasifikasi(d,q.L,[]);
+  cek('B9 nama merchant dipakai',u[0].tier==='aturan'&&u[0].angId==='A03'&&/nama merchant/.test(u[0].why));
+  cek('B9 merchant dengan subjek hilang tidak dipakai',u[1].tier==='ragu');
+  const g=KVB.diagMerchant(d); cek('B9 diagnosis: 1 subjek hilang, 2 tanpa kata kunci',g.hilang===1&&g.tanpaKata>=2);
+}
 console.log('lulus',ok,'gagal',fail);

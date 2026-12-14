@@ -94,7 +94,25 @@ KVB.klasifikasi = function (D, L, pemilik) {
     } else if (p.status === 'menunggu') pre[x.n] = Object.assign(dasar, { tier: 'pindah', sementara: true, why: 'menunggu koran ' + lawan + ' — sisi itu dicatat sementara' });
     else pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'catatan bank menyebut ' + lawan + ', tetapi barisnya tidak ada di koran ' + lawan });
   });
-  return IMPOR.klasifikasi(Dk, L, pre);
+  const U = IMPOR.klasifikasi(Dk, L, pre);
+  // tanpa riwayat & tanpa kata kunci: NAMA merchant sebagai kata kunci (kata utuh, ≥ 4 huruf), hanya bila merchant itu punya satu subjek yang ada
+  const N = KVB.namaMerchant(D);
+  L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || u.angId || u.jenis === 'Pindah') return;
+    const hit = N.filter((m) => (!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)).sort((p, q) => q.kata.length - p.kata.length)[0];
+    if (hit) Object.assign(u, { tier: 'aturan', jenis: x.pos, angId: hit.angId, merch: hit.nama, merchId: hit.id, why: 'nama merchant "' + hit.nama + '"' }); });
+  return U;
+};
+/* nama merchant yang aman dipakai sebagai kata kunci: ≥ 4 huruf, satu subjek, subjeknya ada di Anggaran */
+KVB.namaMerchant = function (D) {
+  const by = {}; D.merch.forEach((m) => { const k = MZ.norm(m.nama || ''); if (k.length < 4) return; (by[k] = by[k] || []).push(m); });
+  return Object.keys(by).map((k) => { const L = by[k], ids = [...new Set(L.map((m) => m.angId).filter(Boolean))];
+    return ids.length === 1 && D.angBy[ids[0]] ? { kata: k, angId: ids[0], nama: L[0].nama, id: L[0].id, arah: L.every((m) => m.arah && m.arah === L[0].arah) ? L[0].arah : '' } : null; }).filter(Boolean);
+};
+/* diagnosis sheet Merchant: kenapa kata kunci tidak terpakai */
+KVB.diagMerchant = function (D) {
+  const M = D.merch, kw = MZ.bentrokKata(D);
+  return { total: M.length, tanpaKata: M.filter((m) => !m.kata).length, hilang: M.filter((m) => m.angId && !D.angBy[m.angId]).length, tanpaSubjek: M.filter((m) => !m.angId).length,
+    bentrok: M.filter((m) => m.kata && MZ.bentrokArah(kw, m, m.arah)).length, contohHilang: [...new Set(M.filter((m) => m.angId && !D.angBy[m.angId]).map((m) => m.nama + ' → ' + m.angId))].slice(0, 8) };
 };
 
 /* kelompok tinjau (v8.6) */
@@ -208,14 +226,14 @@ KVB.cek = function (D) {
   const item = (id, judul, gagal, total, contoh, info) => out.push({ id, judul, ok: !gagal.length, n: gagal.length, total, contoh: gagal.slice(0, 50), info: info || '' });
   // 1. semua baris koran punya transaksi
   const belum = D.konv.filter((k) => !T[k.id] && (k.kredit || k.debet));
-  item('lengkap', 'Setiap baris koran punya transaksi', belum.map((k) => ({ akun: k.akun, tgl: k.tgl, cb: k.cb, jml: MZ.kvSen(k), teks: 'belum ada transaksi' })), D.konv.length);
+  item('lengkap', 'Setiap baris koran punya transaksi', belum.map((k) => ({ doc: k.doc, akun: k.akun, tgl: k.tgl, cb: k.cb, jml: MZ.kvSen(k), teks: 'belum ada transaksi' })), D.konv.length);
   // 2. jumlah transaksi per baris koran = nominal koran (pecahan dijumlahkan), arah & akun sama
   const salah = [];
   Object.keys(T).forEach((id) => {
     const k = D.konvBy[id], L = T[id]; if (!k) return;
     const tot = L.reduce((s, t) => s + t.jml, 0), pos = k.kredit > 0 ? 'Masuk' : 'Keluar', nom = Math.abs(MZ.kvSen(k));
     const sebab = tot !== nom ? 'jumlah ' + MZ.rp(tot) + ' ≠ koran ' + MZ.rp(nom) : L.some((t) => t.pos !== pos) ? 'arah bukan ' + pos : L.some((t) => t.akun !== k.akun) ? 'akun bukan ' + k.akun : '';
-    if (sebab) salah.push({ akun: k.akun, tgl: k.tgl, cb: k.cb, jml: MZ.kvSen(k), teks: sebab });
+    if (sebab) salah.push({ doc: k.doc, akun: k.akun, tgl: k.tgl, cb: k.cb, jml: MZ.kvSen(k), teks: sebab });
   });
   item('nominal', 'Jumlah transaksi = nominal baris koran (pecahan dijumlahkan)', salah, Object.keys(T).length);
   // 3. tidak ada transaksi lama (salinan file lama) di periode koran — akan dobel dengan transaksi dari koran UJI
@@ -226,7 +244,7 @@ KVB.cek = function (D) {
   const perDok = {}; D.trx.forEach((t) => { const k = t.kvId && D.konvBy[t.kvId]; if (!k) return; perDok[k.doc] = (perDok[k.doc] || 0) + (t.pos === 'Masuk' ? t.jml : -t.jml); });
   const dokSalah = [];
   Object.keys(st).forEach((doc) => { if (st[doc].belum) return; const mut = D.konv.filter((k) => k.doc === doc).reduce((s, k) => s + MZ.kvSen(k), 0), k0 = D.konv.find((k) => k.doc === doc);
-    if ((perDok[doc] || 0) !== mut) dokSalah.push({ akun: k0.akun, tgl: '', cb: MZ.ymLabel(k0.rekon, 1), jml: mut, teks: 'transaksi ' + MZ.rp(perDok[doc] || 0) + ' ≠ mutasi koran ' + MZ.rp(mut) }); });
+    if ((perDok[doc] || 0) !== mut) dokSalah.push({ doc: doc, akun: k0.akun, tgl: '', cb: MZ.ymLabel(k0.rekon, 1), jml: mut, teks: 'transaksi ' + MZ.rp(perDok[doc] || 0) + ' ≠ mutasi koran ' + MZ.rp(mut) }); });
   item('mutasi', 'Total transaksi per akun-bulan = mutasi koran (kredit − debet)', dokSalah, Object.keys(st).filter((d) => !st[d].belum).length, 'hanya akun-bulan yang semua barisnya sudah bertransaksi');
   // 5. pindah berpasangan
   const P = D.trx.filter((t) => t.pindah && PS.uji.has(t.id)), byId = {}; P.forEach((t) => { if (t.idPindah) (byId[t.idPindah] = byId[t.idPindah] || []).push(t); });
