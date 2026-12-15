@@ -154,6 +154,7 @@ function kDari(v, x, dasar) {
 const pecahOk = (k, x) => k.bagian.length >= 2 && k.bagian.every((b) => b.angId && b.jml > 0) && k.bagian.reduce((s, b) => s + b.jml, 0) === x.jml;
 const putus = (I, x) => { const k = I.K[x.n]; return !!k && (k.jenis !== 'pecah' || pecahOk(k, x)) && !(k.jenis === 'Pindah' && !k.akunPindah); };
 function terapkanPilih(key, n, v) {
+  if (key === 'kvcPilih') { kvcPilih(n, v); return; }
   const I = S.trx; if (!I) return;
   if (key === 'pecahSub') { const [rn, i] = String(n).split('_'); I.K[rn].bagian[+i].angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
   if (key === 'grpPilih') { grpTerap(I, I.G[+n], v); return; }

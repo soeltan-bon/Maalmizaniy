@@ -243,7 +243,7 @@ function pakaiMerch(I, rows, v) {
 }
 
 /* ---------- halaman Impor ---------- */
-function vImporHal() { return diHP2() ? '<section class="card pad">Impor dilakukan di laptop atau iPad.</section>' : vImpor(); }
+function vImporHal() { return diHP2() ? '<section class="card pad">Impor dilakukan di laptop atau iPad.</section>' : vPelengkapKartu() + vImpor(); }
 
 /* ---------- halaman review berbentuk koran: kelompok (merchant) lalu tanggal ---------- */
 function vReview() {

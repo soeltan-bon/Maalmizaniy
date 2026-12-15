@@ -5,6 +5,8 @@
 - **v8.6 (`app/index.src.html`)** → `<head>`, CSS, dan inti MZ / IMPB / IMPOR / SEC / G, dengan perubahan kecil yang dicatat di `build.py` (bagian PATCH).
 - **`kv.js`** → logika Konversi-A (status koran, hapus/timpa, kunci per akun-bulan, pindah antar-koran — termasuk pasangan berbiaya, mis. top up GoPay 201.000 → 200.000).
 - **`kvb.js`** → logika Konversi-B (antrean baris koran → Transaksi, klasifikasi dengan pindah dari `KV.pindah`, sisi lawan sementara, timpa/hapus yang ikut memperbarui transaksi, cek lolos uji).
+- **`kvc.js`** → logika Konversi-C (pelengkap: CSV Shopee, PDF riwayat Gojek, baris koran GoPay yang dibayar kartu → dipasangkan ke baris koran, transaksinya dilengkapi subjek/Keterangan/Merchant; metode bayar tak dikenal dipetakan sekali di perangkat).
+- **`ui-c.js`** → halaman Pelengkap (Impor → kartu Pelengkap).
 - **`ui.js`** → tampilan dan aksi halaman uji (Konversi-A).
 - **`ui-v3.js`** → tampilan v3/v4: tombol periode (tahun ‹ › + 12 bulan) + ikon (sinkron, lonceng notifikasi, tema, samarkan, kunci); sub-menu Kembali · Akun | Impor; tabel Akun ala v8.6 per jenis akun + pill "Lihat koran"; laci koran Jan–Des ringkas; halaman review berbentuk koran: baris dikelompokkan per merchant (dibekukan saat dibuka) lalu tanggal, baris kelompok mengisi semua barisnya (kategori + merchant + jadikan aturan · kata kunci), Jumlah ±, merchant dari daftar sheet Merchant atau baru (otomatis jadi aturan), pecah terbuka, Simpan/Update.
 - **`ui-b.js`** → komponen kategori: pemilih bertahap Kategori → Subkategori → Subjek → Objek (ubin tanpa gulir, ‹ kembali, objek baru membuat baris Anggaran), pecah, keputusan; diambil dari v8.6 lalu dirapikan.
