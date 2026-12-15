@@ -58,6 +58,8 @@ KVB.antrean = function (D, f) {
 };
 
 /* subjek pindah sesuai jenis akun (sama dengan v8.6): e-wallet bila ada tampungan, kartu kredit bila ada kartu, selain itu bank ke bank */
+/* angka tanpa "Rp" untuk teks alasan (keputusan tampilan Konversi-A) */
+KVB.angka = (sen) => MZ.rp(sen).replace(/^-?Rp\s?/, (m) => (m[0] === '-' ? '−' : ''));
 KVB.angPindah = function (D, pos, a1, a2) {
   const j = [a1, a2].map((n) => (D.akunBy[n] || {}).jenis), re = j.includes('tampungan') ? /e-?wallet/i : j.includes('kartu') ? /kartu kredit/i : /bank ke bank/i;
   return (D.ang.find((a) => a.pos === pos && MZ.isPindahKat(a.kat) && re.test(a.subj)) || D.ang.find((a) => a.pos === pos && MZ.isPindahKat(a.kat)) || {}).id || '';
@@ -83,12 +85,12 @@ KVB.klasifikasi = function (D, L, pemilik) {
     if (p.biaya) dasar.biaya = p.biaya;   // selisih pasangan = Biaya Transfer di sisi keluar (v8.6)
     if (p.status === 'lengkap') {
       const y = diL[lawanK.id], tl = T[lawanK.id] || [], tp = tl.find((t) => t.pindah);
-      const tg = ' ' + MZ.tglLabel(lawanK.tgl) + (p.biaya ? ' · biaya transfer ' + MZ.rp(p.biaya) : '');
+      const tg = ' ' + MZ.tglLabel(lawanK.tgl) + (p.biaya ? ' · biaya transfer ' + KVB.angka(p.biaya) : '');
       if (y) pre[x.n] = Object.assign(dasar, { tier: 'pindah', pas: y.n, why: 'pasangan koran ' + lawan + tg });
       else if (tp) {
         // sisi ini dulu dicatat "sementara" dari koran lawan → cukup ditautkan & disesuaikan dengan koran
         const sem = D.trx.find((t) => !t.kvId && P0.uji.has(t.id) && !pakaiT[t.id] && t.akun === x.akun && t.pindah && t.idPindah && t.idPindah === tp.idPindah);
-        if (sem) { pakaiT[sem.id] = 1; pre[x.n] = { tier: 'tautkan', jenis: 'tautkan', trxId: sem.id, r: sem._r, angId: sem.angId, akunPindah: sem.akunPindah, jmlLama: sem.jml !== x.jml ? sem.jml : null, biaya: p.biaya || 0, lawanId: tp.id, why: 'menggantikan catatan sementara dari koran ' + lawan + (p.biaya ? ' · biaya transfer ' + MZ.rp(p.biaya) : '') }; }
+        if (sem) { pakaiT[sem.id] = 1; pre[x.n] = { tier: 'tautkan', jenis: 'tautkan', trxId: sem.id, r: sem._r, angId: sem.angId, akunPindah: sem.akunPindah, jmlLama: sem.jml !== x.jml ? sem.jml : null, biaya: p.biaya || 0, lawanId: tp.id, why: 'menggantikan catatan sementara dari koran ' + lawan + (p.biaya ? ' · biaya transfer ' + KVB.angka(p.biaya) : '') }; }
         else pre[x.n] = Object.assign(dasar, { tier: 'pindah', idPindah: tp.idPindah, why: 'pasangan transaksi ' + lawan + tg });
       } else if (tl.length) pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'baris pasangannya di ' + lawan + ' sudah dicatat bukan sebagai pindah — cek' });
       else pre[x.n] = Object.assign(dasar, { tier: 'pindah', tanpaSementara: true, why: 'pasangan koran ' + lawan + tg + ' (sisi itu dibuat saat korannya diproses)' });

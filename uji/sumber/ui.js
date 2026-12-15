@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:konversi-b-20261215c';
+const BUILD = 'MZUJI:konversi-b-20261215d';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: '', hist: [], imp: null, dok: null, pd: null, thn: '', buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -400,6 +400,7 @@ function render() {
   S.anim = { view: false, data: false, akun: '' };
   const hd = app.querySelector('.kv-hdr'), fb = app.querySelector('.kv-filter'); app.classList.toggle('kv2-hpmode', diHP2());
   app.style.setProperty('--kv-hh', (hd ? hd.offsetHeight : 0) + 'px'); app.style.setProperty('--kv-fh', (fb ? fb.offsetHeight : 0) + 'px');
+  const rt = app.querySelector('.kv5-rvtop'); app.style.setProperty('--kv-rh', (rt && getComputedStyle(rt).position === 'sticky' ? rt.offsetHeight : 0) + 'px');
   if (fo) { const el = app.querySelector(fo); if (el) { el.focus(); if (el.type === 'search' && el.setSelectionRange) { const n = el.value.length; el.setSelectionRange(n, n); } } }
   const af = app.querySelector('[autofocus]'); if (af && !fo) af.focus();
   posPk();
