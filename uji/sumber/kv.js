@@ -5,6 +5,7 @@
    - pindah antar-koran: tersimpan 2 baris, ditampilkan 1 baris; sisi yang belum ada korannya = "menunggu" */
 const KV = {};
 KV.HARI_PINDAH = 3; KV.HARI_PINDAH_KARTU = 7;
+KV.bolehBiaya = (keluar, masuk) => keluar > masuk && keluar - masuk <= Math.max(250000, Math.min(750000, masuk * 0.02));   // sen; sama dengan fee() v8.6
 
 /* ringkasan per dokumen: hitungan dari baris Konversi + baris Dokumen yang tersimpan */
 KV.dokumen = function (D) {
@@ -102,6 +103,23 @@ KV.pindah = function (D) {
     if (!calon.length) return;
     const m = calon[0]; pakai[k.id] = pakai[m.id] = 1;
     pas.push({ dari: k.akun, ke: m.akun, jml: k.debet, kKeluar: k, kMasuk: m, status: 'lengkap' });
+  });
+  // pasangan dengan biaya (sama dengan v8.6 MZ.pasangPindah): sisi masuk lebih kecil, selisih ≤ maks(2.500, min(7.500, 2%)),
+  // mis. top up GoPay: BCA keluar 201.000, GoPay masuk 200.000 → biaya transfer 1.000 dicatat di sisi keluar.
+  // Pengaman tambahan: diterima hanya bila catatan bank menyebut akun lawan, ATAU kandidatnya tunggal dari kedua arah
+  // (top up bernominal bulat sering berulang — jangan sampai dua transfer yang tak berhubungan dipasangkan).
+  const hari = (a, b) => (kartu(a.akun) || kartu(b.akun) ? KV.HARI_PINDAH_KARTU : KV.HARI_PINDAH);
+  const cocokBiaya = (k, m) => m.kredit > 0 && m.akun !== k.akun && m.kredit < k.debet && KV.bolehBiaya(k.debet, m.kredit) && Math.abs(MZ.hariSelisih(k.tgl, m.tgl)) <= hari(k, m);
+  const sisaK = K.filter((k) => k.debet > 0 && !pakai[k.id]), sisaM = K.filter((m) => m.kredit > 0 && !pakai[m.id]);
+  sisaK.sort((a, b) => a.tgl.localeCompare(b.tgl)).forEach((k) => {
+    if (pakai[k.id]) return;
+    const hint = KV.petunjukAkun(D, k), calon = sisaM.filter((m) => !pakai[m.id] && cocokBiaya(k, m));
+    const sebut = calon.filter((m) => hint.includes(m.akun));
+    let m = sebut.length === 1 ? sebut[0] : null;
+    if (!m && !sebut.length && calon.length === 1 && sisaK.filter((k2) => !pakai[k2.id] && cocokBiaya(k2, calon[0])).length === 1) m = calon[0];
+    if (!m) return;
+    pakai[k.id] = pakai[m.id] = 1;
+    pas.push({ dari: k.akun, ke: m.akun, jml: m.kredit, biaya: k.debet - m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap' });
   });
   // menunggu: sisi lawan yang disebut catatan bank belum punya koran pada tanggal itu
   const cakup = (akun, tgl) => D.dok.some((d) => d.akun === akun && d.mulai && d.akhir && d.mulai <= tgl && tgl <= d.akhir) || D.konv.some((x) => x.akun === akun && x.tgl >= tgl);

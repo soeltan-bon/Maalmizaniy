@@ -80,14 +80,15 @@ KVB.klasifikasi = function (D, L, pemilik) {
     const p = PP[x.kvId]; if (!p) return;
     const keluar = x.pos === 'Keluar', lawanK = keluar ? p.kMasuk : p.kKeluar, lawan = keluar ? p.ke : p.dari;
     const dasar = { jenis: 'Pindah', angId: KVB.angPindah(D, x.pos, x.akun, lawan), akunPindah: lawan, merch: '' };
+    if (p.biaya) dasar.biaya = p.biaya;   // selisih pasangan = Biaya Transfer di sisi keluar (v8.6)
     if (p.status === 'lengkap') {
       const y = diL[lawanK.id], tl = T[lawanK.id] || [], tp = tl.find((t) => t.pindah);
-      const tg = ' ' + MZ.tglLabel(lawanK.tgl);
+      const tg = ' ' + MZ.tglLabel(lawanK.tgl) + (p.biaya ? ' · biaya transfer ' + MZ.rp(p.biaya) : '');
       if (y) pre[x.n] = Object.assign(dasar, { tier: 'pindah', pas: y.n, why: 'pasangan koran ' + lawan + tg });
       else if (tp) {
         // sisi ini dulu dicatat "sementara" dari koran lawan → cukup ditautkan & disesuaikan dengan koran
         const sem = D.trx.find((t) => !t.kvId && P0.uji.has(t.id) && !pakaiT[t.id] && t.akun === x.akun && t.pindah && t.idPindah && t.idPindah === tp.idPindah);
-        if (sem) { pakaiT[sem.id] = 1; pre[x.n] = { tier: 'tautkan', jenis: 'tautkan', trxId: sem.id, r: sem._r, angId: sem.angId, akunPindah: sem.akunPindah, jmlLama: sem.jml !== x.jml ? sem.jml : null, why: 'menggantikan catatan sementara dari koran ' + lawan }; }
+        if (sem) { pakaiT[sem.id] = 1; pre[x.n] = { tier: 'tautkan', jenis: 'tautkan', trxId: sem.id, r: sem._r, angId: sem.angId, akunPindah: sem.akunPindah, jmlLama: sem.jml !== x.jml ? sem.jml : null, biaya: p.biaya || 0, lawanId: tp.id, why: 'menggantikan catatan sementara dari koran ' + lawan + (p.biaya ? ' · biaya transfer ' + MZ.rp(p.biaya) : '') }; }
         else pre[x.n] = Object.assign(dasar, { tier: 'pindah', idPindah: tp.idPindah, why: 'pasangan transaksi ' + lawan + tg });
       } else if (tl.length) pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'baris pasangannya di ' + lawan + ' sudah dicatat bukan sebagai pindah — cek' });
       else pre[x.n] = Object.assign(dasar, { tier: 'pindah', tanpaSementara: true, why: 'pasangan koran ' + lawan + tg + ' (sisi itu dibuat saat korannya diproses)' });
@@ -118,7 +119,11 @@ KVB.diagMerchant = function (D) {
 /* kelompok tinjau (v8.6) */
 KVB.kelompok = (L, U) => IMPOR.kelompok(L, U);
 
-const kvbKolom = (t) => ({ Tanggal: t.tgl, 'Bulan Rekon': t.rekonRaw === '' || t.rekonRaw == null ? '' : t.rekon, 'Bulan Transaksi': t.bln, 'Catatan Bank': t.cb, Jumlah: t.jml / 100, 'Jumlah Bersih': t.bersih / 100, 'Konversi Item Id': t.kvId });
+const kvbKolom = (t) => ({ Tanggal: t.tgl, 'Bulan Rekon': t.rekonRaw === '' || t.rekonRaw == null ? '' : t.rekon, 'Bulan Transaksi': t.bln, 'Catatan Bank': t.cb, Jumlah: t.jml / 100, 'Biaya Transfer': (t.biaya || 0) / 100, 'Jumlah Bersih': t.bersih / 100, 'Konversi Item Id': t.kvId });
+/* tetapkan nilai akhir satu sel: ganti usulan ubah yang sudah ada untuk baris+kolom itu, atau tambahkan bila nilainya memang berubah */
+const kvbTetap = (R, t, kolom, baru, alasan) => { const e = R.ubah.find((u) => u.sheet === 'Transaksi' && u.row === t._r && u.kolom === kolom); if (e) { e.baru = baru; e.alasan = alasan; } else kvbUbah(R, t, kolom, baru, alasan); };
+/* biaya transfer pindah: sisi keluar Jumlah = koran, Biaya Transfer = selisih, Jumlah Bersih = yang diterima sisi lawan */
+const kvbBiaya = (R, t, jml, biaya) => { kvbTetap(R, t, 'Biaya Transfer', biaya / 100, 'biaya transfer pindah'); kvbTetap(R, t, 'Jumlah Bersih', (jml - biaya) / 100, 'biaya transfer pindah'); };
 const kvbUbah = (R, t, kolom, baru, alasan) => { const lama = kvbKolom(t)[kolom]; if (String(lama == null ? '' : lama) !== String(baru)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom, lama, baru, alasan }); };
 
 /* rencana tulis Transaksi. K = keputusan per x.n (bentuk v8.6), U = usulan klasifikasi (untuk pasangan pindah di L) */
@@ -129,7 +134,7 @@ KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
     // pasangan dalam antrean yang sama: tetap satu Id Pindah bila kedua sisi masih pindah ke arah masing-masing
     if (c.jenis === 'Pindah' && u && u.pas != null && c.akunPindah === u.akunPindah) c.pas = u.pas; else delete c.pas;
     if (c.jenis === 'Pindah' && u && u.idPindah && c.akunPindah === u.akunPindah) c.idPindah = u.idPindah;
-    if (c.jenis === 'Pindah' && u && c.akunPindah === u.akunPindah) { if (u.sementara) c.sementara = true; if (u.tanpaSementara) c.tanpaSementara = true; }
+    if (c.jenis === 'Pindah' && u && c.akunPindah === u.akunPindah) { if (u.sementara) c.sementara = true; if (u.tanpaSementara) c.tanpaSementara = true; if (u.biaya) c.biaya = u.biaya; } else if (c.jenis === 'Pindah') delete c.biaya;
   });
   L.forEach((x) => { const c = K2[x.n]; if (c && c.pas != null) { const cy = K2[c.pas]; if (!cy || cy.jenis !== 'Pindah' || cy.akunPindah !== x.akun) delete c.pas; } });
   // kunci: tidak boleh menulis transaksi pada akun-bulan yang terkunci
@@ -146,7 +151,23 @@ KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
       const t = byId[k.trxId]; if (!t) return;
       if (t.tgl !== x.tgl) { kvbUbah(R, t, 'Tanggal', x.tgl, 'ikut koran'); kvbUbah(R, t, 'Bulan Transaksi', MZ.ymOfTgl(x.tgl), 'ikut koran'); }
       kvbUbah(R, t, 'Bulan Rekon', x.rekon, 'ikut koran'); kvbUbah(R, t, 'Catatan Bank', x.cb, 'ikut koran');
+      // pindah dengan biaya: sisi keluar memikul biayanya, sisi masuk = nominal bersih
+      if (k.biaya) {
+        const lw = byId[k.lawanId];
+        if (x.pos === 'Keluar') kvbBiaya(R, t, x.jml, k.biaya);
+        else if (lw && lw.pos === 'Keluar') kvbBiaya(R, lw, lw.jml, lw.jml - x.jml);
+      }
       return;
+    }
+    // baris baru sisi keluar dari pasangan berbiaya
+    if (k.jenis === 'Pindah' && k.biaya && x.pos === 'Keluar') {
+      const b = R.tambah.find((t) => t.sheet === 'Transaksi' && t.values['Konversi Item Id'] === x.kvId);
+      if (b) { b.values['Biaya Transfer'] = k.biaya / 100; b.values['Jumlah Bersih'] = (x.jml - k.biaya) / 100; }
+    }
+    // sisi masuk berbiaya yang lawan keluarnya sudah tercatat (tanpa biaya) → perbaiki sisi keluar itu
+    if (k.jenis === 'Pindah' && k.biaya && x.pos === 'Masuk' && k.idPindah) {
+      const lw = D.trx.find((t) => t.idPindah === k.idPindah && t.pos === 'Keluar' && t.akun === k.akunPindah);
+      if (lw && lw.bersih !== x.jml) kvbBiaya(R, lw, lw.jml, lw.jml - x.jml);
     }
     if (k.jenis !== 'Pindah' || k.pas != null || k.idPindah || k.tanpaSementara) return;
     // sisi lawan "sementara" (tanpa Konversi Item Id) — dihitung di saldo akun lawan sampai korannya datang lalu ditautkan

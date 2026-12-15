@@ -136,4 +136,37 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   cek('B9 merchant dengan subjek hilang tidak dipakai',u[1].tier==='ragu');
   const g=KVB.diagMerchant(d); cek('B9 diagnosis: 1 subjek hilang, 2 tanpa kata kunci',g.hilang===1&&g.tanpaKata>=2);
 }
+// B10. pindah dengan biaya transfer (top up GoPay: BCA keluar 201.000, GoPay masuk 200.000 → Biaya Transfer 1.000 di sisi keluar)
+{ const r=JSON.parse(JSON.stringify(raw)); r.values.Akun.push(row('Akun',{Akun:'GoPay',Tipe:'E-Wallet','Saldo Awal':0,'Tanggal Saldo Awal':'2026-09-01',Urutan:3}));
+  [['P05','Keluar','E-Wallet'],['P06','Masuk','E-Wallet']].forEach(([id,pos,subj])=>r.values.Anggaran.push(row('Anggaran',{'Anggaran Id':id,Pos:pos,Kategori:'Pindah Akun',Subkategori:'Pindah',Subjek:subj,Kelompok:'Rutin'})));
+  const imp=(rr,docs)=>{ let d=MZ.bangun(rr); const o=docs.map(([x,ak])=>IMPOR.dokumen(d,x,ak,null,{})); return MZ.terapkanLokal(rr,IMPOR.rencana(d,o,[],{},[],'t')); };
+  const bca=(rows,akhir)=>doc('202609',1000000,akhir,rows,'2026-09-01','2026-09-30','5142','bca.pdf'), gp=(rows,akhir)=>Object.assign(doc('202609',0,akhir,rows,'2026-09-01','2026-09-30','0000','gopay.pdf'),{bank:'GoPay'});
+  const a=bca([{tgl:'2026-09-03',cb:'TRSF E-BANKING DB TOP UP GOPAY',jml:-201000}],799000), g=gp([{tgl:'2026-09-03',cb:'Top Up dari BCA',jml:200000}],200000);
+  let r1=imp(r,[[a,'BCA 5142'],[g,'GoPay']]), d=MZ.bangun(r1), P=KV.pindah(d);
+  cek('B10 pasangan berbiaya: lengkap, nominal bersih 200.000, biaya 1.000',P.length===1&&P[0].status==='lengkap'&&P[0].jml===20000000&&P[0].biaya===100000&&P[0].dari==='BCA 5142'&&P[0].ke==='GoPay');
+  const q=KVB.antrean(d,{}),u=KVB.klasifikasi(d,q.L,[]),k={}; q.L.forEach(x=>k[x.n]=Object.assign({},u[x.n]));
+  const xb=q.L.find(x=>x.akun==='BCA 5142'); cek('B10 alasan menyebut biaya',/biaya transfer/.test(u[xb.n].why));
+  const R=KVB.rencana(d,q.L,k,u,[],'t'),T=R.tambah.filter(t=>t.sheet==='Transaksi'),tb=T.find(t=>t.values.Akun==='BCA 5142'),tg=T.find(t=>t.values.Akun==='GoPay');
+  cek('B10 sisi BCA: Jumlah 201.000, Biaya 1.000, Bersih 200.000; GoPay 200.000; Id Pindah sama',T.length===2&&tb.values.Jumlah===201000&&tb.values['Biaya Transfer']===1000&&tb.values['Jumlah Bersih']===200000&&tg.values.Jumlah===200000&&tg.values['Biaya Transfer']===0&&tb.values['Id Pindah']===tg.values['Id Pindah']);
+  const C=KVB.cek(MZ.bangun(MZ.terapkanLokal(r1,R))); cek('B10 cek pindah, nominal, mutasi ok',['pindah','nominal','mutasi','subjek'].every(id=>C.find(c=>c.id===id).ok));
+  // pengaman: dua kandidat GoPay 200.000 tanpa petunjuk akun → tidak dipasangkan
+  const g2=gp([{tgl:'2026-09-02',cb:'Top Up',jml:200000},{tgl:'2026-09-04',cb:'Top Up',jml:200000}],400000);
+  cek('B10 dua kandidat → tidak dipasangkan',!KV.pindah(MZ.bangun(imp(r,[[a,'BCA 5142'],[g2,'GoPay']]))).length);
+  // selisih di atas batas (200.000 vs 210.000 > maks(2.500, min(7.500, 2%)) = 4.000) → tidak dipasangkan
+  const a3=bca([{tgl:'2026-09-03',cb:'TRSF',jml:-210000}],790000);
+  cek('B10 selisih 10.000 → bukan biaya',!KV.pindah(MZ.bangun(imp(r,[[a3,'BCA 5142'],[g,'GoPay']]))).length);
+  // pasangan persis tetap diutamakan: BCA 200.000 & 201.000, GoPay 200.000 → 200.000 berpasangan persis, 201.000 tidak
+  const a4=bca([{tgl:'2026-09-03',cb:'TRSF A',jml:-200000},{tgl:'2026-09-03',cb:'TRSF B',jml:-201000}],599000);
+  const P4=KV.pindah(MZ.bangun(imp(r,[[a4,'BCA 5142'],[g,'GoPay']]))); cek('B10 pasangan persis diutamakan',P4.length===1&&!P4[0].biaya&&P4[0].jml===20000000);
+  // alur sementara: koran BCA dulu (dipilih Pindah → GoPay manual), GoPay dicatat sementara 201.000; koran GoPay datang → ditautkan, BCA memikul biaya
+  let s1=imp(r,[[a,'BCA 5142']]), ds=MZ.bangun(s1); const qs=KVB.antrean(ds,{}),us=KVB.klasifikasi(ds,qs.L,[]);
+  const ks={0:{jenis:'Pindah',angId:'P05',akunPindah:'GoPay',merch:''}}, Rs=KVB.rencana(ds,qs.L,ks,us,[],'t'), Ts=Rs.tambah.filter(t=>t.sheet==='Transaksi');
+  cek('B10 sementara GoPay 201.000 dibuat',Ts.length===2&&Ts.some(t=>t.values.Akun==='GoPay'&&!t.values['Konversi Item Id']&&t.values.Jumlah===201000));
+  let s2=imp(MZ.terapkanLokal(s1,Rs),[[g,'GoPay']]), d2=MZ.bangun(s2); const q2=KVB.antrean(d2,{}),u2=KVB.klasifikasi(d2,q2.L,[]);
+  cek('B10 koran GoPay: sementara ditautkan, membawa biaya',q2.L.length===1&&u2[0].jenis==='tautkan'&&u2[0].biaya===100000);
+  const R2=KVB.rencana(d2,q2.L,{0:Object.assign({},u2[0])},u2,[],'t'), d3=MZ.bangun(MZ.terapkanLokal(s2,R2));
+  const tB=d3.trx.find(t=>t.akun==='BCA 5142'), tG=d3.trx.find(t=>t.akun==='GoPay');
+  cek('B10 setelah tautkan: BCA 201.000/biaya 1.000/bersih 200.000, GoPay 200.000 tertaut',tB.jml===20100000&&tB.biaya===100000&&tB.bersih===20000000&&tG.jml===20000000&&tG.bersih===20000000&&tG.kvId);
+  const C3=KVB.cek(d3); cek('B10 setelah tautkan: cek pindah/nominal/sementara ok',['pindah','nominal','sementara','mutasi'].every(id=>C3.find(c=>c.id===id).ok));
+}
 console.log('lulus',ok,'gagal',fail);
