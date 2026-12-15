@@ -23,12 +23,13 @@ function vPelengkap() {
   const nPerlu = st.filter((s) => KVC_PERHATIAN.has(s)).length, nAbai = (n.abaikan || 0) + (n.pecah || 0) + (n.pindah || 0) + (n.kunci || 0) + (n.lewati || 0);
   const lolos = (s) => !C.saring || (C.saring === 'siap' ? s === 'cocok' : C.saring === 'perlu' ? KVC_PERHATIAN.has(s) : C.saring === 'lengkap' ? s === 'lengkap' : !KVC_PERHATIAN.has(s) && s !== 'cocok' && s !== 'lengkap');
   const siap = n.cocok || 0;
+  // saringan: angka 0 = nonaktif kecuali sedang dipilih (sama dengan review)
+  const segC = (v, lab, nn, w) => '<button class="' + (C.saring === v ? 'on' : '') + (nn && w ? ' kv6-' + w : '') + '" data-a="kvcSaring" data-v="' + v + '"' + (!nn && v && C.saring !== v ? ' disabled' : '') + '>' + lab + ' ' + nn + '</button>';
   // kepala (menempel, pola review)
   let h = '<section class="kv5-rvtop kvc-top"><div class="kv5-r1"><div class="kv5-id" style="flex:1 1 auto"><b>Pelengkap transaksi</b><small class="t-muted ell" title="' + esc(C.file.join(', ')) + '">' + esc(C.file.join(' · ')) + '</small></div>' +
     '<div class="kv5-sal"><div><span>Siap dilengkapi</span><b class="num kv4-plus">' + siap + '</b></div><div><span>Sudah lengkap</span><b class="num">' + (n.lengkap || 0) + '</b></div><div><span>Perlu perhatian</span><b class="num' + (nPerlu ? ' t-warn' : '') + '">' + nPerlu + '</b></div><div><span>E-wallet diabaikan</span><b class="num t-muted">' + ((n.abaikan || 0) + C.abaikan.ewallet) + '</b></div></div>' +
     '<span class="kv3-kopaksi"><button class="btn" data-a="pilihFile">+ File lain</button><button class="btn" data-a="kvcBuang">Buang</button><button class="btn pri" data-a="kvcSimpan"' + (siap ? '' : ' disabled') + '>✓ Lengkapi ' + siap + '</button></span></div>' +
-    '<div class="kv5-r2"><span class="kv-seg"><button class="' + (!C.saring ? 'on' : '') + '" data-a="kvcSaring" data-v="">Semua ' + M.length + '</button><button class="' + (C.saring === 'siap' ? 'on' : '') + '" data-a="kvcSaring" data-v="siap">Siap ' + siap + '</button>' +
-    '<button class="' + (C.saring === 'perlu' ? 'on' : '') + '" data-a="kvcSaring" data-v="perlu"' + (nPerlu ? ' style="color:var(--color-warning)"' : '') + '>Perlu perhatian ' + nPerlu + '</button><button class="' + (C.saring === 'lengkap' ? 'on' : '') + '" data-a="kvcSaring" data-v="lengkap">Sudah lengkap ' + (n.lengkap || 0) + '</button><button class="' + (C.saring === 'lain' ? 'on' : '') + '" data-a="kvcSaring" data-v="lain">Dilewati/diabaikan ' + nAbai + '</button></span>' +
+    '<div class="kv5-r2"><span class="kv-seg">' + segC('', 'Semua', M.length) + segC('siap', 'Siap', siap) + segC('perlu', 'Perlu perhatian', nPerlu, 'w') + segC('lengkap', 'Sudah lengkap', n.lengkap || 0) + segC('lain', 'Dilewati/diabaikan', nAbai) + '</span>' +
     '<span class="sm t-muted">' + (C.abaikan.ewallet ? C.abaikan.ewallet + ' pesanan Gojek dibayar GoPay tidak dibaca · ' : '') + (C.abaikan.masuk ? C.abaikan.masuk + ' baris uang masuk (refund) dilewati' : '') + '</span></div></section>';
   // peta metode bayar yang belum dikenali (sekali per perangkat)
   const lab = {}; M.forEach((o) => { if (o.st === 'peta') lab[o.r.bayar] = (lab[o.r.bayar] || 0) + 1; });

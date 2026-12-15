@@ -146,3 +146,16 @@ html.dark .kv5-nc .kv5-merah,html.dark .kv5-nr.kv5-merah .kv5-nik{color:#FF8F8F}
 .kvc-top .kv5-sal b{font-size:16px}
 .kvc-tb col.kvc-c1{width:62px}.kvc-tb col.kvc-c2{width:30%}.kvc-tb col.kvc-c3{width:120px}.kvc-tb col.kvc-c5{width:250px}.kvc-tb col.kvc-c6{width:170px}
 @media (max-width:1240px){.kvc-tb col.kvc-c1{width:52px}.kvc-tb col.kvc-c2{width:25%}.kvc-tb col.kvc-c3{width:108px}.kvc-tb col.kvc-c5{width:190px}.kvc-tb col.kvc-c6{width:140px}.kvc-aksi button{padding:5px 7px}}
+/* ===== v4.4 (15 Des): saringan tanpa angka 0 yang bisa diklik, warna peringatan terbaca, laci koran muat tanpa geser ===== */
+.kv-seg button:disabled{opacity:.42;cursor:default}
+.kv-seg button.kv6-w:not(.on){color:var(--color-warning)}.kv-seg button.kv6-d:not(.on){color:var(--color-danger)}
+html.dark .kv-seg button.kv6-w:not(.on){color:#FFC46B}html.dark .kv-seg button.kv6-d:not(.on){color:#FF8F8F}
+.kv-seg button.on .t-warn,.kv-seg button.on .t-err{color:inherit}
+.kv6-bln{gap:6px;padding:0 4px;height:32px;border:0!important;background:none!important;color:var(--color-text-muted)}.kv6-bln b{min-width:0;color:var(--color-text)}
+.kv4-pergrid button:disabled{opacity:.35;cursor:default;background:none}
+.tb.kv3-lktb{width:100%}
+.tb.kv3-lktb th,.tb.kv3-lktb td{padding-left:8px;padding-right:8px}
+.tb.kv3-lktb td{padding-top:6px;padding-bottom:6px}
+.tb.kv3-lktb .pill.kv-lebar{width:100%}
+.kv3-lkoran .dr-s{overflow-x:hidden}
+.tb.kv3-lktb tr.kv2-mati td{padding-top:4px;padding-bottom:4px;height:auto}.tb.kv3-lktb td{line-height:1.3}
