@@ -3,9 +3,9 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:konversi-c-20261215c';
+const BUILD = 'MZUJI:konversi-c-20261216a';
 const SHEETS = Object.keys(MZ.SCHEMA);
-const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: '', hist: [], imp: null, dok: null, pd: null, thn: '', buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
+const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -348,7 +348,7 @@ function vForm() {
         : a && a.sem != null && a.tglSem ? '<p class="t-muted sm kv4-span">Koran sudah mencakup ' + esc(MZ.tglLabel(a.tglSem)) + ' — saldo sementara tidak dipakai lagi.</p>' : ''));
   const logo = a ? '<button type="button" class="kv4-logo" data-a="logoPilih" title="' + (adaLogo ? 'Ganti logo' : 'Pilih logo') + ' (disimpan di perangkat ini)">' + logoAkun(a.nama, 56) + '<span class="kv4-lg">' + (adaLogo ? 'Ganti' : '+ Logo') + '</span></button>' : '';
   return '<div class="drawer-bg kv-bg' + S.drAnim + '" data-a="formTutup"></div><aside class="drawer lebar kv-laci kv-laci-akun' + S.drAnim + '" role="dialog" aria-label="Akun"><div class="dr-h kv4-fh">' + logo + '<div style="flex:1;min-width:0"><b class="kv-judul">' + (a ? esc(a.nama) : 'Akun baru') + '</b><div class="t-muted ell">' + (a ? esc(JENIS[a.jenis] || a.tipe) + (sal && X.bulan.length ? ' · saldo ' + esc(MZ.ymLabel(X.bulan[X.bulan.length - 1], 1)) + ' ' + rp(sal.per[X.bulan[X.bulan.length - 1]]) : '') : 'baris baru di sheet Akun (spreadsheet UJI)') + '</div>' + (adaLogo ? '<button type="button" class="kv4-link" data-a="logoHapus">hapus logo</button>' : '') + '</div><button class="ib" data-a="formTutup" aria-label="Tutup">✕</button></div>' +
-    '<form data-f="akun" data-k="' + esc(S.form.nama || '') + '" class="kv-formlaci"><div class="dr-s kv4-fs">' + isi + '</div><div class="catft">' + (a ? '<button type="button" class="btn" data-a="akunTrx" data-v="' + esc(a.nama) + '" style="margin-right:auto">≡ Transaksi (' + nTrx + ')</button>' : '<span style="margin-right:auto"></span>') + '<button type="button" class="btn" data-a="formTutup">Batal</button><button class="btn pri">Simpan ke sheet</button></div></form></aside>';
+    '<form data-f="akun" data-k="' + esc(S.form.nama || '') + '" class="kv-formlaci"><div class="dr-s kv4-fs">' + isi + '</div><div class="catft">' + (a ? '<button type="button" class="btn" data-a="akunTrx" data-v="' + esc(a.nama) + '">≡ Transaksi (' + nTrx + ')</button>' + (X.docs.some((x) => x.akun === a.nama) ? '<button type="button" class="btn" data-a="lKoranBuka" data-v="' + esc(a.nama) + '" style="margin-right:auto">≡ Koran ' + esc(tahunAktif().thn) + '</button>' : '<span style="margin-right:auto"></span>') : '<span style="margin-right:auto"></span>') + '<button type="button" class="btn" data-a="formTutup">Batal</button><button class="btn pri">Simpan ke sheet</button></div></form></aside>';
 }
 /* laci daftar transaksi satu akun (per bulan, tahun terpilih); ditutup → kembali ke laci akun */
 function vAkunTrx() {
@@ -561,9 +561,21 @@ function pilihLogo() {
     catch (e) { pesan('Gambar tidak bisa dibaca: ' + e.message, true); } });
   document.body.appendChild(f); f.click();
 }
+/* logo: buang tepi putih/transparan di sekeliling, jadikan persegi, kecilkan bertahap (halus), 192 px (cukup untuk 56 px di layar retina) */
+function logoHalus(img) {
+  const c0 = document.createElement('canvas'); c0.width = img.naturalWidth || img.width; c0.height = img.naturalHeight || img.height;
+  const g0 = c0.getContext('2d', { willReadFrequently: true }); g0.drawImage(img, 0, 0);
+  const W = c0.width, Hh = c0.height, px = g0.getImageData(0, 0, W, Hh).data, polos = (x, y) => { const i = (y * W + x) * 4; return px[i + 3] < 16 || (px[i] > 238 && px[i + 1] > 238 && px[i + 2] > 238); };
+  let t = 0, b = Hh - 1, l = 0, r = W - 1; const baris = (y) => { for (let x = l; x <= r; x++) if (!polos(x, y)) return false; return true; }, kolom = (x) => { for (let y = t; y <= b; y++) if (!polos(x, y)) return false; return true; };
+  while (t < b && baris(t)) t++; while (b > t && baris(b)) b--; while (l < r && kolom(l)) l++; while (r > l && kolom(r)) r--;
+  const w = r - l + 1, h = b - t + 1, sisi = Math.max(w, h); let src = document.createElement('canvas'); src.width = src.height = sisi;
+  src.getContext('2d').drawImage(c0, l, t, w, h, (sisi - w) / 2, (sisi - h) / 2, w, h);
+  let z = sisi; while (z / 2 >= 192) { const c = document.createElement('canvas'); c.width = c.height = Math.round(z / 2); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height); src = c; z = c.width; }
+  const c = document.createElement('canvas'), Z = Math.min(192, z); c.width = c.height = Z; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, Z, Z); return c.toDataURL('image/png');
+}
 function kecilkanLogo(file) {
   return new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file);
-    img.onload = () => { const z = 128, c = document.createElement('canvas'), k = Math.min(1, z / Math.max(img.width, img.height)); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/png')); };
+    img.onload = () => { URL.revokeObjectURL(u); res(logoHalus(img)); };
     img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('bukan gambar')); }; img.src = u; });
 }
 function inputImpor(el) {

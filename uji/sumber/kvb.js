@@ -100,7 +100,7 @@ KVB.klasifikasi = function (D, L, pemilik) {
   const U = IMPOR.klasifikasi(Dk, L, pre);
   // top up GoPay ke nomor orang lain = pengeluaran, bukan pindah ke GoPay sendiri (v8.6: "keluarga")
   const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(D.konv) : '';
-  if (G) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && u.jenis === 'Pindah' && u.akunPindah === G && /GOPAY\s*TOP\s*UP/i.test(x.cb) && !KV.topupGopay(x.cb, nomG))
+  if (G) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && u.jenis === 'Pindah' && u.akunPindah === G && KV.TOPUP_GOPAY.test(x.cb) && !KV.topupGopay(x.cb, nomG))
     U[x.n] = { tier: 'ragu', why: 'top up GoPay ke nomor lain — bukan pindah, pilih subjek pengeluarannya' }; });
   // tanpa riwayat & tanpa kata kunci: NAMA merchant sebagai kata kunci (kata utuh, ≥ 4 huruf), hanya bila merchant itu punya satu subjek yang ada
   const N = KVB.namaMerchant(D);
@@ -291,7 +291,7 @@ KVB.cek = function (D) {
   const PP = KV.pindah(D), bersama = (t) => { const s = D.trx.find((u) => u !== t && u.kvId && u.idPindah && u.idPindah === t.idPindah), p = s && PP.find((q) => q.kKeluar && q.kMasuk && [q.kKeluar.id, q.kMasuk.id].includes(s.kvId));
     const k = p ? (p.kKeluar.akun === t.akun ? p.kKeluar : p.kMasuk) : null; return k && k.akun === t.akun ? k : null; };
   const sem = D.trx.filter((t) => !t.kvId && PS.uji.has(t.id) && D.koranAkun[t.akun]), sSem = sem.filter((t) => D.dok.some((d) => d.akun === t.akun && d.mulai && d.akhir && d.mulai <= t.tgl && t.tgl <= d.akhir))
-    .map((t) => { const k = bersama(t); return { akun: t.akun, tgl: t.tgl, cb: t.cb, jml: t.pos === 'Masuk' ? t.jml : -t.jml, kvId: k ? k.id : '', doc: k ? k.doc : '', teks: k ? 'sementara ' + KVB.angka(t.jml) + ' belum ditautkan ke baris koran ini' + (k.kredit && k.kredit !== t.jml ? ' (' + KVB.angka(k.kredit) + ')' : '') : 'koran ' + t.akun + ' sudah ada, tapi baris pasangannya tidak ketemu' }; });
+    .map((t) => { const k = bersama(t); return { akun: t.akun, tgl: t.tgl, cb: t.cb, jml: t.pos === 'Masuk' ? t.jml : -t.jml, kvId: k ? k.id : '', doc: k ? k.doc : '', trxId: t.id, teks: k ? 'sementara ' + KVB.angka(t.jml) + ' belum ditautkan ke baris koran ini' + (k.kredit && k.kredit !== t.jml ? ' (' + KVB.angka(k.kredit) + ')' : '') : 'koran ' + t.akun + ' sudah ada, tapi baris pasangannya tidak ketemu' }; });
   item('sementara', 'Catatan sementara sudah diganti baris koran bila korannya ada', sSem, sem.length);
   return out;
 };
