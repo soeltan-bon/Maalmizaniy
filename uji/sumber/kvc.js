@@ -99,6 +99,26 @@ KVC.akunBayar = function (D, bayar, peta) {
 };
 
 /* ---------- tebak subjek (v8.6 tebakRincian + angLayanan) ---------- */
+/* jenis barang → subjek Anggaran yang namanya cocok (hanya bila subjeknya memang ada); urutan = prioritas */
+KVC.KAMUS = [
+  [/\b(mainan|lego|boneka|puzzle|hot ?wheels|playdoh)\b/i, /mainan/i],
+  [/\b(popok|pampers|diapers?|botol susu|stroller|bayi|baby)\b/i, /popok|bayi|baby/i],
+  [/\b(parfum|perfume|extrait|eau de|body ?(spray|mist|lotion|wash)|skin ?care|serum|sun ?screen|sabun|sh?ampoo|sampo|deodorant|lip ?(stik|stick|tint|cream)|bedak|kosmetik|masker wajah|pomade)\b/i, /perawatan|kosmetik|skin|parfum|kecantikan|grooming|toiletr/i],
+  [/\b(baju|kaos|kemeja|gamis|jubah|thobe|koko|sarung|celana|rok|dress|jaket|hoodie|hijab|jilbab|kerudung|pashmina|mukena|sepatu|sandal|kaus kaki|tas|dompet|topi|piyama|daster)\b/i, /pakaian|baju|fashion|sandang|busana|sepatu/i],
+  [/\b(buku|pensil|pulpen|crayon|krayon|spidol|penggaris|alat tulis|kertas)\b/i, /buku|alat tulis|\batk\b|perlengkapan sekolah/i],
+  [/\b(vitamin|suplemen|obat|madu|minyak kayu putih|plester|termometer)\b/i, /obat|vitamin|suplemen/i],
+  [/\b(kabel|charger|usb|hdmi|earphone|headset|tws|mouse|keyboard|power ?bank|adaptor|baterai|casing|case hp|tempered)\b/i, /elektronik|gadget|aksesoris/i],
+  [/\b(oli|ban (motor|mobil)|helm|wiper|aki|busi|spion)\b/i, /servis|bengkel|kendaraan|perawatan (mobil|motor)/i],
+  [/\b(storage|box|kotak|rak|wadah|keranjang|gantungan|lampu|sprei|seprai|bantal|handuk|panci|wajan|pisau|gelas|piring|sapu|pel|ember|keset|gorden|tirai|karpet|organizer|toples)\b/i, /rumah tangga|perlengkapan rumah|perabot|peralatan|furnitur/i],
+  [/\b(snack|camilan|cemilan|kopi|teh|kurma|kue|biskuit|coklat|beras|minyak goreng|bumbu|susu|sereal|mie)\b/i, /snack|camilan|sembako|bahan makanan|kebutuhan dapur|belanja (harian|bulanan)|groceries/i]
+];
+KVC.tebakKamus = function (D, teks) {
+  const n = {}; D.trx.forEach((t) => { if (t.angId) n[t.angId] = (n[t.angId] || 0) + 1; });
+  for (const [barang, subj] of KVC.KAMUS) { if (!barang.test(teks || '')) continue;
+    const L = D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && subj.test(a.subj)), S2 = L.length ? L : D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && subj.test(a.sub || ''));
+    if (S2.length) return S2.sort((x, y) => (x.obj ? 1 : 0) - (y.obj ? 1 : 0) || (n[y.id] || 0) - (n[x.id] || 0))[0].id; }
+  return '';
+};
 KVC.indeks = function (D) {
   if (KVC._ix && KVC._ix.D === D) return KVC._ix.ix;
   const ix = {}; D.trx.forEach((t) => { if (t.pindah || !t.angId || !t.ket) return; KVC.kata(t.ket).forEach((w) => { const k = t.pos + '|' + w, o = (ix[k] = ix[k] || { n: 0, a: {} }); o.n++; o.a[t.angId] = (o.a[t.angId] || 0) + 1; }); });
@@ -106,10 +126,10 @@ KVC.indeks = function (D) {
 };
 KVC.kata = (s) => [...new Set(IMPOR.bersih(s).trim().split(' ').filter((w) => w.length >= 4 && !/\d/.test(w)))];
 KVC.tebakRiwayat = function (D, ket, pos) {
-  const ix = KVC.indeks(D), sk = {};
-  KVC.kata(ket).forEach((w) => { const o = ix[pos + '|' + w]; if (!o) return; Object.keys(o.a).forEach((id) => { sk[id] = (sk[id] || 0) + o.a[id] / o.n; }); });
+  const ix = KVC.indeks(D), sk = {}, bukti = {};   // bukti: kata itu minimal 2× dipakai untuk subjek yang sama — sekali saja belum cukup
+  KVC.kata(ket).forEach((w) => { const o = ix[pos + '|' + w]; if (!o) return; Object.keys(o.a).forEach((id) => { sk[id] = (sk[id] || 0) + o.a[id] / o.n; bukti[id] = Math.max(bukti[id] || 0, o.a[id]); }); });
   const b = Object.keys(sk).sort((x, y) => sk[y] - sk[x]);
-  return b.length && sk[b[0]] >= 0.6 && (!b[1] || sk[b[0]] >= sk[b[1]] * 1.5) && D.angBy[b[0]] ? b[0] : '';
+  return b.length && bukti[b[0]] >= 2 && sk[b[0]] >= 0.6 && (!b[1] || sk[b[0]] >= sk[b[1]] * 1.5) && D.angBy[b[0]] ? b[0] : '';
 };
 KVC.angLayanan = function (D, lay, tempat) {
   const cari = (re) => { const L = D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && re.test(a.subj + ' ' + (a.sub || ''))); if (!L.length) return '';
@@ -129,7 +149,7 @@ KVC.angMerchant = function (D, nama) {
 };
 KVC.tebak = function (D, r) {
   if (r.kartuGo) return KVC.angLayanan(D, r.layanan || r.merch, r.dari || r.ket);
-  return KVC.angMerchant(D, r.merch) || KVC.tebakRiwayat(D, r.barang || r.ket, 'Keluar');
+  return KVC.angMerchant(D, r.merch) || KVC.tebakKamus(D, r.barang || r.ket) || KVC.tebakRiwayat(D, r.barang || r.ket, 'Keluar');
 };
 
 /* transaksi sudah memuat rincian ini (pernah dilengkapi): Keterangan berisi awal rinciannya */

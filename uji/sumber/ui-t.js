@@ -46,22 +46,26 @@ function judulT(o) {
 }
 const jmlT = (o) => '<b class="num ' + (o.jenis === 'Pindah' ? 't-muted' : o.jenis === 'Masuk' ? 'kv4-plus' : 'kv4-min') + '">' + (o.jenis === 'Pindah' ? '' : o.jenis === 'Masuk' ? '+' : '−') + rp(o.jml) + '</b>';
 
+/* ---------- saringan di bilah kedua ---------- */
+const nmV = (k, v) => (k === 'angIds' ? (S.D.angBy[v] ? rinNama(S.D.angBy[v]) : v) : k === 'sub' ? v.split('|')[1] || v.split('|')[0] : k === 'status' ? (KVT.STATUS[v] || [])[1] || KVT.TANDA[v] : v);
+function chipT() {
+  const f = tF(), L = [], x = (k) => 'data-a="tLepas" data-v="' + k + '"', b = (k) => 'data-a="tDim" data-v="' + k + '"';
+  if (f.ids.length) L.push(chipN('Notifikasi', f.ids.length + ' transaksi', '', x('ids'))); if (f.jenis !== 'Semua') L.push(chipN('Jenis', f.jenis, '', 'data-a="tJenis" data-v="Semua"'));
+  DIM_T.forEach(([k, lab]) => { if (k === 'nominal') { if (f.min || f.max) L.push(chipN(lab, [f.min && '≥ ' + f.min, f.max && '≤ ' + f.max].filter(Boolean).join(' · '), b(k), x(k))); } else if (f[k].length) L.push(chipN(lab, f[k].length > 2 ? f[k].length + ' dipilih' : f[k].map((v) => nmV(k, v)).join(', '), b(k), x(k))); });
+  if (f.q) L.push(chipN('Cari', f.q, '', x('q'))); return L;
+}
+const saringT = (hp) => { const f = tF(), n = DIM_T.filter(([k]) => (k === 'nominal' ? f.min || f.max : f[k].length)).length;
+  return (hp ? '' : '<span class="kv-seg">' + ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => '<button class="' + (f.jenis === j ? 'on' : '') + '" data-a="tJenis" data-v="' + j + '">' + j + '</button>').join('') + '</span>') +
+    '<span class="kvt-sw"><button class="btn kvt-tambah' + (n ? ' kvn-fon' : '') + '" data-a="tDim" data-v="" aria-haspopup="dialog" aria-expanded="' + !!S.tDim + '">' + IKT.saring + ' Saring ▾</button>' + (S.tDim ? vDimT() : '') + '</span>'; };
+
 /* ---------- halaman ---------- */
 function vTransaksi() {
   const D = S.D, f = tF(), hp = diHP2(), sp = lebarLayar() < 1180, L0 = tSaring({}, 'jenis'), L = f.jenis === 'Semua' ? L0 : L0.filter((o) => o.jenis === f.jenis), A0 = KVT.arus(D, L0), n = (j) => L0.filter((o) => o.jenis === j).length;
   const bul = S.bln ? MZ.ymLabel(yaAktif()) : 'semua bulan ' + tahunAktif().thn;
   const kpi = (j, lab, v, c) => '<button class="kvt-kpi' + (f.jenis === j ? ' on' : '') + '" data-a="tJenis" data-v="' + (f.jenis === j ? 'Semua' : j) + '" title="' + (f.jenis === j ? 'Tampilkan semua' : 'Saring: ' + lab.toLowerCase()) + '"><span>' + lab + ' · ' + n(j) + '</span><b class="num ' + c + '">' + rp(v) + '</b></button>';
-  const nmV = (k, v) => (k === 'angIds' ? (D.angBy[v] ? rinNama(D.angBy[v]) : v) : k === 'sub' ? v.split('|')[1] || v.split('|')[0] : k === 'status' ? (KVT.STATUS[v] || [])[1] || KVT.TANDA[v] : v);
-  const chip = (k, lab, isi) => '<span class="kvt-chip"><button data-a="tDim" data-v="' + k + '">' + lab + ' <b>' + esc(isi) + '</b></button><button data-a="tLepas" data-v="' + k + '" aria-label="Hapus saringan ' + lab + '">✕</button></span>';
-  const chips = DIM_T.map(([k, lab]) => (k === 'nominal' ? (f.min || f.max ? chip(k, lab, [f.min && '≥ ' + f.min, f.max && '≤ ' + f.max].filter(Boolean).join(' · ')) : '') : f[k].length ? chip(k, lab, f[k].length > 2 ? f[k].length + ' dipilih' : f[k].map((v) => nmV(k, v)).join(', ')) : '')).filter(Boolean);
-  if (f.ids.length) chips.unshift('<span class="kvt-chip"><button data-a="tLepas" data-v="ids"><b>' + f.ids.length + ' transaksi dari notifikasi</b></button><button data-a="tLepas" data-v="ids" aria-label="Hapus saringan">✕</button></span>');
-  const aktif = chips.length || f.q || f.jenis !== 'Semua';
-  const saringB = '<span class="kvt-sw"><button class="btn kvt-tambah" data-a="tDim" data-v="" aria-haspopup="dialog" aria-expanded="' + !!S.tDim + '">' + IKT.saring + ' Saring</button>' + (S.tDim ? vDimT() : '') + '</span>';
+  const aktif = chipT().length > 0;
   let h = '<section class="kv5-rvtop kvt-top"><div class="kv5-r1"><div class="kv5-id kvt-id"><b>Transaksi</b><small class="t-muted">' + esc(bul) + ' · ' + L.length + ' transaksi' + (aktif ? ' tersaring' : '') + '</small></div>' +
-    '<div class="kvt-kpis">' + kpi('Masuk', 'Masuk', A0.masuk, 'kv4-plus') + kpi('Keluar', 'Keluar', A0.keluar, 'kv4-min') + kpi('Pindah', 'Pindah', A0.pindah, '') + (hp ? '' : '<div class="kvt-kpi kvt-mati"><span>Masuk − keluar</span><b class="num">' + rp(A0.masuk - A0.keluar) + '</b></div>') + '</div></div>' +
-    '<div class="kv5-r2">' + (hp ? '' : '<span class="kv-seg">' + ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => { const k = j === 'Semua' ? L0.length : n(j); return '<button class="' + (f.jenis === j ? 'on' : '') + '" data-a="tJenis" data-v="' + j + '"' + (!k && j !== 'Semua' && f.jenis !== j ? ' disabled' : '') + '>' + j + ' ' + k + '</button>'; }).join('') + '</span>') +
-    saringB + chips.join('') + (aktif ? '<button class="btn kvt-reset" data-a="tReset">Hapus saringan</button>' : '') + (hp ? '' : '<button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Rincian ' + (S.tRinci ? '▴' : '▾') + '</button>') +
-    '<label class="kv-cari">⌕<input type="search" data-i="tCari" value="' + esc(f.q) + '" placeholder="Cari… atau 28rb, >100rb, 100rb-500rb" aria-label="Cari transaksi" enterkeyhint="search"></label></div></section>';
+    '<div class="kvt-kpis">' + kpi('Masuk', 'Masuk', A0.masuk, 'kv4-plus') + kpi('Keluar', 'Keluar', A0.keluar, 'kv4-min') + kpi('Pindah', 'Pindah', A0.pindah, '') + (hp ? '' : '<div class="kvt-kpi kvt-mati"><span>Masuk − keluar</span><b class="num">' + rp(A0.masuk - A0.keluar) + '</b></div><button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Rincian ' + (S.tRinci ? '▴' : '▾') + '</button>') + '</div></div></section>';
   if (S.tRinci && !hp) h += vRinciT(L0);
   const nH = Math.max(1, Math.ceil(L.length / HAL_T)); S.tHal = Math.min(S.tHal || 0, nH - 1); const tampil = L.slice(S.tHal * HAL_T, (S.tHal + 1) * HAL_T);
   S.tNav = L.map((o) => o.t.id);
@@ -280,7 +284,7 @@ Object.assign(A, {
   tDim(el) { const d = el.dataset.v; S.tDim = !d && S.tDim && !el.dataset.b ? null : { dim: d, q: '' }; },
   tDimTutup() { S.tDim = null; },
   tNilai(el) { const L = tF()[S.tDim.dim], i = L.indexOf(el.dataset.v); if (i >= 0) L.splice(i, 1); else L.push(el.dataset.v); S.tHal = 0; },
-  tLepas(el) { const k = el.dataset.v, f = tF(); if (k === 'nominal') { f.min = ''; f.max = ''; } else f[k] = []; S.tHal = 0; S.tDim = null; S.anim.data = true; },
+  tLepas(el) { const k = el.dataset.v, f = tF(); if (k === 'nominal') { f.min = ''; f.max = ''; } else f[k] = k === 'q' ? '' : []; S.tHal = 0; S.tDim = null; S.anim.data = true; },
   tUrut(el) { const k = el.dataset.v, f = tF(), awal = k === 'tgl' || k === 'jml' ? '-' : '+'; f.urut = f.urut.startsWith(k) ? k + (/-$/.test(f.urut) ? '+' : '-') : k + awal; S.tHal = 0; },
   tRinci() { S.tRinci = !S.tRinci; },
   tRinciKlik(el) { const f = tF(), k = el.dataset.k, v = el.dataset.v, on = f[k].length === 1 && f[k][0] === v; f[k] = on ? [] : [v]; f.jenis = on ? 'Semua' : el.dataset.j; S.tHal = 0; S.anim.data = true; },
@@ -367,4 +371,4 @@ document.addEventListener('input', (ev) => { if (ev.target.classList && ev.targe
 document.addEventListener('focusout', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.selesai(ev.target); }, true);
 document.addEventListener('keydown', (ev) => { const el = ev.target; if (ev.key !== 'Enter' || !el.dataset) return;
   if (el.classList.contains('kvt-nom')) NOM.selesai(el); if (el.dataset.i === 'cCepat') { ev.preventDefault(); A.cCepat(); render(); } });
-document.addEventListener('click', (ev) => { if (S.tDim && !ev.target.closest('.kvt-sw,.kvt-chip')) { S.tDim = null; render(); } });
+document.addEventListener('click', (ev) => { if (S.tDim && !ev.target.closest('.kvt-sw,.kvn-chip')) { S.tDim = null; render(); } });

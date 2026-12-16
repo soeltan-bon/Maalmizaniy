@@ -21,3 +21,5 @@ Merakit ulang (dari folder repo):
 Uji logika (Node):
 
     node uji/sumber/uji-logika.js uji/index.html
+
+Header & bilah saringan (17 Des) mengikuti RTM DEU Report: menu di header, periode + saringan + cari di bilah kedua, keadaan FILTER AKTIF oranye (kelas `kvn-`).

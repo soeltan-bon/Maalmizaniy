@@ -72,11 +72,14 @@ KVB.petaPindah = function (D) {
   return m;
 };
 
+/* lokapasar: satu catatan bank ("SHOPEE …") dipakai untuk barang apa saja → keputusan lama TIDAK boleh menular ke belanja berikutnya.
+   Aturan kata kunci di sheet Merchant (dibuat sadar oleh pengguna) tetap berlaku. */
+KVB.LOKAPASAR = /\b(shopee|tokopedia|lazada|blibli|bukalapak|tiktok ?shop|zalora)\b/i;
 /* klasifikasi: keputusan pindah dari KV.pindah dipasang lebih dulu, sisanya oleh mesin v8.6 */
 KVB.klasifikasi = function (D, L, pemilik) {
   IMPOR.pemilik = pemilik || [];
   // riwayat = transaksi sebelum koran pertama + transaksi buatan uji; salinan lama di periode koran tidak ikut (ujinya jujur, tidak "menyontek")
-  const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) });
+  const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => (P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) && (t.pindah || !KVB.LOKAPASAR.test(t.cb || ''))) });
   const PP = KVB.petaPindah(D), T = KVB.tertaut(D), diL = {}, pre = {}, pakaiT = {};
   L.forEach((x) => { diL[x.kvId] = x; });
   // sudah dicatat manual (menu Transaksi): akun, arah, nominal sama, ≤ 3 hari → ditautkan; kategori & keterangan pengguna tetap
@@ -108,6 +111,7 @@ KVB.klasifikasi = function (D, L, pemilik) {
     else pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'catatan bank menyebut ' + lawan + ', tetapi barisnya tidak ada di koran ' + lawan });
   });
   const U = IMPOR.klasifikasi(Dk, L, pre);
+  L.forEach((x) => { const u = U[x.n]; if (u && u.tier === 'ragu' && !u.angId && u.jenis !== 'Pindah' && KVB.LOKAPASAR.test(x.cb)) u.why = 'belanja online: isinya berbeda-beda — pilih subjeknya, lalu lengkapi dari CSV'; });
   // top up GoPay ke nomor orang lain = pengeluaran, bukan pindah ke GoPay sendiri (v8.6: "keluarga")
   const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(D.konv) : '';
   if (G) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && u.jenis === 'Pindah' && u.akunPindah === G && KV.TOPUP_GOPAY.test(x.cb) && !KV.topupGopay(x.cb, nomG))

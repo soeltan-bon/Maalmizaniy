@@ -1947,9 +1947,7 @@ html.dark #app .kv-seg{background:color-mix(in srgb,var(--color-surface) 70%,#00
 .kvt-kpi{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:flex-end;padding:4px 12px;border-radius:10px;border:1px solid transparent;white-space:nowrap}
 .kvt-kpi span{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--color-text-muted);font-weight:650}.kvt-kpi b{font-size:15px}
 .kvt-kpi:not(.kvt-mati):hover{background:var(--color-surface-2)}.kvt-kpi.on{border-color:var(--color-filter-active,#FF9A1F);background:color-mix(in srgb,var(--brand-orange) 10%,transparent)}.kvt-kpi:focus-visible{outline:2px solid var(--brand-primary)}.kvt-mati{cursor:default}
-.kvt-sw{position:relative;display:inline-flex}.kvt-top .btn{height:32px}
-.kvt-chip{display:inline-flex;align-items:center;height:30px;border-radius:999px;border:1px solid var(--brand-orange);background:color-mix(in srgb,var(--brand-orange) 12%,var(--color-surface));max-width:260px}
-.kvt-chip button{all:unset;cursor:pointer;padding:0 4px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}.kvt-chip button+button{padding:0 10px 0 6px;color:var(--color-text-muted);flex:none}.kvt-chip button:focus-visible{outline:2px solid var(--brand-primary);border-radius:999px}
+.kvt-sw{position:relative;display:inline-flex}
 .kvt-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:60;width:300px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;box-shadow:var(--shadow-overlay,0 12px 32px rgba(16,24,40,.22));padding:10px;display:flex;flex-direction:column;gap:8px}
 .kvt-poph{display:flex;align-items:center;gap:8px}.kvt-poph b{flex:1}.kvt-poph .btn{height:30px}
 .kvt-dims button,.kvt-vals button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:9px}.kvt-dims button>span:first-child{flex:1}
@@ -1994,6 +1992,37 @@ html.dark #app .kv-seg{background:color-mix(in srgb,var(--color-surface) 70%,#00
 .kvt-fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;width:56px;height:56px;border-radius:50%;border:0;background:var(--action-bg,var(--brand-primary));color:var(--on-primary,#fff);display:grid;place-items:center;box-shadow:0 10px 26px rgba(0,0,0,.35);cursor:pointer}
 @media (max-width:699px){.kvt-top .kvt-id{flex:1 1 100%}.kvt-kpis{flex:0 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.kvt-kpi{align-items:flex-start;padding:6px 8px;min-width:0}.kvt-kpi b{font-size:13.5px}.kvt-kpi span{font-size:10px;letter-spacing:0}.kvt-pop{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;border-radius:18px 18px 0 0;z-index:120;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}.kvt-vals{max-height:52vh}.kvt-dims button,.kvt-vals button{min-height:44px}
 .drawer.kvt-laci{width:100vw!important;border-radius:0}.kvt-laci .kv4-grid{grid-template-columns:1fr 1fr}.kvt-laci .kv4-f input,.kvt-laci .kv4-f select,.kvt-laci .btn,.kvt-laci .pkw>.pkb,.kvt-bb input{min-height:44px;font-size:16px}.kvt-laci .btn{font-size:14px;padding:0 12px}.kv4-f.kvt-jml input{font-size:22px}.kvt-cepat input{font-size:16px;height:44px}.kvt-bb{grid-template-columns:minmax(0,1fr) 34px;padding-bottom:8px;border-bottom:1px solid var(--color-border)}.kvt-bb>.pkw{grid-column:1/-1}.pkpop.kv4-pk{padding-top:10px}main.pg:has(.kvt-fab){padding-bottom:90px!important}.kvt-top .kv5-r1{flex-wrap:wrap}}
+/* ===== 17 Des: header & bilah saringan pola RTM DEU Report (kelas kvn-), pemilih lebar, kolom Pelengkap ===== */
+.kv-hrow{min-height:58px;gap:14px}.kvn-logo{width:34px;height:34px;border-radius:9px;flex:none;object-fit:cover}
+.kv-brand.kvn-brand{display:block;padding:0;flex:0 0 auto;max-width:250px;line-height:1.25}.kvn-brand>b{display:flex;align-items:center;gap:6px}.kvn-brand .pill{height:18px;padding:0 7px;font-size:10.5px}.kvn-brand .kv-sub{font-size:11.5px;max-width:240px}
+.kvn-menu{display:flex;align-self:stretch;gap:2px;margin-left:6px;min-width:0;overflow-x:auto;scrollbar-width:none}.kvn-menu::-webkit-scrollbar{display:none}
+.kvn-menu button{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;align-items:center;min-height:58px;padding:0 16px;font-size:13.5px;font-weight:600;color:var(--color-text-muted);white-space:nowrap;transition:color var(--motion-fast) var(--ease)}
+.kvn-menu button:hover{color:var(--color-text)}.kvn-menu button.on{color:var(--brand-primary)}.kvn-menu button:focus-visible{outline:2px solid var(--brand-primary);outline-offset:-4px;border-radius:8px}
+.kvn-menu button.on::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--grad-brand,linear-gradient(90deg,var(--brand-blue),var(--brand-primary) 40%,var(--brand-pink) 72%,var(--brand-orange)))}
+#app .btn.kvn-back{font-weight:700;color:var(--brand-primary);background:var(--brand-primary-tint);border-color:var(--brand-primary-tint)}#app .btn.kvn-back:hover:not(:disabled){background:var(--action-bg,var(--brand-primary));color:var(--on-primary,#fff)}#app .btn.kvn-back:disabled{opacity:.45;background:transparent;color:var(--color-text-muted);border-color:var(--color-border)}
+.kvn-sep{width:1px;height:22px;background:var(--color-border);flex:none}
+.kvn-per{border:1px solid var(--color-border);border-radius:var(--radius-button);background:var(--color-surface);height:34px}.kvn-per .kv4-perb,.kvn-per .kv5-pan{height:32px}
+.kv-filter .btn,.kv-filter .kv-cari{height:34px}.kv-filter .kv-seg button{padding:5px 12px}
+.kv-cari.kvn-cari{flex:1 1 220px;min-width:180px;max-width:460px}.kv-cari .kv3-ik{color:var(--color-text-muted);flex:none}.kv-cari:focus-within{border-color:var(--brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand-primary) 22%,transparent)}.kv-cari:focus-within .kv3-ik{color:var(--brand-primary)}
+#app .btn.kvn-fon{border-color:var(--brand-orange)!important;background:var(--color-filter-active-bg,#FFF4E5)!important;color:var(--color-warning)!important;font-weight:700}html.dark #app .btn.kvn-fon{background:#3A2A12!important;color:#FFB563!important}
+/* keadaan FILTER AKTIF: bilah oranye, garis header oranye–pink, chip penuh */
+.kv-filter.aktif{background:linear-gradient(90deg,#FFF4E5,#FDECF3);border-bottom:2px solid var(--brand-orange)}html.dark .kv-filter.aktif{background:linear-gradient(90deg,#3A2A12,#3D1822)}
+#app:has(.kv-filter.aktif) .kv-hdr::after{background:linear-gradient(90deg,var(--brand-orange),var(--brand-pink));height:3px}
+.kvn-aktif{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;min-height:24px}
+.kvn-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:var(--brand-orange);color:#3A1E00;font-weight:800;font-size:11px;letter-spacing:.4px}.kvn-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.kvn-chip{display:inline-flex;align-items:center;max-width:320px;border-radius:999px;background:var(--brand-orange);color:#3A1E00;font-size:12px}.kvn-chip>:first-child{padding:4px 2px 4px 11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kvn-chip button{all:unset;box-sizing:border-box;cursor:pointer}.kvn-chip>button:first-child{padding:4px 2px 4px 11px}.kvn-chip>button:last-child{flex:none;width:20px;height:20px;margin:2px 4px;display:grid;place-items:center;border-radius:50%;font-weight:800;font-size:14px}.kvn-chip>button:last-child:hover{background:#fff}.kvn-chip button:focus-visible{outline:2px solid var(--brand-primary)}
+.kvn-reset{all:unset;cursor:pointer;font-size:12.5px;color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:2px}.kvn-reset:hover{color:var(--color-text)}.kvn-reset:focus-visible{outline:2px solid var(--brand-primary)}
+.kvt-rinci{align-self:center;margin-left:8px;flex:none}
+/* pemilih kategori di laci: selebar lacinya, bukan selebar tombolnya; nama boleh 2 baris */
+@media (min-width:700px){#app .kvt-laci .pkpop.kv4-pk{width:min(520px,calc(100vw - 24px))!important;max-width:none!important;right:auto}}
+.kv4-tt b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
+/* pelengkap: kolom subjek memakai ruang kosong */
+.kvc-tb col.kvc-c2{width:30%}.kvc-tb col.kvc-c5{width:30%}
+@media (max-width:1240px){.kvc-tb col.kvc-c2{width:24%}.kvc-tb col.kvc-c5{width:27%}}
+@media (max-width:1100px) and (min-width:700px){.kvn-brand .kv-sub{display:none}.kvn-menu button{padding:0 12px}.kv-filter{padding:8px 14px}}
+@media (max-width:699px){.kvn-logo{width:30px;height:30px}.kvn-menu{margin:0;padding:0 6px;border-top:1px solid var(--color-border)}.kvn-menu button{min-height:44px;flex:1;justify-content:center}.kv-filter{position:static!important;-webkit-backdrop-filter:none;backdrop-filter:none;padding:10px 12px}#app.kv2-hpmode .kv-frow{padding:0}.kvn-sep{display:none}.kv-cari.kvn-cari{flex:1 1 100%;max-width:none;height:44px}.kv-filter .btn,.kvn-per{height:44px!important}.kvn-per{flex:1}.kvn-per .kv4-perb,.kvn-per .kv5-pan{height:42px}.kvn-per .kv4-perb{flex:1;justify-content:center}.kvn-chip>button:last-child{width:28px;height:28px}.kv4-tiles{grid-template-columns:1fr 1fr!important}}
+@media (max-width:1100px) and (min-width:700px){.kv-cari.kvn-cari{flex:1 1 110px;min-width:110px}}
+@media (max-width:699px){.kvn-nama{display:none}.kvn-logo{width:34px;height:34px}.kvn-brand .pill{height:22px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -4429,11 +4458,14 @@ KVB.petaPindah = function (D) {
   return m;
 };
 
+/* lokapasar: satu catatan bank ("SHOPEE …") dipakai untuk barang apa saja → keputusan lama TIDAK boleh menular ke belanja berikutnya.
+   Aturan kata kunci di sheet Merchant (dibuat sadar oleh pengguna) tetap berlaku. */
+KVB.LOKAPASAR = /\b(shopee|tokopedia|lazada|blibli|bukalapak|tiktok ?shop|zalora)\b/i;
 /* klasifikasi: keputusan pindah dari KV.pindah dipasang lebih dulu, sisanya oleh mesin v8.6 */
 KVB.klasifikasi = function (D, L, pemilik) {
   IMPOR.pemilik = pemilik || [];
   // riwayat = transaksi sebelum koran pertama + transaksi buatan uji; salinan lama di periode koran tidak ikut (ujinya jujur, tidak "menyontek")
-  const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) });
+  const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => (P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) && (t.pindah || !KVB.LOKAPASAR.test(t.cb || ''))) });
   const PP = KVB.petaPindah(D), T = KVB.tertaut(D), diL = {}, pre = {}, pakaiT = {};
   L.forEach((x) => { diL[x.kvId] = x; });
   // sudah dicatat manual (menu Transaksi): akun, arah, nominal sama, ≤ 3 hari → ditautkan; kategori & keterangan pengguna tetap
@@ -4465,6 +4497,7 @@ KVB.klasifikasi = function (D, L, pemilik) {
     else pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'catatan bank menyebut ' + lawan + ', tetapi barisnya tidak ada di koran ' + lawan });
   });
   const U = IMPOR.klasifikasi(Dk, L, pre);
+  L.forEach((x) => { const u = U[x.n]; if (u && u.tier === 'ragu' && !u.angId && u.jenis !== 'Pindah' && KVB.LOKAPASAR.test(x.cb)) u.why = 'belanja online: isinya berbeda-beda — pilih subjeknya, lalu lengkapi dari CSV'; });
   // top up GoPay ke nomor orang lain = pengeluaran, bukan pindah ke GoPay sendiri (v8.6: "keluarga")
   const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(D.konv) : '';
   if (G) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && u.jenis === 'Pindah' && u.akunPindah === G && KV.TOPUP_GOPAY.test(x.cb) && !KV.topupGopay(x.cb, nomG))
@@ -4783,6 +4816,26 @@ KVC.akunBayar = function (D, bayar, peta) {
 };
 
 /* ---------- tebak subjek (v8.6 tebakRincian + angLayanan) ---------- */
+/* jenis barang → subjek Anggaran yang namanya cocok (hanya bila subjeknya memang ada); urutan = prioritas */
+KVC.KAMUS = [
+  [/\b(mainan|lego|boneka|puzzle|hot ?wheels|playdoh)\b/i, /mainan/i],
+  [/\b(popok|pampers|diapers?|botol susu|stroller|bayi|baby)\b/i, /popok|bayi|baby/i],
+  [/\b(parfum|perfume|extrait|eau de|body ?(spray|mist|lotion|wash)|skin ?care|serum|sun ?screen|sabun|sh?ampoo|sampo|deodorant|lip ?(stik|stick|tint|cream)|bedak|kosmetik|masker wajah|pomade)\b/i, /perawatan|kosmetik|skin|parfum|kecantikan|grooming|toiletr/i],
+  [/\b(baju|kaos|kemeja|gamis|jubah|thobe|koko|sarung|celana|rok|dress|jaket|hoodie|hijab|jilbab|kerudung|pashmina|mukena|sepatu|sandal|kaus kaki|tas|dompet|topi|piyama|daster)\b/i, /pakaian|baju|fashion|sandang|busana|sepatu/i],
+  [/\b(buku|pensil|pulpen|crayon|krayon|spidol|penggaris|alat tulis|kertas)\b/i, /buku|alat tulis|\batk\b|perlengkapan sekolah/i],
+  [/\b(vitamin|suplemen|obat|madu|minyak kayu putih|plester|termometer)\b/i, /obat|vitamin|suplemen/i],
+  [/\b(kabel|charger|usb|hdmi|earphone|headset|tws|mouse|keyboard|power ?bank|adaptor|baterai|casing|case hp|tempered)\b/i, /elektronik|gadget|aksesoris/i],
+  [/\b(oli|ban (motor|mobil)|helm|wiper|aki|busi|spion)\b/i, /servis|bengkel|kendaraan|perawatan (mobil|motor)/i],
+  [/\b(storage|box|kotak|rak|wadah|keranjang|gantungan|lampu|sprei|seprai|bantal|handuk|panci|wajan|pisau|gelas|piring|sapu|pel|ember|keset|gorden|tirai|karpet|organizer|toples)\b/i, /rumah tangga|perlengkapan rumah|perabot|peralatan|furnitur/i],
+  [/\b(snack|camilan|cemilan|kopi|teh|kurma|kue|biskuit|coklat|beras|minyak goreng|bumbu|susu|sereal|mie)\b/i, /snack|camilan|sembako|bahan makanan|kebutuhan dapur|belanja (harian|bulanan)|groceries/i]
+];
+KVC.tebakKamus = function (D, teks) {
+  const n = {}; D.trx.forEach((t) => { if (t.angId) n[t.angId] = (n[t.angId] || 0) + 1; });
+  for (const [barang, subj] of KVC.KAMUS) { if (!barang.test(teks || '')) continue;
+    const L = D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && subj.test(a.subj)), S2 = L.length ? L : D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && subj.test(a.sub || ''));
+    if (S2.length) return S2.sort((x, y) => (x.obj ? 1 : 0) - (y.obj ? 1 : 0) || (n[y.id] || 0) - (n[x.id] || 0))[0].id; }
+  return '';
+};
 KVC.indeks = function (D) {
   if (KVC._ix && KVC._ix.D === D) return KVC._ix.ix;
   const ix = {}; D.trx.forEach((t) => { if (t.pindah || !t.angId || !t.ket) return; KVC.kata(t.ket).forEach((w) => { const k = t.pos + '|' + w, o = (ix[k] = ix[k] || { n: 0, a: {} }); o.n++; o.a[t.angId] = (o.a[t.angId] || 0) + 1; }); });
@@ -4790,10 +4843,10 @@ KVC.indeks = function (D) {
 };
 KVC.kata = (s) => [...new Set(IMPOR.bersih(s).trim().split(' ').filter((w) => w.length >= 4 && !/\d/.test(w)))];
 KVC.tebakRiwayat = function (D, ket, pos) {
-  const ix = KVC.indeks(D), sk = {};
-  KVC.kata(ket).forEach((w) => { const o = ix[pos + '|' + w]; if (!o) return; Object.keys(o.a).forEach((id) => { sk[id] = (sk[id] || 0) + o.a[id] / o.n; }); });
+  const ix = KVC.indeks(D), sk = {}, bukti = {};   // bukti: kata itu minimal 2× dipakai untuk subjek yang sama — sekali saja belum cukup
+  KVC.kata(ket).forEach((w) => { const o = ix[pos + '|' + w]; if (!o) return; Object.keys(o.a).forEach((id) => { sk[id] = (sk[id] || 0) + o.a[id] / o.n; bukti[id] = Math.max(bukti[id] || 0, o.a[id]); }); });
   const b = Object.keys(sk).sort((x, y) => sk[y] - sk[x]);
-  return b.length && sk[b[0]] >= 0.6 && (!b[1] || sk[b[0]] >= sk[b[1]] * 1.5) && D.angBy[b[0]] ? b[0] : '';
+  return b.length && bukti[b[0]] >= 2 && sk[b[0]] >= 0.6 && (!b[1] || sk[b[0]] >= sk[b[1]] * 1.5) && D.angBy[b[0]] ? b[0] : '';
 };
 KVC.angLayanan = function (D, lay, tempat) {
   const cari = (re) => { const L = D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && re.test(a.subj + ' ' + (a.sub || ''))); if (!L.length) return '';
@@ -4813,7 +4866,7 @@ KVC.angMerchant = function (D, nama) {
 };
 KVC.tebak = function (D, r) {
   if (r.kartuGo) return KVC.angLayanan(D, r.layanan || r.merch, r.dari || r.ket);
-  return KVC.angMerchant(D, r.merch) || KVC.tebakRiwayat(D, r.barang || r.ket, 'Keluar');
+  return KVC.angMerchant(D, r.merch) || KVC.tebakKamus(D, r.barang || r.ket) || KVC.tebakRiwayat(D, r.barang || r.ket, 'Keluar');
 };
 
 /* transaksi sudah memuat rincian ini (pernah dilengkapi): Keterangan berisi awal rinciannya */
@@ -5239,7 +5292,7 @@ if (typeof module !== 'undefined') module.exports = KVT;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:transaksi-20261216a';
+const BUILD = 'MZUJI:transaksi-20261217a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -6204,18 +6257,25 @@ function vDiagMerchant() {
 }
 
 /* ---------- header & sub-bilah ---------- */
+const IKCARI = SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>', 15);
+const MENU = [['akun', 'Akun'], ['transaksi', 'Transaksi'], ['impor', 'Impor']];
+/* header (pola RTM DEU Report): logo · menu dengan garis gradasi · ikon; bilah kedua: kembali · periode · saringan · cari */
 function vBar() {
-  const hp = diHP2(), T = tahunAktif(), nN = S.D ? daftarNotif().length : 0;
-  const gs = (n) => perGeser(T, n), panah = (n) => { const g = gs(n), lab = rvDok() ? (n < 0 ? 'Koran bulan sebelumnya' : 'Koran bulan berikutnya') : S.bln ? (n < 0 ? 'Bulan sebelumnya' : 'Bulan berikutnya') : (n < 0 ? 'Tahun sebelumnya' : 'Tahun berikutnya');
-    return '<button class="ib kv3-ib kv5-pan" data-a="perGeser" data-v="' + n + '"' + (g ? ' title="' + lab + ' · ' + esc(g.lab) + '"' : ' disabled title="' + lab + ': ' + (rvDok() ? 'belum ada koran akun ini' : 'tidak ada koran') + '"') + ' aria-label="' + lab + '">' + (n < 0 ? '‹' : '›') + '</button>'; };
-  const per = '<span class="kv4-perw kv5-pernav">' + panah(-1) + '<button class="kv4-perb" data-a="perBuka" aria-haspopup="dialog" aria-expanded="' + !!S.perPop + '" title="' + (rvDok() ? 'Pilih bulan koran ' + esc(rvDok().akun) : 'Pilih tahun & bulan') + '">' + IK3.kalender + '<span>' + esc(S.bln ? MZ.ymLabel(T.thn + S.bln) : 'Semua bulan ' + T.thn) + '</span><span aria-hidden="true" class="t-muted">⌄</span></button>' + panah(1) + (S.perPop ? vPerPop(T) : '') + '</span>';
+  const hp = diHP2(), nN = S.D ? daftarNotif().length : 0, aktif = ['akun', 'transaksi'].includes(S.view) ? S.view : 'impor';
   const sink = ANTRI.jalan ? '<span class="ib kv3-ib kv3-putar" title="Mengirim ' + ANTRI.L.length + '…">' + IK3.sinkron + '</span>' : ANTRI.L.length ? '<button class="btn" data-a="' + (S.perluMasuk ? 'masuk' : 'antriCoba') + '" style="color:var(--color-danger)">' + ANTRI.L.length + (hp ? ' · ' : ' belum terkirim · ') + (S.perluMasuk ? 'masuk' : 'coba lagi') + '</button>' : '<button class="ib kv3-ib" data-a="sinkron" title="Sinkron — baca ulang spreadsheet UJI" aria-label="Sinkron">' + IK3.sinkron + '</button>';
   const gelap = document.documentElement.classList.contains('dark');
   const ikon = sink + '<button class="ib kv3-ib kv3-bell" data-a="notifBuka" title="Notifikasi" aria-label="Notifikasi' + (nN ? ' · ' + nN : '') + '">' + IK3.lonceng + (nN ? '<i>' + (nN > 99 ? '99+' : nN) + '</i>' : '') + '</button>' +
     '<button class="ib kv3-ib" data-a="tema" title="' + (gelap ? 'Tema terang' : 'Tema gelap') + '" aria-label="Ganti tema">' + (gelap ? IK3.matahari : IK3.bulan) + '</button>' +
     '<button class="ib kv3-ib" data-a="mask" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" aria-label="Samarkan">' + (S.mask ? IK3.mataTutup : IK3.mata) + '</button>' +
     '<button class="ib kv3-ib" data-a="kunci" title="Kunci aplikasi" aria-label="Kunci aplikasi">' + IK3.gembok + '</button>';
-  return '<header class="kv-hdr"><div class="kv-hrow"><div class="kv-brand"><b>Maalmizaniy</b>' + (hp ? ' <span class="pill p-kuning">UJI</span>' : UJI + '<div class="kv-sub">' + esc((S.meta && S.meta.title) || '') + ' · ' + esc(BUILD) + '</div>') + '</div>' + (hp ? '' : per) + '<span class="kv-kanan kv3-ikon">' + ikon + '</span></div>' + (hp ? '<div class="kv3-perhp">' + per + '</div>' : '') + '</header>' + vSubbar();
+  const menu = '<nav class="kvn-menu" aria-label="Menu utama">' + MENU.filter((m) => !hp || m[0] !== 'impor').map(([v, l]) => '<button data-a="ke" data-v="' + v + '"' + (aktif === v ? ' class="on" aria-current="page"' : '') + '>' + l + (v === 'impor' && S.imp && S.imp.docs.length ? ' · ' + S.imp.docs.length : '') + '</button>').join('') + '</nav>';
+  return '<header class="kv-hdr"><div class="kv-hrow"><img class="kvn-logo" src="../app/icon-192.png" alt="" width="34" height="34"><div class="kv-brand kvn-brand"><b><span class="kvn-nama">Maalmizaniy</span> <span class="pill p-kuning">UJI</span></b>' + (hp ? '' : '<div class="kv-sub ell">' + esc([(S.meta && S.meta.title) || '', BUILD.replace('MZUJI:', '')].filter(Boolean).join(' · ')) + '</div>') + '</div>' + (hp ? '' : menu) + '<span class="kv-kanan kv3-ikon">' + ikon + '</span></div>' + (hp ? menu : '') + '</header>' + vSubbar();
+}
+/* periode: ‹ bulan › (satu kontrol untuk semua halaman; di review = koran akun yang sama) */
+function vPer() {
+  const T = tahunAktif(), gs = (n) => perGeser(T, n), panah = (n) => { const g = gs(n), lab = rvDok() ? (n < 0 ? 'Koran bulan sebelumnya' : 'Koran bulan berikutnya') : S.bln ? (n < 0 ? 'Bulan sebelumnya' : 'Bulan berikutnya') : (n < 0 ? 'Tahun sebelumnya' : 'Tahun berikutnya');
+    return '<button class="ib kv3-ib kv5-pan" data-a="perGeser" data-v="' + n + '"' + (g ? ' title="' + lab + ' · ' + esc(g.lab) + '"' : ' disabled title="' + lab + ': ' + (rvDok() ? 'belum ada koran akun ini' : 'tidak ada data') + '"') + ' aria-label="' + lab + '">' + (n < 0 ? '‹' : '›') + '</button>'; };
+  return '<span class="kv4-perw kv5-pernav kvn-per">' + panah(-1) + '<button class="kv4-perb" data-a="perBuka" aria-haspopup="dialog" aria-expanded="' + !!S.perPop + '" title="' + (rvDok() ? 'Pilih bulan koran ' + esc(rvDok().akun) : 'Pilih tahun & bulan') + '">' + IK3.kalender + '<span>' + esc(S.bln ? MZ.ymLabel(T.thn + S.bln) : 'Semua bulan ' + T.thn) + '</span><span aria-hidden="true" class="t-muted">⌄</span></button>' + panah(1) + (S.perPop ? vPerPop(T) : '') + '</span>';
 }
 /* pilihan periode: tombol seperti tombol ikon, membuka kotak tahun ‹ › + 12 bulan */
 function vPerPop(T) {
@@ -6225,14 +6285,17 @@ function vPerPop(T) {
     '<div class="kv4-pergrid">' + BULAN.map((b, j) => { const v = String(j + 1).padStart(2, '0'), punya = ada.has(th + v); return '<button class="' + (th === T.thn && S.bln === v ? 'on' : '') + (punya ? ' ada' : '') + '" data-a="perBln" data-v="' + v + '"' + (d && !punya ? ' disabled title="belum ada koran ' + esc(d.akun) + '"' : '') + '>' + esc(MZ.ymLabel(th + v, 1).split(' ')[0]) + '</button>'; }).join('') + '</div>' +
     (d ? '<div class="sm t-muted">Untuk melihat semua bulan, kembali ke Akun.</div>' : '<button class="kv4-persemua' + (!S.bln && th === T.thn ? ' on' : '') + '" data-a="perBln" data-v="">Semua bulan ' + esc(th) + '</button><div class="sm t-muted">• = ada koran</div>') + '</div>';
 }
+/* chip saringan aktif (oranye penuh); lab = teks, a/v = aksi membuka, x = atribut tombol hapus */
+const chipN = (lab, isi, buka, x) => '<span class="kvn-chip">' + (buka ? '<button ' + buka + '>' : '<span>') + lab + ': <b>' + esc(isi) + '</b>' + (buka ? '</button>' : '</span>') + '<button ' + x + ' aria-label="Hapus saringan ' + lab + '">×</button></span>';
 function vSubbar() {
-  const hp = diHP2(), aktifCari = S.view === 'akun' && S.f.cari;
-  let isi = '<button class="btn kv3-kembali" data-a="kembali"' + ((S.hist || []).length ? '' : ' disabled') + ' aria-label="Kembali">' + IK3.kembali + (hp ? '' : ' Kembali') + '</button>' +
-    '<span class="kv-seg kv3-menu"><button class="' + (S.view === 'akun' ? 'on' : '') + '" data-a="ke" data-v="akun">Akun</button><button class="' + (S.view === 'transaksi' ? 'on' : '') + '" data-a="ke" data-v="transaksi">Transaksi</button>' + (hp ? '' : '<button class="' + (!['akun', 'transaksi'].includes(S.view) ? 'on' : '') + '" data-a="ke" data-v="impor">Impor' + (S.imp && S.imp.docs.length ? ' · ' + S.imp.docs.length : '') + '</button>') + '</span>';
-  if (S.view === 'akun' && !hp) isi += '<span class="kv3-kanan"><label class="kv-cari">⌕<input type="search" data-i="fcari" value="' + esc(S.f.cari) + '" placeholder="Cari akun…" aria-label="Cari akun"></label>' + (aktifCari ? '<button class="btn" data-a="fReset">Reset</button>' : '') + '<button class="btn pri" data-a="akunForm">+ Akun</button></span>';
-  if (S.view === 'transaksi' && !hp) isi += '<span class="kv3-kanan"><button class="btn pri" data-a="cBuka">' + IKT.tambah + ' Catat</button></span>';
-  if (S.view === 'review' && S.trx && !hp) isi += '<span class="kv3-kanan t-muted">Review koran · ' + esc(S.trx.ids.length > 1 ? S.trx.ids.length + ' koran' : (X.docs.find((d) => d.id === S.trx.doc) || {}).akun + ' ' + MZ.ymLabel((X.docs.find((d) => d.id === S.trx.doc) || {}).rekon || '', 1)) + '</span>';
-  return '<div class="kv-filter' + (aktifCari ? ' aktif' : '') + '"><div class="kv-frow">' + isi + '</div></div>';
+  const hp = diHP2(), v = S.view, chips = v === 'akun' && S.f.cari ? [chipN('Cari', S.f.cari, '', 'data-a="fReset"')] : v === 'transaksi' ? chipT() : [];
+  const cari = (i, n, ph) => '<label class="kv-cari kvn-cari">' + IKCARI + '<input type="search" data-i="' + i + '" value="' + esc(n) + '" placeholder="' + ph + '" aria-label="' + ph + '" enterkeyhint="search"></label>';
+  let isi = '<button class="btn kvn-back" data-a="kembali"' + ((S.hist || []).length ? ' title="Ke halaman sebelumnya"' : ' disabled title="Belum ada langkah sebelumnya"') + ' aria-label="Kembali">←' + (hp ? '' : ' Kembali') + '</button><span class="kvn-sep"></span>' + vPer(), kanan = '';
+  if (v === 'akun' && !hp) { isi += cari('fcari', S.f.cari, 'Cari akun…'); kanan = '<button class="btn pri" data-a="akunForm">+ Akun</button>'; }
+  if (v === 'transaksi') { isi += saringT(hp) + cari('tCari', tF().q, hp ? 'Cari, atau 28rb' : 'Cari subjek, merchant, catatan… atau 28rb, >100rb'); kanan = hp ? '' : '<button class="btn pri" data-a="cBuka">' + IKT.tambah + ' Catat</button>'; }
+  if (v === 'review' && S.trx && !hp) { const d = X.docs.find((x) => x.id === S.trx.doc) || {}; kanan = '<span class="t-muted sm">Review koran · ' + esc(S.trx.ids.length > 1 ? S.trx.ids.length + ' koran' : d.akun + ' ' + MZ.ymLabel(d.rekon || '', 1)) + '</span>'; }
+  return '<div class="kv-filter' + (chips.length ? ' aktif' : '') + '"><div class="kv-frow">' + isi + (kanan ? '<span class="kv3-kanan">' + kanan + '</span>' : '') + '</div>' +
+    (chips.length ? '<div class="kvn-aktif"><span class="kvn-badge">FILTER AKTIF · ' + chips.length + '</span>' + chips.join('') + '<button class="kvn-reset" data-a="' + (v === 'akun' ? 'fReset' : 'tReset') + '">Reset semua</button></div>' : '') + '</div>';
 }
 
 /* ---------- navigasi (riwayat untuk tombol Kembali) ---------- */
@@ -6398,7 +6461,7 @@ function vReview() {
     (!st.belum ? badge('✓', 'Semua tersimpan', 'hijau', '', 'Setiap baris koran sudah jadi transaksi tersimpan (kategori terisi & disimpan)', 1) : '') +
     (nPL ? badge('⇄', nPL + ' pindah lengkap', I.saring === 'pindahL' ? 'biru' : 'abu', 'data-a="rvSaring" data-v="pindahL" aria-pressed="' + (I.saring === 'pindahL') + '"', I.saring === 'pindahL' ? 'Klik lagi untuk menampilkan semua baris' : 'Tampilkan baris pindah yang sudah berpasangan', 1) : '') +
     ((I.saring === 'cek' || I.saring === 'pindah') && R.filter(bisaUlang).length ? '<button class="btn" data-a="rvUlang" data-v="semua" title="Hitung ulang baris tersimpan ini dengan aturan sekarang; transaksi lama diganti saat Update">↻ Proses ulang ' + R.filter(bisaUlang).length + '</button>' : '') + (kunci ? badge(IK.kunci, 'Dikunci', 'hijau', '', '', 1) : '') +
-    '<label class="kv-cari">⌕<input type="search" data-i="rvCari" value="' + esc(I.cari || '') + '" placeholder="Cari catatan bank / merchant…" aria-label="Cari"></label></div></section>';
+    '<label class="kv-cari">' + IKCARI + '<input type="search" data-i="rvCari" value="' + esc(I.cari || '') + '" placeholder="Cari catatan bank / merchant…" aria-label="Cari"></label></div></section>';
   if (kunci) h += '<div class="kv2-info">' + IK.kunci + ' <span>Bulan ini dikunci — kategori hanya bisa dilihat. Buka kunci untuk mengubah.</span></div>';
   // daftar cek gagal (dari notifikasi) — termasuk yang tidak punya baris di koran ini (mis. catatan sementara tanpa pasangan)
   if (I.saring === 'cek' && I.cekL) {
@@ -6645,7 +6708,7 @@ function vPelengkap() {
     return '<tr class="kv3-r' + (lw || ['abaikan', 'lengkap', 'pecah', 'pindah', 'kunci'].includes(s) ? ' kvc-redup' : '') + '"><td class="t-muted">' + esc(MZ.tglLabel(r.tgl).replace(/ \d{4}$/, '')) + '</td>' +
       '<td class="kv-cb"><span title="' + esc(r.barang || r.ket) + '">' + badge('', r.sumber, KVC_SUMBER[r.sumber] || 'abu', '', '', 0) + ' ' + esc(r.ket) + '</span><span class="sm t-muted">' + esc([r.merch, r.bayar].filter(Boolean).join(' · ')) + '</span></td>' +
       '<td class="r num kv4-min">−' + rp(r.sen) + '</td><td>' + badge(T[0] || IK.kunci, T[1], T[2], '', '', 0) + (o.why && !['cocok', 'lengkap'].includes(s) ? '<div class="sm t-muted kvc-why">' + esc(o.why) + '</div>' : '') + '<div class="kvc-kor">' + koran + '</div></td>' +
-      '<td>' + subjek + (U && !lw ? '<div class="sm ' + (ubahL.length ? 'kv4-plus' : 't-muted') + ' kvc-ubah">' + (ubahL.length ? '+ ' + esc(ubahL.join(', ')) : 'sudah lengkap') + '</div>' : '') + '</td><td class="r">' + aksi + '</td></tr>';
+      '<td>' + subjek + (o.st === 'cocok' && !lw && !C.pil[r.id] && !KVC.termuat(o.t, r) ? '<div class="sm t-warn kvc-ubah" title="Subjek ini berasal dari transaksi yang sudah tersimpan; isi barangnya tidak dikenali.">? subjek dari koran — cek</div>' : U && U.subj && !lw ? '<div class="sm t-muted kvc-ubah">sebelumnya ' + esc(o.t.subj || 'kosong') + '</div>' : '') + (U && !lw ? '<div class="sm ' + (ubahL.length ? 'kv4-plus' : 't-muted') + ' kvc-ubah">' + (ubahL.length ? '+ ' + esc(ubahL.join(', ')) : 'sudah lengkap') + '</div>' : '') + '</td><td class="r">' + aksi + '</td></tr>';
   }).join('');
   h += '<section class="card kv3-koran"><div class="tbsc"><table class="tb kv3-ktb kvc-tb"><colgroup><col class="kvc-c1"><col class="kvc-c2"><col class="kvc-c3"><col><col class="kvc-c5"><col class="kvc-c6"></colgroup>' +
     '<thead><tr><th>Tgl</th><th>Rincian</th><th class="r">Jumlah</th><th>Baris koran &amp; transaksi</th><th>Subjek</th><th class="r">Aksi</th></tr></thead><tbody>' + (body || '<tr><td colspan="' + nk + '" class="empty">Tidak ada baris yang cocok dengan saringan.</td></tr>') + '</tbody></table></div></section>';
@@ -6732,22 +6795,26 @@ function judulT(o) {
 }
 const jmlT = (o) => '<b class="num ' + (o.jenis === 'Pindah' ? 't-muted' : o.jenis === 'Masuk' ? 'kv4-plus' : 'kv4-min') + '">' + (o.jenis === 'Pindah' ? '' : o.jenis === 'Masuk' ? '+' : '−') + rp(o.jml) + '</b>';
 
+/* ---------- saringan di bilah kedua ---------- */
+const nmV = (k, v) => (k === 'angIds' ? (S.D.angBy[v] ? rinNama(S.D.angBy[v]) : v) : k === 'sub' ? v.split('|')[1] || v.split('|')[0] : k === 'status' ? (KVT.STATUS[v] || [])[1] || KVT.TANDA[v] : v);
+function chipT() {
+  const f = tF(), L = [], x = (k) => 'data-a="tLepas" data-v="' + k + '"', b = (k) => 'data-a="tDim" data-v="' + k + '"';
+  if (f.ids.length) L.push(chipN('Notifikasi', f.ids.length + ' transaksi', '', x('ids'))); if (f.jenis !== 'Semua') L.push(chipN('Jenis', f.jenis, '', 'data-a="tJenis" data-v="Semua"'));
+  DIM_T.forEach(([k, lab]) => { if (k === 'nominal') { if (f.min || f.max) L.push(chipN(lab, [f.min && '≥ ' + f.min, f.max && '≤ ' + f.max].filter(Boolean).join(' · '), b(k), x(k))); } else if (f[k].length) L.push(chipN(lab, f[k].length > 2 ? f[k].length + ' dipilih' : f[k].map((v) => nmV(k, v)).join(', '), b(k), x(k))); });
+  if (f.q) L.push(chipN('Cari', f.q, '', x('q'))); return L;
+}
+const saringT = (hp) => { const f = tF(), n = DIM_T.filter(([k]) => (k === 'nominal' ? f.min || f.max : f[k].length)).length;
+  return (hp ? '' : '<span class="kv-seg">' + ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => '<button class="' + (f.jenis === j ? 'on' : '') + '" data-a="tJenis" data-v="' + j + '">' + j + '</button>').join('') + '</span>') +
+    '<span class="kvt-sw"><button class="btn kvt-tambah' + (n ? ' kvn-fon' : '') + '" data-a="tDim" data-v="" aria-haspopup="dialog" aria-expanded="' + !!S.tDim + '">' + IKT.saring + ' Saring ▾</button>' + (S.tDim ? vDimT() : '') + '</span>'; };
+
 /* ---------- halaman ---------- */
 function vTransaksi() {
   const D = S.D, f = tF(), hp = diHP2(), sp = lebarLayar() < 1180, L0 = tSaring({}, 'jenis'), L = f.jenis === 'Semua' ? L0 : L0.filter((o) => o.jenis === f.jenis), A0 = KVT.arus(D, L0), n = (j) => L0.filter((o) => o.jenis === j).length;
   const bul = S.bln ? MZ.ymLabel(yaAktif()) : 'semua bulan ' + tahunAktif().thn;
   const kpi = (j, lab, v, c) => '<button class="kvt-kpi' + (f.jenis === j ? ' on' : '') + '" data-a="tJenis" data-v="' + (f.jenis === j ? 'Semua' : j) + '" title="' + (f.jenis === j ? 'Tampilkan semua' : 'Saring: ' + lab.toLowerCase()) + '"><span>' + lab + ' · ' + n(j) + '</span><b class="num ' + c + '">' + rp(v) + '</b></button>';
-  const nmV = (k, v) => (k === 'angIds' ? (D.angBy[v] ? rinNama(D.angBy[v]) : v) : k === 'sub' ? v.split('|')[1] || v.split('|')[0] : k === 'status' ? (KVT.STATUS[v] || [])[1] || KVT.TANDA[v] : v);
-  const chip = (k, lab, isi) => '<span class="kvt-chip"><button data-a="tDim" data-v="' + k + '">' + lab + ' <b>' + esc(isi) + '</b></button><button data-a="tLepas" data-v="' + k + '" aria-label="Hapus saringan ' + lab + '">✕</button></span>';
-  const chips = DIM_T.map(([k, lab]) => (k === 'nominal' ? (f.min || f.max ? chip(k, lab, [f.min && '≥ ' + f.min, f.max && '≤ ' + f.max].filter(Boolean).join(' · ')) : '') : f[k].length ? chip(k, lab, f[k].length > 2 ? f[k].length + ' dipilih' : f[k].map((v) => nmV(k, v)).join(', ')) : '')).filter(Boolean);
-  if (f.ids.length) chips.unshift('<span class="kvt-chip"><button data-a="tLepas" data-v="ids"><b>' + f.ids.length + ' transaksi dari notifikasi</b></button><button data-a="tLepas" data-v="ids" aria-label="Hapus saringan">✕</button></span>');
-  const aktif = chips.length || f.q || f.jenis !== 'Semua';
-  const saringB = '<span class="kvt-sw"><button class="btn kvt-tambah" data-a="tDim" data-v="" aria-haspopup="dialog" aria-expanded="' + !!S.tDim + '">' + IKT.saring + ' Saring</button>' + (S.tDim ? vDimT() : '') + '</span>';
+  const aktif = chipT().length > 0;
   let h = '<section class="kv5-rvtop kvt-top"><div class="kv5-r1"><div class="kv5-id kvt-id"><b>Transaksi</b><small class="t-muted">' + esc(bul) + ' · ' + L.length + ' transaksi' + (aktif ? ' tersaring' : '') + '</small></div>' +
-    '<div class="kvt-kpis">' + kpi('Masuk', 'Masuk', A0.masuk, 'kv4-plus') + kpi('Keluar', 'Keluar', A0.keluar, 'kv4-min') + kpi('Pindah', 'Pindah', A0.pindah, '') + (hp ? '' : '<div class="kvt-kpi kvt-mati"><span>Masuk − keluar</span><b class="num">' + rp(A0.masuk - A0.keluar) + '</b></div>') + '</div></div>' +
-    '<div class="kv5-r2">' + (hp ? '' : '<span class="kv-seg">' + ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => { const k = j === 'Semua' ? L0.length : n(j); return '<button class="' + (f.jenis === j ? 'on' : '') + '" data-a="tJenis" data-v="' + j + '"' + (!k && j !== 'Semua' && f.jenis !== j ? ' disabled' : '') + '>' + j + ' ' + k + '</button>'; }).join('') + '</span>') +
-    saringB + chips.join('') + (aktif ? '<button class="btn kvt-reset" data-a="tReset">Hapus saringan</button>' : '') + (hp ? '' : '<button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Rincian ' + (S.tRinci ? '▴' : '▾') + '</button>') +
-    '<label class="kv-cari">⌕<input type="search" data-i="tCari" value="' + esc(f.q) + '" placeholder="Cari… atau 28rb, >100rb, 100rb-500rb" aria-label="Cari transaksi" enterkeyhint="search"></label></div></section>';
+    '<div class="kvt-kpis">' + kpi('Masuk', 'Masuk', A0.masuk, 'kv4-plus') + kpi('Keluar', 'Keluar', A0.keluar, 'kv4-min') + kpi('Pindah', 'Pindah', A0.pindah, '') + (hp ? '' : '<div class="kvt-kpi kvt-mati"><span>Masuk − keluar</span><b class="num">' + rp(A0.masuk - A0.keluar) + '</b></div><button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Rincian ' + (S.tRinci ? '▴' : '▾') + '</button>') + '</div></div></section>';
   if (S.tRinci && !hp) h += vRinciT(L0);
   const nH = Math.max(1, Math.ceil(L.length / HAL_T)); S.tHal = Math.min(S.tHal || 0, nH - 1); const tampil = L.slice(S.tHal * HAL_T, (S.tHal + 1) * HAL_T);
   S.tNav = L.map((o) => o.t.id);
@@ -6966,7 +7033,7 @@ Object.assign(A, {
   tDim(el) { const d = el.dataset.v; S.tDim = !d && S.tDim && !el.dataset.b ? null : { dim: d, q: '' }; },
   tDimTutup() { S.tDim = null; },
   tNilai(el) { const L = tF()[S.tDim.dim], i = L.indexOf(el.dataset.v); if (i >= 0) L.splice(i, 1); else L.push(el.dataset.v); S.tHal = 0; },
-  tLepas(el) { const k = el.dataset.v, f = tF(); if (k === 'nominal') { f.min = ''; f.max = ''; } else f[k] = []; S.tHal = 0; S.tDim = null; S.anim.data = true; },
+  tLepas(el) { const k = el.dataset.v, f = tF(); if (k === 'nominal') { f.min = ''; f.max = ''; } else f[k] = k === 'q' ? '' : []; S.tHal = 0; S.tDim = null; S.anim.data = true; },
   tUrut(el) { const k = el.dataset.v, f = tF(), awal = k === 'tgl' || k === 'jml' ? '-' : '+'; f.urut = f.urut.startsWith(k) ? k + (/-$/.test(f.urut) ? '+' : '-') : k + awal; S.tHal = 0; },
   tRinci() { S.tRinci = !S.tRinci; },
   tRinciKlik(el) { const f = tF(), k = el.dataset.k, v = el.dataset.v, on = f[k].length === 1 && f[k][0] === v; f[k] = on ? [] : [v]; f.jenis = on ? 'Semua' : el.dataset.j; S.tHal = 0; S.anim.data = true; },
@@ -7053,7 +7120,7 @@ document.addEventListener('input', (ev) => { if (ev.target.classList && ev.targe
 document.addEventListener('focusout', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.selesai(ev.target); }, true);
 document.addEventListener('keydown', (ev) => { const el = ev.target; if (ev.key !== 'Enter' || !el.dataset) return;
   if (el.classList.contains('kvt-nom')) NOM.selesai(el); if (el.dataset.i === 'cCepat') { ev.preventDefault(); A.cCepat(); render(); } });
-document.addEventListener('click', (ev) => { if (S.tDim && !ev.target.closest('.kvt-sw,.kvt-chip')) { S.tDim = null; render(); } });
+document.addEventListener('click', (ev) => { if (S.tDim && !ev.target.closest('.kvt-sw,.kvn-chip')) { S.tDim = null; render(); } });
 
 boot();
 </script>

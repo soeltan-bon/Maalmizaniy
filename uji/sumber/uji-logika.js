@@ -350,4 +350,16 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   const K=(s)=>KVT.cepat(d,s,'Tunai'); let k=K('kopi 28rb gopay kemarin'); cek('T10 "kopi 28rb gopay kemarin"',k.jml===2800000&&k.akun==='GPY 1770'&&k.angId==='A4'&&k.tgl<MZ.hariIni()&&k.pos==='Keluar');
   k=K('tf 5142 ke 8260 1,5jt tgl 5/12/26'); cek('T10 pindah, nomor akun bukan jumlah',k.pos==='Pindah'&&k.akun==='BCA 5142'&&k.akunPindah==='BCA 8260'&&k.jml===150000000&&k.tgl==='2026-12-05'); k=K('gaji 8jt 5142'); cek('T10 gaji = masuk',k.pos==='Masuk'&&k.angId==='A3'&&k.akun==='BCA 5142'); k=K('parkir 5.000'); cek('T10 tanpa tebakan: keterangan terisi, akun bawaan',k.jml===500000&&!k.angId&&k.ket==='Parkir'&&k.akun==='Tunai');
 }
+// U. 17 Des: subjek belanja online tidak menular; usulan subjek dari nama barang
+{
+  const rw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>rw.values[n]=[H(n).slice()]);
+  rw.values.Akun.push(row('Akun',{Akun:'DBS KK 8058',Tipe:'Kartu Kredit','Saldo Awal':0,'Tanggal Saldo Awal':'2026-09-01',Urutan:1}));
+  [['A1','Transportasi','Transport','Transport harian',''],['A2','Rumah','Perlengkapan','Perlengkapan rumah',''],['A3','Pribadi','Perawatan','Perawatan diri',''],['A4','Pribadi','Pakaian','Baju','Anak 1'],['A5','Pribadi','Pakaian','Baju','']].forEach(([i,k,s,j,o])=>rw.values.Anggaran.push(row('Anggaran',{'Anggaran Id':i,Pos:'Keluar',Kategori:k,Subkategori:s,Subjek:j,Objek:o,Kelompok:'Biasa'})));
+  const im=(r,ym,awal,rows)=>{const d=MZ.bangun(r),y=ym.slice(0,4)+'-'+ym.slice(4),o=IMPOR.dokumen(d,doc(ym,awal,awal+rows.reduce((s,x)=>s+x[2],0),rows.map(x=>({tgl:y+'-'+x[0],cb:x[1],jml:x[2]})),y+'-01',y+'-30','8058','k'+ym+'.pdf'),'DBS KK 8058',null,{});if(o.masalah.length)throw Error(o.masalah.join());return MZ.terapkanLokal(r,IMPOR.rencana(d,[o],[],{},[],'t'));};
+  let r=im(rw,'202609',0,[['04','SHOPEE JAKSEL ID',-106872],['05','SHOPEE JAKSEL ID',-50000],['06','BLUEBIRD REKAAN',-40000]]); let d=MZ.bangun(r),L=KVB.antrean(d).L,k={}; L.forEach(x=>k[x.n]={jenis:'Keluar',angId:'A1',merch:''}); r=MZ.terapkanLokal(r,KVB.rencana(d,L,k,{},[],'t'));
+  r=im(r,'202610',-196872,[['22','SHOPEE.CO.ID *AP1260422JAKARTA BARATID',-188613],['23','BLUEBIRD REKAAN',-45000]]); d=MZ.bangun(r); L=KVB.antrean(d).L; let u=KVB.klasifikasi(d,L,[]);
+  cek('U1 Shopee lama = Transport tidak menular ke Shopee baru',u[0].tier==='ragu'&&!u[0].angId&&/belanja online/.test(u[0].why)); cek('U1 bukan lokapasar: riwayat tetap dipakai',u[1].angId==='A1'&&u[1].tier==='riwayat');
+  const rm=JSON.parse(JSON.stringify(r)); rm.values.Merchant.push(row('Merchant',{'Merchant Id':'M1','Anggaran Id':'A2',Merchant:'Shopee','Kata Kunci':'keluar-shopee'})); const dm=MZ.bangun(rm); cek('U1 aturan kata kunci pengguna tetap berlaku',KVB.klasifikasi(dm,KVB.antrean(dm).L,[])[0].angId==='A2');
+  const tb=(s)=>KVC.tebak(d,{merch:'Shopee',ket:s,barang:s}); cek('U2 kotak penyimpanan → perlengkapan rumah',tb('Kotak Box Storage / Wadah Simpan Barang Kecil')==='A2'); cek('U2 parfum → perawatan',tb('Paket Bundling 3 Pcs Fogg Perfume Body Spray')==='A3'); cek('U2 gamis → baju tanpa objek',tb('GAMIS / JUBAH PRIA THOBE')==='A5'); cek('U2 tidak dikenal → kosong',tb('Barang aneh')==='');
+}
 console.log('lulus',ok,'gagal',fail);
