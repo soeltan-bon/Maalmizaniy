@@ -19,15 +19,16 @@ KVB.tertaut = function (D) {
 };
 /* tanggal koran pertama di UJI: transaksi sebelum tanggal ini = RIWAYAT (dipakai mengajari klasifikasi) */
 KVB.batas = (D) => D.konv.reduce((m, k) => (k.tgl && (!m || k.tgl < m) ? k.tgl : m), '');
-/* pisahkan transaksi: buatan uji (tautan sah + sisi lawan sementaranya) · riwayat (sebelum koran pertama) · LAMA di periode koran (bentrok) */
+/* pisahkan transaksi: buatan uji (tautan sah + sisi lawan sementaranya) · riwayat (sebelum koran pertama) · manual (dicatat di menu Transaksi,
+   tanpa Konversi Item Id → nanti ditautkan ke koran) · LAMA di periode koran (Konversi Item Id dari impor lain → bentrok) */
 KVB.pisah = function (D) {
   if (D._kvbP) return D._kvbP;
   const T = KVB.tertaut(D), sah = new Set(), idP = new Set();
   Object.values(T).forEach((L) => L.forEach((t) => { sah.add(t.id); if (t.pindah && t.idPindah) idP.add(t.idPindah); }));
   const uji = new Set(sah); D.trx.forEach((t) => { if (!sah.has(t.id) && !KVB.sah(D, t) && t.pindah && t.idPindah && idP.has(t.idPindah) && !t.kvId) uji.add(t.id); });
-  const b = KVB.batas(D), riwayat = [], lama = [];
-  D.trx.forEach((t) => { if (uji.has(t.id)) return; if (b && t.tgl && t.tgl < b) riwayat.push(t); else lama.push(t); });
-  return (D._kvbP = { uji, riwayat, lama, batas: b });
+  const b = KVB.batas(D), riwayat = [], lama = [], manual = [];
+  D.trx.forEach((t) => { if (uji.has(t.id)) return; if (b && t.tgl && t.tgl < b) riwayat.push(t); else if (t.kvId) lama.push(t); else manual.push(t); });
+  return (D._kvbP = { uji, riwayat, lama, manual, batas: b });
 };
 /* hapus transaksi LAMA di periode koran (salinan file lama yang akan bentrok/dobel dengan transaksi dari koran UJI) */
 KVB.rencanaHapusLama = function (D) {
@@ -78,13 +79,22 @@ KVB.klasifikasi = function (D, L, pemilik) {
   const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) });
   const PP = KVB.petaPindah(D), T = KVB.tertaut(D), diL = {}, pre = {}, pakaiT = {};
   L.forEach((x) => { diL[x.kvId] = x; });
+  // sudah dicatat manual (menu Transaksi): akun, arah, nominal sama, ≤ 3 hari → ditautkan; kategori & keterangan pengguna tetap
+  const manBy = {};
   L.forEach((x) => {
-    const p = PP[x.kvId]; if (!p) return;
+    const m = P0.manual.filter((t) => !pakaiT[t.id] && t.akun === x.akun && t.pos === x.pos && t.jml === x.jml && Math.abs(MZ.hariSelisih(t.tgl, x.tgl)) <= 3).sort((a, b) => Math.abs(MZ.hariSelisih(a.tgl, x.tgl)) - Math.abs(MZ.hariSelisih(b.tgl, x.tgl)))[0];
+    if (!m) return; pakaiT[m.id] = 1; manBy[x.n] = m;
+    pre[x.n] = { tier: 'tautkan', jenis: 'tautkan', trxId: m.id, r: m._r, angId: m.angId, akunPindah: m.akunPindah, merch: m.merch || '', jmlLama: null, why: 'sudah dicatat manual ' + MZ.tglLabel(m.tgl) + ': ' + (m.pindah ? 'pindah ' + (m.pos === 'Keluar' ? 'ke ' : 'dari ') + m.akunPindah : m.subj || 'transaksi') };
+  });
+  L.forEach((x) => {
+    const p = PP[x.kvId]; if (!p || pre[x.n]) return;
     const keluar = x.pos === 'Keluar', lawanK = keluar ? p.kMasuk : p.kKeluar, lawan = keluar ? p.ke : p.dari;
     const dasar = { jenis: 'Pindah', angId: KVB.angPindah(D, x.pos, x.akun, lawan), akunPindah: lawan, merch: '' };
     if (p.biaya) dasar.biaya = p.biaya;   // selisih pasangan = Biaya Transfer di sisi keluar (v8.6)
     if (p.status === 'lengkap') {
-      const y = diL[lawanK.id], tl = T[lawanK.id] || [], tp = tl.find((t) => t.pindah);
+      const y = diL[lawanK.id], my = y && manBy[y.n]; if (my && !my.pindah) return;   // sisi lawannya dicatat manual sebagai bukan pindah
+      if (my) { pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'sisi ' + lawan + ' dicatat manual sebagai pindah, nominalnya berbeda — cek' }); return; }
+      const tl = T[lawanK.id] || [], tp = tl.find((t) => t.pindah);
       const tg = ' ' + MZ.tglLabel(lawanK.tgl) + (p.biaya ? ' · biaya transfer ' + KVB.angka(p.biaya) : '');
       if (y) pre[x.n] = Object.assign(dasar, { tier: 'pindah', pas: y.n, why: 'pasangan koran ' + lawan + tg });
       else if (tp) {

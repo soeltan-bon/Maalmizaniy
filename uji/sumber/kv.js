@@ -164,7 +164,7 @@ KV.pindah = function (D) {
 KV.bulanPindah = (p) => { const k = p.kKeluar || p.kMasuk; return { akun: k.akun, ym: String(k.doc || '').slice(-6) || MZ.ym(k.tgl), ymLawan: String(k.tgl || '').slice(0, 7).replace('-', '') }; };
 KV.isuPindah = function (P) {
   const n = {};
-  const tambah = (akun, ym, p) => { const k = akun + '|' + ym; (n[k] = n[k] || { isu: 0, semua: 0 }).semua++; if (p.status !== 'lengkap') n[k].isu++; };
+  const tambah = (akun, ym, p) => { const k = akun + '|' + ym; (n[k] = n[k] || { isu: 0, semua: 0, tunggu: 0 }).semua++; if (p.status !== 'lengkap') n[k].isu++; if (p.status === 'menunggu') n[k].tunggu++; };
   P.forEach((p) => { const b = KV.bulanPindah(p), lawan = p.kKeluar && p.kMasuk ? null : p.lawan;
     if (p.kKeluar) tambah(p.kKeluar.akun, String(p.kKeluar.doc).slice(-6), p);
     if (p.kMasuk) tambah(p.kMasuk.akun, String(p.kMasuk.doc).slice(-6), p);

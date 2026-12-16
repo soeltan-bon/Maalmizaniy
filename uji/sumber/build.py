@@ -14,6 +14,10 @@ PATCH = [
     ("indexedDB.open('mz5', 1)", "indexedDB.open('mz-uji', 1)"),
     ("'mz5.buktiDir'", "'mzu.buktiDir'"),
     ("'mz5.gbrDir'", "'mzu.gbrDir'"),
+    # bukti dari uji masuk folder Drive sendiri & ditandai mzUji: uji hanya boleh membuang file yang ia unggah sendiri
+    ("appProperties: Object.assign({ mz: 'bukti' }, props || {}) };", "appProperties: Object.assign({ mz: 'bukti', mzUji: '1' }, props || {}) };"),
+    ("DIR_NAMA = 'Maalmizaniy · Bukti pembayaran'", "DIR_NAMA = 'Maalmizaniy · Bukti pembayaran · UJI'"),
+    ("'?fields=id,name,mimeType')).json(); }", "'?fields=id,name,mimeType,appProperties')).json(); }"),
     # IMPOR.dokumen: opsi timpa + rantai ke bulan SESUDAHNYA + kunci per akun-bulan
     ("IMPOR.dokumen = function (D, doc, akun, sebelum) {",
      "IMPOR.dokumen = function (D, doc, akun, sebelum, opsi) {\n  opsi = opsi || {};"),
@@ -64,12 +68,12 @@ CSS_UJI = '/* ===== uji Konversi-A — semua kelas berawalan kv- (tidak bentrok 
 assert head.count('</style>\n</head>') == 1
 CSS_UJI += '\n' + (work / 'v4.css').read_text(encoding='utf-8')
 head = head.replace('</style>\n</head>', CSS_UJI + '</style>\n</head>')
-head = head.replace('<title>Maalmizaniy</title>', '<title>Maalmizaniy · UJI Konversi-B</title>\n<meta name="robots" content="noindex">')
+head = head.replace('<title>Maalmizaniy</title>', '<title>Maalmizaniy · UJI</title>\n<meta name="robots" content="noindex">')
 head = head.replace('<link rel="manifest" href="manifest.webmanifest">\n', '').replace('href="apple-touch-icon.png"', 'href="../app/apple-touch-icon.png"')
 assert head.rstrip().endswith('<script>'), head[-200:]
 
 js = lambda n: (work / n).read_text(encoding='utf-8')
 # urutan: inti v8.6 · logika Konversi-A (kv) · logika Konversi-B (kvb) | tampilan A (ui) + tampilan B (ui-b), lalu boot()
-out = head + '\n' + core + '\n</script>\n<script>\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\nboot();\n</script>\n</body>\n</html>\n'
+out = head + '\n' + core + '\n</script>\n<script>\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\nboot();\n</script>\n</body>\n</html>\n'
 (repo / 'uji/index.html').write_text(out, encoding='utf-8')
 print('uji/index.html', len(out), 'byte')
