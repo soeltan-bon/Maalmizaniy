@@ -16,6 +16,10 @@ PATCH = [
     ("'mz5.gbrDir'", "'mzu.gbrDir'"),
     # bukti dari uji masuk folder Drive sendiri & ditandai mzUji: uji hanya boleh membuang file yang ia unggah sendiri
     ("appProperties: Object.assign({ mz: 'bukti' }, props || {}) };", "appProperties: Object.assign({ mz: 'bukti', mzUji: '1' }, props || {}) };"),
+    # gambar: uji membaca gambar v8.6 tetapi menulis ke folder & tanda sendiri
+    ("appProperties: { mz: 'gambar', jenis,", "appProperties: { mz: 'gambar-uji', jenis,"),
+    ("DIR_GBR = 'Maalmizaniy · Gambar';", "DIR_GBR = 'Maalmizaniy · Gambar · UJI';"),
+    ("qq = \"appProperties has { key='mz' and value='gambar' } and trashed = false\"", "qq = \"(appProperties has { key='mz' and value='gambar' } or appProperties has { key='mz' and value='gambar-uji' }) and trashed = false\""),
     # tanpa nama pribadi di kode publik (P3)
     ("nama: L.length > 1 && /erna/i.test(kunci) ? 'Erna' : L.length", "nama: L.length"),
     ("(e-wallet, Erna, Belanja Online", "(e-wallet, titipan, Belanja Online"),
@@ -78,6 +82,6 @@ assert head.rstrip().endswith('<script>'), head[-200:]
 
 js = lambda n: (work / n).read_text(encoding='utf-8')
 # urutan: inti v8.6 · logika Konversi-A (kv) · logika Konversi-B (kvb) | tampilan A (ui) + tampilan B (ui-b), lalu boot()
-out = head + '\n' + core + '\n</script>\n<script>\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\nboot();\n</script>\n</body>\n</html>\n'
+out = head + '\n' + core + '\n</script>\n<script>\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\nboot();\n</script>\n</body>\n</html>\n'
 (repo / 'uji/index.html').write_text(out, encoding='utf-8')
 print('uji/index.html', len(out), 'byte')

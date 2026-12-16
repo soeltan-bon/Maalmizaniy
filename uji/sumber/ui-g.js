@@ -1,0 +1,61 @@
+/* ===== Maalmizaniy · UJI gambar — logo merchant/akun & foto objek =====
+   Gambar v8.6 (folder Drive "Maalmizaniy · Gambar", mz='gambar') hanya DIBACA: langsung tampil di uji, tidak pernah diubah/dihapus dari sini.
+   Gambar yang dipasang di uji masuk folder "Maalmizaniy · Gambar · UJI" (mz='gambar-uji'), menang atas gambar v8.6, dan tidak terlihat oleh v8.6.
+   S.gbr = { app: {kunci: {id, mt, d}}, uji: {kunci: {id, mt, d, tunda, hapus}} }, kunci = 'logo:<nama dinormalkan>' | 'foto:<objek>'; disimpan terenkripsi di perangkat. */
+const GB = { jalan: false, t: 0 };
+const kGbr = (j, nama) => j + ':' + (j === 'logo' ? kunciLogo(nama) : String(nama || '').trim()).slice(0, 100);
+const petaGB = () => (S.gbr = S.gbr && S.gbr.app ? S.gbr : { app: {}, uji: {} });
+function gbr(j, nama) { if (!nama || !S.gbr) return ''; const P = petaGB(), k = kGbr(j, nama), u = P.uji[k], a = P.app[k]; return (u && !u.hapus && u.d) || (a && a.d) || ''; }
+const ikLogo = (t, px) => { const f = t && !t.pindah && t.merch && gbr('logo', t.merch); return f ? '<img class="kvi-logo" src="' + f + '" alt="" title="' + esc(t.merch) + '" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
+const fotoO = (nama, px) => { const f = nama && gbr('foto', nama); return f ? '<img class="kvi-foto" src="' + f + '" alt="' + esc(nama) + '" title="' + esc(nama) + '" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
+/* foto untuk satu transaksi (pecahan: tiap objek sekali, paling banyak 3) */
+const fotoT = (o, px) => (o.t.pindah ? '' : [...new Set((o.parts || [o.t]).map((x) => KVT.katDi(S.D, x).obj).filter(Boolean))].map((n) => fotoO(n, px)).filter(Boolean).slice(0, 3).join(''));
+const simpanGB = () => SEC.taruh('gbr', petaGB()).catch(() => {});
+const blobDari = (d) => { const i = d.indexOf(','), s = atob(d.slice(i + 1)), a = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) a[k] = s.charCodeAt(k); return new Blob([a], { type: /:(.*?);/.exec(d.slice(0, i))[1] }); };
+const urlDari = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('gambar tidak terbaca')); r.readAsDataURL(b); });
+async function kirimGB(k) {
+  const P = petaGB(), m = P.uji[k]; if (!m || !m.tunda) return;
+  if (m.hapus) { if (m.id) await G.buangBukti(m.id).catch((e) => { if (e.message !== 'TIDAK_ADA') throw e; }); if (P.uji[k] === m) delete P.uji[k]; return; }
+  const i = k.indexOf(':'), r = await G.unggahGambar(blobDari(m.d), k.slice(0, i), k.slice(i + 1), m.id); if (P.uji[k] === m) P.uji[k] = { id: r.id, mt: r.modifiedTime, d: m.d }; else if (P.uji[k] && !P.uji[k].id) P.uji[k].id = r.id;   // diganti lagi saat mengunggah → tetap tertunda
+}
+async function syncGB(paksa) {
+  if (!S.cfg || GB.jalan || !G.driveOk() || (!paksa && Date.now() - GB.t < 5 * 60000)) return;
+  GB.jalan = true; const P = petaGB(); let n = 0, gagal = 0;
+  try {
+    for (const k of Object.keys(P.uji)) await kirimGB(k);
+    const L = await G.daftarGambar(), baru = { app: {}, uji: {} };
+    L.forEach((f) => { const p = f.appProperties || {}; if (!p.kunci) return; const s = p.mz === 'gambar-uji' ? 'uji' : 'app', k = (p.jenis === 'logo' ? 'logo' : 'foto') + ':' + p.kunci; if (!baru[s][k] || f.modifiedTime > baru[s][k].modifiedTime) baru[s][k] = f; });
+    ['app', 'uji'].forEach((s) => Object.keys(P[s]).forEach((k) => { if (!baru[s][k] && !P[s][k].tunda) { delete P[s][k]; n++; } }));   // dihapus dari perangkat lain
+    const Q = []; ['app', 'uji'].forEach((s) => Object.keys(baru[s]).forEach((k) => { const f = baru[s][k], m = P[s][k]; if (!m || (!m.tunda && (m.id !== f.id || m.mt !== f.modifiedTime))) Q.push([s, k, f]); }));
+    const ambil = async () => { while (Q.length && S.gbr === P) { const [s, k, f] = Q.shift(); try { const d = await urlDari(await G.unduhBukti(f.id)); if (!(P[s][k] && P[s][k].tunda)) { P[s][k] = { id: f.id, mt: f.modifiedTime, d }; n++; } } catch (e) { if (e.message === 'SESI_HABIS') throw e; gagal++; } } };
+    await Promise.all([1, 2, 3, 4, 5].map(ambil));
+    if (S.gbr !== P) return;   // terkunci di tengah jalan
+    GB.t = gagal ? 0 : Date.now(); await simpanGB(); if (n) gambarNanti(); if (paksa) pesan(gagal ? gagal + ' gambar belum terambil, dicoba lagi saat sinkron.' : Object.keys(P.app).length + Object.keys(P.uji).length + ' logo & foto dimuat.', !!gagal);
+  } catch (e) { if (S.gbr === P) { await simpanGB(); if (n) gambarNanti(); } if (paksa) pesan(e.message === 'SESI_HABIS' ? 'Sesi Google habis, klik Sinkron dulu.' : 'Logo & foto belum dimuat: ' + e.message, true); }
+  finally { GB.jalan = false; }
+}
+/* foto orang: potong persegi di tengah, 192 px */
+const kecilkanFoto = (file) => new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file); img.onload = () => { URL.revokeObjectURL(u); const m = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 192, 192); res(c.toDataURL('image/jpeg', 0.85)); }; img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('bukan gambar')); }; img.src = u; });
+async function taruhGB(j, nama, d) {
+  const P = petaGB(), k = kGbr(j, nama), m = P.uji[k], lab = j === 'logo' ? 'Logo ' : 'Foto ';
+  if (d) P.uji[k] = { id: m && m.id, d, tunda: 1 }; else if (m && m.id) P.uji[k] = { id: m.id, tunda: 1, hapus: 1 }; else delete P.uji[k];
+  await simpanGB(); render(); const drive = G.driveOk();
+  try { if (drive) { await kirimGB(k); await simpanGB(); } pesan(lab + nama + (d ? ' dipasang' : ' dihapus') + (drive ? '.' : ' di perangkat ini. Masuk Google Drive setelah izinnya diberikan.')); }
+  catch (e) { pesan(lab + nama + ' tersimpan di perangkat; Google Drive menyusul saat sinkron.', true); }
+}
+/* tombol gambar di kepala laci: klik = pasang/ganti/hapus */
+const tblLogo = (nama, ikon, px) => { const f = gbr('logo', nama); return '<button type="button" class="kv4-logo kvi-b" data-a="gbPilih" data-j="logo" data-v="' + esc(nama) + '" title="' + (f ? 'Ganti logo ' : 'Pasang logo ') + esc(nama) + '" aria-label="Logo ' + esc(nama) + '">' + (f ? '<img class="kvi-logo" src="' + f + '" alt="" style="width:' + px + 'px;height:' + px + 'px">' : ikon) + '<span class="kv4-lg">' + (f ? 'Ganti' : '+ Logo') + '</span></button>'; };
+const tblFoto = (nama, px) => '<button type="button" class="kv4-logo kvi-b kvi-bf" data-a="gbPilih" data-j="foto" data-v="' + esc(nama) + '" title="' + (gbr('foto', nama) ? 'Ganti foto ' : 'Pasang foto ') + esc(nama) + '" aria-label="Foto ' + esc(nama) + '">' + (fotoO(nama, px) || '<span class="kvi-foto kvi-kosong" style="width:' + px + 'px;height:' + px + 'px">+</span>') + '</button>';
+/* tawaran sekali: gambar v8.6 butuh izin Drive di perangkat ini */
+const izinGB = () => { let tutup = false; try { tutup = localStorage.getItem('mzu.gbrTutup') === '1'; } catch (e) {} return tutup || S.perluMasuk || G.driveOk() || !G.aktif() || Object.keys(petaGB().app).length ? '' : '<div class="kv2-info kvi-izin"><span>Logo merchant dan foto dari v8.6 bisa tampil di sini setelah Google Drive diizinkan.</span><button class="btn pri" data-a="gbIzin">Izinkan</button><button class="ib" data-a="gbTutup" aria-label="Tutup">✕</button></div>'; };
+Object.assign(A, {
+  async gbIzin() { await A.bkIzin(); if (G.driveOk()) await syncGB(true); },
+  gbTutup() { try { localStorage.setItem('mzu.gbrTutup', '1'); } catch (e) {} },
+  async gbPilih(el) {
+    const j = el.dataset.j, nama = el.dataset.v, u = petaGB().uji[kGbr(j, nama)], lab = (j === 'logo' ? 'Logo ' : 'Foto ') + nama;
+    if (u && !u.hapus) { const r = await tanya(lab, 'Gambar ini dipasang dari UJI.', 'Pilih gambar lain', false, 'Hapus'); if (!r) return; if (r === 2) return taruhGB(j, nama, ''); }
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.style.display = 'none';
+    f.addEventListener('change', async () => { const file = f.files && f.files[0]; f.remove(); if (!file) return; try { await taruhGB(j, nama, await (j === 'logo' ? kecilkanLogo(file) : kecilkanFoto(file))); } catch (e) { pesan('Gambar tidak bisa dibaca: ' + e.message, true); } });
+    document.body.appendChild(f); f.click();
+  }
+});
