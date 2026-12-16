@@ -58,6 +58,7 @@ function labelPk(pos, v, part) {
   if (v === 'L:') return 'Lewati dulu';
   if (v === 'S:') return '✂ <b>Dipecah</b> ke beberapa subjek';
   if (v === 'P:') return 'Pindah › <b class="t-warn">akun ' + (pos === 'Keluar' ? 'tujuan' : 'asal') + ' belum diisi</b>';
+  if (v === 'T:') return 'Pindah › <b>tautkan catatan sementara</b>';
   if (v && v.startsWith('P:')) return 'Pindah › <b>' + (pos === 'Keluar' ? 'ke ' : 'dari ') + esc(v.slice(2)) + '</b>';
   const a = v && v.startsWith('A:') ? S.D.angBy[v.slice(2)] : null;
   if (a) return esc(a.kat) + ' › <b>' + esc(subDari(a)) + (rinNama(a) !== subDari(a) ? ' · ' + esc(rinNama(a)) : '') + '</b>';
@@ -108,7 +109,7 @@ function vPk(pos, pilih, akunSendiri, m) {
     isi = Object.keys(sj).sort((x, y) => sj[y].n - sj[x].n || x.localeCompare(y)).map((s) => ubin('pkSubj', s, esc(s), sj[s].obj ? sj[s].obj + ' objek' : esc(sj[s].kel || ''), sj[s].n, a0 && a0.subj === s && subDari(a0) === P.sub)).join('');
   } else {
     const rin = subjDi(pos, P.kat, P.sub).filter((a) => a.subj === P.subj).sort((x, y) => (x.obj ? 1 : 0) - (y.obj ? 1 : 0) || (c[y.id] || 0) - (c[x.id] || 0)), punya = new Set(rin.map((a) => MZ.norm(a.obj || '')));
-    jalur = [P.kat, P.sub !== P.subj ? P.sub : '', P.subj].filter(Boolean); kol = 3; P.pertama = rin[0] ? 'A:' + rin[0].id : '';
+    jalur = [P.kat, P.sub, P.subj].filter(Boolean); kol = 3; P.pertama = rin[0] ? 'A:' + rin[0].id : '';
     isi = rin.map((a) => ubin('pkPilih', 'A:' + a.id, a.obj ? esc(a.obj) : '<span class="t-muted">Tanpa objek</span>', esc(a.kel || ''), c[a.id] || 0, pilih === 'A:' + a.id)).join('') +
       (punya.has('') ? '' : ubin('pkObj', '', '<span class="t-muted">Tanpa objek</span>', 'baris baru', 0, false)) +
       objekLain(pos, P.kat, punya).map((o) => ubin('pkObj', o, '+ ' + esc(o), 'objek lain', 0, false)).join('') +
@@ -192,7 +193,7 @@ Object.assign(A, {
   },
   pkSub(el) {
     const P = S.pk; Object.assign(P, { sub: el.dataset.v, q: '', mode: 'subj' });
-    const sj = [...new Set(subjDi(P.pos, P.kat, P.sub).map((a) => a.subj))]; if (sj.length === 1) Object.assign(P, { subj: sj[0], mode: 'obj' });
+    // v4.5: langkah Subjek selalu tampil (dulu dilompati bila subjeknya satu → terasa langsung ke Objek, terutama di Masuk)
   },
   pkSubj(el) { Object.assign(S.pk, { subj: el.dataset.v, q: '', mode: 'obj' }); },
   pkObj(el) {

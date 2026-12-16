@@ -91,10 +91,29 @@ KV.petunjukAkun = function (D, k) {
     .filter((n) => (n.length === 4 || n.length >= 10) && !(n.length >= 8 && /^20[2-3]\d(0[1-9]|1[0-2])/.test(n)));
   return D.akun.filter((a) => a.nama !== k.akun && a.jenis !== 'aset').filter((a) => { const d4 = a.nama.replace(/\D/g, '').slice(-4); return d4.length === 4 && angka.some((n) => n.slice(-4) === d4); }).map((a) => a.nama);
 };
+KV.BIAYA_GOPAY = 100000;   // sen = Rp1.000
+/* akun GoPay: akun bernama GoPay (bukan "GoPay Coins"), yang punya koran didahulukan */
+KV.akunGopay = (D) => { const L = D.akun.filter((a) => /go-?pay/i.test(a.nama) && !/coin/i.test(a.nama)); return ((L.find((a) => D.koranAkun[a.nama]) || L[0]) || {}).nama || ''; };
+/* nomor GoPay sendiri = nomor top up yang paling sering (sama dengan v8.6 rencanaEwa); top up ke nomor lain = bukan pindah */
+KV.nomorGopay = (K) => { const n = {}; K.forEach((k) => { const m = /GOPAY\s*TOP\s*UP\s*(\d{6,})/i.exec(k.cb || ''); if (m && k.debet > 0) n[m[1].slice(-8)] = (n[m[1].slice(-8)] || 0) + 1; }); return Object.keys(n).sort((x, y) => n[y] - n[x])[0] || ''; };
+KV.topupGopay = (cb, nomor) => MZ.jenisKeEwa(cb, nomor) === 'gopay' && /GOPAY\s*TOP\s*UP/i.test(String(cb || ''));
 KV.pindah = function (D) {
   const K = D.konv.filter((k) => k.akun && k.tgl && (k.kredit || k.debet)), pakai = {}, pas = [];
   const kartu = (n) => (D.akunBy[n] || {}).jenis === 'kartu';
   const byNom = {}; K.forEach((k) => { const v = k.kredit || k.debet; (byNom[v] = byNom[v] || []).push(k); });
+  // aturan top up GoPay (v4.5): "GOPAY TOP UP <nomor sendiri>" di koran bank/kartu = pindah ke akun GoPay dengan biaya tetap 1.000.
+  // Sisi GoPay = nominal bersih (koran − 1.000), dipasangkan ke baris masuk GoPay yang nominalnya persis (≤ 3 hari, terdekat).
+  // Belum ada koran GoPay pada tanggal itu → menunggu; sisi GoPay dicatat sementara sebesar nominal bersih.
+  const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(K, G) : '';
+  if (G) K.filter((k) => k.debet > KV.BIAYA_GOPAY && k.akun !== G && KV.topupGopay(k.cb, nomG)).sort((a, b) => a.tgl.localeCompare(b.tgl)).forEach((k) => {
+    const bersih = k.debet - KV.BIAYA_GOPAY;
+    const calon = K.filter((m) => m.akun === G && !pakai[m.id] && (m.kredit === bersih || m.kredit === k.debet) && Math.abs(MZ.hariSelisih(k.tgl, m.tgl)) <= KV.HARI_PINDAH)
+      .sort((a, b) => ((a.kredit !== bersih) - (b.kredit !== bersih)) || Math.abs(MZ.hariSelisih(k.tgl, a.tgl)) - Math.abs(MZ.hariSelisih(k.tgl, b.tgl)));
+    pakai[k.id] = 1;
+    if (calon.length) { const m = calon[0]; pakai[m.id] = 1; pas.push({ dari: k.akun, ke: G, jml: m.kredit, biaya: k.debet - m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap', aturan: 'gopay' }); return; }
+    const ada = D.dok.some((d) => d.akun === G && d.mulai && d.akhir && d.mulai <= k.tgl && k.tgl <= d.akhir) || D.konv.some((x) => x.akun === G && x.tgl >= k.tgl);
+    pas.push({ dari: k.akun, ke: G, jml: bersih, biaya: KV.BIAYA_GOPAY, kKeluar: k, kMasuk: null, status: ada ? 'tidak-ketemu' : 'menunggu', lawan: G, aturan: 'gopay' });
+  });
   K.filter((k) => k.debet > 0).sort((a, b) => a.tgl.localeCompare(b.tgl)).forEach((k) => {
     if (pakai[k.id]) return;
     const hint = KV.petunjukAkun(D, k);

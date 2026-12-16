@@ -212,4 +212,37 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   const dk=MZ.bangun(MZ.terapkanLokal(MZ.terapkanLokal(r1,KVB.rencana(d,q.L.filter(x=>x.tgl==='2026-09-20'),{[q.L.find(x=>x.tgl==='2026-09-20').n]:{jenis:'Keluar',angId:'A13',merch:''}},{},[],'t')),lk.R));
   cek('C1 bulan dikunci → status kunci',!lk.alasan.length&&KVC.cocok(dk,S0.rows,{}).find(o=>o.r.tgl==='2026-09-03'&&o.r.sumber==='Shopee').st==='kunci');
 }
+
+// v4.5 aturan top up GoPay: biaya tetap 1.000 di sisi bank, sisi GoPay = nominal bersih (lengkap / menunggu → sementara bersih → ditautkan)
+{
+  const rw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>rw.values[n]=[H(n).slice()]);
+  rw.values.Akun.push(row('Akun',{Akun:'BCA 5142',Tipe:'Bank','Saldo Awal':1000000,'Tanggal Saldo Awal':'2026-09-01',Urutan:1}));
+  rw.values.Akun.push(row('Akun',{Akun:'GoPay',Tipe:'E-Wallet','Saldo Awal':0,'Tanggal Saldo Awal':'2026-09-01',Urutan:2}));
+  [['A02','Keluar','Belanja','Harian','Belanja'],['P01','Keluar','Pindah Akun','Pindah','Bank ke Bank'],['P02','Masuk','Pindah Akun','Pindah','Bank ke Bank'],['P05','Keluar','Pindah Akun','Pindah','E-Wallet'],['P06','Masuk','Pindah Akun','Pindah','E-Wallet']]
+    .forEach(([id,pos,kat,sub,subj])=>rw.values.Anggaran.push(row('Anggaran',{'Anggaran Id':id,Pos:pos,Kategori:kat,Subkategori:sub,Subjek:subj,Kelompok:'Rutin'})));
+  let d=MZ.bangun(rw);
+  const bca=doc('202609',1000000,447000,[{tgl:'2026-09-05',cb:'TRSF E-BANKING DB GOPAY TOP UP 081234567890',jml:-201000},{tgl:'2026-09-15',cb:'TRSF E-BANKING DB GOPAY TOP UP 081234567890',jml:-201000},{tgl:'2026-09-20',cb:'TRSF E-BANKING DB GOPAY TOP UP 089900001111',jml:-151000}],'2026-09-01','2026-09-30');
+  const ob=IMPOR.dokumen(d,bca,'BCA 5142',null,{}); let r=MZ.terapkanLokal(rw,IMPOR.rencana(d,[ob],[],{},[],'t')); d=MZ.bangun(r);
+  let P=KV.pindah(d); const pg=P.filter(p=>p.aturan==='gopay');
+  cek('G1 top up GoPay sendiri tanpa koran GoPay: 2 menunggu, nominal bersih 200.000 + biaya 1.000',pg.length===2&&pg.every(p=>p.status==='menunggu'&&p.ke==='GoPay'&&p.jml===20000000&&p.biaya===100000));
+  cek('G1 top up ke nomor lain bukan pindah',!P.some(p=>p.kKeluar&&/089900001111/.test(p.kKeluar.cb)));
+  let q=KVB.antrean(d,{}),u=KVB.klasifikasi(d,q.L,[]),k={}; q.L.forEach(x=>k[x.n]=u[x.n].jenis==='Pindah'?Object.assign({},u[x.n]):{jenis:'Keluar',angId:'A02',merch:''});
+  cek('G1 usulan pindah ke GoPay berbiaya',u[0].jenis==='Pindah'&&u[0].akunPindah==='GoPay'&&u[0].biaya===100000&&u[0].sementara);
+  let R=KVB.rencana(d,q.L,k,u,[],'t'); const TT=R.tambah.filter(t=>t.sheet==='Transaksi'), sm=TT.filter(t=>!t.values['Konversi Item Id']), bk=TT.find(t=>t.values['Konversi Item Id']===q.L[0].kvId);
+  cek('G1 sisi bank: Jumlah 201.000 · Biaya 1.000 · Bersih 200.000',bk.values.Jumlah===201000&&bk.values['Biaya Transfer']===1000&&bk.values['Jumlah Bersih']===200000);
+  cek('G1 sementara GoPay = 200.000 (bukan 201.000)',sm.length===2&&sm.every(t=>t.values.Akun==='GoPay'&&t.values.Jumlah===200000&&t.values['Jumlah Bersih']===200000));
+  r=MZ.terapkanLokal(r,R); d=MZ.bangun(r);
+  cek('G1 cek pindah lolos (nominal sisi lawan = bersih)',KVB.cek(d).find(c=>c.id==='pindah').ok);
+  // koran GoPay datang: masuk 200.000 (5 Sep) dan 200.000 (16 Sep)
+  const gp={bulan:'202609',saldoAwal:0,saldoAkhir:400000,rows:[{tgl:'2026-09-05',cb:'Top up',jml:200000},{tgl:'2026-09-16',cb:'Top up',jml:200000}],dari:'2026-09-01',sampai:'2026-09-30',kunci:'081234567890',bank:'GoPay',nama:'gopay.pdf',format:'GoPay (PDF)'};
+  const og=IMPOR.dokumen(d,gp,'GoPay',null,{}); cek('G2 koran GoPay lolos gerbang',og.status==='ok');
+  r=MZ.terapkanLokal(r,IMPOR.rencana(d,[og],[],{},[],'t')); d=MZ.bangun(r);
+  const pg2=KV.pindah(d).filter(p=>p.aturan==='gopay');
+  cek('G2 dua top up lengkap, biaya 1.000, berpasangan ke tanggal terdekat',pg2.length===2&&pg2.every(p=>p.status==='lengkap'&&p.biaya===100000)&&pg2[1].kMasuk.tgl==='2026-09-16');
+  const C0=KVB.cek(d).find(c=>c.id==='sementara'); cek('G2 cek sementara menunjuk baris koran GoPay (kvId)',!C0.ok&&C0.contoh.every(e=>e.kvId&&/^KV-GOPAY/i.test(e.doc||'')));
+  q=KVB.antrean(d,{akun:['GoPay']}); u=KVB.klasifikasi(d,q.L,[]);
+  cek('G2 baris GoPay → tautkan sementara, jumlah sudah sama (tanpa koreksi)',q.L.length===2&&q.L.every(x=>u[x.n].jenis==='tautkan'&&u[x.n].jmlLama==null));
+  k={}; q.L.forEach(x=>k[x.n]=Object.assign({},u[x.n])); r=MZ.terapkanLokal(r,KVB.rencana(d,q.L,k,u,[],'t')); d=MZ.bangun(r);
+  const C=KVB.cek(d); cek('G2 setelah simpan: semua cek lolos kecuali lengkap? (semua lengkap)',C.every(c=>c.ok));
+}
 console.log('lulus',ok,'gagal',fail);
