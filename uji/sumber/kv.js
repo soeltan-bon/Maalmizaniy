@@ -132,7 +132,7 @@ KV.pindah = function (D) {
   });
   // pasangan dengan biaya (sama dengan v8.6 MZ.pasangPindah): sisi masuk lebih kecil, selisih ≤ maks(2.500, min(7.500, 2%)),
   // mis. top up GoPay: BCA keluar 201.000, GoPay masuk 200.000 → biaya transfer 1.000 dicatat di sisi keluar.
-  // Pengaman tambahan: diterima hanya bila catatan bank menyebut akun lawan, ATAU kandidatnya tunggal dari kedua arah
+  // Pengaman: diterima hanya bila catatan bank menyebut akun lawan
   // (top up bernominal bulat sering berulang — jangan sampai dua transfer yang tak berhubungan dipasangkan).
   const hari = (a, b) => (kartu(a.akun) || kartu(b.akun) ? KV.HARI_PINDAH_KARTU : KV.HARI_PINDAH);
   const cocokBiaya = (k, m) => m.kredit > 0 && bolehSv(k, m.akun) && bolehSv(m, k.akun) && m.akun !== k.akun && m.kredit < k.debet && KV.bolehBiaya(k.debet, m.kredit) && Math.abs(MZ.hariSelisih(k.tgl, m.tgl)) <= hari(k, m);

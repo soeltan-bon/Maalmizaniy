@@ -261,4 +261,30 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   const q=KVB.antrean(d,{akun:['BCA 5142']}); r=MZ.terapkanLokal(r,KVB.rencana(d,q.L,{0:{jenis:'Keluar',angId:'A02',merch:''}},{},[],'t')); d=MZ.bangun(r);
   cek('S1 disimpan sebagai belanja → tidak dipasangkan lagi',!KV.pindah(d).length);
 }
+// v4.7: timpa berbiaya · catatan ikut saat transaksi diganti · pelengkap: pesanan kembar, hitungan diabaikan, unggah ulang
+{
+  const rw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>rw.values[n]=[H(n).slice()]);
+  [['BCA 5142','Bank',1000000],['GPY 1770','Tampungan',0],['DBS KK 8058','Kartu Kredit',0]].forEach(([a,t,s],i)=>rw.values.Akun.push(row('Akun',{Akun:a,Tipe:t,'Saldo Awal':s,'Tanggal Saldo Awal':'2026-09-01',Urutan:i+1})));
+  [['A1','Keluar','Belanja','Harian','Belanja harian'],['A2','Keluar','Belanja','Anak','Mainan'],['P1','Keluar','Pindah Akun','Pindah','E-wallet'],['P2','Masuk','Pindah Akun','Pindah','E-wallet']].forEach(([id,pos,kat,sub,subj])=>rw.values.Anggaran.push(row('Anggaran',{'Anggaran Id':id,Pos:pos,Kategori:kat,Subkategori:sub,Subjek:subj,Kelompok:'Biasa'})));
+  rw.values.Merchant.push(row('Merchant',{'Merchant Id':'M1','Anggaran Id':'A1',Merchant:'Toko Rekaan','Kata Kunci':'toko rekaan'}));
+  const impor=(r,akun,awal,rows,timpa)=>{const D0=MZ.bangun(r),f=doc('202609',awal,awal+rows.reduce((s,x)=>s+x.jml,0),rows,'2026-09-01','2026-09-30',akun.slice(-4),akun+(timpa?'b':'')+'.pdf'),o=IMPOR.dokumen(D0,f,akun,null,timpa?{timpa:1}:{});if(o.masalah.length)throw Error(o.masalah.join());return{o,D:D0,R:IMPOR.rencana(D0,[o],[],{},[],'t')};};
+  const simpan=(r,K)=>{const d=MZ.bangun(r),L=KVB.antrean(d).L,U=KVB.klasifikasi(d,L,[]),k={};L.forEach(x=>k[x.n]=K?K(x):Object.assign({},U[x.n]));return MZ.terapkanLokal(r,KVB.rencana(d,L,k,U,[],'t'));};
+  // timpa
+  let r=simpan(MZ.terapkanLokal(rw,impor(rw,'BCA 5142',1000000,[{tgl:'2026-09-05',cb:'GOPAY TOP UP 08120000001',jml:-201000}]).R));
+  const b=impor(r,'BCA 5142',1000000,[{tgl:'2026-09-05',cb:'GOPAY TOP UP 08120000001',jml:-301000}],1),T=KVB.rencanaTimpa(b.D,b.o.id,b.o.rows); b.R.ubah.push(...T.R.ubah); b.R.hapusBaris.push(...T.R.hapusBaris);
+  let d=MZ.bangun(MZ.terapkanLokal(r,b.R)); cek('V1 timpa nominal top up GoPay: sisi sementara = koran − biaya',d.trx.find(t=>t.akun==='GPY 1770').jml===30000000&&KVB.cek(d).find(c=>c.id==='pindah').ok);
+  // catatan ikut
+  r=simpan(MZ.terapkanLokal(rw,impor(rw,'DBS KK 8058',0,[{tgl:'2026-09-05',cb:'SHOPEE ID',jml:-50000},{tgl:'2026-09-05',cb:'SHOPEE ID',jml:-50000}]).R),()=>({jenis:'Keluar',angId:'A1',merch:'Shopee'})); d=MZ.bangun(r);
+  const t0=d.trx[0],Rk={ubah:[{sheet:'Transaksi',row:t0._r,kolom:'Keterangan',lama:'',baru:'Buku gambar'},{sheet:'Transaksi',row:t0._r,kolom:'Bukti',lama:'',baru:'https://contoh.invalid/b'}],tambah:[],hapusBaris:[]}; const dk=MZ.bangun(MZ.terapkanLokal(r,Rk)),k0=dk.konvBy[t0.kvId];
+  const xl={n:0,kvId:k0.id,doc:k0.doc,akun:k0.akun,rekon:k0.rekon,tgl:k0.tgl,cb:k0.cb,sen:-k0.debet,jml:k0.debet,pos:'Keluar',ket:''};
+  const RP=KVB.bawaCatatan(dk,KVB.rencana(dk,[xl],{0:{jenis:'pecah',pos:'Keluar',merch:'',bagian:[{angId:'A1',jml:2000000},{angId:'A2',jml:3000000}]}},{},[],'t'),[k0.id]).tambah.map(t=>t.values);
+  cek('V2 pecah: Keterangan ikut ke tiap pecahan, Bukti ke yang pertama',RP.length===2&&RP[0].Keterangan==='Buku gambar (pecahan 1/2)'&&RP[1].Keterangan==='Buku gambar (pecahan 2/2)'&&/contoh/.test(RP[0].Bukti)&&!RP[1].Bukti);
+  // pelengkap
+  const csv={rows:[0,1].map(()=>({tgl:'2026-09-05',jml:-50000,cb:'Buku gambar x1',isi:{merch:'Toko Rekaan',bayar:'Kartu Kredit [*8058]'}}))}; let s={}; KVC.tambah(s,KVC.dariTabel(csv,'a'),'a');
+  cek('V3 dua pesanan persis sama dalam satu file: keduanya masuk',s.rows.length===2&&new Set(s.rows.map(x=>x.id)).size===2); cek('V3 file yang sama diunggah lagi: tidak dobel',KVC.tambah(s,KVC.dariTabel(csv,'a'),'a')===0);
+  const gj={rows:[{tgl:'2026-09-06',jml:-9000,metode:'gopay',layanan:'GoRide',dari:'A',tujuan:'B',ref:'1'}]},g={}; KVC.tambah(g,KVC.dariGojek(gj),'g'); KVC.tambah(g,KVC.dariGojek(gj),'g'); cek('V3 hitungan e-wallet diabaikan tidak berlipat',g.abaikan.ewallet===1);
+  let M=KVC.cocok(d,s.rows,{}); cek('V4 usulan awal dari merchant',M.every(o=>o.st==='cocok'&&KVC.usul(d,o)==='A1'));
+  const pil={}; M.forEach(o=>pil[o.r.id]='A2'); d=MZ.bangun(MZ.terapkanLokal(r,KVC.rencana(d,M,pil,{}).R)); M=KVC.cocok(d,s.rows,{}); const p2={}; M.forEach(o=>p2[o.r.id]=KVC.usul(d,o));
+  cek('V4 unggah ulang: subjek pilihan pengguna tidak ditimpa, semua sudah lengkap',d.trx.every(t=>t.angId==='A2')&&KVC.hitung(d,M,p2,{}).lengkap===2&&!KVC.rencana(d,M,p2,{}).n);
+}
 console.log('lulus',ok,'gagal',fail);

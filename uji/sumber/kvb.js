@@ -196,6 +196,22 @@ KVB.trxIkut = function (D, kvIds) {
   L.forEach((t) => { if (!t.pindah || !t.idPindah) return; D.trx.forEach((s) => { if (!s.kvId && U.has(s.id) && s.idPindah === t.idPindah && !ids.has(s.id)) { ids.add(s.id); sem.push(s); } }); });
   return { trx: L, sem };
 };
+/* transaksi tersimpan yang diganti (dipecah / jadi pindah / diproses ulang): Keterangan & Bukti ikut ke transaksi penggantinya;
+   Id Pinjaman ikut hanya bila subjeknya tetap. R = rencana yang sudah berisi transaksi pengganti (tambah). */
+KVB.bawaCatatan = function (D, R, kvIds) {
+  const T = KVB.tertaut(D), polos = (s) => String(s || '').replace(/\s*\(pecahan \d+\/\d+\)\s*$/, '').trim();
+  kvIds.forEach((id) => {
+    const L = T[id] || []; if (!L.length) return;
+    const B = R.tambah.filter((t) => t.sheet === 'Transaksi' && t.values['Konversi Item Id'] === id), bukti = [...new Set(L.map((t) => t.bukti).filter(Boolean))].join('\n');
+    B.forEach((b, i) => {
+      const v = b.values, t = L[i] || L[0], ket = polos(t.ket), akhiran = (/\(pecahan \d+\/\d+\)\s*$/.exec(v.Keterangan || '') || [''])[0];
+      if (ket && !polos(v.Keterangan)) v.Keterangan = [ket, akhiran].filter(Boolean).join(' ');
+      if (bukti && !v.Bukti && i === 0) v.Bukti = bukti;
+      if (t.idPinjaman && !v['Id Pinjaman'] && t.angId === v['Anggaran Id']) v['Id Pinjaman'] = t.idPinjaman;
+    });
+  });
+  return R;
+};
 /* kosongkan transaksi satu/lebih dokumen (uji ulang). Ditolak bila ada yang terkunci, termasuk sisi lawan sementara. */
 KVB.rencanaKosongkan = function (D, docIds) {
   const alasan = [], kv = D.konv.filter((k) => docIds.includes(k.doc)).map((k) => k.id), I = KVB.trxIkut(D, kv);
@@ -233,7 +249,8 @@ KVB.rencanaTimpa = function (D, docId, rows) {
       // sisi lawan sementara ikut menyesuaikan
       if (t.pindah && t.idPindah && beda.length) D.trx.filter((s) => !s.kvId && KVB.pisah(D).uji.has(s.id) && s.idPindah === t.idPindah && s.id !== t.id).forEach((s) => {
         if (r.tgl !== k.tgl) { kvbUbah(R, s, 'Tanggal', r.tgl, 'timpa (sementara)'); kvbUbah(R, s, 'Bulan Transaksi', MZ.ymOfTgl(r.tgl), 'timpa (sementara)'); kvbUbah(R, s, 'Bulan Rekon', MZ.ymOfTgl(r.tgl), 'timpa (sementara)'); }
-        if (r.sen !== MZ.kvSen(k)) { const j = Math.abs(r.sen); kvbUbah(R, s, 'Jumlah', j / 100, 'timpa (sementara)'); kvbUbah(R, s, 'Jumlah Bersih', j / 100, 'timpa (sementara)'); }
+        // biaya transfer dipikul sisi keluar: sisi masuk = koran − biaya; sisi keluar = koran + biaya (bersih = koran)
+        if (r.sen !== MZ.kvSen(k)) { const j = Math.abs(r.sen), keluar = s.pos === 'Keluar', js = keluar ? j + (s.biaya || 0) : j - (t.biaya || 0); kvbUbah(R, s, 'Jumlah', js / 100, 'timpa (sementara)'); kvbUbah(R, s, 'Jumlah Bersih', (keluar ? j : js) / 100, 'timpa (sementara)'); }
       });
     });
     if (beda.length) info.sesuai.push({ kvId: k.id, ke: r.id, tgl: r.tgl, cb: r.cb, beda }); else info.tetap++;

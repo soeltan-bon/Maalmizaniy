@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:konversi-c-20261216a';
+const BUILD = 'MZUJI:konversi-c-20261216b';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -13,7 +13,7 @@ const rp = (v) => (v == null ? '—' : S.mask ? '•••••' : (v < 0 ? '�
 const pill = (t, c) => '<span class="pill ' + (c ? 'p-' + c : '') + '">' + esc(t) + '</span>';
 const diHP = () => window.matchMedia('(max-width:700px)').matches;
 const lsAmbil = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
-const waktuKini = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+const waktuKini = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '); };   // jam perangkat, bukan UTC
 function tanya(judul, isi, ok, bahaya) { return new Promise((res) => { S.tanya = { judul, isi, ok, bahaya, res }; render(); }); }
 function pesan(t, err) { S.toast = { t, err }; clearTimeout(pesan.h); pesan.h = setTimeout(() => { S.toast = null; render(); }, err ? 9000 : 5000); render(); }
 

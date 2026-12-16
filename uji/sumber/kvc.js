@@ -35,38 +35,42 @@ KVC.ringkasBarang = function (ket) {
 KVC.label = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 /* ---------- sumber → daftar pembayaran {k, sumber, tgl, sen, ket, merch, bayar | kartuGo} ---------- */
+/* dua pembayaran yang persis sama dalam SATU file (tanggal, jumlah, isi) = dua pesanan sah → kunci diberi nomor urut;
+   file yang sama/bertumpuk diunggah lagi menghasilkan kunci yang sama, jadi tetap tidak dobel. */
+KVC.kunciUrut = () => { const n = {}; return (k) => { n[k] = (n[k] || 0) + 1; return n[k] > 1 ? k + '#' + n[k] : k; }; };
 /* CSV rekap pesanan (baris lanjutan sudah digabung oleh IMPB.dariTabel) */
 KVC.dariTabel = function (d, file) {
-  const out = [], ab = { ewallet: 0, masuk: 0 };
+  const out = [], ab = { ewallet: 0, masuk: 0, k: [] }, urut = KVC.kunciUrut();
   (d.rows || []).forEach((r) => {
     const sen = Math.round(Math.abs(r.jml) * 100); if (!sen) return;
-    if (r.jml > 0) { ab.masuk++; return; }   // refund / uang masuk: bukan pembayaran
+    if (r.jml > 0) { ab.masuk++; ab.k.push(['masuk', urut('M|' + r.tgl + '|' + sen + '|' + KVC.label(r.cb))]); return; }   // refund / uang masuk: bukan pembayaran
     const cb = KVC.label(r.cb), bayar = KVC.label(r.isi && r.isi.bayar);
-    out.push({ k: 'SP|' + r.tgl + '|' + sen + '|' + cb, sumber: 'Shopee', file, tgl: r.tgl, sen, ket: KVC.ringkasBarang(cb), barang: cb, merch: KVC.label(r.isi && r.isi.merch), bayar });
+    out.push({ k: urut('SP|' + r.tgl + '|' + sen + '|' + cb), sumber: 'Shopee', file, tgl: r.tgl, sen, ket: KVC.ringkasBarang(cb), barang: cb, merch: KVC.label(r.isi && r.isi.merch), bayar });
   });
   return { rows: out, abaikan: ab };
 };
 /* PDF riwayat Gojek: hanya pesanan yang dibayar kartu; GoPay saldo diabaikan (IMPB sudah membuang metode lain) */
 KVC.dariGojek = function (d, file) {
-  const out = [], ab = { ewallet: 0, masuk: 0 }, fr = {};
+  const out = [], ab = { ewallet: 0, masuk: 0, k: [] }, fr = {}, urut = KVC.kunciUrut();
+  const kunciG = (r, sen) => (r.ref ? 'GJ|' + r.ref : urut('GJ|' + r.tgl + '|' + sen + '|' + r.dari));
   // tujuan yang paling sering untuk makanan/belanja = rumah → tidak perlu ditulis (v8.6)
   (d.rows || []).forEach((r) => { if (/food|mart/i.test(r.layanan)) fr[r.tujuan] = (fr[r.tujuan] || 0) + 1; });
   const rumah = Object.keys(fr).sort((x, y) => fr[y] - fr[x])[0] || '';
   (d.rows || []).forEach((r) => {
     const sen = Math.round(Math.abs(r.jml) * 100); if (!sen) return;
-    if (r.metode !== 'kartu') { ab.ewallet++; return; }
+    if (r.metode !== 'kartu') { ab.ewallet++; ab.k.push(['ewallet', kunciG(r, sen)]); return; }
     const antar = /ride|car|send|box/i.test(r.layanan);
     const ket = r.layanan + ' · ' + r.dari + (antar ? (r.tujuan ? ' → ' + r.tujuan : '') : r.tujuan && r.tujuan !== rumah ? ' (ke ' + r.tujuan + ')' : '');
-    out.push({ k: 'GJ|' + (r.ref || r.tgl + '|' + sen + '|' + r.dari), sumber: 'Gojek', file, tgl: r.tgl, sen, ket, merch: KVC.merchGo(r.layanan), layanan: r.layanan, dari: r.dari, tujuan: r.tujuan, kartuGo: true, bayar: 'Kartu (Gojek)' });
+    out.push({ k: kunciG(r, sen), sumber: 'Gojek', file, tgl: r.tgl, sen, ket, merch: KVC.merchGo(r.layanan), layanan: r.layanan, dari: r.dari, tujuan: r.tujuan, kartuGo: true, bayar: 'Kartu (Gojek)' });
   });
   return { rows: out, abaikan: ab };
 };
 /* koran GoPay: baris yang dibayar kartu (IMPB menandainya "lewati") tidak mengubah saldo GoPay, tetapi melengkapi transaksi kartunya */
 KVC.dariGopayKoran = function (d, file) {
-  const out = [];
+  const out = [], urut = KVC.kunciUrut();
   (d.rows || []).filter((r) => r.lewati && r.jml < 0 && !/gopay saldo/i.test(r.lewati)).forEach((r) => {
     const sen = Math.round(Math.abs(r.jml) * 100), cb = KVC.label(r.cb); if (!sen) return;
-    out.push({ k: 'GP|' + (r.ref || r.tgl + '|' + sen + '|' + cb), sumber: 'GoPay', file, tgl: r.tgl, sen, ket: cb, merch: KVC.merchGo(cb), layanan: (/(go-?\w+)/i.exec(cb) || ['', ''])[1], kartuGo: true, bayar: KVC.label(r.lewati) });
+    out.push({ k: r.ref ? 'GP|' + r.ref : urut('GP|' + r.tgl + '|' + sen + '|' + cb), sumber: 'GoPay', file, tgl: r.tgl, sen, ket: cb, merch: KVC.merchGo(cb), layanan: (/(go-?\w+)/i.exec(cb) || ['', ''])[1], kartuGo: true, bayar: KVC.label(r.lewati) });
   });
   return { rows: out, abaikan: { ewallet: 0, masuk: 0 } };
 };
@@ -75,7 +79,8 @@ KVC.tambah = function (sesi, hasil, file) {
   sesi.rows = sesi.rows || []; sesi.file = sesi.file || []; sesi.abaikan = sesi.abaikan || { ewallet: 0, masuk: 0 };
   if (file && !sesi.file.includes(file)) sesi.file.push(file);
   let n = 0; hasil.rows.forEach((r) => { if (sesi.rows.some((x) => x.k === r.k)) return; r.id = 'C' + (sesi.rows.length + 1) + '_' + r.sen; sesi.rows.push(r); n++; });
-  sesi.abaikan.ewallet += hasil.abaikan.ewallet; sesi.abaikan.masuk += hasil.abaikan.masuk;
+  // yang diabaikan juga dihitung sekali (file yang sama diunggah ulang tidak menambah angka)
+  sesi.abK = sesi.abK || {}; (hasil.abaikan.k || []).forEach(([j, k]) => { if (!sesi.abK[j + k]) { sesi.abK[j + k] = 1; sesi.abaikan[j]++; } });
   sesi.rows.sort((a, b) => a.tgl.localeCompare(b.tgl) || a.id.localeCompare(b.id));
   return n;
 };
@@ -127,6 +132,11 @@ KVC.tebak = function (D, r) {
   return KVC.angMerchant(D, r.merch) || KVC.tebakRiwayat(D, r.barang || r.ket, 'Keluar');
 };
 
+/* transaksi sudah memuat rincian ini (pernah dilengkapi): Keterangan berisi awal rinciannya */
+KVC.termuat = (t, r) => { const inti = MZ.norm(KVC.ketBaru(r)).slice(0, 24); return !!t && !!inti && MZ.norm(t.ket || '').indexOf(inti) >= 0; };
+/* usulan subjek satu pasangan. Yang sudah pernah dilengkapi & bersubjek: tidak diusulkan lagi — pilihan pengguna tidak ditimpa tebakan. */
+KVC.usul = (D, o) => (o.t && KVC.termuat(o.t, o.r) && D.angBy[o.t.angId] ? '' : KVC.tebak(D, o.r) || '');
+
 /* ---------- cocokkan pembayaran ↔ baris koran ↔ transaksi ----------
    st: cocok (transaksi tunggal siap dilengkapi) · belum-trx (baris koran ada, transaksinya belum) · pecah · pindah · kunci
        · tak (baris koran tidak ditemukan) · peta (metode bayar perlu dipetakan) · abaikan (e-wallet / dipetakan "abaikan") */
@@ -167,8 +177,8 @@ KVC.merchBaru = function (t, r) {
 KVC.ubah = function (D, o, angId) {
   const U = {}, t = o.t, r = o.r; if (!t) return U;
   const a = angId && D.angBy[angId]; if (a && a.id !== t.angId) U.subj = a;
-  const kr = KVC.ketBaru(r), ada = MZ.norm(t.ket || ''), inti = MZ.norm(kr).slice(0, 24);
-  if (kr && !t.ket) U.ket = kr; else if (kr && inti && ada.indexOf(inti) < 0) U.ket = (t.ket.trim() + ' · ' + kr).slice(0, 300);
+  const kr = KVC.ketBaru(r);
+  if (kr && !t.ket) U.ket = kr; else if (MZ.norm(kr) && !KVC.termuat(t, r)) U.ket = (t.ket.trim() + ' · ' + kr).slice(0, 300);
   const m = KVC.merchBaru(t, r); if (m) U.merch = m;
   return U;
 };
