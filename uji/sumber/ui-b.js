@@ -82,7 +82,7 @@ function angBuat(pos, b) {
   if (a) return a;
   const kat = (D.ang.find((x) => MZ.norm(x.kat) === MZ.norm(b.kat)) || {}).kat || t(b.kat), ids = D.ang.map((x) => x.id).concat(D.pos.map((x) => x.id));
   const id = 'ANG' + String(ids.reduce((m, x) => Math.max(m, +(String(x).replace(/\D/g, '')) || 0), 0) + 1).padStart(3, '0');
-  a = { _baru: 1, id, pos, kat, sub: t(b.sub), subj: t(b.subj), obj: t(b.obj), kel: b.kel || 'Tidak rutin', bulan: MZ.MON.map(() => null) };
+  a = { _baru: 1, id, pos, kat, sub: t(b.sub), subj: t(b.subj), obj: t(b.obj), kel: b.kel || 'Biasa', bulan: MZ.MON.map(() => null) };
   D.ang.push(a); D.angBy[a.id] = a; PAKAI = null; return a;
 }
 const ubin = (aksi, v, judul, sub, n, on, ikon) => '<button type="button" class="kv4-tile' + (on ? ' on' : '') + '" data-a="' + aksi + '" data-v="' + esc(v) + '">' + (ikon || '') + '<span class="kv4-tt"><b>' + judul + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (n ? '<i class="pkn">' + n + '×</i>' : '') + '</button>';
@@ -124,12 +124,12 @@ function vPk(pos, pilih, akunSendiri, m) {
 }
 function vPkBaru(pos) {
   const D = S.D, b = S.pk.baru, kats = [...new Set(D.ang.filter((a) => a.pos === pos && !MZ.isPindahKat(a.kat)).map((a) => a.kat))];
-  const subs = [...new Set(D.ang.filter((a) => a.pos === pos && a.kat === b.kat && a.sub).map((a) => a.sub))], kels = [...new Set(D.ang.map((a) => a.kel).filter(Boolean))];
+  const subs = [...new Set(D.ang.filter((a) => a.pos === pos && a.kat === b.kat && a.sub).map((a) => a.sub))];
   const f = (k, lab, ph, list) => '<label class="kv-isi">' + lab + '<input type="text" data-i="pkBaru" data-n="' + k + '" value="' + esc(b[k] || '') + '" placeholder="' + ph + '"' + (list ? ' list="pkdl-' + k + '"' : '') + ' autocomplete="off"></label>' + (list ? '<datalist id="pkdl-' + k + '">' + list.map((x) => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>' : '');
   const ada = D.ang.find((a) => a.pos === pos && MZ.norm(a.kat) === MZ.norm(b.kat) && MZ.norm(a.subj) === MZ.norm(b.subj) && MZ.norm(a.obj) === MZ.norm(b.obj || ''));
   return '<div class="pkpop" role="dialog" aria-label="Subjek baru"><div class="kv-pkbaru"><b style="grid-column:1/-1">Subjek baru · ' + esc(pos) + '</b>' +
     f('kat', 'Kategori', 'pilih atau ketik baru', kats) + f('sub', 'Subkategori', 'mis. Biaya Kegiatan', subs) + f('subj', 'Subjek', 'mis. Les Renang', null) + f('obj', 'Objek', 'opsional', null) +
-    '<label class="kv-isi">Kelompok<select data-i="pkBaruKel">' + (kels.length ? kels : ['Rutin', 'Tidak rutin']).map((k) => '<option ' + (k === b.kel ? 'selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></label>' +
+    '<label class="kv-isi">Kelompok<select data-i="pkBaruKel">' + KVA.KEL.map((k) => '<option ' + (k === b.kel ? 'selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></label>' +
     '<div class="sm" style="grid-column:1/-1">' + (ada ? '<b class="t-warn">Subjek ini sudah ada</b> — yang sudah ada yang dipilih.' : 'Baris baru ditambahkan ke sheet <b>Anggaran</b> UJI (tanpa nominal) saat transaksi disimpan.') + '</div></div>' +
     '<div class="pkfoot"><button type="button" data-a="pkBaruBatal">‹ Kembali</button><button type="button" class="btn pri" style="margin-left:auto" data-a="pkBaruSimpan">' + (ada ? 'Pilih yang sudah ada' : 'Tambah &amp; pilih') + '</button></div></div>';
 }
@@ -211,7 +211,7 @@ Object.assign(A, {
     else P.mode = 'kat';
   },
   pkPilih(el) { terapkanPilih(S.pk.key, S.pk.n, el.dataset.v); S.pk = null; },
-  pkBaru(el) { const P = S.pk, [k0, s0] = String(el.dataset.k || '|').split('|'), kat = k0 && !MZ.isPindahKat(k0) ? k0 : ''; P.baru = { kat, sub: kat ? s0 || '' : '', subj: P.q || '', obj: '', kel: 'Tidak rutin' }; P.q = ''; },
+  pkBaru(el) { const P = S.pk, [k0, s0] = String(el.dataset.k || '|').split('|'), kat = k0 && !MZ.isPindahKat(k0) ? k0 : ''; P.baru = { kat, sub: kat ? s0 || '' : '', subj: P.q || '', obj: '', kel: 'Biasa' }; P.q = ''; },
   pkBaruBatal() { S.pk.baru = null; },
   pkBaruSimpan() {
     const P = S.pk, b = P.baru;

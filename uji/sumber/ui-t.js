@@ -262,6 +262,8 @@ async function unggahBanyak(fs, o) { S.busy = 'Mengunggah bukti…'; render(); t
 
 /* ---------- pemilih kategori dari layar ini ---------- */
 function tPilihKat(key, n, v) {
+  if (key === 'aAda') { if (S.agL && v.startsWith('A:')) { const j = S.agL.asal, a = S.D.angBy[v.slice(2)]; aBuka(a.id); const N = S.agL.N; if (N.jenis !== j) { const r = KVA.rata(S.D, X.real, a.id, yaAktif(), 6); N.jenis = j; N.v = j === 'tagihan' ? r.v : 0; N.bln = blnA(); } } return true; }
+  if (key === 'aKomp') { if (S.agL && v.startsWith('A:')) { const c = S.agL.N.komp[+n], a = S.D.angBy[v.slice(2)]; c.angId = a.id; if (!c.jml) c.jml = a.bulan[blnA()] || 0; } return true; }
   if (key === 'cAng') { if (S.catat && v.startsWith('A:')) S.catat.angId = v.slice(2); return true; }
   if (key === 'tMass') { if (S.tM && v.startsWith('A:')) S.tM.v = v; return true; }
   if (key === 'tPecah') { if (S.tU && v.startsWith('A:')) S.tU.N.bagian[+n].angId = v.slice(2); return true; }

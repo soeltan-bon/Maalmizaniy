@@ -1,0 +1,163 @@
+/* ===== KVA · menu Anggaran & Tagihan (uji) — logika murni, tanpa DOM/jaringan; bisa diuji di Node =====
+   Diambil dari v8.6 (MZ.posBulan, paketBulan, form pos/tagihan/paket/kategori/subjek/sederhana), dengan keputusan 17 Des:
+   - S1: hanya Mode Sederhana (kelompok Biasa · Tagihan · Tahunan · Di luar; baris Pos per kategori). Kelompok lama lain dibaca "Biasa".
+   - P1: satu aturan status tagihan (KVA.status) untuk subjek & komponen paket: lunas ≥ 95%;
+     jatuh tempo = kolom Hari (tanpa toleransi), atau tanggal biasanya + 3 hari bila Hari kosong.
+   - "tunggu": belum terlihat dibayar, tetapi koran akun yang biasa membayarnya belum mencakup tanggalnya → bukan "lewat".
+   Uang dalam sen; bulan 0–11 = kolom Jan–Dec (tanpa tahun: satu set angka untuk semua tahun, sama dengan v8.6). */
+const KVA = {};
+KVA.LUNAS = 0.95; KVA.TOLERANSI = 3; KVA.KEL = ['Biasa', 'Tagihan', 'Tahunan', 'Di luar'];
+KVA.kelDari = { biasa: 'Biasa', tagihan: 'Tagihan', tahunan: 'Tahunan', diluar: 'Di luar' };
+KVA.nama = (a) => (a ? a.subj + (a.obj ? ' · ' + a.obj : '') : '(subjek hilang)');
+const kvaR = () => ({ ubah: [], tambah: [], hapusBaris: [] });
+KVA.idBaru = (D) => { let n = D.ang.concat(D.pos).reduce((m, x) => Math.max(m, +String(x.id).replace(/\D/g, '') || 0), 0); return () => 'ANG' + String(++n).padStart(3, '0'); };
+
+/* ---------- status tagihan ---------- */
+KVA.akunBiasa = (D, angId) => { const T = D.trx.filter((t) => t.angId === angId && !t.pindah).sort((a, b) => a.tgl.localeCompare(b.tgl)); return T.length ? T[T.length - 1].akun : ''; };
+KVA.korankurang = function (D, angId, ym, hari) { const ak = KVA.akunBiasa(D, angId); if (!ak || !D.koranAkun[ak]) return ''; return KVT.tercakup(D, ak, ym.slice(0, 4) + '-' + ym.slice(4) + '-' + String(Math.min(28, hari || 28)).padStart(2, '0')) ? '' : ak; };
+KVA.status = function (D, real, o, ym, kini) {
+  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, bayar = ((real[o.angId] || {})[ym]) || 0, biasa = MZ.hariBiasa(D, o.angId), hari = o.hari || biasa, ymIni = kini.slice(0, 4) + kini.slice(5, 7);
+  const lewat = ym < ymIni || (ym === ymIni && !!hari && +kini.slice(8, 10) > hari + (o.hari ? 0 : KVA.TOLERANSI)), tunda = lewat ? KVA.korankurang(D, o.angId, ym, hari) : '';
+  const st = !jml ? (bayar > 0 ? 'lunas' : 'kosong') : bayar >= jml * KVA.LUNAS ? 'lunas' : bayar > 0 ? 'kurang' : lewat ? (tunda ? 'tunggu' : 'lewat') : 'belum';
+  return { angId: o.angId, a, jml, bayar, hari, st, tunda, T: D.trx.filter((t) => t.angId === o.angId && t.bln === ym && !t.pindah) };
+};
+/* daftar tagihan bulan ym: paket + subjek Tagihan tanpa paket */
+KVA.tagihan = function (D, real, ym, kini) {
+  const masuk = new Set(), buat = (p, K) => {
+    const st = K.every((o) => o.st === 'lunas') ? 'lunas' : K.some((o) => o.st === 'lewat') ? 'lewat' : K.some((o) => o.bayar > 0) ? 'sebagian' : K.some((o) => o.st === 'tunggu') ? 'tunggu' : 'belum', H = K.filter((o) => o.st !== 'lunas' && o.hari).map((o) => o.hari);
+    return { k: p.id || 'A:' + K[0].angId, p: p.id ? p : null, nama: p.nama, K, total: K.reduce((s, o) => s + o.jml, 0), bayar: K.reduce((s, o) => s + o.bayar, 0), sisa: K.reduce((s, o) => s + Math.max(0, o.st === 'lunas' ? 0 : o.jml - o.bayar), 0), nL: K.filter((o) => o.st === 'lunas').length, st, hari: H.length ? Math.min(...H) : null };
+  };
+  const out = [];
+  D.paket.filter((p) => p.aktif && p.komp.length).forEach((p) => { const K = p.komp.map((c) => { masuk.add(c.angId); return KVA.status(D, real, c, ym, kini); }).filter((o) => o.st !== 'kosong'); if (K.length) out.push(buat(p, K)); });
+  D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && !masuk.has(a.id)).forEach((a) => { const o = KVA.status(D, real, { angId: a.id }, ym, kini); if (o.st !== 'kosong') out.push(buat({ id: '', nama: KVA.nama(a) }, [o])); });
+  const U = { lewat: 0, sebagian: 1, tunggu: 2, belum: 3, lunas: 4 };
+  return out.sort((x, y) => U[x.st] - U[y.st] || (x.hari || 99) - (y.hari || 99) || x.nama.localeCompare(y.nama, 'id'));
+};
+KVA.cocokTag = (o, f) => !f || (f === 'lunas' ? o.st === 'lunas' : f === 'lewat' ? o.st === 'lewat' : o.st !== 'lunas');
+
+/* ---------- pos (kategori) ---------- */
+KVA.pos = function (D, real, yms) {
+  const K = MZ.posBulan(D, real, yms).filter((k) => k.p || k.ang || k.re).sort((a, b) => b.ang + b.re - (a.ang + a.re)), hidup = K.filter((k) => !k.diLuar), s = (f) => hidup.reduce((x, k) => x + f(k), 0);
+  K.forEach((k) => { const g = {}; k.biasa.concat(k.tagihan).forEach((x) => { const sb = x.a.sub || '', o = g[sb] = g[sb] || { sub: sb, tag: 0, re: 0, n: 0 }; o.tag += x.jml || 0; o.re += x.re; o.n++; }); k.subs = Object.values(g).filter((o) => o.re || o.tag).sort((a, b) => b.re + b.tag - (a.re + a.tag)); });
+  const M = D.trx.filter((t) => yms.includes(t.bln) && t.pos === 'Masuk' && !t.pindah), pinj = M.filter(MZ.isPinjamanTrx).reduce((x, t) => x + t.bersih, 0);
+  return { K, hidup, luar: K.filter((k) => k.diLuar), flex: s((k) => k.flex), tg: s((k) => k.tg), ang: s((k) => k.ang), re: s((k) => k.re), sisih: s((k) => k.sh), lewat: hidup.filter((k) => k.ang > 0 && k.re > k.ang), tanpa: hidup.filter((k) => !k.ang && k.re > 0),
+    masuk: M.reduce((x, t) => x + t.bersih, 0) - pinj, pinj, reLuar: K.reduce((x, k) => x + k.reLuar + (k.diLuar ? k.re : 0), 0) };
+};
+KVA.tahunan = function (D, real, ym) {
+  const y = ym.slice(0, 4), n = +ym.slice(4);
+  return D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && MZ.jenisAng(a) === 'tahunan').map((a) => { const t = MZ.tahunanInfo(a), dibayar = MZ.MON.reduce((s, m, i) => s + ((real[a.id] || {})[y + String(i + 1).padStart(2, '0')] || 0), 0);
+    return { a, tot: t.tot, sisih: t.sisih, bln: t.bln, kumpul: t.sisih * n, dibayar, lunas: t.tot > 0 && dibayar >= t.tot * KVA.LUNAS }; }).sort((x, y2) => (x.bln[0] == null ? 99 : x.bln[0]) - (y2.bln[0] == null ? 99 : y2.bln[0]));
+};
+/* rata-rata realisasi n bulan terakhir sampai ym — hanya bulan yang punya transaksi apa pun */
+KVA.rata = function (D, real, id, ym, n) { const ada = new Set(D.trx.map((t) => t.bln)), L = Array.from({ length: n }, (_, i) => MZ.ymAdd(ym, -i)).filter((m) => ada.has(m)); return { n: L.length, v: L.length ? Math.round(L.reduce((s, m) => s + ((real[id] || {})[m] || 0), 0) / L.length) : 0 }; };
+
+/* ---------- alat rencana ---------- */
+KVA.sel = (R, x, i, v) => { if ((x.bulan[i] == null ? null : x.bulan[i]) !== v) R.ubah.push({ sheet: 'Anggaran', row: x._r, kolom: MZ.MON[i], lama: x.bulan[i], baru: v == null ? '' : v / 100, alasan: 'anggaran' }); };
+KVA.cekV = (v) => { if (v != null && (!isFinite(v) || v < 0)) throw new Error('Jumlahnya tidak valid.'); };
+/* Kelompok berganti → salinannya di transaksi ikut (nominal tidak berubah) */
+KVA.setKel = function (D, R, a, kel) { if (a.kel === kel) return; R.ubah.push({ sheet: 'Anggaran', row: a._r, kolom: 'Kelompok', lama: a.kel, baru: kel, alasan: 'kelompok' }); D.trx.forEach((t) => { if (t.angId === a.id && t.kel !== kel) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Kelompok', lama: t.kel, baru: kel, alasan: 'kelompok' }); }); };
+KVA.idPaket = (D) => 'PKT' + String(D.paket.reduce((m, q) => Math.max(m, +String(q.id).replace(/\D/g, '') || 0), 0) + 1).padStart(3, '0');
+KVA.barisPaket = (id, nama, c) => ({ sheet: 'Tagihan', alasan: 'paket ' + nama, values: { 'Id Paket': id, 'Nama Paket': nama, Cara: '', 'Akun Tujuan': '', 'Kata Kunci': '', 'Anggaran Id': c.angId, Jumlah: (c.jml || 0) / 100, Hari: c.hari || '', Aktif: 'Ya' } });
+
+/* satu sel bulan (tab Per bulan); sisa = berlaku s.d. Desember */
+KVA.rencanaSel = function (D, id, m, v, sisa) { const x = D.angBy[id] || D.pos.find((p) => p.id === id), R = kvaR(); if (!x) throw new Error('Barisnya tidak ditemukan.'); KVA.cekV(v); for (let i = m; i <= (sisa ? 11 : m); i++) KVA.sel(R, x, i, v); return R; };
+/* pos: anggaran bebas per kategori mulai bulan m s.d. Des; baris dibuat bila belum ada */
+KVA.rencanaPos = function (D, kat, N) {
+  const R = kvaR(), p = D.pos.find((x) => x.pos === 'Keluar' && x.kat === kat), kel = N.luar ? 'Pos di luar' : 'Pos'; KVA.cekV(N.v);
+  if (p) { if ((p.bulan[N.bln] == null ? null : p.bulan[N.bln]) !== N.v) for (let i = N.bln; i < 12; i++) KVA.sel(R, p, i, N.v); if (p.diLuar !== !!N.luar) R.ubah.push({ sheet: 'Anggaran', row: p._r, kolom: 'Kelompok', lama: p.kel, baru: kel }); }
+  else { const v = { 'Anggaran Id': KVA.idBaru(D)(), Pos: 'Keluar', Kategori: kat, Subkategori: '', Subjek: '', Objek: '', Kelompok: kel }; MZ.MON.forEach((m, i) => { v[m] = i >= N.bln && N.v != null ? N.v / 100 : ''; }); R.tambah.push({ sheet: 'Anggaran', alasan: 'pos baru', values: v }); }
+  return R;
+};
+/* subjek: jenis + jumlah + jatuh tempo + paket. N = { jenis, v (sen|null), bln, hari, paket: ''|id|'+', paketNama }
+   angka bulan hanya ditulis bila jumlahnya memang diubah — mengganti tanggal/paket tidak menimpa bulan lain */
+KVA.rencanaSubjek = function (D, a, N) {
+  const R = kvaR(), j0 = a.pos === 'Masuk' ? 'masuk' : MZ.jenisAng(a), j = a.pos === 'Masuk' ? 'masuk' : N.jenis, v = N.v == null || !N.v ? null : N.v; KVA.cekV(v);
+  if (['tagihan', 'tahunan'].includes(j) && !v) throw new Error('Isi jumlahnya.');
+  if (j === 'masuk' || j === 'tagihan') { if (j !== j0 || (a.bulan[N.bln] == null ? null : a.bulan[N.bln]) !== v) for (let i = 0; i < 12; i++) KVA.sel(R, a, i, i >= N.bln ? v : j === j0 ? a.bulan[i] : null); }
+  else if (j === 'tahunan') { const t = MZ.tahunanInfo(a); if (j !== j0 || t.tot !== v || t.bln[0] !== N.bln) for (let i = 0; i < 12; i++) KVA.sel(R, a, i, i === N.bln ? v : null); }
+  else if (j !== j0) for (let i = 0; i < 12; i++) KVA.sel(R, a, i, null);
+  if (j !== 'masuk' && (j !== j0 || !KVA.KEL.includes(a.kel))) KVA.setKel(D, R, a, KVA.kelDari[j]);
+  // keanggotaan paket (sheet Tagihan)
+  const lama = D.paket.flatMap((q) => q.komp.filter((c) => c.angId === a.id).map((c) => ({ q, c })));
+  if (j === 'tagihan' && N.paket) {
+    const q = D.paket.find((x) => x.id === N.paket), nama = N.paket === '+' ? String(N.paketNama || '').trim() : (q || {}).nama; if (!nama) throw new Error('Isi nama paket barunya.');
+    const tetap = lama.length === 1 && q && lama[0].q === q ? lama[0].c : null;
+    if (tetap) { [['Jumlah', tetap.jml / 100, v / 100], ['Hari', tetap.hari || '', N.hari || '']].forEach(([k, l, b]) => { if (String(l) !== String(b)) R.ubah.push({ sheet: 'Tagihan', row: tetap._r, kolom: k, lama: l, baru: b }); }); }
+    else { lama.forEach((o) => R.hapusBaris.push({ sheet: 'Tagihan', row: o.c._r, alasan: 'pindah paket' })); R.tambah.push(KVA.barisPaket(q ? q.id : KVA.idPaket(D), nama, { angId: a.id, jml: v, hari: N.hari })); }
+  } else if (j === 'tagihan' && N.hari && N.hari !== MZ.hariBiasa(D, a.id)) {
+    // tanggal jatuh tempo hanya bisa disimpan di sheet Tagihan → subjek ini jadi paket sendiri
+    lama.forEach((o) => R.hapusBaris.push({ sheet: 'Tagihan', row: o.c._r, alasan: 'paket sendiri' })); R.tambah.push(KVA.barisPaket(KVA.idPaket(D), KVA.nama(a), { angId: a.id, jml: v, hari: N.hari }));
+  } else lama.forEach((o) => R.hapusBaris.push({ sheet: 'Tagihan', row: o.c._r, alasan: 'keluar paket' }));
+  return R;
+};
+/* subjek baru. N = { pos, kat, sub, subj, obj, jenis, v, bln, hari } */
+KVA.rencanaBaru = function (D, N) {
+  const t = (x) => String(x || '').replace(/\s+/g, ' ').trim(), kat0 = t(N.kat), subj = t(N.subj), obj = t(N.obj), v = N.v || null; KVA.cekV(v);
+  if (!kat0 || !subj) throw new Error('Isi Kategori dan Subjek.'); if (MZ.isPindahKat(kat0)) throw new Error('Kategori Pindah diatur aplikasi.');
+  const kat = (D.ang.find((a) => MZ.norm(a.kat) === MZ.norm(kat0)) || {}).kat || kat0, sub = (D.ang.find((a) => a.kat === kat && MZ.norm(a.sub) === MZ.norm(t(N.sub))) || {}).sub || t(N.sub);
+  if (D.ang.some((a) => a.pos === N.pos && a.kat === kat && MZ.norm(a.subj) === MZ.norm(subj) && MZ.norm(a.obj) === MZ.norm(obj))) throw new Error('Subjek itu sudah ada di ' + kat + '.');
+  const j = N.pos === 'Masuk' ? 'masuk' : N.jenis; if (['tagihan', 'tahunan'].includes(j) && !v) throw new Error('Isi jumlahnya.');
+  const id = KVA.idBaru(D)(), V = { 'Anggaran Id': id, Pos: N.pos, Kategori: kat, Subkategori: sub, Subjek: subj, Objek: obj, Kelompok: j === 'masuk' ? 'Biasa' : KVA.kelDari[j] }, R = kvaR();
+  MZ.MON.forEach((m, i) => { V[m] = v && (j === 'tahunan' ? i === N.bln : (j === 'tagihan' || j === 'masuk') && i >= N.bln) ? v / 100 : ''; });
+  R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek baru', values: V });
+  if (j === 'tagihan' && N.hari) R.tambah.push(KVA.barisPaket(KVA.idPaket(D), subj + (obj ? ' · ' + obj : ''), { angId: id, jml: v, hari: N.hari }));
+  return R;
+};
+/* paket. N = { nama, komp: [{angId, jml, hari}] }, id = '' (baru) | id; jumlah berlaku mulai bulan m s.d. Des bila berubah.
+   hasil { R, pindah: [nama subjek yang diambil dari paket lain] } */
+KVA.rencanaPaket = function (D, id, N, m) {
+  const R = kvaR(), nama = String(N.nama || '').replace(/\s+/g, ' ').trim(), K = N.komp.filter((c) => c.angId), ada = new Set(), pindah = [], q0 = D.paket.find((q) => q.id === id);
+  if (!nama) throw new Error('Isi nama paketnya.'); if (!K.length) throw new Error('Paket perlu minimal satu komponen.');
+  K.forEach((c) => { if (ada.has(c.angId)) throw new Error(KVA.nama(D.angBy[c.angId]) + ' tercantum dua kali.'); ada.add(c.angId); KVA.cekV(c.jml); if (!(c.jml > 0)) throw new Error('Isi jumlah ' + KVA.nama(D.angBy[c.angId]) + '.'); });
+  if (q0) q0.rows.forEach((r) => R.hapusBaris.push({ sheet: 'Tagihan', row: r, alasan: 'paket ditulis ulang' }));
+  D.paket.forEach((q) => { if (q !== q0) q.komp.forEach((c) => { if (ada.has(c.angId)) { R.hapusBaris.push({ sheet: 'Tagihan', row: c._r, alasan: 'pindah paket' }); pindah.push(KVA.nama(D.angBy[c.angId]) + ' (dari ' + q.nama + ')'); } }); });
+  const pid = q0 ? id : KVA.idPaket(D); K.forEach((c) => { R.tambah.push(KVA.barisPaket(pid, nama, c)); const a = D.angBy[c.angId]; if (!a) return; const baru = MZ.jenisAng(a) !== 'tagihan';
+    if (baru || (a.bulan[m] || 0) !== c.jml) for (let i = baru ? 0 : m; i < 12; i++) KVA.sel(R, a, i, i >= m ? c.jml : null); KVA.setKel(D, R, a, 'Tagihan'); });
+  // komponen yang dikeluarkan → subjek biasa
+  if (q0) q0.komp.forEach((c) => { const a = D.angBy[c.angId]; if (!a || ada.has(c.angId) || MZ.jenisAng(a) !== 'tagihan') return; KVA.setKel(D, R, a, 'Biasa'); for (let i = 0; i < 12; i++) KVA.sel(R, a, i, null); });
+  return { R, pindah };
+};
+/* hapus paket: pengelompokannya saja; subjeknya tetap tagihan (tampil sendiri) */
+KVA.rencanaHapusPaket = (D, id) => { const R = kvaR(), q = D.paket.find((x) => x.id === id); if (q) q.rows.forEach((r) => R.hapusBaris.push({ sheet: 'Tagihan', row: r, alasan: 'paket dihapus' })); return R; };
+/* ganti nama/kelompok satu kategori. N = { kat, sub: {lama: baru}, ang: {id: {subj, obj, kel, hapus}} }.
+   Salinan nama di Transaksi & Merchant ikut; nominal tidak berubah. */
+KVA.rencanaKategori = function (D, pos, kat, N) {
+  const R = kvaR(), t = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), kb = t(N.kat), rk = D.ang.filter((a) => a.pos === pos && a.kat === kat), pakai = new Set(D.trx.map((x) => x.angId)), baru = {};
+  if (!kb) throw new Error('Nama kategori wajib diisi.'); if (MZ.isPindahKat(kb)) throw new Error('Nama kategori tidak boleh diawali "Pindah".');
+  const ada = new Set(D.ang.filter((a) => !rk.includes(a)).map((a) => [a.pos, MZ.norm(a.kat), MZ.norm(a.subj), MZ.norm(a.obj)].join('|')));
+  rk.forEach((a) => { const n = N.ang[a.id] || {};
+    if (n.hapus) { if (pakai.has(a.id)) throw new Error(KVA.nama(a) + ' sudah dipakai transaksi, tidak bisa dihapus.'); R.hapusBaris.push({ sheet: 'Anggaran', row: a._r, alasan: 'subjek dihapus' }); D.paket.forEach((q) => q.komp.forEach((c) => { if (c.angId === a.id) R.hapusBaris.push({ sheet: 'Tagihan', row: c._r, alasan: 'subjek dihapus' }); })); return; }
+    const b = { Kategori: kb, Subkategori: N.sub[a.sub] != null ? t(N.sub[a.sub]) : a.sub, Subjek: n.subj != null ? t(n.subj) : a.subj, Objek: n.obj != null ? t(n.obj) : a.obj }; if (!b.Subjek) throw new Error('Nama subjek tidak boleh kosong.');
+    const k = [pos, MZ.norm(kb), MZ.norm(b.Subjek), MZ.norm(b.Objek)].join('|'); if (ada.has(k)) throw new Error(b.Subjek + (b.Objek ? ' · ' + b.Objek : '') + ' jadi kembar di ' + kb + '.'); ada.add(k); baru[a.id] = b;
+    const l = { Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj }; Object.keys(b).forEach((c) => { if (l[c] !== b[c]) R.ubah.push({ sheet: 'Anggaran', row: a._r, kolom: c, lama: l[c], baru: b[c], alasan: 'nama' }); }); });
+  if (kb !== kat) D.pos.filter((p) => p.pos === pos && p.kat === kat).forEach((p) => { if (D.pos.some((x) => x !== p && x.pos === pos && x.kat === kb)) throw new Error('Kategori ' + kb + ' sudah punya anggaran pos sendiri.'); R.ubah.push({ sheet: 'Anggaran', row: p._r, kolom: 'Kategori', lama: p.kat, baru: kb, alasan: 'nama' }); });
+  let nT = 0;
+  D.trx.forEach((x) => { const b = baru[x.angId]; if (!b) return; const l = { Kategori: x.kat, Subkategori: x.sub, Subjek: x.subj, Objek: x.obj }, n0 = R.ubah.length; Object.keys(b).forEach((c) => { if ((l[c] || '') !== b[c]) R.ubah.push({ sheet: 'Transaksi', row: x._r, kolom: c, lama: l[c], baru: b[c], alasan: 'nama' }); }); if (R.ubah.length > n0) nT++; });
+  D.merch.forEach((x) => { const b = baru[x.angId]; if (!b) return; const l = { Kategori: x.kat, Subkategori: x.sub, Subjek: x.subj, Objek: x.obj }; Object.keys(b).forEach((c) => { if (l[c] && l[c] !== b[c]) R.ubah.push({ sheet: 'Merchant', row: x._r, kolom: c, lama: l[c], baru: b[c], alasan: 'nama' }); }); });
+  return { R, nT };
+};
+/* bahan usulan: dasar v8.6 (MZ.usulanSederhana) + dua perbaikan:
+   subjek yang SUDAH Tagihan/Tahunan dan ada angkanya dipakai apa adanya (tidak dikosongkan);
+   belanja berulang (rata-rata > 1,5 transaksi sebulan) bukan tagihan → masuk anggaran kategorinya */
+KVA.usulan = function (D, real, ym) {
+  const U = MZ.usulanSederhana(D, real, ym), ms = Array.from({ length: 6 }, (_, i) => MZ.ymAdd(ym, -i)), m = +ym.slice(4) - 1, tetap = new Set(), tagihan = [], tahunan = [];
+  const n6 = (id) => ms.filter((x) => (real[id] || {})[x]).length, jmlT = (id) => D.trx.filter((t) => t.angId === id && ms.includes(t.bln) && !t.pindah).length;
+  D.ang.forEach((a) => { if (a.pos !== 'Keluar' || MZ.isPindahKat(a.kat)) return; const j = MZ.jenisAng(a);
+    if (j === 'tagihan' && a.bulan.some((v) => v)) { tetap.add(a.id); tagihan.push({ a, jml: a.bulan[m] || a.bulan.find((v) => v), n: n6(a.id), hari: MZ.hariBiasa(D, a.id), ada: true }); }
+    else if (j === 'tahunan' && a.bulan.some((v) => v)) { const t = MZ.tahunanInfo(a); tetap.add(a.id); tahunan.push({ a, tot: t.tot, bln: t.bln[0], ada: true }); } });
+  U.tagihan.forEach((o) => { if (!tetap.has(o.a.id) && jmlT(o.a.id) <= o.n * 1.5) tagihan.push(o); }); U.tahunan.forEach((o) => { if (!tetap.has(o.a.id)) tahunan.push(o); });
+  const khusus = new Set(tagihan.concat(tahunan).map((o) => o.a.id)), nB = Math.max(1, ms.filter((x) => D.trx.some((t) => t.bln === x)).length), pos = {};
+  D.ang.forEach((a) => { if (a.pos !== 'Keluar' || MZ.isPindahKat(a.kat) || MZ.jenisAng(a) === 'diluar') return; const k = pos[a.kat] = pos[a.kat] || { rata: 0 }; if (!khusus.has(a.id)) k.rata += ms.reduce((s, x) => s + ((real[a.id] || {})[x] || 0), 0) / nB; });
+  Object.values(pos).forEach((k) => { k.usul = Math.ceil(k.rata / 1e7) * 1e7; });
+  return { tagihan, tahunan, pos, masukRata: ms.reduce((s, x) => s + D.trx.filter((t) => t.bln === x && t.pos === 'Masuk' && !t.pindah && !MZ.isPinjamanTrx(t)).reduce((q, t) => q + t.bersih, 0), 0) / nB };
+};
+/* usulan awal bila belum ada baris Pos. U = KVA.usulan; N = { pos: {kat: {v, luar}}, tag: {id: {on, v}}, th: {id: {on, v, bln}} } */
+KVA.rencanaAwal = function (D, N) {
+  const R = kvaR(), id = KVA.idBaru(D), jadi = {}, sama = new Set();   // sama = sudah tagihan/tahunan & tidak diubah → barisnya dibiarkan
+  Object.keys(N.pos).sort().forEach((k) => { if (D.pos.some((x) => x.kat === k && x.pos === 'Keluar')) return; const p = N.pos[k]; KVA.cekV(p.v); const v = { 'Anggaran Id': id(), Pos: 'Keluar', Kategori: k, Subkategori: '', Subjek: '', Objek: '', Kelompok: p.luar ? 'Pos di luar' : 'Pos' }; MZ.MON.forEach((m) => { v[m] = (p.v || 0) / 100; }); R.tambah.push({ sheet: 'Anggaran', alasan: 'pos ' + k, values: v }); });
+  Object.keys(N.tag).forEach((i) => { if (N.tag[i].on && N.tag[i].v && N.tag[i].v === N.tag[i].asal) sama.add(i); else if (N.tag[i].on && N.tag[i].v) jadi[i] = { kel: 'Tagihan', b: MZ.MON.map(() => N.tag[i].v) }; });
+  Object.keys(N.th).forEach((i) => { if (N.th[i].on && N.th[i].v && N.th[i].v === N.th[i].asal) sama.add(i); else if (N.th[i].on && N.th[i].v) jadi[i] = { kel: 'Tahunan', b: MZ.MON.map((m, k) => (k === +N.th[i].bln ? N.th[i].v : null)) }; });
+  D.ang.forEach((a) => { if (a.pos !== 'Keluar' || MZ.isPindahKat(a.kat) || sama.has(a.id)) return; const j = jadi[a.id], luar = MZ.jenisAng(a) === 'diluar'; if (luar && !j) return; KVA.setKel(D, R, a, j ? j.kel : 'Biasa'); for (let i = 0; i < 12; i++) KVA.sel(R, a, i, j ? j.b[i] : null); });
+  return R;
+};
+if (typeof module !== 'undefined') module.exports = KVA;

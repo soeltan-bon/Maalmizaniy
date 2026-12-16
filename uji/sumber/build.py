@@ -16,6 +16,10 @@ PATCH = [
     ("'mz5.gbrDir'", "'mzu.gbrDir'"),
     # bukti dari uji masuk folder Drive sendiri & ditandai mzUji: uji hanya boleh membuang file yang ia unggah sendiri
     ("appProperties: Object.assign({ mz: 'bukti' }, props || {}) };", "appProperties: Object.assign({ mz: 'bukti', mzUji: '1' }, props || {}) };"),
+    # tanpa nama pribadi di kode publik (P3)
+    ("nama: L.length > 1 && /erna/i.test(kunci) ? 'Erna' : L.length", "nama: L.length"),
+    ("(e-wallet, Erna, Belanja Online", "(e-wallet, titipan, Belanja Online"),
+    ('(mis. "erna sari")', '(mis. nama orang)'),
     ("DIR_NAMA = 'Maalmizaniy · Bukti pembayaran'", "DIR_NAMA = 'Maalmizaniy · Bukti pembayaran · UJI'"),
     ("'?fields=id,name,mimeType')).json(); }", "'?fields=id,name,mimeType,appProperties')).json(); }"),
     # IMPOR.dokumen: opsi timpa + rantai ke bulan SESUDAHNYA + kunci per akun-bulan
@@ -74,6 +78,6 @@ assert head.rstrip().endswith('<script>'), head[-200:]
 
 js = lambda n: (work / n).read_text(encoding='utf-8')
 # urutan: inti v8.6 · logika Konversi-A (kv) · logika Konversi-B (kvb) | tampilan A (ui) + tampilan B (ui-b), lalu boot()
-out = head + '\n' + core + '\n</script>\n<script>\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\nboot();\n</script>\n</body>\n</html>\n'
+out = head + '\n' + core + '\n</script>\n<script>\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\nboot();\n</script>\n</body>\n</html>\n'
 (repo / 'uji/index.html').write_text(out, encoding='utf-8')
 print('uji/index.html', len(out), 'byte')
