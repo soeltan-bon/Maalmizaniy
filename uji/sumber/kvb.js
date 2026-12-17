@@ -169,7 +169,7 @@ KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
     if (k.jenis === 'tautkan') {
       // catatan sementara → ikut koran: tanggal, bulan rekon, catatan bank (Konversi Item Id & Jumlah sudah oleh v8.6)
       const t = byId[k.trxId]; if (!t) return;
-      if (t.tgl !== x.tgl) { kvbUbah(R, t, 'Tanggal', x.tgl, 'ikut koran'); kvbUbah(R, t, 'Bulan Transaksi', MZ.ymOfTgl(x.tgl), 'ikut koran'); }
+      if (t.tgl !== x.tgl) { kvbUbah(R, t, 'Tanggal', x.tgl, 'ikut koran'); kvbUbah(R, t, 'Bulan Transaksi', KV.blnBaru(t, x.tgl), 'ikut koran'); }
       kvbUbah(R, t, 'Bulan Rekon', x.rekon, 'ikut koran'); kvbUbah(R, t, 'Catatan Bank', x.cb, 'ikut koran');
       // pindah dengan biaya: sisi keluar memikul biayanya, sisi masuk = nominal bersih
       if (k.biaya) {
@@ -200,7 +200,7 @@ KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
       .sort((a, b) => Math.abs(MZ.hariSelisih(a.tgl, x.tgl)) - Math.abs(MZ.hariSelisih(b.tgl, x.tgl)))[0];
       if (s) { sudah['T|' + s.id] = 1; if (s.idPindah) baris.values['Id Pindah'] = s.idPindah; else kvbUbah(R, s, 'Id Pindah', id, 'pasangan pindah'); return; } }
     const ang = D.angBy[KVB.angPindah(D, posL, x.akun, k.akunPindah)] || {}, jL = x.jml - (x.pos === 'Keluar' && k.biaya ? k.biaya : 0);   // sisi lawan = nominal bersih (biaya di sisi keluar)
-    R.tambah.push({ sheet: 'Transaksi', alasan: 'sementara ' + x.kvId, values: { Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': rekonL, 'Bulan Transaksi': rekonL, Akun: k.akunPindah, 'Anggaran Id': ang.id || '',
+    R.tambah.push({ sheet: 'Transaksi', alasan: 'sementara ' + x.kvId, values: { Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': rekonL, 'Bulan Transaksi': KV.ymAng(x.tgl), Akun: k.akunPindah, 'Anggaran Id': ang.id || '',
       Pos: posL, Kategori: ang.kat || '', Subkategori: ang.sub || '', Subjek: ang.subj || '', Objek: ang.obj || '', Kelompok: ang.kel || '', 'Merchant Id': '', Merchant: '',
       Jumlah: jL / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': jL / 100, Keterangan: '', 'Catatan Bank': x.cb, 'Akun Pindah': x.akun, Bukti: '', 'Id Pindah': id, 'Id Pinjaman': '', 'Konversi Item Id': '' } });
     sudah[id + '|' + k.akunPindah] = 1;
@@ -225,6 +225,7 @@ KVB.bawaCatatan = function (D, R, kvIds) {
       const v = b.values, t = L[i] || L[0], ket = polos(t.ket), akhiran = (/\(pecahan \d+\/\d+\)\s*$/.exec(v.Keterangan || '') || [''])[0];
       if (ket && !polos(v.Keterangan)) v.Keterangan = [ket, akhiran].filter(Boolean).join(' ');
       if (bukti && !v.Bukti && i === 0) v.Bukti = bukti;
+      if (t.bln && t.tgl === v.Tanggal && !MZ.isPindahKat(v.Kategori)) v['Bulan Transaksi'] = t.bln;   // pengecualian "Untuk bulan" ikut
       if (t.idPinjaman && !v['Id Pinjaman'] && t.angId === v['Anggaran Id']) v['Id Pinjaman'] = t.idPinjaman;
     });
   });
@@ -261,12 +262,12 @@ KVB.rencanaTimpa = function (D, docId, rows) {
     if (r.tgl !== k.tgl) beda.push('tanggal'); if (cb(r.cb) !== cb(k.cb)) beda.push('catatan bank'); if (r.sen !== MZ.kvSen(k)) beda.push('nominal');
     L.forEach((t) => {
       kvbUbah(R, t, 'Konversi Item Id', r.id, 'timpa');
-      if (r.tgl !== k.tgl) { kvbUbah(R, t, 'Tanggal', r.tgl, 'timpa'); kvbUbah(R, t, 'Bulan Transaksi', MZ.ymOfTgl(r.tgl), 'timpa'); }
+      if (r.tgl !== k.tgl) { kvbUbah(R, t, 'Tanggal', r.tgl, 'timpa'); kvbUbah(R, t, 'Bulan Transaksi', KV.blnBaru(t, r.tgl), 'timpa'); }
       if (r.cb !== t.cb && cb(r.cb) !== cb(k.cb)) kvbUbah(R, t, 'Catatan Bank', r.cb, 'timpa');
       if (r.sen !== MZ.kvSen(k)) { const j = Math.abs(r.sen); kvbUbah(R, t, 'Jumlah', j / 100, 'timpa'); kvbUbah(R, t, 'Jumlah Bersih', (j - (t.biaya || 0)) / 100, 'timpa'); }
       // sisi lawan sementara ikut menyesuaikan
       if (t.pindah && t.idPindah && beda.length) D.trx.filter((s) => !s.kvId && KVB.pisah(D).uji.has(s.id) && s.idPindah === t.idPindah && s.id !== t.id).forEach((s) => {
-        if (r.tgl !== k.tgl) { kvbUbah(R, s, 'Tanggal', r.tgl, 'timpa (sementara)'); kvbUbah(R, s, 'Bulan Transaksi', MZ.ymOfTgl(r.tgl), 'timpa (sementara)'); kvbUbah(R, s, 'Bulan Rekon', MZ.ymOfTgl(r.tgl), 'timpa (sementara)'); }
+        if (r.tgl !== k.tgl) { kvbUbah(R, s, 'Tanggal', r.tgl, 'timpa (sementara)'); kvbUbah(R, s, 'Bulan Transaksi', KV.blnBaru(s, r.tgl), 'timpa (sementara)'); kvbUbah(R, s, 'Bulan Rekon', MZ.ymOfTgl(r.tgl), 'timpa (sementara)'); }
         // biaya transfer dipikul sisi keluar: sisi masuk = koran − biaya; sisi keluar = koran + biaya (bersih = koran)
         if (r.sen !== MZ.kvSen(k)) { const j = Math.abs(r.sen), keluar = s.pos === 'Keluar', js = keluar ? j + (s.biaya || 0) : j - (t.biaya || 0); kvbUbah(R, s, 'Jumlah', js / 100, 'timpa (sementara)'); kvbUbah(R, s, 'Jumlah Bersih', (keluar ? j : js) / 100, 'timpa (sementara)'); }
       });

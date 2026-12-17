@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:rapi-20261217e';
+const BUILD = 'MZUJI:periode-20261217f';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -68,12 +68,14 @@ function rebaseJob(job, kini) {
   return { ok: true };
 }
 async function simpanAntri() { try { await SEC.taruh('antri', ANTRI.L); } catch (e) {} }
-async function tulis(rencana, label) {
+async function tulis(rencana, label, paksaCad) {
   if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) { pesan('Tidak ada yang perlu diubah.'); return false; }
   try {
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
+    // cadangan = keadaan SEBELUM perubahan (dulu dibuat sesudahnya, jadi tidak bisa dipakai kembali)
+    if (paksaCad || !cadangan.t || Date.now() - cadangan.t > 10 * 60000) { cadangan.t = Date.now(); const ok = await cadangan('sebelum ' + label, S.raw); if (paksaCad && !ok) throw new Error('Cadangan gagal dibuat, jadi perubahan dibatalkan.'); }
     S.raw = MZ.terapkanSheet(S.raw, rencana, null); S.waktu = new Date().toISOString(); hitung(); simpanSnap();
     ANTRI.L.push(job); await simpanAntri();
     pesan(label + ' · tersimpan');
@@ -89,7 +91,6 @@ async function kirimAntri() {
   try {
     while (ANTRI.L.length) {
       const job = ANTRI.L[0];
-      if (!cadangan.t || Date.now() - cadangan.t > 10 * 60000) { cadangan.t = Date.now(); await cadangan(job.label); }
       let h;
       try { h = await G.tulis(S.cfg.ssId, job.R, job.sebelum, S.meta.sheets); }
       catch (e) {
@@ -116,12 +117,12 @@ async function perbaruiSesi() {
     syncGB().catch(() => {}); if (ANTRI.L.length) await kirimAntri(); else await sinkron({ diam: true }).catch(() => {});
   } catch (e) { pesan(e.message, true); }
 }
-async function cadangan(label) {
+async function cadangan(label, raw) {
   try {
-    await SEC.taruh('cad:' + Date.now(), { raw: S.raw, label, waktu: new Date().toISOString() });
+    await SEC.taruh('cad:' + Date.now(), { raw, label, waktu: new Date().toISOString() });
     const semua = (await SEC.daftar()).filter((k) => String(k).startsWith('cad:')).sort();
-    await Promise.all(semua.slice(0, Math.max(0, semua.length - 10)).map((k) => SEC.hapus(k)));
-  } catch (e) { console.warn('cadangan gagal', e); }
+    await Promise.all(semua.slice(0, Math.max(0, semua.length - 10)).map((k) => SEC.hapus(k))); return true;
+  } catch (e) { console.warn('cadangan gagal', e); return false; }
 }
 function simpanSnap() { clearTimeout(simpanSnap.t); simpanSnap.t = setTimeout(simpanSnapNow, 1500); }
 function simpanSnapNow() { simpanSnap.t = null; if (!S.raw || !S.meta) return Promise.resolve(); return SEC.taruh('snap', { raw: S.raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets }).catch(() => {}); }
@@ -237,7 +238,7 @@ const JENIS = { bank: 'Tabungan', kartu: 'Kartu kredit', tampungan: 'Tampungan',
 const PENDEK = { lengkap: ['✓ Lengkap', 'hijau'], dikunci: ['✓ Lengkap', 'hijau'], selisih: ['! Selisih', 'merah'], 'tanpa-dok': ['! Tanpa Dokumen', 'kuning'], 'belum-verif': ['○ Belum verifikasi', 'kuning'], kosong: ['○ Belum ada koran', 'kuning'] };
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 function tahunAktif() {
-  const t = [...new Set(X.docs.map((d) => d.rekon.slice(0, 4)).concat(S.D.trx.map((x) => x.bln.slice(0, 4)), String(new Date().getFullYear())).filter(Boolean))].sort();
+  const t = [...new Set(X.docs.map((d) => d.rekon.slice(0, 4)).concat(S.D.trx.map((x) => x.bln.slice(0, 4)), String(new Date().getFullYear()), KV.ymAng(MZ.hariIni()).slice(0, 4)).filter(Boolean))].sort();
   if (!S.thn || !t.includes(S.thn)) S.thn = t[t.length - 1];
   return { thn: S.thn, list: t, bulan: BULAN.map((_, i) => S.thn + String(i + 1).padStart(2, '0')) };
 }

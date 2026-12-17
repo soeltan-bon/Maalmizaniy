@@ -79,6 +79,7 @@ function daftarNotif() {
       slot(key, e.akun, doc ? (X.docs.find((d) => d.id === doc) || {}).rekon : ym, doc).cek.push({ k: cekKunci(e), teks: e.teks, cb: e.cb, tgl: e.tgl, jml: e.jml, akun: e.akun, trxId: e.trxId || '', kvId: e.kvId || '' }); n[key] = (n[key] || 0) + 1; });
     Object.keys(n).forEach((key) => tambah(per[key], 'merah', CEK_PENDEK[c.id][0], n[key] + (c.n > c.contoh.length ? '+' : '') + ' ' + CEK_PENDEK[c.id][1]));
   });
+  { const n = KV.rencanaPeriode(D).n; if (n) out.push({ w: 'kuning', judul: 'Bulan anggaran 25–24', c: [{ w: 'kuning', ikon: '◷', teks: n + ' transaksi lama masih memakai bulan kalender' }], a: 'periodeTerap', aksi: 'Sesuaikan' }); }
   const rp0 = KVT.belumRapi(D, X.pindah); if (rp0.length) out.push({ w: 'merah', judul: rp0.length + ' pindah bisa dirapikan otomatis', c: [{ w: 'merah', ikon: '⇄', teks: 'kedua sisinya sudah ada di koran, catatannya belum menyatu' }], a: 'rapikan', aksi: 'Rapikan' });
   if (P.lama.length) out.push({ w: 'merah', judul: P.lama.length + ' transaksi lama di periode koran', c: [{ w: 'merah', ikon: '⧉', teks: 'akan dobel dengan transaksi dari koran UJI' }], a: 'hapusLama', aksi: 'Tinjau & hapus' });
   Object.values(per).filter((o) => o.c.length).sort((p, q) => (q.merah - p.merah) || p.akun.localeCompare(q.akun) || String(p.ym).localeCompare(String(q.ym)))
@@ -132,15 +133,15 @@ function vBar() {
 function vPer() {
   const T = tahunAktif(), gs = (n) => perGeser(T, n), panah = (n) => { const g = gs(n), lab = rvDok() ? (n < 0 ? 'Koran bulan sebelumnya' : 'Koran bulan berikutnya') : S.bln ? (n < 0 ? 'Bulan sebelumnya' : 'Bulan berikutnya') : (n < 0 ? 'Tahun sebelumnya' : 'Tahun berikutnya');
     return '<button class="ib kv3-ib kv5-pan" data-a="perGeser" data-v="' + n + '"' + (g ? ' title="' + lab + ' · ' + esc(g.lab) + '"' : ' disabled title="' + lab + ': ' + (rvDok() ? 'belum ada koran akun ini' : 'tidak ada data') + '"') + ' aria-label="' + lab + '">' + (n < 0 ? '‹' : '›') + '</button>'; };
-  return '<span class="kv4-perw kv5-pernav kvn-per">' + panah(-1) + '<button class="kv4-perb" data-a="perBuka" aria-haspopup="dialog" aria-expanded="' + !!S.perPop + '" title="' + (rvDok() ? 'Pilih bulan koran ' + esc(rvDok().akun) : 'Pilih tahun & bulan') + '">' + IK3.kalender + '<span>' + esc(S.bln ? MZ.ymLabel(T.thn + S.bln) : 'Semua bulan ' + T.thn) + '</span><span aria-hidden="true" class="t-muted">⌄</span></button>' + panah(1) + (S.perPop ? vPerPop(T) : '') + '</span>';
+  return '<span class="kv4-perw kv5-pernav kvn-per">' + panah(-1) + '<button class="kv4-perb" data-a="perBuka" aria-haspopup="dialog" aria-expanded="' + !!S.perPop + '" title="' + (rvDok() ? 'Pilih bulan koran ' + esc(rvDok().akun) : 'Pilih tahun & bulan') + '">' + IK3.kalender + '<span>' + esc(S.bln ? MZ.ymLabel(T.thn + S.bln) : 'Semua bulan ' + T.thn) + (pakaiPeriode() && S.bln ? '<small class="kvi-rtg">' + KV.rentangLabel(T.thn + S.bln) + '</small>' : '') + '</span><span aria-hidden="true" class="t-muted">⌄</span></button>' + panah(1) + (S.perPop ? vPerPop(T) : '') + '</span>';
 }
 /* pilihan periode: tombol seperti tombol ikon, membuka kotak tahun ‹ › + 12 bulan */
 function vPerPop(T) {
   // di review: hanya bulan yang punya koran akun ini; tahun di kotak boleh dijelajah tanpa mengganti koran
   const d = rvDok(), th = S.perPopThn || T.thn, i = T.list.indexOf(th), ada = new Set(X.docs.filter((x) => !d || x.akun === d.akun).map((x) => x.rekon));
   return '<div class="kv4-perpop" role="dialog" aria-label="Periode">' + (d ? '<div class="sm t-muted">Koran ' + esc(d.akun) + '</div>' : '') + '<div class="kv4-perth"><button class="ib" data-a="perThn" data-v="-1"' + (i > 0 ? '' : ' disabled') + ' aria-label="Tahun sebelumnya">‹</button><b>' + esc(th) + '</b><button class="ib" data-a="perThn" data-v="1"' + (i < T.list.length - 1 ? '' : ' disabled') + ' aria-label="Tahun berikutnya">›</button></div>' +
-    '<div class="kv4-pergrid">' + BULAN.map((b, j) => { const v = String(j + 1).padStart(2, '0'), punya = ada.has(th + v); return '<button class="' + (th === T.thn && S.bln === v ? 'on' : '') + (punya ? ' ada' : '') + '" data-a="perBln" data-v="' + v + '"' + (d && !punya ? ' disabled title="belum ada koran ' + esc(d.akun) + '"' : '') + '>' + esc(MZ.ymLabel(th + v, 1).split(' ')[0]) + '</button>'; }).join('') + '</div>' +
-    (d ? '<div class="sm t-muted">Untuk melihat semua bulan, kembali ke Akun.</div>' : '<button class="kv4-persemua' + (!S.bln && th === T.thn ? ' on' : '') + '" data-a="perBln" data-v="">Semua bulan ' + esc(th) + '</button><div class="sm t-muted">• = ada koran</div>') + '</div>';
+    '<div class="kv4-pergrid">' + BULAN.map((b, j) => { const v = String(j + 1).padStart(2, '0'), punya = ada.has(th + v) && (d || !pakaiPeriode()); return '<button class="' + (th === T.thn && S.bln === v ? 'on' : '') + (punya ? ' ada' : '') + '" data-a="perBln" data-v="' + v + '"' + (d && !punya ? ' disabled title="belum ada koran ' + esc(d.akun) + '"' : '') + '>' + esc(MZ.ymLabel(th + v, 1).split(' ')[0]) + '</button>'; }).join('') + '</div>' +
+    (d ? '<div class="sm t-muted">Untuk melihat semua bulan, kembali ke Akun.</div>' : '<button class="kv4-persemua' + (!S.bln && th === T.thn ? ' on' : '') + '" data-a="perBln" data-v="">Semua bulan ' + esc(th) + '</button><div class="sm t-muted">' + (pakaiPeriode() ? 'Tiap bulan = tgl 25 bulan sebelumnya s.d. tgl 24.' : '• = ada koran') + '</div>') + '</div>';
 }
 /* chip saringan aktif (oranye penuh); lab = teks, a/v = aksi membuka, x = atribut tombol hapus */
 const chipN = (lab, isi, buka, x) => '<span class="kvn-chip">' + (buka ? '<button ' + buka + '>' : '<span>') + lab + ': <b>' + esc(isi) + '</b>' + (buka ? '</button>' : '</span>') + '<button ' + x + ' aria-label="Hapus saringan ' + lab + '">×</button></span>';
@@ -157,7 +158,12 @@ function vSubbar() {
 }
 
 /* ---------- navigasi (riwayat untuk tombol Kembali) ---------- */
+/* halaman yang memakai bulan anggaran (25–24); Akun & koran memakai bulan kalender */
+const pakaiPeriode = (v) => ['transaksi', 'anggaran'].includes(v || S.view);
+/* tanggal 25 ke atas: "bulan ini" di Anggaran/Transaksi sudah bulan berikutnya. Hanya bila pengguna belum memilih bulan sendiri */
+function periodeIni(view) { const k = MZ.ymOfTgl(MZ.hariIni()), a = KV.ymAng(MZ.hariIni()); if (S.perPilih || k === a || ![k, a].includes(S.thn + S.bln)) return; const m = pakaiPeriode(view) ? a : k; S.thn = m.slice(0, 4); S.bln = m.slice(4); }
 function ke(view, ekstra) {
+  periodeIni(view);
   (S.hist = S.hist || []).push({ view: S.view, lKoran: S.lKoran, rv: S.trx && S.view === 'review' ? { ids: S.trx.ids, doc: S.trx.doc } : null });
   if (S.hist.length > 20) S.hist.shift();
   S.view = view; S.anim.view = true; Object.assign(S, { lKoran: null, lKoranDari: null, form: null, agL: null, agE: null, tU: null, catat: null, tDim: null, notif: false, pk: null, dokLagi: false, perPop: false }, ekstra || {});
@@ -466,6 +472,9 @@ Object.assign(A, {
     if (!await tanya('Hapus catatan sementara?', t.akun + ' · ' + MZ.tglLabel(t.tgl) + ' · ' + MZ.rp(t.jml) + '\n' + (t.cb || '') + '\n\nCatatan ini dibuat dari koran akun lain dan tidak punya baris di koran ' + t.akun + '. Sisi pindah di koran asalnya tetap ada — ubah kategorinya di sana bila memang bukan pindah.', 'Hapus', true)) return;
     if (await tulis({ ubah: [], tambah: [], hapusBaris: [{ sheet: 'Transaksi', row: t._r, alasan: 'sementara tanpa pasangan' }] }, 'Hapus sementara')) { const I = S.trx; if (I) rvMulai(I.ids, I); }
   },
+  async periodeTerap() { if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran ini.', true); await tCoba(async () => { const H = KV.rencanaPeriode(S.D); if (!H.n) return pesan('Semua transaksi sudah memakai bulan anggaran 25–24.');
+    if (!await tanya('Sesuaikan ' + H.n + ' transaksi ke bulan anggaran 25–24?', H.G.map((o) => '25–' + new Date(+o.ym.slice(0, 4), +o.ym.slice(4), 0).getDate() + ' ' + MZ.ymLabel(o.ym, 1) + ': ' + o.L.length + ' transaksi → ' + MZ.ymLabel(MZ.ymAdd(o.ym, 1))).join('\n') + '\n\nYang berubah hanya kolom Bulan Transaksi, termasuk di bulan terkunci. Tanggal, nominal, saldo, dan koran tetap. Cadangan dibuat dulu di perangkat ini.', 'Sesuaikan')) return;
+    await tulis(H.R, H.n + ' transaksi disesuaikan', true); }); },
   async rapikan(el) { if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran ini, baru rapikan.', true); await tCoba(async () => { const L = KVT.belumRapi(S.D, X.pindah, el.dataset.v || ''); if (!L.length) return pesan('Tidak ada yang perlu dirapikan.'); const H = KVT.rencanaRapi(S.D, L);
     if (!await tanya('Rapikan ' + L.length + ' pindah?', L.slice(0, 6).map((p) => tglPendek(p.kKeluar.tgl) + ' · ' + p.dari + ' → ' + p.ke + (S.mask ? '' : ' · ' + KVB.angka(p.jml))).join('\n') + (L.length > 6 ? '\n… dan ' + (L.length - 6) + ' lagi' : '') + '\n\nKedua sisi disatukan.' + (H.dobel ? ' ' + H.dobel + ' catatan sementara yang dobel dihapus.' : '') + ' Transaksi dari koran tidak berubah nominalnya.', 'Rapikan')) return;
     if (await tulis(H.R, L.length + ' pindah dirapikan')) rvSegar(); }); },
@@ -506,9 +515,9 @@ Object.assign(A, {
   async perBln(el) {
     const d = rvDok();
     if (d) { const ym = (S.perPopThn || tahunAktif().thn) + el.dataset.v, t = X.docs.find((x) => x.akun === d.akun && x.rekon === ym); S.perPop = false; if (t && t.id !== d.id) await A.rvGeser({ dataset: { v: t.id } }); return; }
-    S.thn = S.perPopThn || S.thn; S.perPopThn = ''; S.bln = el.dataset.v; S.perPop = false; S.anim.data = true;
+    S.thn = S.perPopThn || S.thn; S.perPopThn = ''; S.bln = el.dataset.v; S.perPilih = true; S.perPop = false; S.anim.data = true;
   },
-  async perGeser(el) { const g = perGeser(tahunAktif(), +el.dataset.v); if (!g) return; S.perPop = false; if (g.id) return A.rvGeser({ dataset: { v: g.id } }); S.thn = g.thn; S.bln = g.bln; S.anim.data = true; }
+  async perGeser(el) { const g = perGeser(tahunAktif(), +el.dataset.v); if (!g) return; S.perPop = false; if (g.id) return A.rvGeser({ dataset: { v: g.id } }); S.thn = g.thn; S.bln = g.bln; S.perPilih = true; S.anim.data = true; }
 });
 document.addEventListener('click', (ev) => { if (S.perPop && !ev.target.closest('.kv4-perw')) { S.perPop = false; render(); } });
 document.addEventListener('keydown', (ev) => { if (S.perPop && ev.key === 'Escape') { ev.stopPropagation(); S.perPop = false; render(); } }, true);

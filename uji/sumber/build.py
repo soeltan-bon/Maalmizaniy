@@ -22,6 +22,8 @@ PATCH = [
     ("qq = \"appProperties has { key='mz' and value='gambar' } and trashed = false\"", "qq = \"(appProperties has { key='mz' and value='gambar' } or appProperties has { key='mz' and value='gambar-uji' }) and trashed = false\""),
     # izin Drive (hanya file buatan aplikasi ini) ikut diminta saat masuk: logo, foto, dan bukti tampil di semua perangkat
     ("client_id: CLIENT_ID, scope: SCOPE, login_hint: hint || undefined", "client_id: CLIENT_ID, scope: SCOPE + ' ' + SC_DRIVE, login_hint: hint || undefined"),
+    # bulan anggaran 25-24: transaksi baru dari koran memakai KV.ymAng
+    ("Object.assign({ Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': x.rekon, 'Bulan Transaksi': MZ.ymOfTgl(x.tgl),", "Object.assign({ Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': x.rekon, 'Bulan Transaksi': KV.ymAng(x.tgl),"),
     # tanpa nama pribadi di kode publik (P3)
     ("nama: L.length > 1 && /erna/i.test(kunci) ? 'Erna' : L.length", "nama: L.length"),
     ("(e-wallet, Erna, Belanja Online", "(e-wallet, titipan, Belanja Online"),

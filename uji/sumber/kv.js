@@ -7,6 +7,29 @@ const KV = {};
 KV.HARI_PINDAH = 3; KV.HARI_PINDAH_KARTU = 7;
 KV.bolehBiaya = (keluar, masuk) => keluar > masuk && keluar - masuk <= Math.max(250000, Math.min(750000, masuk * 0.02));   // sen; sama dengan fee() v8.6
 
+/* ---------- bulan anggaran: tanggal 25 s.d. 24 ----------
+   "Desember 2026" = 25 Nov – 24 Des 2026. Disimpan di kolom "Bulan Transaksi" (dipakai Anggaran, Tagihan, Transaksi).
+   Tanggal & Bulan Rekon tidak terpengaruh: saldo, koran, kunci, dan pencocokan tetap ikut kalender bank.
+   Nilai yang berbeda dari aturan = pengecualian pengguna ("Untuk bulan"), tidak pernah ditimpa diam-diam. */
+KV.AWAL = 25;
+KV.ymAng = (tgl) => (tgl ? MZ.ymAdd(MZ.ymOfTgl(tgl), +tgl.slice(8, 10) >= KV.AWAL ? 1 : 0) : '');
+KV.rentang = (ym) => { const l = MZ.ymAdd(ym, -1), t = (m, h) => m.slice(0, 4) + '-' + m.slice(4) + '-' + String(h).padStart(2, '0'); return [t(l, KV.AWAL), t(ym, KV.AWAL - 1)]; };
+KV.rentangLabel = (ym) => KV.rentang(ym).map((t) => MZ.tglLabel(t).replace(/ \d{4}$/, '')).join('–');
+/* tanggal transaksi berubah → bulan anggaran ikut aturan, kecuali sudah dikecualikan pengguna */
+KV.blnBaru = (t, tgl) => (t.bln === KV.ymAng(t.tgl) ? KV.ymAng(tgl) : t.bln);
+/* data lama yang masih memakai bulan kalender: tgl 25–akhir bulan, Bulan Transaksi = bulan kalendernya.
+   Dinilai per bulan kalender: kalau sebagian besar baris di bulan itu sudah ikut aturan, sisanya dianggap pengecualian yang disengaja */
+KV.belumPeriode = function (D) {
+  const per = {}; D.trx.forEach((t) => { if (!t.tgl || +t.tgl.slice(8, 10) < KV.AWAL) return; const m = MZ.ymOfTgl(t.tgl), o = per[m] = per[m] || { kal: [], n: 0 }; o.n++; if (t.bln === m) o.kal.push(t); });
+  const tot = Object.values(per).reduce((s, o) => s + o.n, 0), kal = Object.values(per).reduce((s, o) => s + o.kal.length, 0);
+  return Object.keys(per).sort().filter((m) => per[m].kal.length > per[m].n / 2 && (per[m].n >= 3 || kal > tot / 2)).map((m) => ({ ym: m, L: per[m].kal }));
+};
+KV.rencanaPeriode = function (D) {
+  const G = KV.belumPeriode(D), R = { ubah: [], tambah: [], hapusBaris: [] };
+  G.forEach((o) => o.L.forEach((t) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Bulan Transaksi', lama: t.bln, baru: KV.ymAng(t.tgl), alasan: 'bulan anggaran 25–24' })));
+  return { R, G, n: R.ubah.length };
+};
+
 /* ringkasan per dokumen: hitungan dari baris Konversi + baris Dokumen yang tersimpan */
 KV.dokumen = function (D) {
   const hit = MZ.ringkasDokumen(D);
