@@ -4,10 +4,10 @@
 const kvcSesi = () => (S.kvc = S.kvc || { rows: [], file: [], abaikan: { ewallet: 0, masuk: 0 }, pil: {}, aksi: {}, saring: '' });
 const petaBayar = () => (S.cfg && S.cfg.petaBayar) || {};
 const KVC_ST = { cocok: ['✓', 'Cocok', 'hijau'], lengkap: ['✓', 'Sudah lengkap', 'abu'], lewati: ['–', 'Dilewati', 'abu'], 'belum-trx': ['✎', 'Belum bertransaksi', 'kuning'], tak: ['!', 'Tidak ketemu', 'merah'],
-  peta: ['?', 'Petakan metode', 'kuning'], abaikan: ['○', 'Diabaikan', 'abu'], pecah: ['✂', 'Dipecah', 'abu'], pindah: ['⇄', 'Pindah', 'abu'], kunci: [null, 'Dikunci', 'abu'] };
+  peta: ['?', 'Petakan metode', 'kuning'], abaikan: ['○', 'Diabaikan', 'abu'], pecah: ['✂', 'Dipecah', 'abu'], pindah: ['⇄', 'Pindah', 'abu'], pilih: ['?', 'Pilih kategori', 'kuning'], kunci: [null, 'Dikunci', 'abu'] };
 const KVC_SUMBER = { Shopee: 'kuning', Gojek: 'hijau', GoPay: 'biru' };
-function kvcStatus(o) { if (o.st !== 'cocok') return o.st; if (S.kvc.aksi[o.r.id] === 'lewati') return 'lewati'; return Object.keys(KVC.ubah(S.D, o, S.kvc.pil[o.r.id])).length ? 'cocok' : 'lengkap'; }
-const KVC_PERHATIAN = new Set(['belum-trx', 'tak', 'peta']);
+function kvcStatus(o) { if (o.st !== 'cocok') return o.st; if (S.kvc.aksi[o.r.id] === 'lewati') return 'lewati'; if (o.dariPindah && !S.kvc.pil[o.r.id]) return 'pilih'; return Object.keys(KVC.ubah(S.D, o, S.kvc.pil[o.r.id])).length ? 'cocok' : 'lengkap'; }
+const KVC_PERHATIAN = new Set(['belum-trx', 'tak', 'peta', 'pilih']);
 
 function vPelengkapKartu() {
   const C = S.kvc; if (!C || !C.rows.length) return '';
@@ -17,7 +17,7 @@ function vPelengkap() {
   const C = S.kvc, D = S.D;
   const info = '<div class="sm t-muted">CSV Shopee (Catatan_EWA), PDF riwayat Gojek, atau koran GoPay. Tiap pembayaran kartu/bank dicari baris korannya (nominal sama, ≤ ' + KVC.HARI + ' hari), lalu transaksinya dilengkapi: subjek, Keterangan (daftar barang / layanan + tempat), dan Merchant. Pembayaran dari saldo e-wallet diabaikan dulu.</div>';
   if (!C || !C.rows.length) return '<section class="card pad kvc-kosong"><div style="flex:1"><b style="font-size:var(--fs-card-title)">Pelengkap belum ada</b>' + info + '</div><button class="btn pri" data-a="pilihFile">⇪ Pilih file</button></section>';
-  const peta = petaBayar(), M = KVC.cocok(D, C.rows, peta);
+  const peta = petaBayar(), M = KVC.cocok(D, C.rows, peta, C.kor), nDua = M.filter((o) => o.r.dua).length;
   M.forEach((o) => { if (o.st === 'cocok' && C.pil[o.r.id] === undefined) C.pil[o.r.id] = KVC.usul(D, o); });
   const st = M.map(kvcStatus), n = {}; st.forEach((s) => { n[s] = (n[s] || 0) + 1; });
   const nPerlu = st.filter((s) => KVC_PERHATIAN.has(s)).length, nAbai = (n.abaikan || 0) + (n.pecah || 0) + (n.pindah || 0) + (n.kunci || 0) + (n.lewati || 0);
@@ -30,7 +30,7 @@ function vPelengkap() {
     '<div class="kv5-sal"><div><span>Siap dilengkapi</span><b class="num kv4-plus">' + siap + '</b></div><div><span>Sudah lengkap</span><b class="num">' + (n.lengkap || 0) + '</b></div><div><span>Perlu perhatian</span><b class="num' + (nPerlu ? ' t-warn' : '') + '">' + nPerlu + '</b></div><div><span>E-wallet diabaikan</span><b class="num t-muted">' + ((n.abaikan || 0) + C.abaikan.ewallet) + '</b></div></div>' +
     '<span class="kv3-kopaksi"><button class="btn" data-a="pilihFile">+ File lain</button><button class="btn" data-a="kvcBuang">Buang</button><button class="btn pri" data-a="kvcSimpan"' + (siap ? '' : ' disabled') + '>✓ Lengkapi ' + siap + '</button></span></div>' +
     '<div class="kv5-r2"><span class="kv-seg">' + segC('', 'Semua', M.length) + segC('siap', 'Siap', siap) + segC('perlu', 'Perlu perhatian', nPerlu, 'w') + segC('lengkap', 'Sudah lengkap', n.lengkap || 0) + segC('lain', 'Dilewati/diabaikan', nAbai) + '</span>' +
-    '<span class="sm t-muted">' + [C.abaikan.ewallet && C.abaikan.ewallet + ' pesanan Gojek dibayar GoPay tidak dibaca', C.abaikan.masuk && C.abaikan.masuk + ' baris uang masuk (refund) dilewati'].filter(Boolean).join(' · ') + '</span></div></section>';
+    '<span class="sm t-muted">' + [C.abaikan.ewallet && C.abaikan.ewallet + ' pesanan Gojek dibayar GoPay tidak dibaca', nDua && nDua + ' pembayaran ada di Gojek dan GoPay, disatukan', C.abaikan.masuk && C.abaikan.masuk + ' baris uang masuk (refund) dilewati'].filter(Boolean).join(' · ') + '</span></div></section>';
   // peta metode bayar yang belum dikenali (sekali per perangkat)
   const lab = {}; M.forEach((o) => { if (o.st === 'peta') lab[o.r.bayar] = (lab[o.r.bayar] || 0) + 1; });
   const ak = D.akun.filter((a) => a.jenis !== 'tampungan' && a.aktif !== false);
@@ -46,13 +46,14 @@ function vPelengkap() {
     const r = o.r, T = KVC_ST[s] || ['!', s, 'merah'], U = o.st === 'cocok' ? KVC.ubah(D, o, C.pil[r.id]) : null, lw = C.aksi[r.id] === 'lewati';
     const koran = o.k ? '<b>' + esc(o.k.akun) + '</b> <span class="t-muted">· ' + esc(MZ.tglLabel(o.k.tgl).replace(/ \d{4}$/, '')) + '</span><div class="sm t-muted ell" title="' + esc(o.k.cb) + '">' + esc(KV.rapi(o.k.cb)) + '</div>' : '';
     const ubahL = U ? [U.subj && 'subjek', U.ket && 'keterangan', U.merch && 'merchant ' + U.merch].filter(Boolean) : [];
-    const subjek = o.st === 'cocok' && !lw ? pemilih('kvcPilih', r.id, 'Keluar', C.pil[r.id] ? 'A:' + C.pil[r.id] : (o.t.angId ? 'A:' + o.t.angId : ''), o.akun, 'full', '', 'subjek tetap') : o.t ? '<span class="t-muted ell">' + esc([o.t.subj, o.t.obj].filter(Boolean).join(' · ') || '—') + '</span>' : '';
+    const subjek = o.st === 'cocok' && !lw ? pemilih('kvcPilih', r.id, 'Keluar', C.pil[r.id] ? 'A:' + C.pil[r.id] : (o.t.angId && !o.dariPindah ? 'A:' + o.t.angId : ''), o.akun, 'full', '', o.dariPindah ? '— pilih kategori —' : 'subjek tetap') : o.t ? '<span class="t-muted ell">' + esc([o.t.subj, o.t.obj].filter(Boolean).join(' · ') || '—') + '</span>' : '';
     const aksi = o.st === 'cocok' ? '<span class="kv-seg kvc-aksi"><button class="' + (!lw ? 'on' : '') + '" data-a="kvcAksi" data-k="' + r.id + '" data-v="">Lengkapi</button><button class="' + (lw ? 'on' : '') + '" data-a="kvcAksi" data-k="' + r.id + '" data-v="lewati">Lewati</button></span>'
       : o.st === 'belum-trx' ? '<button class="btn" data-a="rvBuka" data-v="' + esc(o.k.doc) + '">Buka koran ›</button>' : '';
+    const lebar = !subjek && !aksi;   // tanpa pilihan: keterangannya memakai sisa lebar baris
     return '<tr class="kv3-r' + (lw || ['abaikan', 'lengkap', 'pecah', 'pindah', 'kunci'].includes(s) ? ' kvc-redup' : '') + '"><td class="t-muted">' + esc(MZ.tglLabel(r.tgl).replace(/ \d{4}$/, '')) + '</td>' +
-      '<td class="kv-cb"><span title="' + esc(r.barang || r.ket) + '">' + badge('', r.sumber, KVC_SUMBER[r.sumber] || 'abu', '', '', 0) + ' ' + esc(r.ket) + '</span><span class="sm t-muted">' + esc([r.merch, r.bayar].filter(Boolean).join(' · ')) + '</span></td>' +
-      '<td class="r num kv4-min">−' + rp(r.sen) + '</td><td>' + badge(T[0] || IK.kunci, T[1], T[2], '', '', 0) + (o.why && !['cocok', 'lengkap'].includes(s) ? '<div class="sm t-muted kvc-why">' + esc(o.why) + '</div>' : '') + '<div class="kvc-kor">' + koran + '</div></td>' +
-      '<td>' + subjek + (o.st === 'cocok' && !lw && !C.pil[r.id] && !KVC.termuat(o.t, r) ? '<div class="sm t-warn kvc-ubah" title="Subjek ini berasal dari transaksi yang sudah tersimpan; isi barangnya tidak dikenali.">? subjek dari koran — cek</div>' : U && U.subj && !lw ? '<div class="sm t-muted kvc-ubah">sebelumnya ' + esc(o.t.subj || 'kosong') + '</div>' : '') + (U && !lw ? '<div class="sm ' + (ubahL.length ? 'kv4-plus' : 't-muted') + ' kvc-ubah">' + (ubahL.length ? '+ ' + esc(ubahL.join(', ')) : 'sudah lengkap') + '</div>' : '') + '</td><td class="r">' + aksi + '</td></tr>';
+      '<td class="kv-cb"><span title="' + esc(r.barang || r.ket) + '">' + badge('', r.sumber, KVC_SUMBER[r.sumber] || 'abu', '', '', 0) + (r.dua ? ' ' + badge('', 'GoPay', 'biru', '', '', 0) : '') + ' ' + esc(r.ket) + '</span><span class="sm t-muted">' + esc([r.merch, r.dua && r.kartu ? 'Kartu xx-' + r.kartu : r.bayar].filter(Boolean).join(' · ')) + '</span></td>' +
+      '<td class="r num kv4-min">−' + rp(r.sen) + '</td><td' + (lebar ? ' colspan="3"' : '') + '>' + badge(T[0] || IK.kunci, T[1], T[2], '', '', 0) + (o.why && !['cocok', 'lengkap'].includes(s) ? '<div class="sm t-muted kvc-why">' + esc(o.why) + '</div>' : '') + '<div class="kvc-kor">' + koran + (o.pilih ? '<button class="kv4-link kvt-link" data-a="kvcKoran" data-k="' + r.id + '" data-v="">Lepas pilihan</button>' : '') + (o.calon || []).map((k) => '<button class="btn kvi-calon" data-a="kvcKoran" data-k="' + r.id + '" data-v="' + esc(k.id) + '"><b>Pakai ini?</b> ' + tglPendek(k.tgl) + ' · ' + esc(k.akun) + ' · ' + rp(k.debet) + '<small class="ell">' + esc(KV.rapi(k.cb)) + '</small></button>').join('') + '</div></td>' +
+      (lebar ? '' : '<td>') + subjek + (o.st === 'cocok' && !lw && !o.dariPindah && !C.pil[r.id] && !KVC.termuat(o.t, r) ? '<div class="sm t-warn kvc-ubah" title="Subjek ini berasal dari transaksi yang sudah tersimpan; isi barangnya tidak dikenali.">? subjek dari koran — cek</div>' : U && U.subj && !lw && !o.dariPindah ? '<div class="sm t-muted kvc-ubah">sebelumnya ' + esc(o.t.subj || 'kosong') + '</div>' : '') + (U && !lw && s !== 'pilih' ? '<div class="sm ' + (ubahL.length ? 'kv4-plus' : 't-muted') + ' kvc-ubah">' + (ubahL.length ? '+ ' + esc(ubahL.join(', ')) : 'sudah lengkap') + '</div>' : '') + (o.dariPindah && !lw ? '<div class="sm t-warn kvc-ubah">⇄ pindah ke ' + esc(o.t.akunPindah) + ' → jadi pengeluaran</div>' : '') + (lebar ? '' : '</td><td class="r">' + aksi + '</td>') + '</tr>';
   }).join('');
   h += '<section class="card kv3-koran"><div class="tbsc"><table class="tb kv3-ktb kvc-tb"><colgroup><col class="kvc-c1"><col class="kvc-c2"><col class="kvc-c3"><col><col class="kvc-c5"><col class="kvc-c6"></colgroup>' +
     '<thead><tr><th>Tgl</th><th>Rincian</th><th class="r">Jumlah</th><th>Baris koran &amp; transaksi</th><th>Subjek</th><th class="r">Aksi</th></tr></thead><tbody>' + (body || '<tr><td colspan="' + nk + '" class="empty">Tidak ada baris yang cocok dengan saringan.</td></tr>') + '</tbody></table></div></section>';
@@ -60,19 +61,20 @@ function vPelengkap() {
 }
 
 async function kvcSimpan() {
-  const C = S.kvc, D = S.D, M = KVC.cocok(D, C.rows, petaBayar()), { R, n } = KVC.rencana(D, M, C.pil, C.aksi);
+  const C = S.kvc, D = S.D, M = KVC.cocok(D, C.rows, petaBayar(), C.kor), { R, n, nPindah } = KVC.rencana(D, M, C.pil, C.aksi);
   if (!n) return pesan('Tidak ada transaksi yang perlu dilengkapi.');
   // subjek baru dari pemilih (objek baru) ikut ditulis ke Anggaran bila dipakai
   const dipakai = new Set(R.ubah.filter((u) => u.kolom === 'Anggaran Id').map((u) => u.baru));
   D.ang.filter((a) => a._baru && dipakai.has(a.id)).forEach((a) => R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } }));
   const nS = R.ubah.filter((u) => u.kolom === 'Anggaran Id').length, nK = R.ubah.filter((u) => u.kolom === 'Keterangan').length, nM = R.ubah.filter((u) => u.kolom === 'Merchant').length;
-  if (!await tanya('Lengkapi ' + n + ' transaksi?', 'Subjek diganti: ' + nS + ' · Keterangan diisi: ' + nK + ' · Merchant diisi: ' + nM + '\nTransaksi tidak bertambah dan saldo tidak berubah.', 'Lengkapi')) return;
+  if (!await tanya('Lengkapi ' + n + ' transaksi?', 'Subjek diganti: ' + nS + ' · Keterangan diisi: ' + nK + ' · Merchant diisi: ' + nM + (nPindah ? '\n' + nPindah + ' baris yang tercatat pindah ke GoPay menjadi pengeluaran' + (R.hapusBaris.length ? '; ' + R.hapusBaris.length + ' catatan sementara di GoPay dihapus.' : '.') : '') + '\nBaris koran dan saldonya tidak berubah.', 'Lengkapi')) return;
   if (await tulis(R, 'Pelengkap ' + n + ' transaksi')) { C.pil = {}; render(); }   // usulan dihitung ulang dari isi tersimpan
 }
 
 Object.assign(A, {
   kvcSaring(el) { S.kvc.saring = el.dataset.v; S.anim.data = true; },
   kvcAksi(el) { const id = el.dataset.k; if (el.dataset.v) S.kvc.aksi[id] = el.dataset.v; else delete S.kvc.aksi[id]; },
+  kvcKoran(el) { const C = S.kvc, id = el.dataset.k; C.kor = C.kor || {}; if (el.dataset.v) C.kor[id] = el.dataset.v; else { delete C.kor[id]; delete C.pil[id]; } },
   kvcSimpan() { return kvcSimpan(); },
   kvcPetaBuka() { S.kvc.petaBuka = !S.kvc.petaBuka; },
   async kvcBuang() { if (await tanya('Buang pelengkap?', 'Daftar pembayaran dari file pelengkap dikosongkan. Transaksi yang sudah dilengkapi tidak berubah.', 'Buang', true)) { S.kvc = null; buangAngBaru(); ke('impor'); } }

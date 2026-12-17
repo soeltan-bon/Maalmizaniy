@@ -357,3 +357,10 @@ button.kvg-kpi:disabled{cursor:default}button.kvg-kpi:disabled:hover{border-colo
 .kvp-la{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.kvt-awas .kvi-calon{margin-top:8px;width:100%}
 @media (max-width:699px){.kvp-h{flex-direction:column;align-items:stretch}.kvp-h .btn{height:46px}.kvp-grid{grid-template-columns:minmax(0,1fr)}.kvp-gp{max-width:none}#app .kvp .pkb{min-height:44px}.kvp-r{align-items:flex-start}.kvp-r>span:first-child{flex-direction:column;gap:2px}.kvp-la .btn{flex:1;min-height:44px;justify-content:center}}
 @media (max-width:699px){.kvp-h .btn{justify-content:center;font-size:15px}}
+.kvc-kor .kvi-calon{margin-top:6px}.kvp-go{display:flex;align-items:center;gap:12px;justify-content:space-between}.kvp-go .btn{flex:none}
+.kvc-tb td .kvc-why,.kvc-tb td .kvc-ubah{white-space:normal;overflow-wrap:anywhere}#app .kvc-kor .kvi-calon{display:inline-block;max-width:420px;margin-right:8px}
+@media (min-width:700px) and (max-width:1100px){.kvc-tb col.kvc-c1{width:62px}.kvc-tb col.kvc-c2{width:25%}.kvc-tb col.kvc-c3{width:104px}.kvc-tb col.kvc-c5{width:25%}.kvc-tb col.kvc-c6{width:96px}.kvc-tb .kvc-aksi{flex-direction:column}.kvc-tb td,.kvc-tb th{padding-left:8px;padding-right:8px}}
+/* daftar "perlu Anda putuskan" */
+.kvp-gh+.kvp-p{margin:-4px 0 0}.kvp-tw{overflow:visible;padding:0}.kvp-tb{width:100%;table-layout:fixed}.kvp-tb td{padding:7px 14px;vertical-align:middle;overflow-wrap:anywhere}.kvp-tb th{padding:9px 14px}.kvp-tb td .num{white-space:nowrap}.kvp-tb .kvr-ket{margin-top:2px}.kvp-tb .kvi-calon{margin-top:6px}#app .kvp-tb .pkb{min-height:34px}
+.kvp-hl{padding:0 14px}.kvp-hr{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid var(--color-border)}.kvp-hr:first-child{border-top:0}.kvp-hc{display:flex;gap:10px;justify-content:space-between;align-items:baseline}.kvp-hc .kvt-link{flex:none}
+#app .kvp-tb td{white-space:normal}#app .kvp-tb td .num,#app .kvp-tb td.t-muted{white-space:nowrap}#app .kvp-tw{overflow:clip}

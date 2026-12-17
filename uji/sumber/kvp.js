@@ -16,8 +16,9 @@ KVP.periksa = function (D, P) {
   (P || []).forEach((p) => { if (p.status !== 'lengkap') return; const x = (T[p.kKeluar.id] || [])[0], m = (T[p.kMasuk.id] || [])[0]; if (x && m && T[x.kvId].length === 1 && T[m.kvId].length === 1 && !pas[x.id] && !pas[m.id] && saling(x, m) && !kunci(x) && !kunci(m)) taut(x, m); });
   // 2. calon pasangan: nominal sama (atau selisih biaya transfer wajar), tanggal berdekatan, tujuan sama
   const tetap = new Set(Object.keys(pas)), G = KV.akunGopay(D), M = {}; S1.forEach((m) => { if (m.pos === 'Masuk' && !kunci(m)) (M[m.akun] = M[m.akun] || []).push(m); });
+  const langsung = (x) => x.akunPindah === G && KVC.GOJ_RE.test(x.cb || '') && !KV.TOPUP_GOPAY.test(x.cb || '');   // kartu membayar Gojek: hanya pindah bila nominalnya persis sama dengan top up
   const biayaG = (x, m) => m.akun === G && x.jml - m.jml === KV.BIAYA_GOPAY;
-  const calonMasuk = (x) => (M[x.akunPindah] || []).filter((m) => m.akun !== x.akun && (m.jml === x.jml || KV.bolehBiaya(x.jml, m.jml)) && hari(x, m) <= KVT.hariPindah(D, x.akun, m.akun)).map((m) => {
+  const calonMasuk = (x) => (M[x.akunPindah] || []).filter((m) => m.akun !== x.akun && (m.jml === x.jml || (KV.bolehBiaya(x.jml, m.jml) && !langsung(x))) && hari(x, m) <= KVT.hariPindah(D, x.akun, m.akun)).map((m) => {
     const teks = KVP.RE_MASUK.test(m.cb || '') && (D.akunBy[m.akun] || {}).jenis === 'tampungan', j = saling(x, m) ? 0 : !m.pindah && teks ? 2 : m.pindah && teks && !tetap.has(m.id) ? 4 : -1;
     return j < 0 ? null : { x, m, c: hari(x, m) + j + (m.jml === x.jml || biayaG(x, m) ? 0 : 3) }; }).filter(Boolean).sort((a, b) => a.c - b.c);
   const X1 = S1.filter((x) => x.pindah && x.pos === 'Keluar' && x.akunPindah && !kunci(x)), E = {}; X1.forEach((x) => { E[x.id] = calonMasuk(x); });
@@ -45,7 +46,8 @@ KVP.periksa = function (D, P) {
       .filter((o) => o.biaya >= 0 && o.biaya <= Math.max(2500000, Math.round(n * 0.05))).sort((a, b) => !!a.pas - !!b.pas || a.biaya - b.biaya || a.hari - b.hari);
     const bebas = dekat.filter((o) => !o.pas && o.t && !kunci(o.t)).slice(0, 3), dip = dekat.filter((o) => o.pas && o.hari <= 4);
     const tu = KV.TOPUP_GOPAY.exec(t.cb || ''), nomorLain = keluar && A2 === G && tu && tu[1] && nomG && tu[1].slice(-8) !== nomG ? tu[1] : '';
-    sisa.push({ t, sem: L.filter((s) => !s.kvId), lawan: A2 || '', bebas, dip, nomorLain, kunci: kc, sebab: !ada ? 'akun' : nomorLain ? 'nomor' : bebas.length ? 'calon' : dip.length ? 'habis' : 'kosong' });
+    const kartu = keluar && A2 === G && KVC.GOJ_RE.test(t.cb || '') && !KV.TOPUP_GOPAY.test(t.cb || '') && !bebas.some((o) => !o.biaya);
+    sisa.push({ t, sem: L.filter((s) => !s.kvId), lawan: A2 || '', bebas, dip, nomorLain, kunci: kc, sebab: !ada ? 'akun' : kartu ? 'kartu' : nomorLain ? 'nomor' : bebas.length ? 'calon' : dip.length ? 'habis' : 'kosong' });
   });
   const urut = (a, b) => (a.tgl || a.t.tgl).localeCompare(b.tgl || b.t.tgl); auto.sort(urut); sisa.sort(urut);
   const kv = new Set(); auto.forEach((a) => [a.x, a.m].forEach((t) => t && t.kvId && kv.add(t.kvId))); sisa.forEach((s) => kv.add(s.t.kvId));

@@ -496,6 +496,25 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   z=per(mk([['BCA 5142','2026-01-10',-500000,'TOKO',{a:'A1'}],['GPY 1770','2026-01-10',500000,'GoPay top up',{a:'A2'}],['BCA 5142','2026-01-12',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['GPY 1770','2026-01-12',500000,'Cashback',{a:'A2'}]],[['GPY 1770','2026-01-12',500000,'s',{p:'BCA 5142',id:'A'}]]));
   cek('P6 "Cashback" tidak otomatis dianggap top up; baris 10 Jan yang dipakai',z.B.auto.length===1&&z.B.auto[0].m.tgl==='2026-01-10'&&z.B.auto[0].x.tgl==='2026-01-12');
   z=per(mk(X1,S1,{kunci:'KV-GPY1770-202601'})); cek('P6 terkunci: tidak ada perubahan otomatis, tetap dilaporkan',!z.B.auto.length&&z.B.sisa.length===18&&z.B.sisa.every(s=>s.kunci));
+  // Q. Pelengkap Gojek: baris kartu yang tersimpan sebagai pindah ke GoPay
+  { const GO='GOJEK RECURRING NON3DS JAKARTA SELAT ID', kd=(id)=>({p:'GPY 1770',id});
+    const rw=mk([['DBS 7001','2026-01-06',-14500,GO,kd('A')],['DBS 7001','2026-01-07',-15000,GO,kd('B')],['DBS 7001','2026-01-14',-101500,'PARKIR CGK',{a:'A1'}],['DBS 7001','2026-01-20',-40000,GO,kd('C')],['GPY 1770','2026-01-03',-10000,'Warung',{a:'A1'}],['GPY 1770','2026-01-20',38000,'GoPay top up',{a:'A2'}],['DBS 7001','2026-01-22',-30000,GO,kd('D')],['GPY 1770','2026-01-22',30000,'GoPay top up',{p:'DBS 7001',id:'D'}]],
+      [['GPY 1770','2026-01-06',14500,GO,{p:'DBS 7001',id:'A'}],['GPY 1770','2026-01-07',15000,GO,{p:'DBS 7001',id:'B'}],['GPY 1770','2026-01-20',40000,GO,{p:'DBS 7001',id:'C'}]]);
+    const S0={}, go=(tgl,j,dari,tj,ref)=>({tgl,jml:-j,layanan:'GoRide',dari,tujuan:tj,ref,metode:'kartu'}), gp=(tgl,j,cb,l)=>({tgl,cb,jml:-j,lewati:'Dibayar pakai '+(l||'xx-4444')});
+    KVC.tambah(S0,KVC.dariGopayKoran({rows:[gp('2026-01-02',47300,'Nasi Contoh','GoPay Coins xx-4444'),gp('2026-01-06',14500,'Mall Contoh'),gp('2026-01-07',14500,'Mall Contoh'),gp('2026-01-07',15000,'Jl Contoh'),gp('2026-01-13',101500,'Bandara','xx-5555'),gp('2026-01-22',30000,'Jl Lain')]},'gp.pdf'),'gp.pdf');
+    KVC.tambah(S0,KVC.dariGojek({rows:[go('2026-01-06',14500,'Jl Contoh','Mall Contoh','R1'),go('2026-01-07',14500,'Jl Contoh','Mall Contoh','R2'),go('2026-01-07',15000,'Mall Contoh','Jl Contoh','R3')]},'go.pdf'),'go.pdf');
+    const {D,P,B}=per(rw), M=KVC.cocok(D,S0.rows,{}), f=(tgl,j)=>M.find(o=>o.r.tgl===tgl&&o.r.sen===j*100);
+    cek('Q1 pembayaran kembar disatukan (9 → 6)',S0.rows.length===9&&M.length===6&&M.filter(o=>o.r.dua).length===3&&f('2026-01-06',14500).r.sumber==='Gojek'&&f('2026-01-06',14500).r.kartu==='4444');
+    cek('Q2 6 & 7 Jan cocok dengan baris kartu yang tercatat pindah',['2026-01-06','2026-01-07'].every((t,i)=>{const o=f(t,[14500,15000][i]);return o.st==='cocok'&&o.dariPindah&&o.k.tgl===t;}));
+    cek('Q3 yang tidak ketemu: alasan & calon',f('2026-01-07',14500).st==='tak'&&/xx-4444 \(DBS 7001\)/.test(f('2026-01-07',14500).why)&&f('2026-01-02',47300).why.includes('Coins')&&f('2026-01-13',101500).calon.length===1&&f('2026-01-13',101500).calon[0].tgl==='2026-01-14');
+    cek('Q4 pindah yang benar-benar masuk GoPay tidak disentuh',f('2026-01-22',30000).st==='pindah');
+    const p13=f('2026-01-13',101500), M2=KVC.cocok(D,S0.rows,{},{[p13.r.id]:p13.calon[0].id}); cek('Q5 calon dipilih sendiri',M2.find(o=>o.r.id===p13.r.id).st==='cocok'&&M2.find(o=>o.r.id===p13.r.id).pilih);
+    const pil={[f('2026-01-06',14500).r.id]:'A1'}, H1=KVC.rencana(D,M,pil,{}), r2=MZ.terapkanLokal(rw,H1.R), z2=per(r2), t6=z2.D.trx.find(t=>t.kvId&&t.tgl==='2026-01-06');
+    cek('Q6 dilengkapi: jadi pengeluaran, sementara GoPay hilang; yang belum dipilih kategorinya tidak berubah',H1.n===1&&H1.nPindah===1&&!t6.pindah&&t6.angId==='A1'&&t6.merch==='GoRide'&&/Mall Contoh/.test(t6.ket)&&t6.bersih===1450000&&!z2.D.trx.some(t=>!t.kvId&&t.tgl==='2026-01-06')&&z2.D.trx.some(t=>!t.kvId&&t.tgl==='2026-01-07')&&JSON.stringify(r2.values.Konversi)===JSON.stringify(rw.values.Konversi));
+    cek('Q7 halaman Pindah: alasan "dibayar langsung", tidak dijodohkan dengan top up yang nominalnya beda',B.auto.length===0&&B.sisa.map(s=>s.sebab).join()==='kartu,kartu,kartu');
+    // sumbernya: riwayat lama bilang pindah → sekarang tidak diusulkan pindah lagi
+    const X=[['DBS 7001','2026-01-25',-22000,GO,null],['GPY 1770','2026-01-03',-10000,'Warung',{a:'A1'}]], R0=[]; for(let i=1;i<=5;i++) R0.push(['DBS 7001','2025-12-0'+i,-20000,GO,{p:'GPY 1770',id:'H'+i}]);
+    const d=MZ.bangun(mk(X,R0)), q=KVB.antrean(d,{}), u=KVB.klasifikasi(d,q.L,[]); cek('Q8 koran baru: Gojek di kartu tidak lagi otomatis jadi pindah',q.L.length===1&&u[0].tier==='ragu'&&u[0].jenis!=='Pindah'&&/PDF Gojek/.test(u[0].why)); }
   // P7. acak: 200 susunan berantakan → sekali jalan selesai; baris koran & nominalnya tidak pernah berubah
   let sd=7; const rnd=()=>(sd=(sd*1103515245+12345)%2147483648)/2147483648, ri=(n)=>Math.floor(rnd()*n); let gagal=0;
   for(let u=0;u<200;u++){ const X=[],Sm=[],n=3+ri(10); let g=0;

@@ -116,6 +116,9 @@ KVB.klasifikasi = function (D, L, pemilik) {
   const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(D.konv, G) : '';
   if (G) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && u.jenis === 'Pindah' && u.akunPindah === G && KV.TOPUP_GOPAY.test(x.cb) && !KV.topupGopay(x.cb, nomG))
     U[x.n] = { tier: 'ragu', why: 'top up GoPay ke nomor lain — bukan pindah, pilih subjek pengeluarannya' }; });
+  // kartu/bank membayar Gojek langsung (bukan TOP UP) dan tidak ada baris masuknya di koran GoPay = pengeluaran, walau riwayat lama bilang pindah
+  if (G && D.koranAkun[G]) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && x.pos === 'Keluar' && u.jenis === 'Pindah' && u.akunPindah === G && KVC.GOJ_RE.test(x.cb) && !KV.TOPUP_GOPAY.test(x.cb) && KVT.tercakup(D, G, x.tgl))
+    U[x.n] = { tier: 'ragu', why: 'Gojek dibayar langsung dari akun ini, tidak lewat saldo GoPay — pilih subjeknya, atau lengkapi dari PDF Gojek' }; });
   // tanpa riwayat & tanpa kata kunci: NAMA merchant sebagai kata kunci (kata utuh, ≥ 4 huruf), hanya bila merchant itu punya satu subjek yang ada
   const N = KVB.namaMerchant(D);
   L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || u.angId || u.jenis === 'Pindah') return;
