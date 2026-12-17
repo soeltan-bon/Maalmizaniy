@@ -5,11 +5,14 @@
 const GB = { jalan: false, t: 0 };
 const kGbr = (j, nama) => j + ':' + (j === 'logo' ? kunciLogo(nama) : String(nama || '').trim()).slice(0, 100);
 const petaGB = () => (S.gbr = S.gbr && S.gbr.app ? S.gbr : { app: {}, uji: {} });
-function gbr(j, nama) { if (!nama || !S.gbr) return ''; const P = petaGB(), k = kGbr(j, nama), u = P.uji[k], a = P.app[k]; return (u && !u.hapus && u.d) || (a && a.d) || ''; }
+function gbr(j, nama) { if (!nama || !S.gbr) return ''; const P = petaGB(), k = kGbr(j, nama), u = P.uji[k], a = P.app[k]; return (u && !u.hapus && u.d) || (a && a.d) || (j === 'logo' && (P.uji['logo:akun ' + kunciLogo(nama)] || {}).d) || ''; }   // baris terakhir: logo merchant yang dipasang di build gambar-20261217c
 const ikLogo = (t, px) => { const f = t && !t.pindah && t.merch && gbr('logo', t.merch); return f ? '<img class="kvi-logo" src="' + f + '" alt="" title="' + esc(t.merch) + '" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
 const fotoO = (nama, px) => { const f = nama && gbr('foto', nama); return f ? '<img class="kvi-foto" src="' + f + '" alt="' + esc(nama) + '" title="' + esc(nama) + '" style="width:' + px + 'px;height:' + px + 'px">' : ''; };
 /* foto untuk satu transaksi (pecahan: tiap objek sekali, paling banyak 3) */
 const fotoT = (o, px) => (o.t.pindah ? '' : [...new Set((o.parts || [o.t]).map((x) => KVT.katDi(S.D, x).obj).filter(Boolean))].map((n) => fotoO(n, px)).filter(Boolean).slice(0, 3).join(''));
+/* logo akun yang dulu hanya di perangkat ini → ikut peta gambar, terunggah ke Drive, tampil di HP */
+async function pindahLogoLama() { const L = S.logo || {}, K = Object.keys(L); if (!K.length) return; const P = petaGB(); K.forEach((k) => { const key = kGbr('logo', k);   // kunci lama di perangkat sudah berawalan "akun "
+    if (!P.uji[key]) P.uji[key] = { d: L[k], tunda: 1 }; }); try { await SEC.taruh('gbr', P); await SEC.taruh('logo', {}); S.logo = {}; } catch (e) {} }
 const simpanGB = () => SEC.taruh('gbr', petaGB()).catch(() => {});
 const blobDari = (d) => { const i = d.indexOf(','), s = atob(d.slice(i + 1)), a = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) a[k] = s.charCodeAt(k); return new Blob([a], { type: /:(.*?);/.exec(d.slice(0, i))[1] }); };
 const urlDari = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('gambar tidak terbaca')); r.readAsDataURL(b); });
@@ -20,7 +23,7 @@ async function kirimGB(k) {
 }
 async function syncGB(paksa) {
   if (!S.cfg || GB.jalan || !G.driveOk() || (!paksa && Date.now() - GB.t < 5 * 60000)) return;
-  GB.jalan = true; const P = petaGB(); let n = 0, gagal = 0;
+  GB.jalan = true; GB.err = ''; const P = petaGB(); let n = 0, gagal = 0;
   try {
     for (const k of Object.keys(P.uji)) await kirimGB(k);
     const L = await G.daftarGambar(), baru = { app: {}, uji: {} };
@@ -31,7 +34,7 @@ async function syncGB(paksa) {
     await Promise.all([1, 2, 3, 4, 5].map(ambil));
     if (S.gbr !== P) return;   // terkunci di tengah jalan
     GB.t = gagal ? 0 : Date.now(); await simpanGB(); if (n) gambarNanti(); if (paksa) pesan(gagal ? gagal + ' gambar belum terambil, dicoba lagi saat sinkron.' : Object.keys(P.app).length + Object.keys(P.uji).length + ' logo & foto dimuat.', !!gagal);
-  } catch (e) { if (S.gbr === P) { await simpanGB(); if (n) gambarNanti(); } if (paksa) pesan(e.message === 'SESI_HABIS' ? 'Sesi Google habis, klik Sinkron dulu.' : 'Logo & foto belum dimuat: ' + e.message, true); }
+  } catch (e) { GB.err = e.message; if (S.gbr === P) { await simpanGB(); if (n) gambarNanti(); } if (paksa) pesan(e.message === 'SESI_HABIS' ? 'Sesi Google habis, klik Sinkron dulu.' : 'Logo & foto belum dimuat: ' + e.message, true); }
   finally { GB.jalan = false; }
 }
 /* foto orang: potong persegi di tengah, 192 px */
@@ -46,10 +49,14 @@ async function taruhGB(j, nama, d) {
 /* tombol gambar di kepala laci: klik = pasang/ganti/hapus */
 const tblLogo = (nama, ikon, px) => { const f = gbr('logo', nama); return '<button type="button" class="kv4-logo kvi-b" data-a="gbPilih" data-j="logo" data-v="' + esc(nama) + '" title="' + (f ? 'Ganti logo ' : 'Pasang logo ') + esc(nama) + '" aria-label="Logo ' + esc(nama) + '">' + (f ? '<img class="kvi-logo" src="' + f + '" alt="" style="width:' + px + 'px;height:' + px + 'px">' : ikon) + '<span class="kv4-lg">' + (f ? 'Ganti' : '+ Logo') + '</span></button>'; };
 const tblFoto = (nama, px) => '<button type="button" class="kv4-logo kvi-b kvi-bf" data-a="gbPilih" data-j="foto" data-v="' + esc(nama) + '" title="' + (gbr('foto', nama) ? 'Ganti foto ' : 'Pasang foto ') + esc(nama) + '" aria-label="Foto ' + esc(nama) + '">' + (fotoO(nama, px) || '<span class="kvi-foto kvi-kosong" style="width:' + px + 'px;height:' + px + 'px">+</span>') + '</button>';
+/* baris status di kaki lonceng: berapa gambar yang dimuat + tombol muat ulang (supaya masalah di HP terlihat) */
+const statusGB = () => { const P = petaGB(), n = new Set(Object.keys(P.app).concat(Object.keys(P.uji).filter((k) => !P.uji[k].hapus))).size, ok = G.driveOk(), tn = Object.values(P.uji).filter((m) => m.tunda).length;
+  return '<div class="kvi-stat"><span><b>Logo & foto</b><small>' + (GB.jalan ? 'sedang dimuat…' : n + ' di perangkat ini' + (tn ? ' · ' + tn + ' belum terunggah' : '') + (GB.err ? ' · gagal: ' + esc(GB.err === 'SESI_HABIS' ? 'sesi Google habis' : GB.err) : ok ? '' : ' · perlu izin Google Drive')) + '</small></span><button class="btn" data-a="gbMuat"' + (GB.jalan ? ' disabled' : '') + '>' + (ok ? '↻ Muat ulang' : 'Izinkan & muat') + '</button></div><div class="sm t-faint" style="text-align:center;padding:10px">versi ' + esc(BUILD.replace('MZUJI:', '')) + '</div>'; };
 /* tawaran sekali: gambar v8.6 butuh izin Drive di perangkat ini */
 const izinGB = () => { let tutup = false; try { tutup = localStorage.getItem('mzu.gbrTutup') === '1'; } catch (e) {} return tutup || S.perluMasuk || G.driveOk() || !G.aktif() || Object.keys(petaGB().app).length ? '' : '<div class="kv2-info kvi-izin"><span>Logo merchant dan foto dari v8.6 bisa tampil di sini setelah Google Drive diizinkan.</span><button class="btn pri" data-a="gbIzin">Izinkan</button><button class="ib" data-a="gbTutup" aria-label="Tutup">✕</button></div>'; };
 Object.assign(A, {
   async gbIzin() { await A.bkIzin(); if (G.driveOk()) await syncGB(true); },
+  async gbMuat() { if (!G.driveOk()) return A.gbIzin(); return syncGB(true); },
   gbTutup() { try { localStorage.setItem('mzu.gbrTutup', '1'); } catch (e) {} },
   async gbPilih(el) {
     const j = el.dataset.j, nama = el.dataset.v, u = petaGB().uji[kGbr(j, nama)], lab = (j === 'logo' ? 'Logo ' : 'Foto ') + nama;

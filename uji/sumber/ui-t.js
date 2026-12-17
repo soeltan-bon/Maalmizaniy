@@ -311,7 +311,7 @@ Object.assign(A, {
   async tBuka(el) { if (S.tU && S.tU.id === el.dataset.v) return; if (!await tTinggalkan()) return; tMulai(el.dataset.v); },
   async tTutup() { if (!await tTinggalkan()) return; S.tU = null; S.pk = null; buangAngBaru(); },
   async tGeser(el) { const L = S.tNav || [], id = L[L.indexOf(S.tU.id) + +el.dataset.v]; if (id && await tTinggalkan()) tMulai(id); },
-  async tSimpan() { await tCoba(async () => { const t = KVT.cari(S.D, S.tU.id), H = KVT.rencanaUbah(S.D, t, S.tU.N); if (!H.R.ubah.length && !H.R.tambah.length && !H.R.hapusBaris.length) { S.tU = null; return pesan('Tidak ada perubahan.'); } if (await tJalankan(H, 'Transaksi', true)) S.tU = null; }); },
+  async tSimpan() { await tCoba(async () => { const t = KVT.cari(S.D, S.tU.id), H = KVT.rencanaUbah(S.D, t, S.tU.N); if (!H.R.ubah.length && !H.R.tambah.length && !H.R.hapusBaris.length) { S.tU = null; return pesan('Tidak ada perubahan.'); } if (await tJalankan(H, 'Transaksi', true)) { S.tU = null; rvSegar(); } }); },
   async tHapus() { const t = KVT.cari(S.D, S.tU.id), H = KVT.rencanaHapus(S.D, [t]); if (!H.kena.length) return pesan(H.lewat.pasangan ? 'Ini sisi lawan pindah dari koran akun lain — ubah kategorinya di baris koran itu.' : 'Tidak bisa dihapus: ' + lewatT(H.lewat) + '.', true);
     if (await tanya('Hapus catatan ini?', H.kena.map((x) => MZ.tglLabel(x.tgl) + ' · ' + x.akun + ' · ' + KVB.angka(x.jml)).join('\n'), 'Hapus', true) && await tulis(H.R, 'Catatan dihapus')) S.tU = null; },
   async tDuplikat() { if (!await tTinggalkan()) return; const t = KVT.cari(S.D, S.tU.id), o = KVT.item(S.D, t), P = o.jenis === 'Pindah', [a, b] = P ? pindahDua(o) : [t.akun, ''];

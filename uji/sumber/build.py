@@ -20,6 +20,8 @@ PATCH = [
     ("appProperties: { mz: 'gambar', jenis,", "appProperties: { mz: 'gambar-uji', jenis,"),
     ("DIR_GBR = 'Maalmizaniy · Gambar';", "DIR_GBR = 'Maalmizaniy · Gambar · UJI';"),
     ("qq = \"appProperties has { key='mz' and value='gambar' } and trashed = false\"", "qq = \"(appProperties has { key='mz' and value='gambar' } or appProperties has { key='mz' and value='gambar-uji' }) and trashed = false\""),
+    # izin Drive (hanya file buatan aplikasi ini) ikut diminta saat masuk: logo, foto, dan bukti tampil di semua perangkat
+    ("client_id: CLIENT_ID, scope: SCOPE, login_hint: hint || undefined", "client_id: CLIENT_ID, scope: SCOPE + ' ' + SC_DRIVE, login_hint: hint || undefined"),
     # tanpa nama pribadi di kode publik (P3)
     ("nama: L.length > 1 && /erna/i.test(kunci) ? 'Erna' : L.length", "nama: L.length"),
     ("(e-wallet, Erna, Belanja Online", "(e-wallet, titipan, Belanja Online"),

@@ -161,6 +161,26 @@ KVT.jadikanSisi = function (D, R, t, lawan, id) {
   KVT.set(R, t, V, 'pasangan pindah');
 };
 
+/* isu pindah "pasangan tidak ketemu": baris koran akun lawan yang mungkin pasangannya (arah berlawanan, ≤ 10 hari,
+   yang keluar ≥ yang masuk, selisih ≤ maks(25.000, 5%) = biaya transfer), belum dipakai pasangan lain. P = hasil KV.pindah */
+KVT.calonPasangan = function (D, P, p) {
+  const k = p.kKeluar || p.kMasuk, keluar = !!p.kKeluar, n = keluar ? k.debet : k.kredit, dip = new Set(); P.forEach((x) => { if (x.status === 'lengkap') [x.kKeluar, x.kMasuk].forEach((y) => y && dip.add(y.id)); });
+  return D.konv.filter((x) => x.akun === p.lawan && !dip.has(x.id) && (keluar ? x.kredit : x.debet) > 0 && Math.abs(MZ.hariSelisih(x.tgl, k.tgl)) <= 10)
+    .map((x) => ({ k: x, biaya: keluar ? n - x.kredit : x.debet - n, hari: Math.abs(MZ.hariSelisih(x.tgl, k.tgl)) })).filter((o) => o.biaya >= 0 && o.biaya <= Math.max(2500000, Math.round(n * 0.05)))
+    .sort((a, b) => a.biaya - b.biaya || a.hari - b.hari).slice(0, 3);
+};
+/* pasangkan dua baris koran yang sudah bertransaksi jadi satu pindah; selisihnya = biaya transfer di sisi keluar */
+KVT.rencanaPasang = function (D, kv1, kv2) {
+  const R = kvtR(), info = [], satu = (id) => { const L = D.trx.filter((t) => t.kvId === id); if (!L.length) throw new Error('Simpan dulu kategori kedua baris koran itu, lalu pasangkan.'); if (L.length > 1) throw new Error('Baris yang dipecah tidak bisa dijadikan pindah. Gabungkan dulu pecahannya.'); return L[0]; };
+  const a = satu(kv1), b = satu(kv2), x = a.pos === 'Keluar' ? a : b, m = x === a ? b : a; if (x.pos === m.pos || x.akun === m.akun) throw new Error('Pindah harus satu keluar dan satu masuk, dari dua akun berbeda.');
+  const biaya = x.jml - m.jml; if (biaya < 0) throw new Error('Yang masuk lebih besar dari yang keluar.'); KVT.cekKunci(D, [x, m]);
+  KVT.lepasLawan(D, R, KVT.lawan(D, x).filter((s) => s !== m), info); KVT.lepasLawan(D, R, KVT.lawan(D, m).filter((s) => s !== x), info); const id = MZ.uid('P');
+  KVT.jadikanSisi(D, R, x, m.akun, id); KVT.jadikanSisi(D, R, m, x.akun, id); KVT.set(R, x, { 'Biaya Transfer': biaya / 100, 'Jumlah Bersih': m.jml / 100 }, 'biaya transfer'); if (m.biaya) KVT.set(R, m, { 'Biaya Transfer': 0, 'Jumlah Bersih': m.jml / 100 }, 'biaya transfer');
+  if (biaya) info.unshift('Selisih ' + KVB.angka(biaya) + ' dicatat sebagai biaya transfer.');
+  [x, m].forEach((t) => { if (!t.pindah) info.push(t.akun + ' ' + MZ.tglLabel(t.tgl) + ' yang sekarang "' + (t.subj || 'tanpa subjek') + '" ikut menjadi pindah.'); });
+  const dh = new Set(R.hapusBaris.map((h) => h.row)); R.ubah = R.ubah.filter((u) => !dh.has(u.row)); return { R: KVT.angBaru(D, R), info };
+};
+
 /* ---------- ubah satu transaksi ----------
    N = { v: 'A:<id>' | 'P:<akun>' , merch, ket, pinj, tgl, akun, jml, biaya (sen), bagian: [{angId, jml}] | null }
    hasil { R, info[] } — info = akibat pada baris lain, untuk dikonfirmasi */

@@ -108,11 +108,17 @@ KV.pindah = function (D) {
   const K = D.konv.filter((k) => k.akun && k.tgl && (k.kredit || k.debet) && lawanSv(k) !== null), pakai = {}, pas = [];
   const kartu = (n) => (D.akunBy[n] || {}).jenis === 'kartu';
   const byNom = {}; K.forEach((k) => { const v = k.kredit || k.debet; (byNom[v] = byNom[v] || []).push(k); });
+  // pasangan yang sudah disimpan dengan Id Pindah yang sama menang (termasuk yang dipasangkan manual): selisihnya harus persis biaya transfer tersimpan
+  const idP = {}; D.trx.forEach((t) => { if (t.pindah && t.idPindah && t.kvId) (idP[t.idPindah] = idP[t.idPindah] || []).push(t); });
+  const kBy = {}; K.forEach((k) => { kBy[k.id] = k; });
+  Object.values(idP).forEach((L) => { const a = L.filter((t) => t.pos === 'Keluar'), b = L.filter((t) => t.pos === 'Masuk'); if (a.length !== 1 || b.length !== 1) return; const k = kBy[a[0].kvId], m = kBy[b[0].kvId];
+    if (!k || !m || k.akun === m.akun || !(k.debet > 0) || !(m.kredit > 0) || a[0].akunPindah !== m.akun || b[0].akunPindah !== k.akun || k.debet - m.kredit !== (a[0].biaya || 0)) return;
+    pakai[k.id] = pakai[m.id] = 1; pas.push({ dari: k.akun, ke: m.akun, jml: m.kredit, biaya: k.debet - m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap' }); });
   // aturan top up GoPay (v4.5): "GOPAY TOP UP <nomor sendiri>" di koran bank/kartu = pindah ke akun GoPay dengan biaya tetap 1.000.
   // Sisi GoPay = nominal bersih (koran − 1.000), dipasangkan ke baris masuk GoPay yang nominalnya persis (≤ 3 hari, terdekat).
   // Belum ada koran GoPay pada tanggal itu → menunggu; sisi GoPay dicatat sementara sebesar nominal bersih.
   const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(K, G) : '';
-  if (G) K.filter((k) => k.debet > KV.BIAYA_GOPAY && k.akun !== G && KV.topupGopay(k.cb, nomG) && bolehSv(k, G)).sort((a, b) => a.tgl.localeCompare(b.tgl)).forEach((k) => {
+  if (G) K.filter((k) => k.debet > KV.BIAYA_GOPAY && k.akun !== G && !pakai[k.id] && KV.topupGopay(k.cb, nomG) && bolehSv(k, G)).sort((a, b) => a.tgl.localeCompare(b.tgl)).forEach((k) => {
     const bersih = k.debet - KV.BIAYA_GOPAY;
     const calon = K.filter((m) => m.akun === G && !pakai[m.id] && bolehSv(m, k.akun) && (m.kredit === bersih || m.kredit === k.debet) && Math.abs(MZ.hariSelisih(k.tgl, m.tgl)) <= KV.HARI_PINDAH)
       .sort((a, b) => ((a.kredit !== bersih) - (b.kredit !== bersih)) || Math.abs(MZ.hariSelisih(k.tgl, a.tgl)) - Math.abs(MZ.hariSelisih(k.tgl, b.tgl)));
