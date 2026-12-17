@@ -440,6 +440,17 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   const L=(ym,kini)=>KVA.tagihan(d,MZ.realisasi(d),ym,kini); cek('B6 SPP dibayar 25 Nov = lunas di Desember',L('202612','2026-11-27')[0].st==='lunas');
   cek('B6 belum jatuh tempo di awal periode; lewat setelah tanggalnya',KVA.status(Object.assign({},d,{trx:[]}),{},{angId:'A1',hari:10},'202612','2026-11-28').st==='belum'&&KVA.status(Object.assign({},d,{trx:[]}),{},{angId:'A1',hari:10},'202612','2026-12-11').st==='lewat'&&KVA.status(Object.assign({},d,{trx:[]}),{},{angId:'A1',hari:10},'202611','2026-11-25').st==='lewat');
 }
+// G. tagihan salah bulan
+{
+  const mk=(L,o)=>{ const rw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>rw.values[n]=[H(n).slice()]); rw.values.Akun.push(row('Akun',{Akun:'Tunai',Tipe:'Tunai','Saldo Awal':0,Urutan:1}));
+    rw.values.Anggaran.push(row('Anggaran',Object.assign({'Anggaran Id':'A1',Pos:'Keluar',Kategori:'Rumah',Subjek:'Internet',Kelompok:'Tagihan'},Object.fromEntries(MZ.MON.map(m=>[m,400000])),o||{})));
+    L.forEach(([tgl,j,bln],i)=>rw.values.Transaksi.push(row('Transaksi',{Id:'T'+i,Tanggal:tgl,'Bulan Rekon':MZ.ymOfTgl(tgl),'Bulan Transaksi':bln||KV.ymAng(tgl),Akun:'Tunai','Anggaran Id':'A1',Pos:'Keluar',Kategori:'Rumah',Subjek:'Internet',Jumlah:j,'Jumlah Bersih':j}))); return rw; }, cr=(rw,kini,ab)=>KVA.salahBulan(MZ.bangun(rw),kini||'2026-12-17',ab);
+  const telat=mk([['2026-10-05',4e5],['2026-11-26',4e5],['2026-12-05',4e5]]), u=cr(telat); cek('G1 telat: 26 Nov dipindah ke November',u.length===1&&u[0].t.tgl==='2026-11-26'&&u[0].ke==='202611'&&u[0].jenis==='telat');
+  const d2=MZ.bangun(MZ.terapkanLokal(telat,KVA.rencanaGeser(u[0]))); cek('G1 sesudahnya: kedua bulan lunas, tidak ditawari lagi',['202611','202612'].every(m=>KVA.tagihan(d2,MZ.realisasi(d2),m,'2026-12-17')[0].st==='lunas')&&!KVA.salahBulan(d2,'2026-12-17').length&&d2.trx[1].tgl==='2026-11-26'&&d2.trx[1].rekon==='202611');
+  const c=cr(mk([['2026-10-05',4e5],['2026-11-05',4e5],['2026-11-22',4e5]])); cek('G2 cepat: 22 Nov dipindah ke Desember',c.length===1&&c[0].t.tgl==='2026-11-22'&&c[0].ke==='202612'&&c[0].jenis==='cepat');
+  cek('G3 normal, cicil dua kali, dan bulan sebelah terisi: tidak ditawarkan',!cr(mk([['2026-10-05',4e5],['2026-11-05',4e5],['2026-12-05',4e5]])).length&&!cr(mk([['2026-10-05',4e5],['2026-12-01',2e5],['2026-12-05',2e5]])).length&&!cr(mk([['2026-10-05',4e5],['2026-11-05',4e5],['2026-11-26',4e5],['2026-12-05',4e5]]),'2026-12-17',{T2:1}).length);
+  cek('G4 "memang dua kali" dan subjek bukan tagihan dilewati',!cr(telat,'',{T1:1}).length&&!cr(mk([['2026-10-05',4e5],['2026-11-26',4e5],['2026-12-05',4e5]],{Kelompok:'Biasa'})).length);
+}
 // R. catatan bank tampil seragam
 { const f=KV.rapi; cek('R1 catatan bank: huruf besar di awal, singkatan & kode tetap',f('TRSF E-BANKING DB 0512/FTSCY/WS95031 TOKO CONTOH')==='Trsf E-Banking DB 0512/FTSCY/WS95031 Toko Contoh'.replace('FTSCY','Ftscy')&&f('KARTU DEBIT  BCA QR WARUNG')==='Kartu Debit BCA QR Warung'&&f('kopi susu')==='Kopi Susu'&&f('GoPay Top up')==='GoPay Top Up'&&f('')===''&&f(null)===''); }
 console.log('lulus',ok,'gagal',fail);

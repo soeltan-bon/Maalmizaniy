@@ -37,6 +37,26 @@ KVA.tagihan = function (D, real, ym, kini) {
   const U = { lewat: 0, sebagian: 1, tunggu: 2, belum: 3, lunas: 4 };
   return out.sort((x, y) => U[x.st] - U[y.st] || (x.tempo || '9').localeCompare(y.tempo || '9') || x.nama.localeCompare(y.nama, 'id'));
 };
+/* tagihan yang mungkin salah bulan: terbayar dua kali di satu bulan anggaran, kosong di bulan sebelah.
+   Telat  → pembayaran paling awal dipindah ke bulan sebelumnya (jatuh tempo 5 Nov dibayar 26 Nov).
+   Cepat  → pembayaran paling akhir dipindah ke bulan berikutnya (untuk 5 Des dibayar 22 Nov).
+   Pembayarannya harus dekat batas periode (≤ 15 hari dari awal / akhir).
+   Diusulkan hanya bila sesudah dipindah kedua bulan sama-sama lunas; jadi tagihan yang memang dibayar dua kali sebulan tidak ikut.
+   abai = { idTransaksi: 1 } (pengguna menjawab "memang dua kali") */
+KVA.salahBulan = function (D, kini, abai) {
+  const ini = KV.ymAng(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
+  D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
+  D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && per[a.id]).forEach((a) => { const P = per[a.id], pakai = {};
+    Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
+      const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };
+      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentang(ym), zt = T[T.length - 1].tgl,
+        telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= 15 ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= 15 ? coba(T[T.length - 1], sd, 'cepat') : null;
+      // dua-duanya mungkin: pilih yang pembayarannya lebih dekat ke batas periodenya
+      const u = telat && cepat ? (MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;
+      if (u) { pakai[u.ke] = 1; out.push(u); } }); });
+  return out.sort((x, y) => y.t.tgl.localeCompare(x.t.tgl));
+};
+KVA.rencanaGeser = (u) => ({ ubah: [{ sheet: 'Transaksi', row: u.t._r, kolom: 'Bulan Transaksi', lama: u.t.bln, baru: u.ke, alasan: 'tagihan ' + u.jenis }], tambah: [], hapusBaris: [] });
 KVA.cocokTag = (o, f) => !f || (f === 'lunas' ? o.st === 'lunas' : f === 'lewat' ? o.st === 'lewat' : o.st !== 'lunas');
 
 /* ---------- pos (kategori) ---------- */

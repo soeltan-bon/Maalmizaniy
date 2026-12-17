@@ -333,3 +333,4 @@ button.kvg-kpi:disabled{cursor:default}button.kvg-kpi:disabled:hover{border-colo
 @media (max-width:1320px){.kvg-cn{width:200px}.kvg-cs{width:76px}#app .kvg-tbb td.kvg-s{font-size:12px;padding-left:4px!important;padding-right:5px!important}#app .tb.kvg-tbb th{padding-left:4px;padding-right:5px}}
 @media (max-width:699px){.kvg-cn{width:38%}#app .kvg-tbb td.kvg-s{font-size:13px;padding:11px 8px!important}#app .kvg-tbb .kvg-sub{padding-left:26px!important}.kvg-bln .kv-ch .kv-seg{flex:1 1 100%;display:flex}.kvg-bln .kv-ch .kv-seg button{flex:1;min-height:38px;text-align:center}.kvg-ktr{flex-basis:100%;order:5}.kvg-bln .kv-kanan{width:100%;margin:0}.kvg-geser{width:100%;justify-content:space-between}.kvg-tab button{padding:0 6px}}
 @media (max-width:380px){#app .kvg-tbb td.kvg-s{padding-left:4px!important;padding-right:5px!important}.kvg-cn{width:34%}}
+.kvg-geserT{display:flex;align-items:center;gap:12px}.kvg-geserT>span{flex:1}.kvg-geserT .btn{flex:none}

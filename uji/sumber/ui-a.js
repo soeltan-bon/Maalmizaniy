@@ -34,6 +34,7 @@ function vTagihanA() {
   let h = '<section class="kvg-kpis">' + kpiA('Tagihan ' + esc(MZ.ymLabel(ym, 1)), rp(j(L0, (o) => o.total)), L0.length + ' tagihan · terbayar ' + rp(j(L0, (o) => o.bayar)), '', 'aTagF', '', !g.tagF) + kpiA('Lunas', Lu.length + ' <small>dari ' + L0.length + '</small>', rp(j(Lu, (o) => o.bayar)), 'kv4-plus', 'aTagF', g.tagF === 'lunas' ? '' : 'lunas', g.tagF === 'lunas') +
     kpiA('Belum lunas', rp(j(Bl, (o) => o.sisa)), Bl.length + ' tagihan' + (tg.length ? ' · ' + tg.length + ' menunggu koran' : ''), Bl.length ? 't-warn' : '', 'aTagF', g.tagF === 'belum' ? '' : 'belum', g.tagF === 'belum') + kpiA('Lewat tempo', Lw.length, Lw.length ? rp(j(Lw, (o) => o.sisa)) + ' belum dibayar' : 'tidak ada', Lw.length ? 't-err' : 'kv4-plus', 'aTagF', g.tagF === 'lewat' ? '' : 'lewat', g.tagF === 'lewat') + '</section>';
   if (akT.length) h += '<div class="kv2-info kvt-awas"><span>Koran <b>' + esc(akT.join(', ')) + '</b> belum mencakup tanggal jatuh tempo di ' + esc(lbl) + '. Tagihan yang biasa dibayar dari sana ditulis "Menunggu koran", bukan lewat tempo.</span></div>';
+  salahBln().filter((u) => u.dari === ym || u.ke === ym).forEach((u) => { h += '<div class="kv2-info kvt-awas kvg-geserT"><span><b>' + esc(KVA.nama(u.a)) + '</b> terbayar dua kali di ' + esc(MZ.ymLabel(u.dari)) + ', kosong di ' + esc(MZ.ymLabel(u.ke)) + '. Pembayaran ' + tglPendek(u.t.tgl) + ' mungkin untuk ' + esc(MZ.ymLabel(u.ke)) + '.</span><button class="btn" data-a="aGeser" data-v="' + esc(u.t.id) + '">Periksa</button></div>'; });
   if (!S.bln) h += '<div class="sm t-muted kvt-cat">Tagihan ditampilkan per bulan: ' + esc(lbl) + '. Pilih bulan lain lewat periode di atas.</div>';
   const kosong = '<div class="empty">' + (g.tagF || g.q ? 'Tidak ada tagihan yang cocok dengan saringan.' : 'Tidak ada tagihan di ' + esc(lbl) + '. Tambahkan SPP, iuran, langganan, atau cicilan supaya ada pengingatnya.') + '</div>';
   const bayarL = (k) => k.T.length ? '<button class="kvg-link" data-a="aTrx" data-v="' + esc(k.T.map((t) => t.id).join('~')) + '">' + (k.T.length === 1 ? tglPendek(k.T[0].tgl) + ' · ' + esc(k.T[0].akun) : k.T.length + ' pembayaran') + ' ›</button>' : k.tunda ? '<span class="t-muted">koran ' + esc(k.tunda) + ' belum ada</span>' : '<span class="t-faint">belum ada</span>';
@@ -197,6 +198,7 @@ async function aSimpan() {
 const aBuka = (id) => { const D = S.D, a = D.angBy[id]; if (!a) return pesan('Subjek ini tidak ada di sheet Anggaran.', true); const masuk = a.pos === 'Masuk', jn = masuk ? 'masuk' : MZ.jenisAng(a), t = MZ.tahunanInfo(a), q = D.paket.find((x) => x.komp.some((c) => c.angId === id)), c = q && q.komp.find((x) => x.angId === id), m = blnA();
   aLaci('subjek', { id }, { jenis: jn, v: jn === 'tahunan' ? t.tot : jn === 'tagihan' || masuk ? a.bulan[m] || 0 : 0, bln: jn === 'tahunan' && t.bln.length ? t.bln[0] : m, hari: c ? c.hari || null : null, biasa: KVA.hariBiasa(D, id), paket: q ? q.id : '', paketNama: '' }); };
 async function aPindah(f) { if (aKotor() && !await tanya('Tutup tanpa menyimpan?', 'Perubahan di laci ini belum disimpan.', 'Tutup', true)) return; S.agL = null; f(); }
+const salahBln = () => KVA.salahBulan(S.D, hariA(), (S.cfg && S.cfg.abaiGeser) || {});
 const lblA = () => { const Y = periodeY(); return Y.length === 1 ? MZ.ymLabel(Y[0]) : 'semua bulan ' + Y[0].slice(0, 4); };
 Object.assign(A, {
   aTab(el) { Object.assign(aG(), { tab: el.dataset.v, q: '' }); S.agE = null; S.anim.data = true; },
@@ -223,6 +225,10 @@ Object.assign(A, {
   aSimpan() { return tCoba(aSimpan); },
   aSel(el, ev) { const x = S.D.angBy[el.dataset.v] || S.D.pos.find((p) => p.id === el.dataset.v), m = +el.dataset.m; S.agE = { id: el.dataset.v, m, v: x.bulan[m], sisa: false }; }, aSelX() { S.agE = null; },
   async aSelOk() { await tCoba(async () => { const E = S.agE, R = KVA.rencanaSel(S.D, E.id, E.m, E.v || null, E.sisa); if (await aTulis(R, 'Anggaran ' + BLA(E.m))) S.agE = null; }); },
+  async aGeser(el) { const u = salahBln().find((x) => x.t.id === el.dataset.v); if (!u) return; const t = u.t, kc = KV.terkunci(S.D, t.akun, t.rekon), n = (ym) => MZ.ymLabel(ym);
+    const j = await tanya(KVA.nama(u.a) + ': pindahkan ke ' + n(u.ke) + '?', 'Pembayaran ' + MZ.tglLabel(t.tgl) + ' · ' + (S.mask ? '•••••' : KVB.angka(t.bersih)) + ' · ' + t.akun + '\nsekarang dihitung di ' + n(u.dari) + ', yang sudah terbayar dua kali. ' + n(u.ke) + ' masih kosong' + (u.jenis === 'telat' ? ' — kemungkinan dibayar telat.' : ' — kemungkinan dibayar lebih awal.') + '\n\nYang berubah hanya "Untuk bulan". Tanggal, nominal, dan saldo tetap.' + (kc ? ' Koran bulan ini terkunci; kuncinya tidak terpengaruh.' : ''), 'Pindahkan', false, 'Memang dua kali');
+    if (j === 2) { S.cfg = Object.assign({}, S.cfg, { abaiGeser: Object.assign({}, S.cfg.abaiGeser, { [t.id]: 1 }) }); await SEC.simpanCfg(S.cfg).catch(() => {}); return pesan('Tidak akan ditanyakan lagi di perangkat ini.'); }
+    if (j) await tulis(KVA.rencanaGeser(u), KVA.nama(u.a) + ' dipindah ke ' + n(u.ke)); },
   aNotif(el) { const [ym, tab, f] = el.dataset.v.split('|'); S.thn = ym.slice(0, 4); S.bln = ym.slice(4); S.perPilih = true; Object.assign(aG(), { tab, tagF: tab === 'tagihan' ? f : '', posF: tab === 'pos' ? f : '', q: '' }); ke('anggaran'); }
 });
 function inputA(el, ketik) {
@@ -242,6 +248,7 @@ function notifA() {
   const D = S.D, ym = X.docs.map((d) => d.rekon).sort().pop(); if (!ym || !D.ang.length) return [];
   const lw = KVA.tagihan(D, X.real, ym, hariA()).filter((o) => o.st === 'lewat'), P = KVA.pos(D, X.real, [ym]), out = [], lbl = MZ.ymLabel(ym, 1);
   if (lw.length) out.push({ w: 'merah', judul: 'Tagihan ' + lbl, c: [{ w: 'merah', ikon: '!', teks: lw.length + ' lewat tempo: ' + lw.slice(0, 3).map((o) => o.nama).join(', ') + (lw.length > 3 ? ', …' : '') }], a: 'aNotif', v: ym + '|tagihan|lewat', aksi: 'Lihat tagihan' });
+  salahBln().slice(0, 5).forEach((u) => out.push({ w: 'kuning', judul: KVA.nama(u.a) + ' terbayar 2× di ' + MZ.ymLabel(u.dari, 1), c: [{ w: 'kuning', ikon: '⇄', teks: MZ.ymLabel(u.ke, 1) + ' kosong · yang ' + MZ.tglLabel(u.t.tgl).replace(/ \d{4}$/, '') + ' mungkin untuk bulan itu' }], a: 'aGeser', v: u.t.id, aksi: 'Periksa' }));
   if (P.lewat.length) out.push({ w: 'kuning', judul: 'Anggaran ' + lbl, c: [{ w: 'kuning', ikon: '↑', teks: P.lewat.length + ' kategori lewat: ' + P.lewat.slice(0, 3).map((k) => k.kat).join(', ') + (P.lewat.length > 3 ? ', …' : '') }], a: 'aNotif', v: ym + '|pos|lewat', aksi: 'Lihat anggaran' });
   return out;
 }
