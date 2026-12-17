@@ -440,4 +440,6 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   const L=(ym,kini)=>KVA.tagihan(d,MZ.realisasi(d),ym,kini); cek('B6 SPP dibayar 25 Nov = lunas di Desember',L('202612','2026-11-27')[0].st==='lunas');
   cek('B6 belum jatuh tempo di awal periode; lewat setelah tanggalnya',KVA.status(Object.assign({},d,{trx:[]}),{},{angId:'A1',hari:10},'202612','2026-11-28').st==='belum'&&KVA.status(Object.assign({},d,{trx:[]}),{},{angId:'A1',hari:10},'202612','2026-12-11').st==='lewat'&&KVA.status(Object.assign({},d,{trx:[]}),{},{angId:'A1',hari:10},'202611','2026-11-25').st==='lewat');
 }
+// R. catatan bank tampil seragam
+{ const f=KV.rapi; cek('R1 catatan bank: huruf besar di awal, singkatan & kode tetap',f('TRSF E-BANKING DB 0512/FTSCY/WS95031 TOKO CONTOH')==='Trsf E-Banking DB 0512/FTSCY/WS95031 Toko Contoh'.replace('FTSCY','Ftscy')&&f('KARTU DEBIT  BCA QR WARUNG')==='Kartu Debit BCA QR Warung'&&f('kopi susu')==='Kopi Susu'&&f('GoPay Top up')==='GoPay Top Up'&&f('')===''&&f(null)===''); }
 console.log('lulus',ok,'gagal',fail);

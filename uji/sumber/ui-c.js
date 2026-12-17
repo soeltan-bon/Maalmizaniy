@@ -44,7 +44,7 @@ function vPelengkap() {
   const nk = 6, rows = M.map((o, i) => ({ o, s: st[i] })).filter((x) => lolos(x.s));
   const body = rows.map(({ o, s }) => {
     const r = o.r, T = KVC_ST[s] || ['!', s, 'merah'], U = o.st === 'cocok' ? KVC.ubah(D, o, C.pil[r.id]) : null, lw = C.aksi[r.id] === 'lewati';
-    const koran = o.k ? '<b>' + esc(o.k.akun) + '</b> <span class="t-muted">· ' + esc(MZ.tglLabel(o.k.tgl).replace(/ \d{4}$/, '')) + '</span><div class="sm t-muted ell" title="' + esc(o.k.cb) + '">' + esc(o.k.cb) + '</div>' : '';
+    const koran = o.k ? '<b>' + esc(o.k.akun) + '</b> <span class="t-muted">· ' + esc(MZ.tglLabel(o.k.tgl).replace(/ \d{4}$/, '')) + '</span><div class="sm t-muted ell" title="' + esc(o.k.cb) + '">' + esc(KV.rapi(o.k.cb)) + '</div>' : '';
     const ubahL = U ? [U.subj && 'subjek', U.ket && 'keterangan', U.merch && 'merchant ' + U.merch].filter(Boolean) : [];
     const subjek = o.st === 'cocok' && !lw ? pemilih('kvcPilih', r.id, 'Keluar', C.pil[r.id] ? 'A:' + C.pil[r.id] : (o.t.angId ? 'A:' + o.t.angId : ''), o.akun, 'full', '', 'subjek tetap') : o.t ? '<span class="t-muted ell">' + esc([o.t.subj, o.t.obj].filter(Boolean).join(' · ') || '—') + '</span>' : '';
     const aksi = o.st === 'cocok' ? '<span class="kv-seg kvc-aksi"><button class="' + (!lw ? 'on' : '') + '" data-a="kvcAksi" data-k="' + r.id + '" data-v="">Lengkapi</button><button class="' + (lw ? 'on' : '') + '" data-a="kvcAksi" data-k="' + r.id + '" data-v="lewati">Lewati</button></span>'

@@ -7,6 +7,18 @@ const KV = {};
 KV.HARI_PINDAH = 3; KV.HARI_PINDAH_KARTU = 7;
 KV.bolehBiaya = (keluar, masuk) => keluar > masuk && keluar - masuk <= Math.max(250000, Math.min(750000, masuk * 0.02));   // sen; sama dengan fee() v8.6
 
+/* catatan bank untuk DITAMPILKAN: Huruf Besar Di Awal Kata, seragam untuk semua bank. Data aslinya tidak diubah (pencocokan, kata kunci, dan sheet tetap memakai teks asli).
+   Singkatan tetap kapital; kode berangka dan kata yang memang campuran (GoPay) dibiarkan */
+KV.SINGKAT = new Set('BCA BRI BNI BSI BTN DBS UOB OCBC HSBC BTPN CIMB BPD ATM EDC QR QRIS OVO DANA GPY KK CC VA PT CV TBK UD RS SD SMP SMA TK SPP PLN PDAM BPJS PBB PKB STNK NPWP KTP ID IDR USD SGD TGL DB CR DR BI FAST RTGS SKN FT INTL POS SPBU MRT LRT KRL KAI JKT BDG SBY TV HP AC IT TRX REF NO SMS WA BIZ'.split(' '));
+KV.KECIL = new Set(['BIZ', 'NO', 'DANA', 'REF', 'FAST', 'TRX']);
+KV._rapi = new Map();
+KV.rapi = function (s) {
+  s = String(s || ''); const m = KV._rapi.get(s); if (m != null) return m;
+  const r = s.replace(/\s+/g, ' ').trim().replace(/[A-Za-z\u00C0-\u024F\d]+(?:['’][A-Za-z]+)?/g, (w) => { if (/\d/.test(w)) return w; const U = w.toUpperCase();
+    if (KV.SINGKAT.has(U) && !KV.KECIL.has(U)) return U; return w === U || w === w.toLowerCase() ? U[0] + w.slice(1).toLowerCase() : w; });
+  if (KV._rapi.size > 20000) KV._rapi.clear(); KV._rapi.set(s, r); return r;
+};
+
 /* ---------- bulan anggaran: tanggal 25 s.d. 24 ----------
    "Desember 2026" = 25 Nov – 24 Des 2026. Disimpan di kolom "Bulan Transaksi" (dipakai Anggaran, Tagihan, Transaksi).
    Tanggal & Bulan Rekon tidak terpengaruh: saldo, koran, kunci, dan pencocokan tetap ikut kalender bank.

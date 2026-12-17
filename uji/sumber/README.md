@@ -9,7 +9,7 @@
 - **`kvt.js`** → logika menu Transaksi (status, saringan & cari nominal, ubah/pecah/jadi pindah, catat manual, hapus, massal, ketik cepat). Catatan manual ditautkan ke koran oleh `KVB.klasifikasi`.
 - **`ui-t.js`** → layar Transaksi: daftar (laptop/iPad/HP), laci ubah, laci Catat, ubah massal, bukti Google Drive (folder sendiri, ditandai `mzUji`).
 - **`kva.js`** → logika menu Anggaran (status tagihan tunggal: lunas ≥ 95% · lewat · menunggu koran; pos, tahunan, rencana simpan subjek/paket/kategori/pos/sel, usulan awal).
-- **`ui-a.js`** → layar Anggaran: tab Tagihan, Pos, Per bulan (laptop/iPad), laci isian, isi lonceng. CSS berawalan `kvg-`.
+- **`ui-a.js`** → layar Anggaran: tab Kategori, Tagihan, Setahun, laci isian, isi lonceng. CSS berawalan `kvg-`.
 - **`ui-g.js`** → logo merchant/akun & foto objek. Gambar v8.6 di Google Drive hanya dibaca; gambar dari uji masuk folder sendiri (`mz=gambar-uji`). CSS berawalan `kvi-`.
 - **`ui-c.js`** → halaman Pelengkap (Impor → kartu Pelengkap).
 - **`ui.js`** → tampilan dan aksi halaman uji (Konversi-A).

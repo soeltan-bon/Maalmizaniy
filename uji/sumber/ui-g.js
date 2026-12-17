@@ -66,3 +66,19 @@ Object.assign(A, {
     document.body.appendChild(f); f.click();
   }
 });
+/* ---------- kotak ringkas (intip): daftar transaksi di balik sebuah angka, tanpa meninggalkan halaman ----------
+   o.f = saringan bila dibuka di Transaksi · o.ym = bulannya ('' = semua) · o.ubah = { a, v, k, lab } tombol ubah */
+function bukaIntip(el, judul, sub, L, o, atas) { const r = el.getBoundingClientRect(); S.intip = Object.assign({ judul, sub, ids: L.map((t) => t.id), x: el.tagName === 'TR' ? r.left + r.width * 0.4 : r.left, y: r.bottom, y0: r.top, atas: !!atas }, o || {}); }
+function vIntip() {
+  const I = S.intip, hp = diHP2(), s = new Set(I.ids), L = S.D.trx.filter((t) => s.has(t.id)).sort((a, b) => b.tgl.localeCompare(a.tgl) || b.jml - a.jml), M = L.filter((t) => t.pos === 'Masuk').reduce((x, t) => x + t.bersih, 0), K = L.filter((t) => t.pos === 'Keluar').reduce((x, t) => x + t.bersih, 0), w = Math.min(460, innerWidth - 24), hh = Math.min(460, innerHeight - 40), bawah = innerHeight - I.y - 12 >= Math.min(hh, 150 + L.length * 52);
+  const pos = hp ? '' : ' style="width:' + w + 'px;max-height:' + hh + 'px;left:' + Math.max(12, Math.min(I.x, innerWidth - w - 12)) + 'px;' + (bawah ? 'top:' + (I.y + 8) + 'px' : I.y0 - 8 >= hh ? 'bottom:' + (innerHeight - I.y0 + 8) + 'px' : 'top:' + Math.max(20, innerHeight - hh - 20) + 'px') + '"';
+  return '<div class="kvi-intbg" data-a="intipX"></div><div class="kvi-int" role="dialog" aria-label="' + esc(I.judul) + '"' + pos + '><div class="kvi-inth"><div><b class="ell">' + esc(I.judul) + '</b><small>' + esc([I.sub, L.length + ' transaksi'].filter(Boolean).join(' · ')) + '</small></div><b class="num ' + (M > K ? 'kv4-plus' : '') + '">' + rp(Math.abs(M - K)) + '</b><button class="ib" data-a="intipX" aria-label="Tutup">✕</button></div><div class="kvi-intl">' +
+    (L.slice(0, 60).map((t) => { const k = KVT.katDi(S.D, t), j = t.merch || KV.rapi(t.cb) || KVT.polos(t.ket) || k.subj; return '<button data-a="intipBuka" data-v="' + esc(t.id) + '"><span class="kvi-intt">' + tglPendek(t.tgl) + '</span><span class="kvt-jt"><b class="ell">' + esc(j) + '</b><small class="ell">' + esc([k.subj !== j ? k.subj + (k.obj ? ' · ' + k.obj : '') : '', t.akun].filter(Boolean).join(' · ')) + '</small></span><b class="num ' + (t.pos === 'Masuk' ? 'kv4-plus' : '') + '">' + (t.pos === 'Masuk' ? '+' : '') + rp(t.bersih) + '</b></button>'; }).join('') || '<div class="empty">Belum ada transaksi.</div>') + (L.length > 60 ? '<div class="sm t-muted" style="padding:10px 16px">+ ' + (L.length - 60) + ' lagi — buka di Transaksi.</div>' : '') + '</div>' +
+    '<div class="kvi-intf">' + (I.ubah ? '<button class="btn" data-a="intipUbah">✎ ' + esc(I.ubah.lab) + '</button>' : '') + (L.length ? '<button class="btn" data-a="intipKe" style="margin-left:auto">Buka di Transaksi ›</button>' : '') + '</div></div>';
+}
+Object.assign(A, {
+  intipX() { S.intip = null; },
+  async intipBuka(el) { if (S.tU && !await tTinggalkan()) return; S.intip.atas = false; S.tU = null; const ids = S.intip.ids, r = A.tBuka(el); if (r && r.then) await r; S.tNav = S.D.trx.filter((t) => ids.includes(t.id)).sort((a, b) => b.tgl.localeCompare(a.tgl) || b.jml - a.jml).map((t) => t.id); },
+  async intipKe() { if (S.tU && !await tTinggalkan()) return; const I = S.intip, go = () => { S.intip = null; if (I.ym) { S.thn = I.ym.slice(0, 4); S.bln = I.ym.slice(4); S.perPilih = true; } else if (I.ym === '') S.bln = ''; keTrx(I.f || { ids: I.ids }); }; return S.agL ? aPindah(go) : go(); },
+  async intipUbah() { const u = S.intip.ubah; S.intip = null; return A[u.a]({ dataset: { v: u.v, k: u.k || '' } }); }
+});
