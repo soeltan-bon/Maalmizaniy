@@ -131,7 +131,7 @@ KV.BIAYA_GOPAY = 100000;   // sen = Rp1.000
 KV.akunGopay = (D) => { const L = D.akun.filter((a) => /go-?pay|\bgpy\b/i.test(a.nama) && !/coin/i.test(a.nama)); return ((L.find((a) => D.koranAkun[a.nama]) || L[0]) || {}).nama || ''; };
 /* nomor GoPay sendiri = nomor top up yang paling sering (sama dengan v8.6 rencanaEwa); top up ke nomor lain = bukan pindah */
 KV.TOPUP_GOPAY = /(?:(?:GOPAY|GPY)\s*TOP\s*-?UP|TOP\s*-?UP\s*(?:GOPAY|GPY))\s*(\d{6,})?/i;
-KV.nomorGopay = (K) => { const n = {}; K.forEach((k) => { const m = KV.TOPUP_GOPAY.exec(k.cb || ''); if (m && m[1] && k.debet > 0) n[m[1].slice(-8)] = (n[m[1].slice(-8)] || 0) + 1; }); return Object.keys(n).sort((x, y) => n[y] - n[x])[0] || ''; };
+KV.nomorGopay = (K, akun) => { const n = {}; K.forEach((k) => { const m = KV.TOPUP_GOPAY.exec(k.cb || ''); if (m && m[1] && k.debet > 0) n[m[1].slice(-8)] = (n[m[1].slice(-8)] || 0) + 1; }); const d4 = String(akun || '').replace(/\D/g, '').slice(-4), cocok = (x) => d4.length === 4 && x.slice(-4) === d4; return Object.keys(n).sort((x, y) => cocok(y) - cocok(x) || n[y] - n[x])[0] || ''; };   // nomor yang berakhiran sama dengan nama akun didahulukan
 /* top up GoPay sendiri: "GOPAY/GPY TOP UP <nomor>" — tanpa nomor, atau nomornya nomor sendiri (yang paling sering) */
 KV.topupGopay = (cb, nomor) => { const m = KV.TOPUP_GOPAY.exec(String(cb || '')); return !!m && (!m[1] || !nomor || m[1].slice(-8) === nomor); };
 KV.pindah = function (D) {

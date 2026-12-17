@@ -9,8 +9,10 @@
 - **`kvt.js`** → logika menu Transaksi (status, saringan & cari nominal, ubah/pecah/jadi pindah, catat manual, hapus, massal, ketik cepat). Catatan manual ditautkan ke koran oleh `KVB.klasifikasi`.
 - **`ui-t.js`** → layar Transaksi: daftar (laptop/iPad/HP), laci ubah, laci Catat, ubah massal, bukti Google Drive (folder sendiri, ditandai `mzUji`).
 - **`kva.js`** → logika menu Anggaran (status tagihan tunggal: lunas ≥ 95% · lewat · menunggu koran; pos, tahunan, rencana simpan subjek/paket/kategori/pos/sel, usulan awal).
+- **`kvp.js`** → bereskan pindah: semua baris koran yang tersimpan sebagai pindah dicocokkan sekaligus lintas akun & bulan (pasangan benar tidak dilepas, yang bernominal sama ditukar sampai semua kebagian); sisanya diberi alasan dan calon.
 - **`ui-a.js`** → layar Anggaran: tab Kategori, Tagihan, Setahun, laci isian, isi lonceng. CSS berawalan `kvg-`.
 - **`ui-g.js`** → logo merchant/akun & foto objek. Gambar v8.6 di Google Drive hanya dibaca; gambar dari uji masuk folder sendiri (`mz=gambar-uji`). CSS berawalan `kvi-`.
+- **`ui-p.js`** → halaman "Pindah antar akun" (dari lonceng, pill "Pindah isu", dan laci transaksi). CSS berawalan `kvp-`.
 - **`ui-c.js`** → halaman Pelengkap (Impor → kartu Pelengkap).
 - **`ui.js`** → tampilan dan aksi halaman uji (Konversi-A).
 - **`ui-v3.js`** → tampilan v3/v4: tombol periode (tahun ‹ › + 12 bulan) + ikon (sinkron, lonceng notifikasi, tema, samarkan, kunci); sub-menu Kembali · Akun | Impor; tabel Akun ala v8.6 per jenis akun + pill "Lihat koran"; laci koran Jan–Des ringkas; halaman review berbentuk koran: baris dikelompokkan per merchant (dibekukan saat dibuka) lalu tanggal, baris kelompok mengisi semua barisnya (kategori + merchant + jadikan aturan · kata kunci), Jumlah ±, merchant dari daftar sheet Merchant atau baru (otomatis jadi aturan), pecah terbuka, Simpan/Update.

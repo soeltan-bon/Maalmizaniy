@@ -158,6 +158,7 @@ const putus = (I, x) => { const k = I.K[x.n]; return !!k && (k.jenis !== 'pecah'
 function terapkanPilih(key, n, v) {
   if (key === 'kvcPilih') { kvcPilih(n, v); return; }
   if (tPilihKat(key, n, v)) return;
+  if (brPilih(key, n, v)) return;
   const I = S.trx; if (!I) return;
   if (key === 'pecahSub') { const [rn, i] = String(n).split('_'); I.K[rn].bagian[+i].angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
   if (key === 'grpPilih') { grpTerap(I, I.G[+n], v); return; }

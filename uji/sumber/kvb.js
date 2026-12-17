@@ -113,7 +113,7 @@ KVB.klasifikasi = function (D, L, pemilik) {
   const U = IMPOR.klasifikasi(Dk, L, pre);
   L.forEach((x) => { const u = U[x.n]; if (u && u.tier === 'ragu' && !u.angId && u.jenis !== 'Pindah' && KVB.LOKAPASAR.test(x.cb)) u.why = 'belanja online: isinya berbeda-beda — pilih subjeknya, lalu lengkapi dari CSV'; });
   // top up GoPay ke nomor orang lain = pengeluaran, bukan pindah ke GoPay sendiri (v8.6: "keluarga")
-  const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(D.konv) : '';
+  const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(D.konv, G) : '';
   if (G) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && u.jenis === 'Pindah' && u.akunPindah === G && KV.TOPUP_GOPAY.test(x.cb) && !KV.topupGopay(x.cb, nomG))
     U[x.n] = { tier: 'ragu', why: 'top up GoPay ke nomor lain — bukan pindah, pilih subjek pengeluarannya' }; });
   // tanpa riwayat & tanpa kata kunci: NAMA merchant sebagai kata kunci (kata utuh, ≥ 4 huruf), hanya bila merchant itu punya satu subjek yang ada
@@ -286,7 +286,7 @@ MZ.kvSen = (k) => (k.kredit > 0 ? k.kredit : -k.debet);
 /* ---------- cek lolos uji: dihitung dari isi sheet ---------- */
 KVB.cek = function (D) {
   const T = KVB.tertaut(D), st = KVB.status(D), out = [];
-  const item = (id, judul, gagal, total, contoh, info) => out.push({ id, judul, ok: !gagal.length, n: gagal.length, total, contoh: gagal.slice(0, 50), info: info || '' });
+  const item = (id, judul, gagal, total, contoh, info) => out.push({ id, judul, ok: !gagal.length, n: gagal.length, total, contoh: gagal.slice(0, 500), info: info || '' });
   // 1. semua baris koran punya transaksi
   const belum = D.konv.filter((k) => !T[k.id] && (k.kredit || k.debet));
   item('lengkap', 'Setiap baris koran punya transaksi', belum.map((k) => ({ doc: k.doc, akun: k.akun, tgl: k.tgl, cb: k.cb, jml: MZ.kvSen(k), teks: 'belum ada transaksi' })), D.konv.length);
