@@ -63,7 +63,10 @@ const cekKunci = (e) => e.kvId || e.akun + '|' + e.tgl + '|' + MZ.norm(e.cb || '
 const perluUlang = (I, x, p) => !!x.ada && bisaUbah(I, x) && (!!cekDi(I, x) || (!!p && (p.status !== 'menunggu' || (p.biaya || 0) !== (x.ada[0].biaya || 0))));
 const cekDi = (I, x) => I.cekK && (I.cekK.get(x.kvId) || I.cekK.get(x.akun + '|' + x.tgl + '|' + MZ.norm(x.cb || '')));
 const CEK_PENDEK = { nominal: ['≠', 'jumlah ≠ koran'], mutasi: ['≠', 'total ≠ mutasi koran'], pindah: ['⇄', 'pindah tak berpasangan'], subjek: ['?', 'subjek/akun tidak valid'], sementara: ['◷', 'sementara belum ditautkan'] };
-function daftarNotif() {
+/* dihitung sekali per keadaan data, bukan tiap layar digambar */
+let NTF = null;
+function daftarNotif() { const k = [S.D, X, S.cfg, S.notifMerch, MZ.hariIni()]; if (!NTF || k.some((v, i) => v !== NTF.k[i])) NTF = { k, L: hitungNotif(), C: KVB.cek(S.D) }; return NTF.L; }
+function hitungNotif() {
   const D = S.D, out = [], P = KVB.pisah(D), C = KVB.cek(D), per = {};
   const slot = (key, akun, ym, doc) => (per[key] = per[key] || { akun, ym, doc, c: [], merah: false, isu: 0, belum: 0, cek: [] });
   const tambah = (o, w, ikon, teks) => { o.c.push({ w, ikon, teks }); if (w === 'merah') o.merah = true; };
@@ -97,7 +100,7 @@ function daftarNotif() {
   return out;
 }
 function vNotif() {
-  const N = daftarNotif(), C = KVB.cek(S.D), gagal = C.filter((c) => !c.ok).length, hp = diHP2(), nM = N.filter((n) => n.w === 'merah').length;
+  const N = daftarNotif(), C = NTF.C, gagal = C.filter((c) => !c.ok).length, hp = diHP2(), nM = N.filter((n) => n.w === 'merah').length;
   const baris = (n) => '<button class="kv5-nr kv5-' + n.w + '" data-a="' + n.a + '"' + (n.v ? ' data-v="' + esc(n.v) + '"' : '') + (n.s ? ' data-s="' + n.s + '"' : '') + '>' + (n.logo ? logoAkun(n.logo, 32) : '<span class="kv5-nik">' + (n.w === 'merah' ? '!' : 'ⓘ') + '</span>') +
     '<span class="kv5-nt"><b class="ell">' + esc(n.judul) + '</b><span class="kv5-nc">' + n.c.map((c) => '<span class="kv5-' + c.w + '"><i>' + c.ikon + '</i>' + esc(c.teks) + '</span>').join('') + '</span></span><span class="kv5-ngo">' + esc(n.aksi) + ' ›</span></button>' +
     (n.merch && S.notifMerch ? '<div class="kv5-nmerch">' + vDiagMerchant() + '</div>' : '');
@@ -127,7 +130,7 @@ function vBar() {
     '<button class="ib kv3-ib" data-a="mask" title="' + (S.mask ? 'Tampilkan nominal' : 'Samarkan nominal') + '" aria-label="Samarkan">' + (S.mask ? IK3.mataTutup : IK3.mata) + '</button>' +
     '<button class="ib kv3-ib" data-a="kunci" title="Kunci aplikasi" aria-label="Kunci aplikasi">' + IK3.gembok + '</button>';
   const menu = '<nav class="kvn-menu" aria-label="Menu utama">' + MENU.filter((m) => !hp || m[0] !== 'impor').map(([v, l]) => '<button data-a="ke" data-v="' + v + '"' + (aktif === v ? ' class="on" aria-current="page"' : '') + '>' + l + (v === 'impor' && S.imp && S.imp.docs.length ? ' · ' + S.imp.docs.length : '') + '</button>').join('') + '</nav>';
-  return '<header class="kv-hdr"><div class="kv-hrow"><img class="kvn-logo" src="../app/icon-192.png" alt="" width="34" height="34"><div class="kv-brand kvn-brand"><b><span class="kvn-nama">Maalmizaniy</span> <span class="pill p-kuning">UJI</span></b>' + (hp ? '' : '<div class="kv-sub ell">' + esc([(S.meta && S.meta.title) || '', BUILD.replace('MZUJI:', '')].filter(Boolean).join(' · ')) + '</div>') + '</div>' + (hp ? '' : menu) + '<span class="kv-kanan kv3-ikon">' + ikon + '</span></div>' + (hp ? menu : '') + '</header>' + vSubbar();
+  return '<header class="kv-hdr"><div class="kv-hrow"><img class="kvn-logo" src="../app/icon-192.png" alt="" width="34" height="34"><div class="kv-brand kvn-brand"><b><span class="kvn-nama">Maalmizaniy</span> <span class="pill p-kuning">UJI</span></b>' + (hp ? '' : '<div class="kv-sub ell">' + esc([(S.meta && S.meta.title) || '', BUILD.replace('MZUJI:', '')].filter(Boolean).join(' · ')) + '</div>') + '</div>' + (hp ? '' : menu) + '<span class="kv-kanan kv3-ikon">' + ikon + '</span></div>' + (hp ? menu + '<div class="kvn-hpper">' + vKembaliPer(true) + '</div>' : '') + '</header>' + vSubbar();
 }
 /* periode: ‹ bulan › (satu kontrol untuk semua halaman; di review = koran akun yang sama) */
 function vPer() {
@@ -145,14 +148,16 @@ function vPerPop(T) {
 }
 /* chip saringan aktif (oranye penuh); lab = teks, a/v = aksi membuka, x = atribut tombol hapus */
 const chipN = (lab, isi, buka, x) => '<span class="kvn-chip">' + (buka ? '<button ' + buka + '>' : '<span>') + lab + ': <b>' + esc(isi) + '</b>' + (buka ? '</button>' : '</span>') + '<button ' + x + ' aria-label="Hapus saringan ' + lab + '">×</button></span>';
+const vKembaliPer = (hp) => '<button class="btn kvn-back" data-a="kembali"' + ((S.hist || []).length ? ' title="Ke halaman sebelumnya"' : ' disabled title="Belum ada langkah sebelumnya"') + ' aria-label="Kembali">←' + (hp ? '' : ' Kembali') + '</button><span class="kvn-sep"></span>' + (S.view === 'review' && S.trx && S.trx.doc === '*' ? '<span class="kvn-per kvi-semua">' + IK3.kalender + '<b>Semua bulan</b><small>' + S.trx.ids.length + ' koran</small></span>' : vPer());
 function vSubbar() {
   const hp = diHP2(), v = S.view, chips = v === 'akun' && S.f.cari ? [chipN('Cari', S.f.cari, '', 'data-a="fReset"')] : v === 'transaksi' ? chipT() : v === 'anggaran' ? chipA() : [];
   const cari = (i, n, ph) => '<label class="kv-cari kvn-cari">' + IKCARI + '<input type="search" data-i="' + i + '" value="' + esc(n) + '" placeholder="' + ph + '" aria-label="' + ph + '" enterkeyhint="search"></label>';
-  let isi = '<button class="btn kvn-back" data-a="kembali"' + ((S.hist || []).length ? ' title="Ke halaman sebelumnya"' : ' disabled title="Belum ada langkah sebelumnya"') + ' aria-label="Kembali">←' + (hp ? '' : ' Kembali') + '</button><span class="kvn-sep"></span>' + (v === 'review' && S.trx && S.trx.doc === '*' ? '<span class="kvn-per kvi-semua">' + IK3.kalender + '<b>Semua bulan</b><small>' + S.trx.ids.length + ' koran</small></span>' : vPer()), kanan = '';
+  let isi = hp ? '' : vKembaliPer(false), kanan = '';
   if (v === 'akun' && !hp) { isi += cari('fcari', S.f.cari, 'Cari akun…'); kanan = '<button class="btn pri" data-a="akunForm">+ Akun</button>'; }
   if (v === 'transaksi') { isi += saringT(hp) + cari('tCari', tF().q, hp ? 'Cari, atau 28rb' : 'Cari subjek, merchant, catatan… atau 28rb, >100rb'); kanan = hp ? '' : '<button class="btn pri" data-a="cBuka">' + IKT.tambah + ' Catat</button>'; }
   if (v === 'anggaran') { isi += bilahA(hp); kanan = hp ? '' : kanA(); }
   if (v === 'review' && S.trx && !hp) { const d = X.docs.find((x) => x.id === S.trx.doc) || {}; kanan = '<span class="t-muted sm">Review koran · ' + esc(S.trx.ids.length > 1 ? S.trx.ids.length + ' koran' : d.akun + ' ' + MZ.ymLabel(d.rekon || '', 1)) + '</span>'; }
+  if (hp && !isi && !chips.length) return '';
   return '<div class="kv-filter' + (chips.length ? ' aktif' : '') + '"><div class="kv-frow">' + isi + (kanan ? '<span class="kv3-kanan">' + kanan + '</span>' : '') + '</div>' +
     (chips.length ? '<div class="kvn-aktif"><span class="kvn-badge">FILTER AKTIF · ' + chips.length + '</span>' + chips.join('') + '<button class="kvn-reset" data-a="' + ({ akun: 'fReset', anggaran: 'aReset' }[v] || 'tReset') + '">Reset semua</button></div>' : '') + '</div>';
 }
@@ -316,7 +321,7 @@ function vReviewSemua() {
   // terlalu banyak baris sekaligus membuat layar berat: tanpa saringan dibatasi
   const MAKS = 400; let jml = 0, sisa = 0, isi = ''; const doc0 = I.doc;
   I.ids.forEach((id) => { const d = X.docs.find((z) => z.id === id) || {}, c = n(f, id); if (!c) return; if (jml && jml + c > MAKS) { sisa++; return; } I.doc = id; const b = vReview(true); I.doc = doc0; if (!b) return; jml += c;
-    const L = langkah(d, d.akun, d.rekon); isi += '<section class="kvi-bag"><div class="kvi-bagh">' + logoAkun(d.akun, 28) + '<b>' + esc(MZ.ymLabel(d.rekon || '')) + '</b><span class="t-muted">' + esc(d.akun || '') + ' · ' + c + ' baris</span><span class="kv-kanan">' + (L && L.k === 'siap' && !hp ? '<button class="btn" data-a="kunciDok" data-v="' + esc(id) + '">' + IK.buka + ' Kunci</button>' : '') + '<button class="btn" data-a="rvDoc" data-v="' + esc(id) + '">Buka bulan ini ›</button></span></div>' + b + '</section>'; });
+    const L = langkah(d, d.akun, d.rekon); isi += '<section class="kvi-bag"><div class="kvi-bagh">' + logoAkun(d.akun, 28) + '<b>' + esc(MZ.ymLabel(d.rekon || '')) + '</b><span class="t-muted">' + esc(d.akun || '') + ' · ' + c + ' baris</span><span class="kv-kanan">' + (L && L.k === 'siap' && !hp ? '<button class="btn" data-a="kunciDok" data-v="' + esc(id) + '">' + IK.buka + ' Kunci</button>' : '') + '<button class="btn" data-a="rvDoc" data-v="' + esc(id) + '">' + (diHP2() ? 'Buka ›' : 'Buka bulan ini ›') + '</button></span></div>' + b + '</section>'; });
   h += isi || '<section class="card pad empty">' + (I.cari ? 'Tidak ada baris yang cocok.' : '✓ Tidak ada lagi yang perlu ditindaklanjuti di sini.') + '</section>';
   if (sisa) h += '<div class="sm t-muted kvt-cat">' + sisa + ' koran lain tidak ditampilkan sekaligus supaya tetap ringan. Pilih bulannya di deretan atas, atau pakai saringan.</div>';
   return h + vSimpanRv(I);
@@ -374,7 +379,7 @@ function vReview(bag) {
   // daftar isu pindah (dibuka dari pill "n pindah isu")
   if (I.saring === 'pindah') {
     const sini = (k) => k && k.doc === d.id;
-    h += '<section class="card kv4-isu"><div class="kv4-isuh"><b>' + isu + ' pindah bermasalah</b><span class="t-muted">' + (isu ? 'baris yang ada di koran ini ditandai merah di tabel' : 'tidak ada lagi') + '</span><button class="btn" data-a="rvSaring" data-v="">Tutup</button></div>' + isuL.map((p) => {
+    h += '<section class="card kv4-isu"><div class="kv4-isuh"><b>' + isu + ' pindah bermasalah</b><span class="t-muted">' + (isu ? 'baris yang ada di koran ini ditandai merah di bawah' : 'tidak ada lagi') + '</span><button class="btn" data-a="rvSaring" data-v="">Tutup</button></div>' + isuL.map((p) => {
       const k = p.kKeluar || p.kMasuk, ST = ST_PINDAH[p.status] || ['!', p.status, 'merah'];
       const apa = p.status === 'menunggu' ? 'Koran ' + esc(p.lawan) + ' yang mencakup ' + esc(MZ.tglLabel(k.tgl)) + ' belum diimpor. Sisi itu dicatat sementara dan ditautkan otomatis saat korannya masuk.'
         : sini(k) ? 'Koran ' + esc(p.lawan) + ' sudah ada, tapi baris pasangannya (' + (p.kKeluar ? 'masuk' : 'keluar') + ' ' + rp(p.jml) + ' sekitar ' + esc(MZ.tglLabel(k.tgl)) + ') tidak ditemukan. Cek nominal/tanggal di koran itu, atau ubah kategori baris ini kalau ternyata bukan pindah.'
@@ -409,10 +414,22 @@ function vReview(bag) {
     return '<tr class="kv3-r' + cls + '"><td class="t-muted">' + esc(MZ.tglLabel(x.tgl).replace(/ \d{4}$/, '')) + '</td><td class="kv-cb"><span title="' + esc(x.cb) + '">' + esc(KV.rapi(x.cb)) + '</span><span class="sm t-muted">' + (cekDi(I, x) ? '<b class="t-err">! ' + esc(samarT(cekDi(I, x))) + '</b> · ' : '') + esc(samarT(why)) + tagPindah(x) + '</span>' + (bisaUlang(x) && !(k && k.ulang) ? '<button class="kv6-ulang" data-a="rvUlang" data-v="' + x.n + '" title="Hitung ulang baris ini dengan aturan sekarang">↻ Proses ulang</button>' : '') + (hp ? '<div class="kv3-hpkat">' + (ed && !(k && k.jenis === 'pecah') ? pemilih('rowPilih', x.n, x.pos, nilaiK(k), x.akun, 'full', '') : selTrx(x.kvId)) + '</div>' : '') + '</td>' + jml(x.sen, x.jml) + kat + '</tr>' +
       (k && k.jenis === 'pecah' && ed && !hp ? vPecahB(x) : '');
   };
+  /* HP: tiap baris = kartu bersusunan sama dengan kartu info pindah — status · tanggal · jumlah di satu baris, lalu teks & isian selebar layar */
+  const kartuHP = (x) => {
+    const k = I.K[x.n], u = I.U[x.n] || {}, ed = !ro && bisaUbah(I, x), pi = kvIsu[x.kvId], ck = cekDi(I, x), ub = ubah(x), p = kvP[x.kvId], t0 = (x.ada || []).find((t) => t.pindah);
+    const bd = ck ? ['!', 'Cek gagal', 'merah'] : pi ? ST_PINDAH[pi.status] : ub ? ['✎', 'Diubah', 'biru'] : x.ada ? ['✓', 'Tersimpan', 'hijau'] : u.tier === 'kunci' ? ['○', 'Dikunci', 'abu'] : putus(I, x) ? ['✎', 'Siap disimpan', 'biru'] : ['?', 'Perlu dipilih', 'kuning'];
+    const lw = p ? (x.pos === 'Keluar' ? p.ke : p.dari) : t0 ? t0.akunPindah : '', judul = p || t0 ? '<b class="kvr-j">' + esc(x.pos === 'Keluar' ? x.akun + ' → ' + (lw || '?') : (lw || '?') + ' → ' + x.akun) + '</b>' : '';
+    const ket = [ck ? '<span class="t-err">' + esc(samarT(ck)) + '</span>' : '', pi ? (pi.status === 'menunggu' ? 'Menunggu koran ' + esc(lw) + '; sisi itu dicatat sementara.' : 'Pasangannya tidak ketemu di koran ' + esc(lw) + '.') : p ? '⇄ pindah lengkap' : '', (p && p.biaya) || (t0 && t0.biaya) ? 'biaya ' + rp((p && p.biaya) || t0.biaya) : '', !x.ada && u.why && !(u.tier === 'ragu' && putus(I, x)) ? esc(samarT(u.why)) : '', ub && k && k.ulang ? 'diproses ulang, belum disimpan' : ''].filter(Boolean).join(' · ');
+    return '<article class="kvr-k' + (ck || pi && pi.status !== 'menunggu' ? ' isu' : !x.ada && !putus(I, x) && u.tier !== 'kunci' ? ' perlu' : ub || baruSiap(x) ? ' ubah' : '') + '"><div class="kvr-a">' + badge(bd[0], bd[1], bd[2], '', '', 0) + '<span class="t-muted">' + tglPendek(x.tgl) + '</span><b class="num ' + (x.sen > 0 ? 'kv4-plus' : 'kv4-min') + '">' + (x.sen > 0 ? '+' : '−') + rp(x.jml) + '</b></div>' + judul + '<div class="kvr-cb">' + esc(KV.rapi(x.cb)) + '</div>' + (ket ? '<div class="kvr-ket">' + ket + '</div>' : '') +
+      (ed && !(k && k.jenis === 'pecah') ? pemilih('rowPilih', x.n, x.pos, nilaiK(k), x.akun, 'full', '') : selTrx(x.kvId)) + (bisaUlang(x) && !(k && k.ulang) ? '<button class="btn" data-a="rvUlang" data-v="' + x.n + '">↻ Proses ulang</button>' : '') + '</article>';
+  };
   const Gd = I.G.filter((g) => g.doc === I.doc), multi = Gd.filter((g) => g.rows.length > 1).sort((p, r) => r.rows.length - p.rows.length || p.nama.localeCompare(r.nama)), tunggal = Gd.filter((g) => g.rows.length === 1).map((g) => I.L[g.rows[0]]).sort((p, r) => p.tgl.localeCompare(r.tgl) || p.n - r.n);
   let isi = '';
   multi.forEach((g) => {
     const xs = g.rows.map((n) => I.L[n]), tampil = xs.filter(lolos); if (!tampil.length) return;
+    if (hp) { const tot = xs.reduce((q1, x) => q1 + x.sen, 0), ed = !ro && xs.some((x) => bisaUbah(I, x)), v = grpNilai(I, g), atr = ed && I.sentuh[g.i] && v.startsWith('A:');
+      isi += '<div class="kvr-g"><div class="kvr-gh"><b>' + esc(g.nama) + '</b><small>' + xs.length + ' baris</small><b class="num ' + (tot > 0 ? 'kv4-plus' : 'kv4-min') + '">' + (tot > 0 ? '+' : '−') + rp(Math.abs(tot)) + '</b></div>' + (ed ? pemilih('grpPilih', g.i, g.pos, v === '*' ? '' : v, xs[0].akun, 'full', '', v === '*' ? 'campuran · pilih untuk semua' : '— pilih untuk ' + xs.length + ' baris —') : '') +
+        (atr ? '<label class="kv-cek kv4-atr"><input type="checkbox" data-i="rvAturan" data-n="g' + g.i + '"' + (I.aturanOff['g' + g.i] ? '' : ' checked') + '> jadikan aturan · kata kunci <input type="text" class="kv4-kata" data-i="rvKata" data-n="g' + g.i + '" value="' + esc(kataGrp(I, g)) + '"></label>' : '') + '</div>' + tampil.map(kartuHP).join(''); return; }
     const tot = xs.reduce((s, x) => s + x.sen, 0), ed = !ro && xs.some((x) => bisaUbah(I, x)), v = grpNilai(I, g), atr = ed && I.sentuh[g.i] && v.startsWith('A:');
     isi += '<tr class="kv4-gh"><td colspan="2"><div class="kv4-ghn"><b class="ell">' + esc(g.nama) + '</b><span class="t-muted">' + xs.length + ' baris</span>' +
       (atr ? '<label class="kv-cek kv4-atr" title="Simpan sebagai aturan di sheet Merchant UJI: impor berikutnya otomatis"><input type="checkbox" data-i="rvAturan" data-n="g' + g.i + '"' + (I.aturanOff['g' + g.i] ? '' : ' checked') + '> jadikan aturan · kata kunci <input type="text" class="kv4-kata" data-i="rvKata" data-n="g' + g.i + '" value="' + esc(kataGrp(I, g)) + '"></label>' : '') + '</div>' + (hp && ed ? '<div class="kv3-hpkat">' + pemilih('grpPilih', g.i, g.pos, v === '*' ? '' : v, xs[0].akun, 'full', '', v === '*' ? 'campuran · pilih untuk semua' : '— pilih untuk ' + xs.length + ' baris —') + '</div>' : '') + '</td>' + jml(tot, Math.abs(tot)) +
@@ -420,9 +437,11 @@ function vReview(bag) {
     isi += tampil.map((x) => baris(x, 1)).join('');
   });
   const tt = tunggal.filter(lolos);
-  if (tt.length) isi += '<tr class="kv4-gh kv4-ghl"><td colspan="' + nk + '"><div class="kv4-ghn"><b>Baris lainnya</b><span class="t-muted">' + tunggal.length + ' baris tanpa pasangan</span></div></td></tr>' + tt.map((x) => baris(x, 0)).join('');
+  if (tt.length && hp) isi += (multi.length ? '<div class="kvr-g kvr-l"><div class="kvr-gh"><b>Baris lainnya</b><small>' + tt.length + ' baris</small></div></div>' : '') + tt.map(kartuHP).join('');
+  else if (tt.length) isi += '<tr class="kv4-gh kv4-ghl"><td colspan="' + nk + '"><div class="kv4-ghn"><b>Baris lainnya</b><span class="t-muted">' + tunggal.length + ' baris tanpa pasangan</span></div></td></tr>' + tt.map((x) => baris(x, 0)).join('');
   if (bag && !isi && I.saring !== 'pindah') return '';
-  h += '<section class="card kv3-koran">' + dl + '<div class="tbsc"><table class="tb kv3-ktb">' + cg + kepala + '<tbody class="' + (S.anim.data ? 'kv-ganti' : '') + '">' + (isi || '<tr><td colspan="' + nk + '" class="empty">' + (I.saring === 'pindah' || I.saring === 'cek' ? 'Tidak ada baris koran ini yang terkena — lihat daftar di atas (baris pasangannya ada di koran akun lain).' : 'Tidak ada baris yang cocok.') + '</td></tr>') + '</tbody></table></div></section>';
+  if (hp) h += '<section class="kvr">' + (isi || '<div class="card empty">' + (I.saring === 'pindah' || I.saring === 'cek' ? 'Tidak ada baris koran ini yang terkena. Lihat daftar di atas.' : 'Tidak ada baris yang cocok.') + '</div>') + '</section>';
+  else h += '<section class="card kv3-koran">' + dl + '<div class="tbsc"><table class="tb kv3-ktb">' + cg + kepala + '<tbody class="' + (S.anim.data ? 'kv-ganti' : '') + '">' + (isi || '<tr><td colspan="' + nk + '" class="empty">' + (I.saring === 'pindah' || I.saring === 'cek' ? 'Tidak ada baris koran ini yang terkena — lihat daftar di atas (baris pasangannya ada di koran akun lain).' : 'Tidak ada baris yang cocok.') + '</td></tr>') + '</tbody></table></div></section>';
   if (bag) return h;
   if (!ro || nBaru || nUbah) h += vSimpanRv(I);
   return h;
@@ -563,7 +582,7 @@ document.addEventListener('keydown', (ev) => { if (S.perPop && ev.key === 'Escap
 function inputRv(el, ketik) {
   const k = el.dataset.i, I = S.trx;
   if (!I) return false;
-  if (k === 'rvCari') { I.cari = el.value; render(); return true; }
+  if (k === 'rvCari') { I.cari = el.value; cariNanti(); return true; }
   if (k === 'rvKata') { I.kata[el.dataset.n] = el.value.trim(); return true; }
   if (ketik) return false;
   if (k === 'rvMerch') { const n = +el.dataset.n, v = el.value.trim(); I.merchBaru[n] = pakaiMerch(I, [n], v); render(); return true; }

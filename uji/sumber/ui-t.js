@@ -360,8 +360,8 @@ function inputT(el, ketik) {
   const k = el.dataset.i, n = el.dataset.n, v = el.value, isi = (o) => { o[n] = NOMN.has(n) ? NOM.sen(v) : v; };
   if (k === 'tN') { if (S.tU) isi(S.tU.N); } else if (k === 'cN') { if (S.catat) isi(S.catat); } else if (k === 'cCepat') { if (S.catat) S.catat.q = v; return true; }
   else if (k === 'tBagian') { if (S.tU && S.tU.N.bagian) S.tU.N.bagian[+n].jml = NOM.sen(v); } else if (k === 'tmTeks') { if (S.tM) S.tM.teks = v; return true; }
-  else if (k === 'tCari') { tF().q = v; S.tHal = 0; if (ketik) { clearTimeout(inputT.h); inputT.h = setTimeout(render, 160); } return true; }
-  else if (k === 'tDimCari') { if (S.tDim) S.tDim.q = v; if (ketik) render(); return true; }
+  else if (k === 'tCari') { tF().q = v; S.tHal = 0; if (ketik) cariNanti(); return true; }
+  else if (k === 'tDimCari') { if (S.tDim) S.tDim.q = v; if (ketik) cariNanti(); return true; }
   else if (k === 'tMin' || k === 'tMax') { tF()[k === 'tMin' ? 'min' : 'max'] = v.trim(); S.tHal = 0; } else return false;
   // saat mengetik cukup nyalakan tombol Simpan; gambar ulang menunggu "change" supaya kursor tidak terganggu
   if (ketik) { const b = document.querySelector('[data-a="tSimpan"]'); if (b && k !== 'cN') b.disabled = !tKotor(); } else if (el.type === 'date') { const b = document.querySelector('[data-a="tSimpan"]'); if (b && k === 'tN') b.disabled = !tKotor(); inputT.tgl = true; } else gambarNanti();

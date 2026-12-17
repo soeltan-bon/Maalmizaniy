@@ -68,7 +68,7 @@ function labelPk(pos, v, part) {
 function pemilih(key, n, pos, pilih, akunSendiri, w, m, ph) {
   const P = S.pk, buka = P && P.key === key && String(P.n) === String(n), part = !pilih || !pilih.startsWith('A:') ? (S.pkPart || {})[key + '|' + n] : null, lb = labelPk(pos, pilih, part);
   return '<span class="pkw kv-pkw" style="width:' + (w === 'full' ? '100%' : (w || 300) + 'px') + '"><button type="button" class="pkb' + (lb ? '' : ' kosong') + '" data-a="pkBuka" data-k="' + key + '" data-n="' + n + '" data-pos="' + pos + '" data-akun="' + esc(akunSendiri || '') + '" data-m="' + (m || '') + '" aria-haspopup="dialog" aria-expanded="' + !!buka + '"><span class="ell">' + (lb || esc(ph || '— pilih kategori —')) + '</span><span aria-hidden="true">⌄</span></button>' +
-    (buka ? vPk(pos, pilih, akunSendiri, m) : '') + '</span>';
+    (buka ? (diHP2() ? (POP_HP = vPk(pos, pilih, akunSendiri, m), '') : vPk(pos, pilih, akunSendiri, m)) : '') + '</span>';
 }
 /* pemilih bertahap (callout): Kategori → Subkategori → Subjek → Objek, tiap langkah ubin tanpa gulir, ‹ kembali */
 const subjDi = (pos, kat, sub) => S.D.ang.filter((a) => a.pos === pos && a.kat === kat && subDari(a) === sub);
@@ -118,7 +118,7 @@ function vPk(pos, pilih, akunSendiri, m) {
   const lng = { kat: 'Kategori', sub: 'Subkategori', subj: 'Subjek', obj: 'Objek' }[P.mode];
   return '<div class="pkpop kv4-pk" role="dialog" aria-label="Pilih kategori"><div class="kv4-pkh">' + (P.mode !== 'kat' && !q ? '<button type="button" class="ib" data-a="pkKembali" aria-label="Kembali">‹</button>' : '') +
     '<div class="kv4-jalur">' + (q ? esc(jalur[0]) : '<b>' + lng + '</b>' + (jalur.length ? '<span>' + jalur.map(esc).join(' › ') + '</span>' : '')) + '</div>' +
-    '<input type="text" data-i="pkCari" value="' + esc(P.q || '') + '" placeholder="Cari subjek, objek, akun…" autofocus aria-label="Cari"></div>' +
+    '<input type="text" data-i="pkCari" value="' + esc(P.q || '') + '" placeholder="' + (diHP2() ? 'Cari subjek / akun…' : 'Cari subjek, objek, akun…') + '" ' + (diHP2() ? '' : 'autofocus ') + 'enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Cari"></div>' +
     '<div class="kv4-tiles" style="grid-template-columns:repeat(' + kol + ',minmax(0,1fr))">' + isi + '</div>' +
     '<div class="pkfoot" style="flex-wrap:wrap"><button type="button" data-a="pkBaru" data-k="' + esc(P.kat && P.mode !== 'kat' && !MZ.isPindahKat(P.kat) && P.kat !== 'Pindah antar akun' ? P.kat + '|' + (P.sub || '') : '') + '">+ Subjek baru…</button>' + (m === 'bisaPecah' || m === 'trxPecah' ? '<button type="button" data-a="pkPilih" data-v="S:">✂ Pecah…</button>' : '') + (m === 'pecah' || m === 'trx' || m === 'trxPecah' ? '' : '<button type="button" data-a="pkPilih" data-v="L:">⤼ Lewati dulu</button>') + '<span class="sm t-faint" style="margin-left:auto">Enter = pilih teratas · Esc = tutup</span></div></div>';
 }
@@ -136,6 +136,7 @@ function vPkBaru(pos) {
 /* posisi popover: di dalam tabel/bilah lengket → melayang (fixed) di bawah/atas tombolnya supaya tidak terpotong */
 function posPk() {
   const p = document.querySelector('.pkpop'); if (!p) return;
+  if (diHP2()) { const vv = window.visualViewport, t = vv ? vv.offsetTop : 0, hh = vv ? vv.height : innerHeight; Object.assign(p.style, { position: 'fixed', left: '0px', right: '0px', width: '100%', top: 'auto', bottom: Math.max(0, innerHeight - t - hh) + 'px', maxHeight: Math.round(hh * 0.9) + 'px', overflow: 'auto', zIndex: 131 }); return; }   // lembar dari bawah, selalu di atas keyboard
   const b = p.parentElement.querySelector('.pkb'); if (!b) return;
   const r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, w = Math.min(p.offsetWidth || 580, vw - 16), bawah = vh - r.bottom - 12, atas = r.top - 12;
   Object.assign(p.style, { position: 'fixed', left: Math.max(8, Math.min(r.left, vw - w - 8)) + 'px', width: w + 'px', zIndex: 130 });
@@ -183,6 +184,7 @@ function vPecahB(x) {
 
 /* ---------- aksi ---------- */
 Object.assign(A, {
+  pkTutup() { S.pk = null; },
   pecahTambah(el) { S.trx.K[el.dataset.v].bagian.push({ angId: '', jml: 0 }); },
   pecahHapus(el) { const [rn, i] = el.dataset.v.split('_'); S.trx.K[rn].bagian.splice(+i, 1); },
   pecahSisa(el) { const I = S.trx, x = I.L[+el.dataset.v], k = I.K[x.n], b = k.bagian[k.bagian.length - 1]; b.jml += x.jml - k.bagian.reduce((s, q) => s + q.jml, 0); if (b.jml < 0) b.jml = 0; },
@@ -238,7 +240,7 @@ Object.assign(A, {
 function buangAngBaru() { const D = S.D; if (!D) return; D.ang.filter((a) => a._baru).forEach((a) => delete D.angBy[a.id]); D.ang = D.ang.filter((a) => !a._baru); PAKAI = null; }
 function inputB(el, ketik) {
   const k = el.dataset.i, I = S.trx;
-  if (k === 'pkCari' && S.pk) { S.pk.q = el.value; render(); return true; }
+  if (k === 'pkCari' && S.pk) { S.pk.q = el.value; cariNanti(); return true; }
   if (k === 'pkBaru' && S.pk && S.pk.baru) { S.pk.baru[el.dataset.n] = el.value; if (!ketik && (el.dataset.n === 'kat' || el.dataset.n === 'subj')) render(); return true; }
   if (k === 'pkBaruKel' && S.pk && S.pk.baru) { S.pk.baru.kel = el.value; return true; }
   if (!I || ketik) return false;
@@ -252,6 +254,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') { ev.stopPropagation(); S.pk = null; render(); }
   else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkObjBaru') { ev.preventDefault(); A.pkObj({ dataset: {} }); render(); }
   else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkBaru') { ev.preventDefault(); A.pkBaruSimpan(); render(); }
-  else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkCari' && S.pk.pertama) { ev.preventDefault(); terapkanPilih(S.pk.key, S.pk.n, S.pk.pertama); S.pk = null; render(); }
+  else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkCari' && (S.pk.q = ev.target.value, render(), S.pk.pertama)) { ev.preventDefault(); terapkanPilih(S.pk.key, S.pk.n, S.pk.pertama); S.pk = null; render(); }
 }, true);
+if (typeof window !== 'undefined' && window.visualViewport) ['resize', 'scroll'].forEach((e) => window.visualViewport.addEventListener(e, () => { if (S.pk && diHP2()) posPk(); }));
 document.addEventListener('scroll', () => { const p = document.querySelector('.pkpop'); if (p && p.style.position === 'fixed') posPk(); }, { capture: true, passive: true });

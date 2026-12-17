@@ -233,7 +233,7 @@ Object.assign(A, {
 });
 function inputA(el, ketik) {
   const k = el.dataset.i, v = el.type === 'checkbox' ? el.checked : el.classList.contains('kvt-nom') ? (el.value.trim() === '' ? null : NOM.sen(el.value)) : el.dataset.angka ? Math.min(31, Math.max(0, +el.value || 0)) || null : el.value;
-  if (k === 'aCari') { aG().q = el.value; if (ketik) { clearTimeout(inputA.h); inputA.h = setTimeout(render, 160); } return true; }
+  if (k === 'aCari') { aG().q = el.value; if (ketik) cariNanti(); return true; }
   if (k === 'aE') { if (S.agE) S.agE[el.dataset.n] = v; return true; }
   if (k !== 'aN') return false; const L = S.agL; if (!L) return true;
   if (el.dataset.n.startsWith('posL.')) L.N.pos[Object.keys(L.N.pos).sort()[+el.dataset.n.slice(5)]].v = v || 0;

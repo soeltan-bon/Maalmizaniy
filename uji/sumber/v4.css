@@ -334,3 +334,17 @@ button.kvg-kpi:disabled{cursor:default}button.kvg-kpi:disabled:hover{border-colo
 @media (max-width:699px){.kvg-cn{width:38%}#app .kvg-tbb td.kvg-s{font-size:13px;padding:11px 8px!important}#app .kvg-tbb .kvg-sub{padding-left:26px!important}.kvg-bln .kv-ch .kv-seg{flex:1 1 100%;display:flex}.kvg-bln .kv-ch .kv-seg button{flex:1;min-height:38px;text-align:center}.kvg-ktr{flex-basis:100%;order:5}.kvg-bln .kv-kanan{width:100%;margin:0}.kvg-geser{width:100%;justify-content:space-between}.kvg-tab button{padding:0 6px}}
 @media (max-width:380px){#app .kvg-tbb td.kvg-s{padding-left:4px!important;padding-right:5px!important}.kvg-cn{width:34%}}
 .kvg-geserT{display:flex;align-items:center;gap:12px}.kvg-geserT>span{flex:1}.kvg-geserT .btn{flex:none}
+/* ===== HP: bulan diam di atas, pemilih di lapisan atas, baris koran = kartu (17 Des) ===== */
+.kvi-pkbg{position:fixed;inset:0;z-index:130;background:rgba(10,12,24,.45)}
+@media (max-width:699px){
+.kvn-hpper{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--color-border)}.kvn-hpper .btn{height:44px}.kvn-hpper .kvn-per{flex:1}#app .kv-hdr{background:var(--color-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+#app .pkpop.kv4-pk{border-radius:20px 20px 0 0;box-sizing:border-box;max-width:none;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:var(--color-surface);overscroll-behavior:contain}#app .pkpop .kv4-pkh{position:sticky;top:-10px;z-index:2;background:var(--color-surface)}#app .pkpop .kv4-pkh input{font-size:16px;height:42px;flex:1;min-width:0}
+.kvi-bagh{position:sticky;top:var(--kv-hh);z-index:5;margin:0 -2px;padding:8px 4px;background:var(--color-bg)}.kvi-bagh .kv-kanan .btn{height:34px;padding:0 10px}
+.kvr{display:flex;flex-direction:column;gap:10px}
+.kvr-k{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:var(--color-surface);border:1px solid var(--color-border);border-left:4px solid var(--color-border)}.kvr-k.isu{border-left-color:var(--color-danger)}.kvr-k.perlu{border-left-color:var(--color-warning)}.kvr-k.ubah{border-left-color:var(--brand-primary)}
+.kvr-a{display:flex;align-items:center;gap:10px}.kvr-a>b{margin-left:auto;font-size:15px;font-weight:700;white-space:nowrap}.kvr-a>span.t-muted{font-size:13px;white-space:nowrap}.kvr-j{font-size:15px;font-weight:700}.kvr-cb{font-size:14px;line-height:1.4;overflow-wrap:anywhere}.kvr-ket{font-size:13px;line-height:1.4;color:var(--color-text-secondary)}
+#app .kvr .pkb{min-height:44px;font-size:14px!important;background-color:var(--kv-isian);border-color:var(--kv-isian-b)}#app .kvr .pkb.kosong{background-color:var(--color-warning-bg);border-color:var(--color-warning)}#app .kvr .pkb>.ell{font-size:14px!important}.kvr-k>.btn{min-height:44px;justify-content:center}
+.kvr-g{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin-top:6px;border-radius:16px;background:color-mix(in srgb,var(--brand-primary) 10%,var(--color-surface))}.kvr-gh{display:flex;align-items:baseline;gap:8px}.kvr-gh>b:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kvr-gh small{color:var(--color-text-muted);flex:none}.kvr-gh .num{margin-left:auto;white-space:nowrap}.kvr-l{background:none;padding:6px 4px 0}
+}
+@media (max-width:699px){.pkpop .pkfoot>.t-faint{display:none}}
+@media (max-width:699px){#app .kvi-bagh{flex-wrap:nowrap}.kvi-bagh>*{flex:none}.kvi-bagh>.t-muted,.kvi-bagh>small{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}

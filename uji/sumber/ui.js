@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tagihan-20261217h';
+const BUILD = 'MZUJI:hp-20261217i';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -352,7 +352,25 @@ function vForm() {
     '<form data-f="akun" data-k="' + esc(S.form.nama || '') + '" class="kv-formlaci"><div class="dr-s kv4-fs">' + isi + '</div><div class="catft">' + (a ? '<button type="button" class="btn" data-a="keTrxAkun" data-v="' + esc(a.nama) + '">≡ Transaksi (' + nTrx + ')</button>' + (X.docs.some((x) => x.akun === a.nama) ? '<button type="button" class="btn" data-a="lKoranBuka" data-v="' + esc(a.nama) + '" style="margin-right:auto">≡ Koran ' + esc(tahunAktif().thn) + '</button>' : '<span style="margin-right:auto"></span>') : '<span style="margin-right:auto"></span>') + '<button type="button" class="btn" data-a="formTutup">Batal</button><button class="btn pri">Simpan ke sheet</button></div></form></aside>';
 }
 
+/* kotak cari: saat diketik layar diperbarui di sekelilingnya, kotaknya sendiri tidak pernah diganti.
+   (Dulu seluruh layar ditulis ulang tiap huruf: di HP keyboard kehilangan huruf dan terasa tersendat.) */
+const KOTAK_CARI = new Set(['fcari', 'tCari', 'aCari', 'rvCari', 'pkCari', 'tDimCari']);
+function cariNanti() { clearTimeout(cariNanti.h); cariNanti.h = setTimeout(() => { if (S.scr === 'app') render(); }, diHP2() ? 280 : 160); }
+function tambal(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  const ae = document.activeElement, pas = a === ae;
+  [...a.attributes].forEach((x) => { if (!b.hasAttribute(x.name) && !(pas && x.name === 'value') && x.name !== 'style') a.removeAttribute(x.name); });
+  [...b.attributes].forEach((x) => { if (!(pas && x.name === 'value') && a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
+  if (pas) { const v = b.getAttribute('value') || ''; if (a.value !== v) a.value = v; return; }
+  const A1 = [...a.childNodes], B1 = [...b.childNodes], i = A1.findIndex((x) => x.contains(ae)), sel = '[data-i="' + ae.dataset.i + '"]', j = i < 0 ? -1 : B1.findIndex((x) => x.nodeType === 1 && (x.matches(sel) || x.querySelector(sel)));
+  if (i < 0 || j < 0) { a.replaceChildren(...B1); return; }
+  const urus = (L, M, akhir) => { const n = Math.min(L.length, M.length); for (let k = 0; k < n; k++) if (!L[k].isEqualNode(M[k])) L[k].replaceWith(M[k]); L.slice(n).forEach((x) => x.remove()); M.slice(n).forEach((x) => a.insertBefore(x, akhir)); };
+  urus(A1.slice(0, i), B1.slice(0, j), A1[i]); urus(A1.slice(i + 1), B1.slice(j + 1), null); tambal(A1[i], B1[j]);
+}
+let POP_HP = '';   // pemilih kategori di HP digambar di lapisan paling atas, bukan di dalam tabel (di iPhone tertindih baris lain)
 function render() {
+  clearTimeout(cariNanti.h); POP_HP = '';
   const app = $('#app'); let h;
   try {
     if (S.scr === 'pin' || S.scr === 'buatpin') h = vKunciLayar();
@@ -375,10 +393,11 @@ function render() {
   if (S.sandiPdf) h += '<div class="modal-bg" style="z-index:95"><form class="modal" data-f="sandiPdf" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">Password PDF</b><div class="sm" style="margin:6px 0 10px">' + esc(S.sandiPdf.nama) + (S.sandiPdf.salah ? ' — <b class="out">password salah, coba lagi</b>' : ' terkunci password (biasanya dari bank).') + '</div><input type="password" name="pw" autocomplete="off" autofocus required style="width:100%;height:40px"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button type="button" class="btn" data-a="sandiPdfBatal">Lewati file ini</button><button class="btn pri">Buka</button></div></form></div>';
   if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + esc(S.tanya.isi) + '</div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button>' + (S.tanya.lain ? '<button class="btn kvt-bahaya" data-a="tanyaJawab" data-v="2">' + esc(S.tanya.lain) + '</button>' : '') + '<button class="btn pri" data-a="tanyaJawab" data-v="1"' + (S.tanya.bahaya ? ' style="background:var(--color-danger);border-color:var(--color-danger)"' : '') + '>' + esc(S.tanya.ok || 'OK') + '</button></div></div></div>';
   if (S.toast) h += '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.t) + '</div>';
-  const ae = document.activeElement, fo = ae && ae.dataset && ae.dataset.i ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') + (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : '') : null;
+  if (POP_HP) h += '<div class="kvi-pkbg" data-a="pkTutup"></div>' + POP_HP;
+  const ae = document.activeElement, halus = ae && ae.dataset && KOTAK_CARI.has(ae.dataset.i) && app.contains(ae), fo = ae && ae.dataset && ae.dataset.i ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') + (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : '') : null;
   // isian laci akun yang sedang diketik tidak hilang saat layar digambar ulang (pesan, logo, dll.)
   const fLama = app.querySelector('form[data-f="akun"]'), isiLama = fLama && S.form ? { k: fLama.dataset.k, v: [...fLama.elements].filter((x) => x.name).map((x) => [x.name, x.type === 'checkbox' ? x.checked : x.value]) } : null;
-  app.innerHTML = h;
+  if (halus) { const t = document.createElement('div'); t.innerHTML = h; if (t.querySelector('[data-i="' + ae.dataset.i + '"]')) { const b = app.cloneNode(false); b.replaceChildren(...t.childNodes); tambal(app, b); } else app.innerHTML = h; } else app.innerHTML = h;
   const fBaru = app.querySelector('form[data-f="akun"]');
   if (isiLama && !fBaru && S.form) S.formIsi = isiLama;   // laci transaksi menutupi form akun: isian disimpan untuk saat kembali
   const pulih = isiLama || S.formIsi;
@@ -388,7 +407,8 @@ function render() {
   const hd = app.querySelector('.kv-hdr'), fb = app.querySelector('.kv-filter'); app.classList.toggle('kv2-hpmode', diHP2());
   app.style.setProperty('--kv-hh', (hd ? hd.offsetHeight : 0) + 'px'); app.style.setProperty('--kv-fh', (fb ? fb.offsetHeight : 0) + 'px');
   const rt = app.querySelector('.kv5-rvtop'); app.style.setProperty('--kv-rh', (rt && getComputedStyle(rt).position === 'sticky' ? rt.offsetHeight : 0) + 'px');
-  if (fo) { const el = app.querySelector(fo); if (el) { el.focus(); if (el.type === 'search' && el.setSelectionRange) { const n = el.value.length; el.setSelectionRange(n, n); } } }
+  if (hd && diHP2()) { const r1 = hd.querySelector('.kv-hrow'), t = r1 ? r1.offsetHeight : 0; hd.style.top = -t + 'px'; app.style.setProperty('--kv-hh', (hd.offsetHeight - t) + 'px'); }
+  if (fo && document.activeElement !== ae) { const el = app.querySelector(fo); if (el) { el.focus(); if (el.type === 'search' && el.setSelectionRange) { const n = el.value.length; el.setSelectionRange(n, n); } } }
   const af = app.querySelector('[autofocus]'); if (af && !fo) af.focus();
   posPk();
 }
@@ -529,7 +549,7 @@ const F = {
 };
 function inputFilter(el) {
   const k = el.dataset.i;
-  if (k === 'fcari') { S.f.cari = el.value; render(); return true; }
+  if (k === 'fcari') { S.f.cari = el.value; cariNanti(); return true; }
   if (k === 'fakun') { S.f.akun = el.value; S.anim.data = true; render(); return true; }
   return false;
 }
