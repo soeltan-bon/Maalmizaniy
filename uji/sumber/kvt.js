@@ -181,6 +181,21 @@ KVT.rencanaPasang = function (D, kv1, kv2) {
   const dh = new Set(R.hapusBaris.map((h) => h.row)); R.ubah = R.ubah.filter((u) => !dh.has(u.row)); return { R: KVT.angBaru(D, R), info };
 };
 
+/* rapikan: pasangan koran sudah lengkap dan kedua sisinya sudah tersimpan sebagai pindah, tetapi catatannya belum menyatu
+   (Id Pindah beda, biaya beda, atau catatan sementara lama masih tertinggal = dihitung dobel). doc = batasi ke satu koran */
+KVT.belumRapi = function (D, P, doc) {
+  const T = {}; D.trx.forEach((t) => { if (t.kvId) (T[t.kvId] = T[t.kvId] || []).push(t); });
+  return P.filter((p) => { if (p.status !== 'lengkap' || (doc && p.kKeluar.doc !== doc && p.kMasuk.doc !== doc)) return false; const a = T[p.kKeluar.id], b = T[p.kMasuk.id]; if (!a || !b || a.length !== 1 || b.length !== 1) return false;
+    const x = a[0], m = b[0]; if (!x.pindah || !m.pindah || x.akunPindah !== m.akun || m.akunPindah !== x.akun || [x, m].some((t) => KV.terkunci(D, t.akun, t.rekon))) return false;
+    const sisa = KVT.lawan(D, x).concat(KVT.lawan(D, m)).filter((t) => t !== x && t !== m); if (sisa.some((t) => KV.terkunci(D, t.akun, t.rekon))) return false;
+    return x.idPindah !== m.idPindah || !x.idPindah || sisa.length > 0 || (x.biaya || 0) !== x.jml - m.jml; });
+};
+KVT.rencanaRapi = function (D, L) {
+  const R = kvtR(), u = {}, dh = {}; let dobel = 0;
+  L.forEach((p) => { const r = KVT.rencanaPasang(D, p.kKeluar.id, p.kMasuk.id).R; r.ubah.forEach((o) => { const k = o.row + '|' + o.kolom; if (!u[k] || o.baru !== '') u[k] = o; }); r.hapusBaris.forEach((h) => { if (!dh[h.row]) { dh[h.row] = h; dobel++; } }); });
+  R.hapusBaris = Object.values(dh); R.ubah = Object.values(u).filter((o) => !dh[o.row]); return { R, dobel };
+};
+
 /* ---------- ubah satu transaksi ----------
    N = { v: 'A:<id>' | 'P:<akun>' , merch, ket, pinj, tgl, akun, jml, biaya (sen), bagian: [{angId, jml}] | null }
    hasil { R, info[] } — info = akibat pada baris lain, untuk dikonfirmasi */
