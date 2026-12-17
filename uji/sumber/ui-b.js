@@ -157,6 +157,7 @@ const pecahOk = (k, x) => k.bagian.length >= 2 && k.bagian.every((b) => b.angId 
 const putus = (I, x) => { const k = I.K[x.n]; return !!k && (k.jenis !== 'pecah' || pecahOk(k, x)) && !(k.jenis === 'Pindah' && !k.akunPindah); };
 function terapkanPilih(key, n, v) {
   if (key === 'kvcPilih') { kvcPilih(n, v); return; }
+  if (key === 'kvcSemua') { if (v && v.startsWith('A:')) kvcM().forEach((o) => { if (kvcStatus(o) === 'pilih') S.kvc.pil[o.r.id] = v.slice(2); }); return; }
   if (tPilihKat(key, n, v)) return;
   if (brPilih(key, n, v)) return;
   const I = S.trx; if (!I) return;

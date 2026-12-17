@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:daftar-20261217l';
+const BUILD = 'MZUJI:impor-20261217m';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -194,7 +194,7 @@ async function unggah(files, timpaId) {
   }
   if (timpaId) S.imp.timpa[timpaId] = true;
   S.busy = ''; susunImpor();
-  if (nC) { if (S.imp.docs.length === nDok0 && !S.imp.tabel.length) ke('pelengkap'); else pesan(nC + ' pembayaran pelengkap siap — buka lewat kartu Pelengkap di halaman Impor.'); }
+  if (nC) { if (S.imp.docs.length === nDok0 && !S.imp.tabel.length) ke('pelengkap'); else pesan(nC + ' pembayaran pelengkap siap. Simpan korannya, kategorinya ikut terisi.'); }
 }
 function susunImpor() {
   const I = S.imp; if (!I) return;
@@ -272,7 +272,7 @@ const kosongBadge = () => '<span class="kv-slot"></span>';
 /* Impor koran */
 function vImpor() {
   const I = S.imp;
-  let h = '<section class="card pad" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><div style="flex:1 1 380px"><b style="font-size:var(--fs-card-title)">Impor koran</b><div class="sm">BCA Tabungan · BCA Kartu Kredit · DBS Tabungan · DBS Kartu Kredit · GoPay (EWA) · CSV/Excel. Juga pelengkap: CSV Shopee &amp; PDF riwayat Gojek (Konversi-C). File dibaca di browser ini saja. Setelah lolos validasi, koran disimpan ke sheet Konversi + Dokumen lalu langsung dikategorikan.</div></div><button class="btn' + (S.imp && (S.imp.docs.length || S.imp.tabel.length) ? '' : ' pri') + '" data-a="pilihFile">⇪ ' + (S.imp && S.imp.docs.length ? 'Tambah file' : 'Pilih file koran') + '</button></section>';
+  let h = '<section class="card pad" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><div style="flex:1 1 380px"><b style="font-size:var(--fs-card-title)">Impor koran</b><div class="sm">BCA Tabungan · BCA Kartu Kredit · DBS Tabungan · DBS Kartu Kredit · GoPay (EWA) · CSV/Excel. Pelengkapnya: PDF riwayat Gojek &amp; CSV Shopee. File hanya dibaca di browser ini.</div><div class="sm">Unggah koran dan pelengkap bersamaan: setelah koran disimpan, kategori dan keterangannya langsung terisi di Kategorikan.</div></div><button class="btn' + (S.imp && (S.imp.docs.length || S.imp.tabel.length) ? '' : ' pri') + '" data-a="pilihFile">⇪ ' + (S.imp && S.imp.docs.length ? 'Tambah file' : 'Pilih file koran') + '</button></section>';
   if (!I || (!I.docs.length && !I.tabel.length)) return h;
   I.tabel.forEach((t, i) => { h += vPeta(t, i); });
   if (I.dok.length) h += vGerbang();
@@ -370,7 +370,7 @@ function tambal(a, b) {
 }
 let POP_HP = '';   // pemilih kategori di HP digambar di lapisan paling atas, bukan di dalam tabel (di iPhone tertindih baris lain)
 function render() {
-  clearTimeout(cariNanti.h); POP_HP = '';
+  clearTimeout(cariNanti.h); POP_HP = ''; if (S.scr === 'app') simpanSesi();
   const app = $('#app'); let h;
   try {
     if (S.scr === 'pin' || S.scr === 'buatpin') h = vKunciLayar();
@@ -465,7 +465,7 @@ const A = {
     const peta = Object.assign({}, S.cfg.peta); I.docs.forEach((d) => { if (d.kunci && d.akun) peta[d.kunci] = d.akun; });
     if (JSON.stringify(peta) !== JSON.stringify(S.cfg.peta || {})) { S.cfg.peta = peta; await SEC.simpanCfg(S.cfg); }
     const ids = I.dok.filter((d) => d.status === 'ok' || d.status === 'verifikasi').map((d) => d.id);
-    if (await tulis(R, 'Impor koran')) { S.imp = null; if (rvMulai(ids)) { S.view = 'review'; S.anim.view = true; } else pesan('Koran tersimpan.'); }
+    if (await tulis(R, 'Impor koran')) { S.imp = null; if (rvMulai(ids)) { ke('review'); S.anim.view = true; } else pesan('Koran tersimpan.'); }
   },
   async hapusImpor(el) {
     const H = KV.rencanaHapus(S.D, el.dataset.v); if (H.alasan.length) return pesan(H.alasan.join(' '), true);
@@ -508,6 +508,7 @@ const F = {
     const snap = await SEC.ambil('snap');
     if (snap) { S.raw = snap.raw; S.waktu = snap.waktu; S.meta = { title: snap.title, sheets: snap.sheets }; hitung(); }
     try { ANTRI.L = (await SEC.ambil('antri')) || []; } catch (e) { ANTRI.L = []; }
+    try { S.kvc = (await SEC.ambil('kvc')) || null; } catch (e) { S.kvc = null; } try { S.rvD = (await SEC.ambil('rvd')) || {}; } catch (e) { S.rvD = {}; }
     G.siapkan();
     S.busy = ''; S.scr = !S.cfg.ssId ? 'siap' : (G.aktif() || snap) ? 'app' : 'login'; mulaiTimer();
     if (S.scr === 'app') { if (G.aktif()) { if (ANTRI.L.length) kirimAntri(); else setTimeout(() => sinkron({ diam: true }).catch(() => {}), 50); } else S.perluMasuk = true; }
@@ -587,7 +588,7 @@ function kunci() {
   if (ANTRI.L.length && !ANTRI.jalan) { simpanAntri(); ANTRI.L = []; }
   if (S.sandiPdf) A.sandiPdfBatal(); if (S.tanya) { const t = S.tanya; S.tanya = null; t.res(false); }
   S.perluMasuk = false; SEC.kunci(); G.logout();
-  Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, imp: null, view: 'akun', hist: [], lKoran: null, notif: false, form: null, trx: null, pk: null, statB: null, logo: {}, gbr: null, err: '', tU: null, catat: null, tf: null, tSel: null, tM: null, tDim: null, tNav: null, bkL: null, ag: null, intip: null, agL: null, agE: null }); lupaBukti();
+  Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, imp: null, view: 'akun', hist: [], lKoran: null, notif: false, form: null, trx: null, kvc: null, rvD: null, impTab: '', pk: null, statB: null, logo: {}, gbr: null, err: '', tU: null, catat: null, tf: null, tSel: null, tM: null, tDim: null, tNav: null, bkL: null, ag: null, intip: null, agL: null, agE: null }); lupaBukti();
 }
 function terapkanTema() {
   const m = lsAmbil('mzu.mode', 'gelap'), g = m === 'gelap' || (m === 'sistem' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);

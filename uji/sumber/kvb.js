@@ -119,6 +119,9 @@ KVB.klasifikasi = function (D, L, pemilik) {
   // kartu/bank membayar Gojek langsung (bukan TOP UP) dan tidak ada baris masuknya di koran GoPay = pengeluaran, walau riwayat lama bilang pindah
   if (G && D.koranAkun[G]) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && x.pos === 'Keluar' && u.jenis === 'Pindah' && u.akunPindah === G && KVC.GOJ_RE.test(x.cb) && !KV.TOPUP_GOPAY.test(x.cb) && KVT.tercakup(D, G, x.tgl))
     U[x.n] = { tier: 'ragu', why: 'Gojek dibayar langsung dari akun ini, tidak lewat saldo GoPay — pilih subjeknya, atau lengkapi dari PDF Gojek' }; });
+  // belanja Shopee/Tokopedia dari kartu/bank: langsung pengeluaran, tidak lagi lewat akun tampungan tanpa koran (dulu: rinciannya tidak terbaca Pelengkap)
+  L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && x.pos === 'Keluar' && u.jenis === 'Pindah' && KVC.TOKO_RE.test(x.cb) && !KVP.RE_MASUK.test(x.cb) && (D.akunBy[u.akunPindah] || {}).jenis === 'tampungan' && !D.koranAkun[u.akunPindah])
+    U[x.n] = { tier: 'ragu', why: 'belanja online dibayar langsung — terisi otomatis dari CSV Shopee di Pelengkap, atau pilih subjeknya' }; });
   // tanpa riwayat & tanpa kata kunci: NAMA merchant sebagai kata kunci (kata utuh, ≥ 4 huruf), hanya bila merchant itu punya satu subjek yang ada
   const N = KVB.namaMerchant(D);
   L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || u.angId || u.jenis === 'Pindah') return;

@@ -12,6 +12,12 @@
 const KVC = {};
 KVC.HARI = 3;
 KVC.GOJ_RE = /go-?jek|gopay|gofood|goride|gocar|gomart|gosend/i;
+KVC.TOKO_RE = /shopee|\bspay\b|tokopedia|\btkp\b|lazada|blibli|bukalapak|tiktok ?shop/i;
+/* baris kartu/bank yang masih tercatat pindah ke tampungan padahal membayar langsung → per akun tampungan: jumlah & bulan yang perlu dilengkapi */
+KVC.menggantung = function (D, sudah) {   // sudah = Set Konversi Item Id yang rinciannya sudah ada di Pelengkap
+  const G = {}; D.trx.forEach((t) => { const k = t.kvId && t.pindah && D.konvBy[t.kvId]; if (!k || (sudah && sudah.has(k.id)) || !KVC.bukanPindah(D, t, k) || KV.terkunci(D, k.akun, t.rekon)) return; const o = G[t.akunPindah] = G[t.akunPindah] || { akun: t.akunPindah, n: 0, jml: 0, bln: {} }; o.n++; o.jml += t.jml; const m = MZ.ymOfTgl(t.tgl); o.bln[m] = (o.bln[m] || 0) + 1; });
+  return Object.values(G);
+};
 KVC.EWALLET_RE = /saldo|shopee ?pay|spaylater|go-?pay|coins|\bovo\b|\bdana\b|linkaja/i;
 // merchant umum yang boleh diganti merchant asli dari rincian (v8.6 GOPAY_M + platform Shopee)
 KVC.UMUM_M = /^\s*(go-?pay|gopayid|go-?jek|gojek indonesia|pt gojek|shopee(pay)?|spay|shopee indonesia|pt shopee)\b/i;
@@ -94,7 +100,8 @@ KVC.akunBayar = function (D, bayar, peta) {
   if (p && D.akunBy[p]) return { akun: p };
   if (!s) return { peta: s };
   const d4 = (/\[\*?(\d{4})\]/.exec(s) || [])[1];
-  if (d4) { const L = D.akun.filter((a) => a.jenis !== 'tampungan' && a.nama.replace(/\D/g, '').slice(-4) === d4); return L.length === 1 ? { akun: L[0].nama } : { peta: s }; }
+  if (d4) { const pk = (peta || {})['xx-' + d4]; if (pk === 'abaikan') return { abaikan: 'peta' }; if (pk && D.akunBy[pk]) return { akun: pk };
+    const L = D.akun.filter((a) => a.jenis !== 'tampungan' && a.nama.replace(/\D/g, '').slice(-4) === d4); return L.length === 1 ? { akun: L[0].nama } : { peta: s }; }
   if (KVC.EWALLET_RE.test(s)) return { abaikan: 'ewallet' };
   return { peta: s };
 };
@@ -156,7 +163,7 @@ KVC.tebak = function (D, r) {
 /* transaksi sudah memuat rincian ini (pernah dilengkapi): Keterangan berisi awal rinciannya */
 KVC.termuat = (t, r) => { const inti = MZ.norm(KVC.ketBaru(r)).slice(0, 24); return !!t && !!inti && MZ.norm(t.ket || '').indexOf(inti) >= 0; };
 /* usulan subjek satu pasangan. Yang sudah pernah dilengkapi & bersubjek: tidak diusulkan lagi — pilihan pengguna tidak ditimpa tebakan. */
-KVC.usul = (D, o) => (o.t && !o.dariPindah && KVC.termuat(o.t, o.r) && D.angBy[o.t.angId] ? '' : KVC.tebak(D, o.r) || '');
+KVC.usul = (D, o) => (o.dobel && D.angBy[o.dobel.angId] ? o.dobel.angId : o.t && !o.dariPindah && KVC.termuat(o.t, o.r) && D.angBy[o.t.angId] ? '' : KVC.tebak(D, o.r) || '');
 
 /* ---------- cocokkan pembayaran ↔ baris koran ↔ transaksi ----------
    st: cocok (transaksi tunggal siap dilengkapi) · belum-trx (baris koran ada, transaksinya belum) · pecah · pindah · kunci
@@ -170,13 +177,28 @@ KVC.satukan = function (rows) {
   return (rows || []).filter((r) => !dip.has(r)).map((r) => { const p = pas[r.id] || (r.sumber === 'GoPay' ? r : null); if (!p) return r;
     return Object.assign({}, r, { kartu: (/xx-?(\d{4})/i.exec(p.bayar) || [])[1] || '', coins: /coin/i.test(p.bayar), dua: p !== r }); });
 };
+/* nomor kartu di koran GoPay (xx-nnnn) → akun. Urutan: peta perangkat ("xx-nnnn") · nama akun berakhiran nnnn · bukti (≥ 2 pembayaran bernominal sama di satu akun saja) */
+KVC.kartu = function (D, rows, peta) {
+  const out = {}, nonE = D.akun.filter((a) => a.jenis !== 'tampungan'), byJ = {}; let siap = 0;
+  rows.forEach((r) => { if (r.kartu) (out[r.kartu] = out[r.kartu] || { L: [], akun: '', dari: '', n: 0 }).L.push(r); });
+  Object.keys(out).forEach((d4) => {
+    const o = out[d4], p = (peta || {})['xx-' + d4]; o.n = o.L.length;
+    if (p === 'abaikan' || (p && D.akunBy[p])) { o.akun = p; o.dari = 'peta'; return; }
+    const nm = nonE.filter((a) => a.nama.replace(/\D/g, '').slice(-4) === d4); if (nm.length === 1) { o.akun = nm[0].nama; o.dari = 'nama'; return; }
+    if (!siap) { siap = 1; D.konv.forEach((k) => { if (k.debet > 0 && (D.akunBy[k.akun] || {}).jenis !== 'tampungan' && !KV.TOPUP_GOPAY.test(k.cb)) (byJ[k.debet] = byJ[k.debet] || []).push(k); }); }
+    const sk = {}; o.L.forEach((r) => new Set((byJ[r.sen] || []).filter((k) => Math.abs(MZ.hariSelisih(k.tgl, r.tgl)) <= KVC.HARI).map((k) => k.akun)).forEach((a) => { (sk[a] = sk[a] || new Set()).add(r.sen); }));
+    const u = Object.keys(sk).sort((a, b) => sk[b].size - sk[a].size); if (u.length && sk[u[0]].size >= 2 && (!u[1] || sk[u[0]].size >= 2 * sk[u[1]].size)) { o.akun = u[0]; o.dari = 'cocok'; }
+  });
+  return out;
+};
 /* pindah yang sebenarnya pembayaran langsung: kartu/bank → e-wallet, tanpa baris masuk di koran e-wallet-nya */
-KVC.bukanPindah = (D, t, k) => t.pindah && t.pos === 'Keluar' && (D.akunBy[t.akunPindah] || {}).jenis === 'tampungan' && KVC.GOJ_RE.test(k.cb) && !KV.TOPUP_GOPAY.test(k.cb) && !KVT.lawan(D, t).some((s) => s.kvId);
+KVC.bukanPindah = (D, t, k, r) => t.pindah && t.pos === 'Keluar' && (D.akunBy[t.akunPindah] || {}).jenis === 'tampungan' && (KVC.GOJ_RE.test(k.cb) || KVC.TOKO_RE.test(k.cb) || !!(r && !r.kartuGo) || !!(r && r.kartu)) && !KVP.RE_MASUK.test(k.cb) && !KVT.lawan(D, t).some((s) => s.kvId);
 /* pilK[id] = Konversi Item Id yang dipilih sendiri untuk pembayaran yang tidak ketemu */
 KVC.cocok = function (D, rows0, peta, pilK) {
-  const T = KVB.tertaut(D), pakai = {}, K = D.konv.filter((k) => k.debet > 0), rows = KVC.satukan(rows0), dpt = {}, AK = {}, sisih = {}, E = [];
+  const T = KVB.tertaut(D), pakai = {}, K = D.konv.filter((k) => k.debet > 0), rows = KVC.satukan(rows0), dpt = {}, AK = {}, sisih = {}, E = [], KT = KVC.kartu(D, rows, peta), byJ = {}; K.forEach((k) => (byJ[k.debet] = byJ[k.debet] || []).push(k));
+  const pasti = (r) => { const o = r.kartu && KT[r.kartu]; return o && (o.dari === 'peta' || o.dari === 'nama') ? o.akun : ''; }, goj = (k) => KVC.GOJ_RE.test(k.cb) && !KV.TOPUP_GOPAY.test(k.cb);
   const jarak = (a, b) => Math.abs(MZ.hariSelisih(a, b)), nonE = (k) => (D.akunBy[k.akun] || {}).jenis !== 'tampungan';
-  rows.forEach((r) => { if (r.kartuGo) return; const a = KVC.akunBayar(D, r.bayar, peta);
+  rows.forEach((r) => { if (r.kartuGo) { if (pasti(r) === 'abaikan') sisih[r.id] = { r, st: 'abaikan', why: 'kartu xx-' + r.kartu + ' dipetakan: abaikan' }; return; } const a = KVC.akunBayar(D, r.bayar, peta);
     if (a.abaikan) sisih[r.id] = { r, st: 'abaikan', why: a.abaikan === 'peta' ? 'metode "' + r.bayar + '" dipetakan: abaikan' : 'dibayar saldo e-wallet — diabaikan dulu' };
     else if (a.peta != null) sisih[r.id] = { r, st: 'peta', why: r.bayar ? 'metode "' + r.bayar + '" belum dikenali' : 'metode bayar kosong' };
     else AK[r.id] = a.akun; });
@@ -184,33 +206,40 @@ KVC.cocok = function (D, rows0, peta, pilK) {
   rows.forEach((r) => { const k = pilK && pilK[r.id] && D.konvBy[pilK[r.id]]; if (k && k.debet > 0 && !sisih[r.id] && !pakai[k.id]) ambil(r, k); });
   const cocokTempat = (r, k) => r.kartuGo && [r.tujuan, r.dari].some((x) => x && MZ.norm(k.cb).indexOf(MZ.norm(x).slice(0, 14)) >= 0) ? 5 : 0;
   // semua kemungkinan dinilai dulu, yang paling dekat didahulukan (bukan urutan baris file)
-  rows.forEach((r, i) => { if (sisih[r.id] || dpt[r.id]) return; K.forEach((k) => { if (k.debet === r.sen && jarak(k.tgl, r.tgl) <= KVC.HARI && (AK[r.id] ? k.akun === AK[r.id] : nonE(k) && KVC.GOJ_RE.test(k.cb))) E.push({ r, k, i, c: jarak(k.tgl, r.tgl) * 10 - cocokTempat(r, k) }); }); });
+  rows.forEach((r, i) => { if (sisih[r.id] || dpt[r.id]) return; const ak = pasti(r), dekat = (byJ[r.sen] || []).filter((k) => jarak(k.tgl, r.tgl) <= KVC.HARI && (AK[r.id] ? k.akun === AK[r.id] : ak ? k.akun === ak : nonE(k)));
+    // akun kartunya diketahui pasti, tetapi catatan banknya tidak menyebut Gojek/GoPay: diterima hanya bila satu-satunya yang mungkin
+    const tunggal = ak && dekat.length === 1 && jarak(dekat[0].tgl, r.tgl) <= 1 && !KVP.RE_MASUK.test(dekat[0].cb) && rows.filter((z) => z.sen === r.sen && pasti(z) === ak && jarak(z.tgl, r.tgl) <= KVC.HARI).length === 1;
+    dekat.forEach((k) => { if (AK[r.id] || goj(k) || tunggal) E.push({ r, k, i, c: jarak(k.tgl, r.tgl) * 10 - cocokTempat(r, k) - (AK[r.id] && KVC.TOKO_RE.test(k.cb) ? 5 : 0) + (!ak && r.kartu && KT[r.kartu].akun && KT[r.kartu].akun !== k.akun ? 15 : 0) }); }); });
   E.sort((x, y) => x.c - y.c || x.i - y.i).forEach((e) => { if (!dpt[e.r.id] && !pakai[e.k.id]) ambil(e.r, e.k); });
   // nomor kartu di riwayat (xx-nnnn) → akun yang paling sering cocok
   const nk = {}; rows.forEach((r) => { if (r.kartu && dpt[r.id]) { const o = nk[r.kartu] = nk[r.kartu] || {}, n = dpt[r.id].akun; o[n] = (o[n] || 0) + 1; } });
-  const akunKartu = (r) => { const o = nk[r.kartu] || {}; return Object.keys(o).sort((x, y) => o[y] - o[x])[0] || ''; };
-  return rows.map((r) => {
+  const akunKartu = (r) => { const o = nk[r.kartu] || {}; return pasti(r) || (r.kartu && KT[r.kartu].akun) || Object.keys(o).sort((x, y) => o[y] - o[x])[0] || ''; };
+  const dobelP = {};
+  const M = rows.map((r) => {
     if (sisih[r.id]) return sisih[r.id];
     const k = dpt[r.id];
     if (!k) {
       const akun = AK[r.id] || (r.kartuGo ? akunKartu(r) : ''), ym = MZ.ymOfTgl(r.tgl), ada = akun && KVT.tercakup(D, akun, r.tgl);
       // calon untuk dipilih sendiri: nominal sama tanpa melihat catatan bank; atau lebih kecil bila sebagian dibayar Coins
-      const calon = !r.kartuGo ? [] : K.filter((x) => !pakai[x.id] && nonE(x) && ((x.debet === r.sen && jarak(x.tgl, r.tgl) <= 5 && !KV.TOPUP_GOPAY.test(x.cb)) || (r.coins && KVC.GOJ_RE.test(x.cb) && !KV.TOPUP_GOPAY.test(x.cb) && x.debet < r.sen && x.debet >= r.sen * 0.5 && jarak(x.tgl, r.tgl) <= KVC.HARI)))
+      const calon = !r.kartuGo ? [] : K.filter((x) => !pakai[x.id] && nonE(x) && (!pasti(r) || x.akun === pasti(r)) && ((x.debet === r.sen && jarak(x.tgl, r.tgl) <= 5 && !KV.TOPUP_GOPAY.test(x.cb)) || (r.coins && KVC.GOJ_RE.test(x.cb) && !KV.TOPUP_GOPAY.test(x.cb) && x.debet < r.sen && x.debet >= r.sen * 0.5 && jarak(x.tgl, r.tgl) <= KVC.HARI)))
         .sort((x, y) => (y.debet === r.sen) - (x.debet === r.sen) || (y.akun === akun) - (x.akun === akun) || jarak(x.tgl, r.tgl) - jarak(y.tgl, r.tgl)).slice(0, 2);
       const kt = r.kartu ? 'kartu xx-' + r.kartu + (akun ? ' (' + akun + ')' : '') : akun;
-      return { r, st: 'tak', akun, calon, why: akun && !ada ? 'koran ' + akun + ' ' + MZ.ymLabel(ym, 1) + ' belum diimpor' : r.coins ? 'sebagian dibayar GoPay Coins, jadi nominal di ' + (kt || 'kartu') + ' lebih kecil' : r.kartuGo ? 'tidak ada baris Gojek/GoPay sebesar ini dalam ±' + KVC.HARI + ' hari di koran kartu/bank' + (r.kartu ? '; dibayar ' + kt : '') : 'tidak ada baris ' + akun + ' sebesar ini dalam ±' + KVC.HARI + ' hari' };
+      return { r, st: 'tak', akun, calon, why: akun && !ada ? 'koran ' + akun + ' ' + MZ.ymLabel(ym, 1) + ' belum diimpor' : r.coins ? 'sebagian dibayar GoPay Coins, jadi nominal di ' + (kt || 'kartu') + ' lebih kecil' : r.kartuGo ? 'tidak ada baris Gojek/GoPay sebesar ini dalam ±' + KVC.HARI + ' hari di koran kartu/bank' + (r.kartu ? '; dibayar ' + kt + (akun ? '' : ', pilih akunnya di atas') : '') : 'tidak ada baris ' + akun + ' sebesar ini dalam ±' + KVC.HARI + ' hari' };
     }
-    const tt = T[k.id] || [], o = { r, k, akun: k.akun, pilih: !!(pilK && pilK[r.id] === k.id) };
-    if (!tt.length) return Object.assign(o, { st: 'belum-trx', why: 'baris koran belum bertransaksi — kategorikan di review dulu' });
+    const tt = T[k.id] || [], o = { r, k, akun: k.akun, pilih: !!(pilK && pilK[r.id] === k.id) }; if (r.kartuGo && !o.pilih && !KVC.GOJ_RE.test(k.cb)) o.lemah = true;
+    if (!tt.length) return Object.assign(o, { st: 'belum-trx', why: 'korannya belum dikategorikan — rincian ini otomatis terisi di Kategorikan' });
     if (tt.length > 1) return Object.assign(o, { st: 'pecah', why: 'transaksinya dipecah ' + tt.length + ' — dilewati' });
     if (KV.terkunci(D, k.akun, String(k.doc).slice(-6))) return Object.assign(o, { st: 'kunci', t: tt[0], why: 'bulan ini dikunci' });
     if (tt[0].pindah) {
-      if (!r.kartuGo || !KVC.bukanPindah(D, tt[0], k)) return Object.assign(o, { st: 'pindah', why: 'transaksinya pindah antar akun — dilewati' });
+      if (!KVC.bukanPindah(D, tt[0], k, r)) return Object.assign(o, { st: 'pindah', why: 'transaksinya pindah antar akun — dilewati' });
       const s = KVT.lawan(D, tt[0]).find((x) => KV.terkunci(D, x.akun, x.rekon)); if (s) return Object.assign(o, { st: 'kunci', t: tt[0], why: s.akun + ' ' + MZ.ymLabel(s.rekon, 1) + ' dikunci' });
       o.dariPindah = true;   // dibayar langsung dengan kartu: pengeluaran, bukan isi saldo
+      // belanja yang sama sudah dicatat manual di akun tampungannya → subjeknya dipakai, catatan itu diganti (supaya tidak terhitung dua kali)
+      const db = D.trx.filter((t) => !t.kvId && !t.pindah && t.pos === 'Keluar' && t.akun === tt[0].akunPindah && t.jml === r.sen && jarak(t.tgl, r.tgl) <= KVC.HARI && !dobelP[t.id] && !KV.terkunci(D, t.akun, t.rekon)).sort((a, b) => jarak(a.tgl, r.tgl) - jarak(b.tgl, r.tgl))[0]; if (db) { dobelP[db.id] = 1; o.dobel = db; }
     }
     return Object.assign(o, { st: 'cocok', t: tt[0] });
   });
+  M.kartu = KT; return M;
 };
 
 /* ---------- yang berubah pada transaksi (v8.6 ubahRinc + merchRinc) ---------- */
@@ -233,20 +262,29 @@ KVC.ubah = function (D, o, angId) {
 /* ---------- rencana tulis: hanya R.ubah pada Transaksi (Id tetap) ----------
    pil[id] = Anggaran Id pilihan (kosong = subjek tidak diganti) · aksi[id] = 'lewati' */
 KVC.rencana = function (D, M, pil, aksi) {
-  const R = { ubah: [], tambah: [], hapusBaris: [] }; let n = 0, nPindah = 0;
+  const R = { ubah: [], tambah: [], hapusBaris: [] }; let n = 0, nPindah = 0, nDobel = 0;
   M.forEach((o) => {
     if (o.st !== 'cocok' || (aksi || {})[o.r.id] === 'lewati') return;
     const U = KVC.ubah(D, o, (pil || {})[o.r.id]), t = o.t; if (!Object.keys(U).length) return;
     if (o.dariPindah) { if (!U.subj) return;   // tanpa kategori tidak diubah
       const r = KVT.rencanaUbah(D, t, { v: 'A:' + U.subj.id, merch: U.merch || t.merch, ket: U.ket || t.ket, pinj: '', tgl: t.tgl, akun: t.akun, jml: t.jml, biaya: 0, bagian: null }).R;
-      R.ubah.push(...r.ubah); R.hapusBaris.push(...r.hapusBaris); R.tambah.push(...r.tambah.filter((x) => x.sheet !== 'Anggaran')); n++; nPindah++; return; }
+      R.ubah.push(...r.ubah); R.hapusBaris.push(...r.hapusBaris); if (o.dobel) { R.hapusBaris.push({ sheet: 'Transaksi', row: o.dobel._r, alasan: 'sudah tercatat di ' + o.dobel.akun }); nDobel++; } R.tambah.push(...r.tambah.filter((x) => x.sheet !== 'Anggaran')); n++; nPindah++; return; }
     const set = (kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom, lama, baru, alasan: 'pelengkap ' + o.r.sumber }); };
     if (U.subj) { const a = U.subj; set('Anggaran Id', t.angId, a.id); set('Kategori', t.kat, a.kat || ''); set('Subkategori', t.sub, a.sub || ''); set('Subjek', t.subj, a.subj || ''); set('Objek', t.obj, a.obj || ''); set('Kelompok', t.kel, a.kel || ''); }
     if (U.ket) set('Keterangan', t.ket, U.ket);
     if (U.merch) { const m = D.merch.find((z) => MZ.norm(z.nama) === MZ.norm(U.merch)); set('Merchant', t.merch, U.merch); set('Merchant Id', t.merchId, (m || {}).id || ''); }
     n++;
   });
-  return { R, n, nPindah };
+  return { R, n, nPindah, nDobel };
+};
+/* koran yang belum dikategorikan: kategori, keterangan, dan merchant langsung dari pelengkap (dipakai saat membuka Kategorikan). L = baris review */
+KVC.isiReview = function (D, L, M, U, K) {
+  const by = {}; let n = 0; L.forEach((x) => { by[x.kvId] = x; });
+  M.forEach((o) => { if (o.st !== 'belum-trx') return; const x = by[o.k.id], u = x && U[x.n]; if (!u || x.ada || (u.jenis === 'Pindah' && u.tier === 'pindah' && !u.sementara) || u.jenis === 'tautkan') return;
+    const a = KVC.tebak(D, o.r) || (u.jenis !== 'Pindah' && u.tier !== 'ragu' && !KVC.UMUM_M.test(u.merch || '') ? u.angId : '') || '', merch = KVC.label(o.r.merch) || u.merch || '', m = D.merch.find((z) => MZ.norm(z.nama) === MZ.norm(merch)) || {};
+    U[x.n] = { tier: a ? 'pelengkap' : 'ragu', jenis: x.pos, angId: a, merch, merchId: m.id || '', ket: KVC.ketBaru(o.r), why: o.r.sumber + ': ' + KVC.ketBaru(o.r) + (o.lemah ? ' (catatan bank tidak menyebut Gojek — cek)' : '') + (a ? '' : ' — pilih kategorinya') };
+    if (a) K[x.n] = Object.assign({}, U[x.n]); else delete K[x.n]; n++; });
+  return n;
 };
 /* ringkasan status untuk pill */
 KVC.hitung = function (D, M, pil, aksi) {
