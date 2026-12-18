@@ -567,6 +567,13 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
     const r5=mk([['BCA 5142','2026-02-03',-100000,'TRF SHP',{a:'P1',p:'SHP 1770',id:'T1'}],['GPY 1770','2026-02-10',-5000,'x',{a:'A1'}]],[['SHP 1770','2026-02-03',100000,'TRF SHP',{a:'P2',p:'BCA 5142',id:'T1'}],['GPY 1770','2026-01-20',50000,'s',{p:'BCA 5142',id:'Z'}],['GPY 1770','2026-03-05',40000,'manual',{p:'DBS 7001',id:'M'}]]);
     cek('S5 catatan yang sah dibiarkan',KVS.sementara(MZ.bangun(r5)).L.length===0);
     cek('S6 ringkasan tanpa nama akun & nominal',(()=>{ const D=MZ.bangun(r1), t=KVS.ringkas(D,KVS.susun(r1)); return !/BCA|GPY|DBS|501|500\.000/.test(t)&&/perlu diputuskan: 0/.test(t); })()); }
+  // T. kelonggaran dari v8.6
+  { const r=mk([['BCA 5142','2026-01-10',-400000,'TRSF E-BANKING DB KE DBS',{a:'P1',p:'DBS 7001',id:'A'}],['DBS 7001','2026-01-11',400000,'INCOMING BI-FAST DARI BCA',{a:'A2'}],
+      ['BCA 5142','2026-01-15',-250000,'TRSF E-BANKING DB KE DBS',{a:'P1',p:'DBS 7001',id:'B'}],['DBS 7001','2026-01-15',250000,'TRANSFER MASUK',{a:'P2',p:'TTP 3003',id:'C'}],
+      ['BCA 5142','2026-01-20',-90000,'TRSF E-BANKING DB KE DBS',{a:'P1',p:'DBS 7001',id:'D'}],['DBS 7001','2026-01-20',90000,'QR 123 WARUNG',{a:'A2'}]]);
+    const s=KVS.susun(r), r2=MZ.terapkanLokal(r,s.R), D=MZ.bangun(r2), f=(t)=>D.trx.find(x=>x.akun==='DBS 7001'&&x.tgl===t);
+    cek('T1 transfer yang tercatat pemasukan biasa ikut dipasangkan (bukan belanja QR)',s.info.pasang===2&&s.info.ganti===1&&f('2026-01-11').pindah&&f('2026-01-11').akunPindah==='BCA 5142'&&!f('2026-01-20').pindah);
+    cek('T2 satu sisi menunjuk akun yang salah: dibetulkan',f('2026-01-15').akunPindah==='BCA 5142'&&f('2026-01-15').idPindah===D.trx.find(x=>x.akun==='BCA 5142'&&x.tgl==='2026-01-15').idPindah&&KVS.susun(r2).kosong); }
   // P7. acak: 200 susunan berantakan → sekali jalan selesai; baris koran & nominalnya tidak pernah berubah
   let sd=7; const rnd=()=>(sd=(sd*1103515245+12345)%2147483648)/2147483648, ri=(n)=>Math.floor(rnd()*n); let gagal=0;
   for(let u=0;u<200;u++){ const X=[],Sm=[],n=3+ri(10); let g=0;

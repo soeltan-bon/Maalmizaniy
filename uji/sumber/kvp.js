@@ -4,6 +4,9 @@
    - sisa  : korannya ada tetapi pasangannya memang tidak ada → perlu diputuskan pengguna, lengkap dengan alasan & calonnya
    Pasangan yang sudah benar tidak pernah dilepas; paling jauh ditukar dengan baris bernominal sama supaya semua kebagian. */
 const KVP = {};
+/* dari v8.6 MZ.rencanaPindah: baris yang memang terlihat sebagai transfer, bukan belanja QR/debit yang kebetulan nominalnya sama */
+KVP.TF = /TRSF|TRANSFER|BI-?FAST|\bIF\b|CENAIDJA|SWITCHING|FTFVA|FTSCY|KARTU KREDIT|PEMBAYARAN|PAYMENT|TOP ?UP|GOPAY|E-BANKING|INCOMING/i;
+KVP.BELI = /QR\s*\d|TRANSAKSI DEBIT|DEBIT TGL|KARTU DEBIT|\bEDC\b/i;
 KVP.RE_MASUK = /\btop\s*-?\s*up\b|\bisi (?:ulang|saldo)\b/i;
 KVP.periksa = function (D, P) {
   if (D._kvpB && D._kvpB.P === P) return D._kvpB;
@@ -19,7 +22,9 @@ KVP.periksa = function (D, P) {
   const langsung = (x) => x.akunPindah === G && KVC.GOJ_RE.test(x.cb || '') && !KV.TOPUP_GOPAY.test(x.cb || '');   // kartu membayar Gojek: hanya pindah bila nominalnya persis sama dengan top up
   const biayaG = (x, m) => m.akun === G && x.jml - m.jml === KV.BIAYA_GOPAY;
   const calonMasuk = (x) => (M[x.akunPindah] || []).filter((m) => m.akun !== x.akun && (m.jml === x.jml || (KV.bolehBiaya(x.jml, m.jml) && !langsung(x))) && hari(x, m) <= KVT.hariPindah(D, x.akun, m.akun)).map((m) => {
-    const teks = KVP.RE_MASUK.test(m.cb || '') && (D.akunBy[m.akun] || {}).jenis === 'tampungan', j = saling(x, m) ? 0 : !m.pindah && teks ? 2 : m.pindah && teks && !tetap.has(m.id) ? 4 : -1;
+    const teks = KVP.RE_MASUK.test(m.cb || '') && (D.akunBy[m.akun] || {}).jenis === 'tampungan', tf = !m.pindah && !m.idPinjaman && KVP.TF.test(m.cb || '') && !KVP.BELI.test(m.cb || '') && hari(x, m) <= 3;
+    // seperti v8.6: (a) sisi lawan berupa transfer yang tercatat pemasukan/pengeluaran biasa; (b) cukup satu sisi yang menunjuk akun yang benar
+    const j = saling(x, m) ? 0 : !m.pindah && teks ? 2 : tf ? 3 : m.pindah && !tetap.has(m.id) ? 4 : -1;
     return j < 0 ? null : { x, m, c: hari(x, m) + j + (m.jml === x.jml || biayaG(x, m) ? 0 : 3) }; }).filter(Boolean).sort((a, b) => a.c - b.c);
   const X1 = S1.filter((x) => x.pindah && x.pos === 'Keluar' && x.akunPindah && !kunci(x)), E = {}; X1.forEach((x) => { E[x.id] = calonMasuk(x); });
   [].concat(...X1.map((x) => E[x.id])).sort((a, b) => a.c - b.c || a.x.tgl.localeCompare(b.x.tgl)).forEach((e) => { if (!pas[e.x.id] && !pas[e.m.id]) taut(e.x, e.m); });
