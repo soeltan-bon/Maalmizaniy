@@ -358,7 +358,7 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
   const im=(r,ym,awal,rows)=>{const d=MZ.bangun(r),y=ym.slice(0,4)+'-'+ym.slice(4),o=IMPOR.dokumen(d,doc(ym,awal,awal+rows.reduce((s,x)=>s+x[2],0),rows.map(x=>({tgl:y+'-'+x[0],cb:x[1],jml:x[2]})),y+'-01',y+'-30','8058','k'+ym+'.pdf'),'DBS KK 8058',null,{});if(o.masalah.length)throw Error(o.masalah.join());return MZ.terapkanLokal(r,IMPOR.rencana(d,[o],[],{},[],'t'));};
   let r=im(rw,'202609',0,[['04','SHOPEE JAKSEL ID',-106872],['05','SHOPEE JAKSEL ID',-50000],['06','BLUEBIRD REKAAN',-40000]]); let d=MZ.bangun(r),L=KVB.antrean(d).L,k={}; L.forEach(x=>k[x.n]={jenis:'Keluar',angId:'A1',merch:''}); r=MZ.terapkanLokal(r,KVB.rencana(d,L,k,{},[],'t'));
   r=im(r,'202610',-196872,[['22','SHOPEE.CO.ID *AP1260422JAKARTA BARATID',-188613],['23','BLUEBIRD REKAAN',-45000]]); d=MZ.bangun(r); L=KVB.antrean(d).L; let u=KVB.klasifikasi(d,L,[]);
-  cek('U1 Shopee lama = Transport tidak menular ke Shopee baru',u[0].tier==='ragu'&&!u[0].angId&&/belanja online/.test(u[0].why)); cek('U1 bukan lokapasar: riwayat tetap dipakai',u[1].angId==='A1'&&u[1].tier==='riwayat');
+  cek('U1 Shopee lama = Transport tidak menular ke Shopee baru (Belum dirinci)',u[0].tier==='dirinci'&&KVC.isDr(d,u[0].angId)&&u[0].angId!=='A1'); cek('U1 bukan lokapasar: riwayat tetap dipakai',u[1].angId==='A1'&&u[1].tier==='riwayat');
   const rm=JSON.parse(JSON.stringify(r)); rm.values.Merchant.push(row('Merchant',{'Merchant Id':'M1','Anggaran Id':'A2',Merchant:'Shopee','Kata Kunci':'keluar-shopee'})); const dm=MZ.bangun(rm); cek('U1 aturan kata kunci pengguna tetap berlaku',KVB.klasifikasi(dm,KVB.antrean(dm).L,[])[0].angId==='A2');
   const tb=(s)=>KVC.tebak(d,{merch:'Shopee',ket:s,barang:s}); cek('U2 kotak penyimpanan → perlengkapan rumah',tb('Kotak Box Storage / Wadah Simpan Barang Kecil')==='A2'); cek('U2 parfum → perawatan',tb('Paket Bundling 3 Pcs Fogg Perfume Body Spray')==='A3'); cek('U2 gamis → baju tanpa objek',tb('GAMIS / JUBAH PRIA THOBE')==='A5'); cek('U2 tidak dikenal → kosong',tb('Barang aneh')==='');
 }
@@ -514,7 +514,7 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
     cek('Q7 halaman Pindah: alasan "dibayar langsung", tidak dijodohkan dengan top up yang nominalnya beda',B.auto.length===0&&B.sisa.map(s=>s.sebab).join()==='kartu,kartu,kartu');
     // sumbernya: riwayat lama bilang pindah → sekarang tidak diusulkan pindah lagi
     const X=[['DBS 7001','2026-01-25',-22000,GO,null],['GPY 1770','2026-01-03',-10000,'Warung',{a:'A1'}]], R0=[]; for(let i=1;i<=5;i++) R0.push(['DBS 7001','2025-12-0'+i,-20000,GO,{p:'GPY 1770',id:'H'+i}]);
-    const d=MZ.bangun(mk(X,R0)), q=KVB.antrean(d,{}), u=KVB.klasifikasi(d,q.L,[]); cek('Q8 koran baru: Gojek di kartu tidak lagi otomatis jadi pindah',q.L.length===1&&u[0].tier==='ragu'&&u[0].jenis!=='Pindah'&&/PDF Gojek/.test(u[0].why)); }
+    const d=MZ.bangun(mk(X,R0)), q=KVB.antrean(d,{}), u=KVB.klasifikasi(d,q.L,[]); cek('Q8 koran baru: Gojek di kartu tidak lagi otomatis jadi pindah',q.L.length===1&&u[0].tier==='dirinci'&&u[0].jenis==='Keluar'&&KVC.isDr(d,u[0].angId)); }
   // R. kartu dikenali, Shopee yang kepalang masuk tampungan, dan pengisian saat koran dikategorikan
   { const GO='GOJEK RECURRING NON3DS', gp=(tgl,j,cb,x)=>({tgl,cb,jml:-j,lewati:'Dibayar pakai xx-'+x}), S0={}, S1={}, sp=(tgl,j,cb,m)=>({tgl,jml:-j,cb,isi:{merch:'Toko Rekaan',bayar:m}});
     KVC.tambah(S0,KVC.dariGopayKoran({rows:[gp('2026-01-06',14500,'Mall Contoh','4444'),gp('2026-01-08',23000,'Jl Contoh','4444'),gp('2026-01-09',61000,'Resto Contoh','5142'),gp('2026-01-12',18000,'Kafe Contoh','5142'),gp('2026-01-15',33000,'Parkir','5555'),gp('2026-01-28',12000,'Resto Contoh','4444')]},'g'),'g');
@@ -533,7 +533,7 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
     // koran baru: Kategorikan terisi dari pelengkap
     const q=KVB.antrean(D,{}), U=KVB.klasifikasi(D,q.L,[]), K={}; q.L.forEach(x=>{ if(U[x.n].tier!=='ragu') K[x.n]=Object.assign({},U[x.n]); }); const n=KVC.isiReview(D,q.L,M.concat(MS),U,K), x8=q.L.find(x=>x.jml===2300000), xs=q.L.find(x=>x.jml===7700000);
     cek('R7 baris baru terisi rincian & tidak jadi pindah',n===2&&/Jl Contoh/.test(U[x8.n].ket)&&/Sabun/.test(U[xs.n].ket)&&U[x8.n].jenis!=='Pindah'&&U[xs.n].jenis!=='Pindah');
-    const h=[]; for(let i=1;i<=5;i++) h.push(['DBS 7001','2025-12-0'+i,-20000,'SHOPEE JAKARTA ID',{p:'SHP 1770',id:'H'+i}]); const d9=MZ.bangun(mk([['DBS 7001','2026-01-25',-22000,'SHOPEE JAKARTA ID',null]],h)), u9=KVB.klasifikasi(d9,KVB.antrean(d9,{}).L,[])[0]; cek('R8 Shopee di kartu tidak lagi otomatis pindah ke tampungan',u9.jenis!=='Pindah'&&u9.tier==='ragu'); }
+    const h=[]; for(let i=1;i<=5;i++) h.push(['DBS 7001','2025-12-0'+i,-20000,'SHOPEE JAKARTA ID',{p:'SHP 1770',id:'H'+i}]); const d9=MZ.bangun(mk([['DBS 7001','2026-01-25',-22000,'SHOPEE JAKARTA ID',null]],h)), u9=KVB.klasifikasi(d9,KVB.antrean(d9,{}).L,[])[0]; cek('R8 Shopee di kartu: Belum dirinci, bukan pindah ke tampungan',u9.jenis==='Keluar'&&u9.tier==='dirinci'&&d9.angBy[u9.angId].subj==='Belanja online'); }
   // S. satu mesin pindah: susun ulang, urutan impor, impor ulang, kembalikan
   { const susun=(rw)=>{ const s=KVS.susun(rw); return s.kosong?rw:MZ.terapkanLokal(rw,s.R); };
     const kanon=(rw)=>{ const D=MZ.bangun(rw), k=(t)=>t.akun+'|'+t.tgl+'|'+t.pos+'|'+t.jml; return D.trx.map(t=>{ const l=t.pindah?D.trx.filter(u=>u!==t&&u.idPindah&&u.idPindah===t.idPindah).map(k).sort().join('&'):''; return [k(t),t.bersih,t.kvId?'k':'s',t.pindah?'P>'+t.akunPindah:t.angId,l].join(' '); }).sort().join('\n'); };
@@ -574,6 +574,15 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
     const s=KVS.susun(r), r2=MZ.terapkanLokal(r,s.R), D=MZ.bangun(r2), f=(t)=>D.trx.find(x=>x.akun==='DBS 7001'&&x.tgl===t);
     cek('T1 transfer yang tercatat pemasukan biasa ikut dipasangkan (bukan belanja QR)',s.info.pasang===2&&s.info.ganti===1&&f('2026-01-11').pindah&&f('2026-01-11').akunPindah==='BCA 5142'&&!f('2026-01-20').pindah);
     cek('T2 satu sisi menunjuk akun yang salah: dibetulkan',f('2026-01-15').akunPindah==='BCA 5142'&&f('2026-01-15').idPindah===D.trx.find(x=>x.akun==='BCA 5142'&&x.tgl==='2026-01-15').idPindah&&KVS.susun(r2).kosong); }
+  // U. "Belum dirinci" & kartu di sheet Akun
+  { const GO='GOJEK RECURRING NON3DS', rw=mk([['DBS 7001','2026-01-06',-14500,GO,{p:'GPY 1770',id:'A'}],['DBS 7001','2026-01-10',-120000,'SHOPEE JAKARTA ID',{p:'SHP 1770',id:'S1'}],['GPY 1770','2026-01-03',-10000,'Warung',{a:'A1'}]],
+      [['GPY 1770','2026-01-06',14500,GO,{p:'DBS 7001',id:'A'}],['SHP 1770','2026-01-10',120000,'s',{p:'DBS 7001',id:'S1'}],['SHP 1770','2026-01-12',-60000,'manual sabun',{a:'A1'}]]);
+    let D=MZ.bangun(rw); const ts=D.trx.filter(t=>{const k=t.kvId&&t.pindah&&D.konvBy[t.kvId];return k&&KVC.bukanPindah(D,t,k);}), R=KVC.rencanaDr(D,ts), M=KVC.manualTampung(D,ts), r2=MZ.terapkanLokal(rw,R), z=per(r2);
+    cek('U1 Belum dirinci: 2 jadi pengeluaran, sisi tampungan dihapus, 2 kategori baru, cek lolos, catatan manual tampungan diperingatkan',ts.length===2&&R.tambah.filter(x=>x.sheet==='Anggaran').length===2&&z.D.trx.filter(t=>KVC.isDr(z.D,t.angId)&&!t.pindah).length===2&&!z.D.trx.some(t=>!t.kvId&&t.pindah)&&C(z.D,INTI)&&KVS.susun(r2).kosong&&M.length===1);
+    const S0={}; KVC.tambah(S0,KVC.dariTabel({rows:[{tgl:'2026-01-10',jml:-120000,cb:'Sabun mandi x2',isi:{merch:'Toko Rekaan',bayar:'DBS [*7001]'}}]},'s'),'s'); const M2=KVC.cocok(z.D,S0.rows,{}), o=M2[0];
+    cek('U2 Pelengkap merinci baris Belum dirinci',o.st==='cocok'&&o.dirinci&&KVC.usul(z.D,o)!==o.t.angId);
+    const rk=JSON.parse(JSON.stringify(rw)); const ik=rk.values.Akun[0].indexOf('Kartu'); rk.values.Akun.forEach((r,i)=>{ if(i) r[ik]=r[0]==='DBS 7001'?'4444, 9999':''; }); const Dk=MZ.bangun(rk);
+    cek('U3 kartu dari kolom Kartu di sheet Akun',KVC.akunKartu(Dk,'4444')==='DBS 7001'&&KVC.kartu(Dk,[{kartu:'9999',sen:100,tgl:'2026-01-01'}],{})['9999'].akun==='DBS 7001'&&KVC.akunBayar(Dk,'DBS [*4444]',{}).akun==='DBS 7001'); }
   // P7. acak: 200 susunan berantakan → sekali jalan selesai; baris koran & nominalnya tidak pernah berubah
   let sd=7; const rnd=()=>(sd=(sd*1103515245+12345)%2147483648)/2147483648, ri=(n)=>Math.floor(rnd()*n); let gagal=0;
   for(let u=0;u<200;u++){ const X=[],Sm=[],n=3+ri(10); let g=0;

@@ -376,3 +376,4 @@ button.kvg-kpi:disabled{cursor:default}button.kvg-kpi:disabled:hover{border-colo
 .kv5-pl{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;border:1px solid currentColor;white-space:nowrap}.kv5-pl i{font-style:normal}.kv5-pl:hover{background:var(--color-surface-2)}.kv5-pl:focus-visible{outline:2px solid var(--brand-primary);outline-offset:1px}
 .kv5-pl.kv5-merah{color:var(--color-danger)}.kv5-pl.kv5-kuning{color:var(--color-warning)}html.dark .kv5-pl.kv5-merah{color:#FF8F8F}html.dark .kv5-pl.kv5-kuning{color:#FFC46B}
 @media (max-width:699px){#app .kv-hrow{min-height:50px}.kv5-pl{white-space:normal;padding:6px 10px}}
+#app .kvc-tb .kvc-kor .sm{white-space:normal;overflow-wrap:anywhere}

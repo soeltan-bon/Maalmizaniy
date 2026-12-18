@@ -9,7 +9,7 @@ const KAT = { Belanja: ['var(--brand-pink)', '◈'], Digital: ['var(--brand-blue
 const ico = (k) => { const c = KAT[k] || ['var(--color-text-faint)', (k || '?').charAt(0)]; return '<span class="ico" style="background:' + c[0] + '">' + esc(c[1]) + '</span>'; };
 const ikPk = (k) => (k === 'Pindah antar akun' ? '<span class="ico" style="background:var(--color-text-muted)">⇄</span>' : ico(k));
 const JENIS_AKUN = { bank: 'Bank', kartu: 'Kartu Kredit', tampungan: 'Tampungan', aset: 'Aset' };
-const TIER = { tautkan: ['⛓', 'Sudah tercatat', 'catatan sementara ditautkan ke koran'], pindah: ['⇄', 'Pindah', 'dari pasangan koran antar akun'], aturan: ['⚑', 'Aturan', 'bawaan & kata kunci merchant'], riwayat: ['↺', 'Riwayat', 'keputusan lama untuk catatan bank serupa'], ragu: ['?', 'Perlu ditinjau', 'dikelompokkan per merchant'] };
+const TIER = { tautkan: ['⛓', 'Sudah tercatat', 'catatan sementara ditautkan ke koran'], pindah: ['⇄', 'Pindah', 'dari pasangan koran antar akun'], aturan: ['⚑', 'Aturan', 'bawaan & kata kunci merchant'], riwayat: ['↺', 'Riwayat', 'keputusan lama untuk catatan bank serupa'], dirinci: ['…', 'Belum dirinci', 'menunggu rincian dari Pelengkap'], pelengkap: ['✚', 'Pelengkap', 'dari PDF Gojek / CSV Shopee'], ragu: ['?', 'Perlu ditinjau', 'dikelompokkan per merchant'] };
 const pemilikCfg = () => (S.cfg && Array.isArray(S.cfg.pemilik) ? S.cfg.pemilik : []);   // nama pemilik hanya di pengaturan perangkat (terenkripsi), tidak di kode
 
 /* ---------- status transaksi per dokumen (badge ke-4 di kisi & tabel) ---------- */
@@ -239,7 +239,7 @@ Object.assign(A, {
     S.cfg = Object.assign({}, S.cfg, { pemilik: L }); await SEC.simpanCfg(S.cfg); pesan(L.length ? 'Nama pemilik disimpan di perangkat ini (terenkripsi).' : 'Nama pemilik dikosongkan.');
   }
 });
-function buangAngBaru() { const D = S.D; if (!D) return; D.ang.filter((a) => a._baru).forEach((a) => delete D.angBy[a.id]); D.ang = D.ang.filter((a) => !a._baru); PAKAI = null; }
+function buangAngBaru() { const D = S.D; if (!D) return; D.ang.filter((a) => a._baru && !a._dr).forEach((a) => delete D.angBy[a.id]); D.ang = D.ang.filter((a) => !a._baru || a._dr); PAKAI = null; }   // "Belum dirinci" (otomatis) tidak ikut dibuang
 function inputB(el, ketik) {
   const k = el.dataset.i, I = S.trx;
   if (k === 'pkCari' && S.pk) { S.pk.q = el.value; cariNanti(); return true; }

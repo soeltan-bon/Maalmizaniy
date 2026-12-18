@@ -13,13 +13,13 @@ function kvcM() { if (!S.kvc || !S.kvc.rows.length) return []; const v = kvcVer(
   KVCM.M.forEach((o) => { if (o.st === 'cocok' && S.kvc.pil[o.r.id] === undefined) S.kvc.pil[o.r.id] = KVC.usul(S.D, o); }); return KVCM.M; }
 /* angka di tab: yang bisa dikerjakan sekarang (siap dilengkapi + perlu dipilih kategorinya) */
 const kvcPerlu = () => kvcM().filter((o) => ['cocok', 'pilih'].includes(kvcStatus(o))).length;
-function kvcStatus(o) { if (o.st !== 'cocok') return o.st; if (S.kvc.aksi[o.r.id] === 'lewati') return 'lewati'; if (o.dariPindah && !S.kvc.pil[o.r.id]) return 'pilih'; return Object.keys(KVC.ubah(S.D, o, S.kvc.pil[o.r.id])).length ? 'cocok' : 'lengkap'; }
+function kvcStatus(o) { if (o.st !== 'cocok') return o.st; if (S.kvc.aksi[o.r.id] === 'lewati') return 'lewati'; if ((o.dariPindah || o.dirinci) && !S.kvc.pil[o.r.id]) return 'pilih'; return Object.keys(KVC.ubah(S.D, o, S.kvc.pil[o.r.id])).length ? 'cocok' : 'lengkap'; }
 const KVC_PERHATIAN = new Set(['tak', 'peta', 'pilih']);
 
 /* apa yang masih menunggu dilengkapi: baris kartu/bank yang tercatat pindah ke tampungan */
 function vGantung() {
   const G = KVC.menggantung(S.D, new Set(kvcM().filter((o) => o.k).map((o) => o.k.id))); if (!G.length) return '';
-  return '<section class="card pad kvm-gt"><b>Belum ada rinciannya: tercatat pindah ke tampungan, padahal dibayar langsung</b>' + G.map((o) => '<div>' + logoAkun(o.akun, 22) + '<span><b>' + esc(o.akun) + '</b> · ' + o.n + ' baris · ' + rp(o.jml) + '<span class="t-muted"> · ' + Object.keys(o.bln).sort().map((m) => esc(MZ.ymLabel(m, 1)) + ' (' + o.bln[m] + ')').join(', ') + '</span></span></div>').join('') + '<div class="t-muted sm">Unggah ' + (G.some((o) => /go-?pay|\bgpy\b/i.test(o.akun)) ? 'PDF riwayat Gojek / koran GoPay' : '') + (G.length > 1 ? ' dan ' : '') + (G.some((o) => !/go-?pay|\bgpy\b/i.test(o.akun)) ? 'CSV Shopee' : '') + ' bulan itu. Yang cocok berubah menjadi pengeluaran berikut kategorinya.</div></section>';
+  return '<section class="card pad kvm-gt"><b>Belum ada rinciannya: tercatat pindah ke tampungan, padahal dibayar langsung</b>' + G.map((o) => '<div>' + logoAkun(o.akun, 22) + '<span><b>' + esc(o.akun) + '</b> · ' + o.n + ' baris · ' + rp(o.jml) + '<span class="t-muted"> · ' + Object.keys(o.bln).sort().map((m) => esc(MZ.ymLabel(m, 1)) + ' (' + o.bln[m] + ')').join(', ') + '</span></span></div>').join('') + '<div class="t-muted sm">Unggah ' + (G.some((o) => /go-?pay|\bgpy\b/i.test(o.akun)) ? 'PDF riwayat Gojek / koran GoPay' : '') + (G.length > 1 ? ' dan ' : '') + (G.some((o) => !/go-?pay|\bgpy\b/i.test(o.akun)) ? 'CSV Shopee' : '') + ' bulan itu. Yang cocok berubah menjadi pengeluaran berikut kategorinya. Atau catat dulu sebagai <b>Belum dirinci</b>; Pelengkap merincinya kapan saja.</div><div><button class="btn" data-a="drSemua">Jadikan Belum dirinci</button></div></section>';
 }
 function vPelengkap() {
   const C = S.kvc, D = S.D;
@@ -42,7 +42,7 @@ function vPelengkap() {
   // nomor kartu di riwayat GoPay → akun
   const KT = M.kartu || {}, kt = Object.keys(KT).sort((x, y) => !!KT[x].akun - !!KT[y].akun || KT[y].n - KT[x].n), belumK = kt.filter((k) => !KT[k].akun), akK = D.akun.filter((a) => a.jenis !== 'tampungan' && a.aktif !== false), DR = { peta: 'pilihan Anda', nama: 'dari nama akun', cocok: 'dari nominal yang cocok' };
   if (kt.length) h += '<details class="card pad kvc-peta kvc-ptk"' + (belumK.length || C.kartuBuka ? ' open' : '') + '><summary data-a="kvcKartuBuka"><b>' + (belumK.length ? belumK.length + ' kartu belum dikenali' : 'Kartu') + '</b> <span class="sm t-muted">' + kt.map((k) => 'xx-' + k + ' → ' + esc(KT[k].akun || '?')).join(' · ') + '</span></summary>' +
-    '<div class="sm t-muted">Cukup dipilih sekali. Disimpan terenkripsi di perangkat ini dan dipakai untuk file berikutnya.</div>' + kt.map((k) => '<div class="kvc-prow"><b>xx-' + k + '</b><span class="t-muted">' + KT[k].n + ' pembayaran' + (KT[k].dari ? ' · ' + DR[KT[k].dari] : '') + '</span><select data-i="kvcPeta" data-k="xx-' + k + '" aria-label="Akun kartu xx-' + k + '"' + (KT[k].akun ? '' : ' class="kvm-kosong"') + '><option value="">— pilih akun —</option>' + akK.map((a) => '<option value="' + esc(a.nama) + '"' + (a.nama === KT[k].akun ? ' selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '<option value="abaikan"' + (KT[k].akun === 'abaikan' ? ' selected' : '') + '>abaikan</option></select></div>').join('') + '</details>';
+    '<div class="sm t-muted">Cukup dipilih sekali. Disimpan di sheet Akun (kolom Kartu), jadi berlaku di laptop dan HP.</div>' + kt.map((k) => '<div class="kvc-prow"><b>xx-' + k + '</b><span class="t-muted">' + KT[k].n + ' pembayaran' + (KT[k].dari ? ' · ' + DR[KT[k].dari] : '') + '</span><select data-i="kvcPeta" data-k="xx-' + k + '" aria-label="Akun kartu xx-' + k + '"' + (KT[k].akun ? '' : ' class="kvm-kosong"') + '><option value="">— pilih akun —</option>' + akK.map((a) => '<option value="' + esc(a.nama) + '"' + (a.nama === KT[k].akun ? ' selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '<option value="abaikan"' + (KT[k].akun === 'abaikan' ? ' selected' : '') + '>abaikan</option></select></div>').join('') + '</details>';
   if ((n.pilih || 0) > 1) h += '<section class="card pad kvm-semua"><span><b>' + n.pilih + ' belum ada kategorinya</b> <span class="t-muted">isi satu per satu di tabel, atau sekaligus:</span></span><span class="kvm-pil">' + pemilih('kvcSemua', '*', 'Keluar', '', '', 'full', '', 'Satu kategori untuk ' + n.pilih + ' baris') + '</span></section>';
   // peta metode bayar yang belum dikenali (sekali per perangkat)
   const lab = {}; M.forEach((o) => { if (o.st === 'peta') lab[o.r.bayar] = (lab[o.r.bayar] || 0) + 1; });
@@ -97,6 +97,13 @@ Object.assign(A, {
 function kvcPilih(n, v) { if (S.kvc && v && v.startsWith('A:')) S.kvc.pil[n] = v.slice(2); }
 async function kvcPeta(el) {
   const l = el.dataset.k, v = el.value; if (!v) return;
+  const d4 = (/^xx-(\d{4})$/.exec(l) || [])[1];
+  if (d4 && v !== 'abaikan') {   // kartu → kolom Kartu di sheet Akun (sama di semua perangkat)
+    const D = S.D, R = { ubah: [], tambah: [], hapusBaris: [] }, tulisK = (a, L) => R.ubah.push({ sheet: 'Akun', row: a._r, kolom: 'Kartu', lama: (a.kartu || []).join(', '), baru: L.join(', '), alasan: 'kartu xx-' + d4 });
+    D.akun.forEach((a) => { const L = a.kartu || []; if (a.nama === v && !L.includes(d4)) tulisK(a, L.concat([d4])); else if (a.nama !== v && L.includes(d4)) tulisK(a, L.filter((x) => x !== d4)); });
+    const p = Object.assign({}, petaBayar()); delete p[l]; S.cfg = Object.assign({}, S.cfg, { petaBayar: p }); await SEC.simpanCfg(S.cfg);
+    if (R.ubah.length && await tulis(R, 'Kartu xx-' + d4 + ' → ' + v)) pesan('Kartu xx-' + d4 + ' → ' + v + ' · disimpan di sheet Akun (kolom Kartu).'); return;
+  }
   S.cfg = Object.assign({}, S.cfg, { petaBayar: Object.assign({}, petaBayar(), { [l]: v }) }); await SEC.simpanCfg(S.cfg);
   pesan('"' + l + '" → ' + v + ' · disimpan di perangkat ini (terenkripsi).');
 }

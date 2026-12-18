@@ -118,15 +118,17 @@ KVB.klasifikasi = function (D, L, pemilik) {
     U[x.n] = { tier: 'ragu', why: 'top up GoPay ke nomor lain — bukan pindah, pilih subjek pengeluarannya' }; });
   // kartu/bank membayar Gojek langsung (bukan TOP UP) dan tidak ada baris masuknya di koran GoPay = pengeluaran, walau riwayat lama bilang pindah
   if (G && D.koranAkun[G]) L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && x.pos === 'Keluar' && u.jenis === 'Pindah' && u.akunPindah === G && KVC.GOJ_RE.test(x.cb) && !KV.TOPUP_GOPAY.test(x.cb) && KVT.tercakup(D, G, x.tgl))
-    U[x.n] = { tier: 'ragu', why: 'Gojek dibayar langsung dari akun ini, tidak lewat saldo GoPay — pilih subjeknya, atau lengkapi dari PDF Gojek' }; });
+    U[x.n] = KVB.dr(D, x); });
   // belanja Shopee/Tokopedia dari kartu/bank: langsung pengeluaran, tidak lagi lewat akun tampungan tanpa koran (dulu: rinciannya tidak terbaca Pelengkap)
   L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && x.pos === 'Keluar' && u.jenis === 'Pindah' && KVC.TOKO_RE.test(x.cb) && !KVP.RE_MASUK.test(x.cb) && (D.akunBy[u.akunPindah] || {}).jenis === 'tampungan' && !D.koranAkun[u.akunPindah])
-    U[x.n] = { tier: 'ragu', why: 'belanja online dibayar langsung — terisi otomatis dari CSV Shopee di Pelengkap, atau pilih subjeknya' }; });
+    U[x.n] = KVB.dr(D, x); });
   // tanpa riwayat & tanpa kata kunci: NAMA merchant sebagai kata kunci (kata utuh, ≥ 4 huruf), hanya bila merchant itu punya satu subjek yang ada
   const N = KVB.namaMerchant(D);
   L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || u.angId || u.jenis === 'Pindah') return;
     const hit = N.filter((m) => (!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)).sort((p, q) => q.kata.length - p.kata.length)[0];
     if (hit) Object.assign(u, { tier: 'aturan', jenis: x.pos, angId: hit.angId, merch: hit.nama, merchId: hit.id, why: 'nama merchant "' + hit.nama + '"' }); });
+  // Gojek/GoPay & toko online yang masih ragu, dibayar dari kartu/bank: Belum dirinci (dirinci Pelengkap), bukan antrean review
+  L.forEach((x) => { const u = U[x.n]; if (u && u.tier === 'ragu' && !pre[x.n] && x.pos === 'Keluar' && (D.akunBy[x.akun] || {}).jenis !== 'tampungan' && (KVC.GOJ_RE.test(x.cb) || KVC.TOKO_RE.test(x.cb)) && !KV.TOPUP_GOPAY.test(x.cb) && !KVP.RE_MASUK.test(x.cb)) U[x.n] = KVB.dr(D, x); });
   return U;
 };
 /* nama merchant yang aman dipakai sebagai kata kunci: ≥ 4 huruf, satu subjek, subjeknya ada di Anggaran */
@@ -153,6 +155,8 @@ const kvbBiaya = (R, t, jml, biaya) => { kvbTetap(R, t, 'Biaya Transfer', biaya 
 const kvbUbah = (R, t, kolom, baru, alasan) => { const lama = kvbKolom(t)[kolom]; if (String(lama == null ? '' : lama) !== String(baru)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom, lama, baru, alasan }); };
 
 /* rencana tulis Transaksi. K = keputusan per x.n (bentuk v8.6), U = usulan klasifikasi (untuk pasangan pindah di L) */
+/* belanja Gojek/toko online dari kartu/bank: "Belum dirinci" (bukan pindah ke tampungan, bukan antrean review) */
+KVB.dr = (D, x) => { const j = KVC.jenisDr(x.cb), a = KVC.angDr(D, j); return { tier: 'dirinci', jenis: 'Keluar', angId: a.id, drJ: j, merch: j === 'toko' ? '' : 'Gojek', why: (j === 'toko' ? 'belanja online' : 'Gojek/GoPay') + ' dibayar langsung — dirinci otomatis saat Pelengkap diunggah' }; };
 KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
   const K2 = {};
   L.forEach((x) => {
@@ -212,6 +216,8 @@ KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
       Jumlah: jL / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': jL / 100, Keterangan: '', 'Catatan Bank': x.cb, 'Akun Pindah': x.akun, Bukti: '', 'Id Pindah': id, 'Id Pinjaman': '', 'Konversi Item Id': '' } });
     sudah[id + '|' + k.akunPindah] = 1;
   });
+  // "Belum dirinci" yang baru dibuat ikut ditulis ke Anggaran, dari jalur simpan mana pun
+  const pk = new Set(R.tambah.filter((t) => t.sheet === 'Transaksi').map((t) => t.values['Anggaran Id'])); D.ang.filter((a) => a._dr && a._baru && pk.has(a.id) && !R.tambah.some((t) => t.sheet === 'Anggaran' && t.values['Anggaran Id'] === a.id)).forEach((a) => R.tambah.unshift({ sheet: 'Anggaran', alasan: 'Belum dirinci', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } }));
   return R;
 };
 
