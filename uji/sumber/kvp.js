@@ -61,7 +61,9 @@ KVP.periksa = function (D, P) {
     const bebas = dekat.filter((o) => !o.pas && o.t && !kunci(o.t)).slice(0, 3), dip = dekat.filter((o) => o.pas);
     const tu = KV.TOPUP_GOPAY.exec(t.cb || ''), nomorLain = keluar && A2 === G && tu && tu[1] && nomG && tu[1].slice(-8) !== nomG ? tu[1] : '';
     const kartu = keluar && A2 === G && KVC.GOJ_RE.test(t.cb || '') && !KV.TOPUP_GOPAY.test(t.cb || '') && !bebas.some((o) => !o.biaya);
-    sisa.push({ t, sem: L.filter((s) => !s.kvId), lawan: A2 || '', bebas, dip, nomorLain, kunci: kc, sebab: !ada ? 'akun' : kartu ? 'kartu' : nomorLain ? 'nomor' : bebas.length ? 'calon' : dip.length ? 'habis' : 'kosong' });
+    // pasangannya sudah dipakai salinan baris ini dari file koran lain (dua file koran tumpang tindih)
+    const kb = KV.kembar(D).by[t.kvId], kembar = kb && dip.some((o) => o.pas && o.pas.kvId === kb.id) ? kb : null;
+    sisa.push({ t, sem: L.filter((s) => !s.kvId), lawan: A2 || '', bebas, dip, nomorLain, kunci: kc, kembar, sebab: !ada ? 'akun' : kembar ? 'kembar' : kartu ? 'kartu' : nomorLain ? 'nomor' : bebas.length ? 'calon' : dip.length ? 'habis' : 'kosong' });
   });
   // satu pindah cukup diputuskan sekali: sisi masuk yang sudah muncul sebagai calon sisi keluar ikut saja (tidak ditagih dua kali)
   { const ikut = new Set(); sisa.forEach((s) => { if (s.t.pos === 'Keluar') s.bebas.forEach((o) => o.t && ikut.add(o.t.id)); }); for (let i = sisa.length - 1; i >= 0; i--) if (sisa[i].t.pos === 'Masuk' && ikut.has(sisa[i].t.id)) sisa.splice(i, 1); }

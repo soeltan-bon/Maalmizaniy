@@ -79,6 +79,7 @@ function hitungNotif() {
     const o = ak(akun), R = statusKoran(akun), dk = X.docs.filter((d) => d.akun === akun && !['lengkap', 'dikunci'].includes(d.status)), jn = {};
     dk.forEach((d) => (jn[d.status] = jn[d.status] || []).push(d.id));
     Object.keys(jn).forEach((st) => pil(o, st === 'belum-verif' ? 'kuning' : 'merah', '!', 'koran ' + ST_KORAN[st][1].toLowerCase() + blnT(jn[st]), R.koran ? 'rvStatus' : 'lKoranBuka', akun, R.koran ? 'koran' : ''));
+    KV.kembar(D).dok.filter((x) => x.akun === akun).forEach((x) => pil(o, 'merah', '⧉', x.n + ' baris koran ada di dua file · ' + MZ.ymLabel((X.docs.find((d) => d.id === x.b) || {}).rekon || '', 1), 'rvBuka', x.b, ''));
     if (R.kat) pil(o, 'kuning', '✎', R.kat.n + ' baris belum dikategorikan' + blnT(R.kat.docs), 'rvStatus', akun, 'kat');
     if (R.tunggu) { const L = X.pindah.filter((p) => p.status === 'menunggu' && (p.kKeluar || p.kMasuk).akun === akun); pil(o, 'kuning', '◷', R.tunggu.n + ' pindah menunggu koran ' + [...new Set(L.map((p) => p.lawan))].join(', '), 'rvStatus', akun, 'tunggu'); }
   });
@@ -539,6 +540,8 @@ function vSelisih(d) {
   const o = KV.selisihSebab(S.D, X.docs)[d.id]; if (!o) return '';
   const bl = (x) => esc(MZ.ymLabel(x.rekon, 1)), btn = (a, v, t, pri) => '<button class="btn' + (pri ? ' pri' : '') + '" data-a="' + a + '" data-v="' + esc(v) + '">' + t + '</button>';
   const F = {
+    kembar: () => { const dl = X.docs.find((x) => x.id === o.lain) || {}, semua = o.n === o.nIni;
+      return ['Baris koran ini juga ada di file lain', o.n + ' dari ' + o.nIni + ' baris koran ini persis sama dengan baris di koran ' + esc(dl.akun || '') + ' ' + esc(MZ.ymLabel(dl.rekon || '', 1)) + (dl.file ? ' (' + esc(dl.file) + ')' : '') + '. Periode dua file ini tumpang tindih, jadi saldo berantai & pasangan pindah ikut kacau.' + (semua ? ' Semua barisnya sudah ada di file itu, jadi impor yang ini bisa dihapus.' : ' Tidak semua barisnya ada di file itu — periksa dulu file mana yang benar sebelum menghapus.'), btn('rvBuka', o.lain, 'Buka koran ' + esc(MZ.ymLabel(dl.rekon || '', 1))) + (semua ? btn('hapusImpor', d.id, 'Hapus impor ini…') : '')]; },
     awal: () => ['Saldo awal akun belum sama dengan koran pertama', 'Saldo Awal ' + esc(d.akun) + ' di sheet Akun ' + rp(o.akun) + ', sedangkan koran ' + bl(d) + ' dimulai dari ' + rp(o.koran) + ' (beda ' + rp(Math.abs(o.beda)) + '). Semua koran sesudahnya ikut beda.', btn('selAwal', d.id, 'Samakan Saldo Awal akun', 1)],
     celah: () => ['Saldo tidak menyambung dari ' + bl(o.dari), 'Koran ini dimulai dari saldo yang berbeda ' + rp(Math.abs(o.beda)) + ' dengan saldo akhir koran ' + bl(o.dari) + '. Biasanya ada koran yang terlewat di antaranya, atau salah satunya file yang keliru.', btn('imKe', 'impor', 'Buka Impor') + btn('timpa', d.id, 'Ganti file koran ini')],
     isi: () => ['Baris koran ini di sheet Konversi tidak lengkap', 'Sheet Dokumen mencatat ' + o.baris[0] + ' baris, di sheet Konversi ada ' + o.baris[1] + (o.beda ? ' (total beda ' + rp(Math.abs(o.beda)) + ')' : '') + '. Impor ulang file yang sama untuk menimpanya — kategori yang sudah tersimpan tetap.', btn('timpa', d.id, 'Impor ulang koran ini', 1)],

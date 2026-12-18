@@ -61,6 +61,19 @@ KV.dokumen = function (D) {
     return Object.assign({}, d, { simpan: s, cocok, tertaut, status, jenis: a ? a.jenis : '' });
   });
 };
+/* baris koran kembar antar dokumen: akun, tanggal, nominal & catatan bank sama, tetapi di dua file koran berbeda
+   (periode dua file tumpang tindih, atau satu periode diimpor dua kali dengan id berbeda) → saldo berantai & pasangan pindah kacau */
+KV.kembar = function (D) {
+  if (D._kembar) return D._kembar;
+  const g = {}, by = {}, pr = {}, nDok = {}; D.konv.forEach((k) => { nDok[k.doc] = (nDok[k.doc] || 0) + 1; const key = [k.akun, k.tgl, k.debet, k.kredit, String(k.cb || '').replace(/\s+/g, ' ').trim().toUpperCase()].join('|'); (g[key] = g[key] || []).push(k); });
+  Object.values(g).forEach((L) => { const docs = [...new Set(L.map((k) => k.doc))]; if (docs.length < 2) return;
+    // pasangkan salinan per dokumen (baris kembar di dokumen yang sama — mis. dua transfer identik sehari — bukan kembar)
+    const per = {}; L.forEach((k) => (per[k.doc] = per[k.doc] || []).push(k)); const [d0, ...lain] = docs.sort();
+    lain.forEach((d1) => { const n = Math.min(per[d0].length, per[d1].length); for (let i = 0; i < n; i++) { by[per[d0][i].id] = per[d1][i]; by[per[d1][i].id] = per[d0][i]; }
+      const o = pr[d0 + '|' + d1] = pr[d0 + '|' + d1] || { a: d0, b: d1, n: 0, akun: L[0].akun }; o.n += n; }); });
+  const dok = Object.values(pr).map((o) => Object.assign(o, { nA: nDok[o.a], nB: nDok[o.b] }));
+  return (D._kembar = { by, dok, n: Object.keys(by).length / 2 });
+};
 /* kenapa saldo koran beda dengan sheet Dokumen: dihitung berantai dari Saldo Awal akun → cari titik awal bedanya
    awal   : koran pertama akun — Saldo Awal di sheet Akun ≠ saldo awal di koran
    celah  : saldo awal koran ini ≠ saldo akhir koran sebelumnya (ada bulan yang terlewat / salah file)
@@ -71,8 +84,9 @@ KV.selisihSebab = function (D, docs) {
   Object.values(per).forEach((L) => { L.sort((a, b) => (a.rekon + (a.mulai || '')).localeCompare(b.rekon + (b.mulai || ''))); let asal = null;
     L.forEach((d, i) => { const s = d.simpan, p = L[i - 1], a = D.akunBy[d.akun] || {}; if (!s || d.status !== 'selisih') { if (d.status !== 'selisih') asal = null; return; }
       const isi = (s.baris || 0) !== d.baris || (s.saldoAwal != null && s.saldoAkhir != null && s.saldoAkhir - s.saldoAwal !== d.kredit - d.debet);
-      let o;
-      if (isi) o = { jenis: 'isi', beda: (s.saldoAkhir - s.saldoAwal) - (d.kredit - d.debet), baris: [s.baris || 0, d.baris] };
+      let o; const kb = KV.kembar(D).dok.find((x) => x.a === d.id || x.b === d.id);
+      if (kb) o = { jenis: 'kembar', lain: kb.a === d.id ? kb.b : kb.a, n: kb.n, nIni: kb.a === d.id ? kb.nA : kb.nB, nLain: kb.a === d.id ? kb.nB : kb.nA };
+      else if (isi) o = { jenis: 'isi', beda: (s.saldoAkhir - s.saldoAwal) - (d.kredit - d.debet), baris: [s.baris || 0, d.baris] };
       else if (!p && s.saldoAwal != null && s.saldoAwal !== (a.saldoAwal || 0)) o = { jenis: 'awal', beda: s.saldoAwal - (a.saldoAwal || 0), koran: s.saldoAwal, akun: a.saldoAwal || 0, tgl: d.mulai };
       else if (p && p.simpan && p.simpan.saldoAkhir != null && s.saldoAwal != null && s.saldoAwal !== p.simpan.saldoAkhir) o = { jenis: 'celah', beda: s.saldoAwal - p.simpan.saldoAkhir, dari: p, };
       else o = { jenis: 'turunan', asal: asal || p };

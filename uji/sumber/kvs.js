@@ -53,6 +53,7 @@ KVS.ringkas = function (D, s) {
     'kartu bayar langsung tapi tercatat pindah: gojek/gopay ' + (kt.gojek || 0) + ' · toko online ' + (kt.toko || 0),
     (() => { const q = KVB.antrean(D, {}), U = q.L.length ? KVB.klasifikasi(D, q.L, []) : {}, n = {}, al = {}; q.L.forEach((x) => { const u = U[x.n] || {}; n[u.tier || '?'] = (n[u.tier || '?'] || 0) + 1; if (u.tier === 'ragu') { const k = KVC.GOJ_RE.test(x.cb) ? 'gojek' : KVC.TOKO_RE.test(x.cb) ? 'toko' : /koran|pindah|pasangan/i.test(u.why || '') ? 'pindah' : /riwayat|baru|kata kunci/i.test(u.why || '') ? 'merchant baru' : 'lain'; al[k] = (al[k] || 0) + 1; } });
       return 'belum dikategorikan per alasan: ' + (Object.entries(n).map(([k, v]) => k + ' ' + v).join(', ') || '-') + (Object.keys(al).length ? ' · ragu: ' + Object.entries(al).map(([k, v]) => k + ' ' + v).join(', ') : '') + ' · bulan: ' + new Set(q.L.map((x) => x.rekon)).size; })(),
+    'koran kembar antar file: ' + (KV.kembar(D).n ? KV.kembar(D).n + ' baris di ' + KV.kembar(D).dok.length + ' pasang file (' + [...new Set(KV.kembar(D).dok.map((x) => (D.akunBy[x.akun] || {}).jenis || '?'))].join(', ') + ')' + (KV.kembar(D).dok.some((x) => x.n === x.nA || x.n === x.nB) ? ' · ada file yang seluruhnya kembar' : '') : '-'),
     KVS.rincianCek(D),
     'cek gagal: ' + (C.length ? C.map((c) => c.id + ' ' + c.n).join(', ') : 'tidak ada')].join('\n');
 };

@@ -4405,6 +4405,19 @@ KV.dokumen = function (D) {
     return Object.assign({}, d, { simpan: s, cocok, tertaut, status, jenis: a ? a.jenis : '' });
   });
 };
+/* baris koran kembar antar dokumen: akun, tanggal, nominal & catatan bank sama, tetapi di dua file koran berbeda
+   (periode dua file tumpang tindih, atau satu periode diimpor dua kali dengan id berbeda) → saldo berantai & pasangan pindah kacau */
+KV.kembar = function (D) {
+  if (D._kembar) return D._kembar;
+  const g = {}, by = {}, pr = {}, nDok = {}; D.konv.forEach((k) => { nDok[k.doc] = (nDok[k.doc] || 0) + 1; const key = [k.akun, k.tgl, k.debet, k.kredit, String(k.cb || '').replace(/\s+/g, ' ').trim().toUpperCase()].join('|'); (g[key] = g[key] || []).push(k); });
+  Object.values(g).forEach((L) => { const docs = [...new Set(L.map((k) => k.doc))]; if (docs.length < 2) return;
+    // pasangkan salinan per dokumen (baris kembar di dokumen yang sama — mis. dua transfer identik sehari — bukan kembar)
+    const per = {}; L.forEach((k) => (per[k.doc] = per[k.doc] || []).push(k)); const [d0, ...lain] = docs.sort();
+    lain.forEach((d1) => { const n = Math.min(per[d0].length, per[d1].length); for (let i = 0; i < n; i++) { by[per[d0][i].id] = per[d1][i]; by[per[d1][i].id] = per[d0][i]; }
+      const o = pr[d0 + '|' + d1] = pr[d0 + '|' + d1] || { a: d0, b: d1, n: 0, akun: L[0].akun }; o.n += n; }); });
+  const dok = Object.values(pr).map((o) => Object.assign(o, { nA: nDok[o.a], nB: nDok[o.b] }));
+  return (D._kembar = { by, dok, n: Object.keys(by).length / 2 });
+};
 /* kenapa saldo koran beda dengan sheet Dokumen: dihitung berantai dari Saldo Awal akun → cari titik awal bedanya
    awal   : koran pertama akun — Saldo Awal di sheet Akun ≠ saldo awal di koran
    celah  : saldo awal koran ini ≠ saldo akhir koran sebelumnya (ada bulan yang terlewat / salah file)
@@ -4415,8 +4428,9 @@ KV.selisihSebab = function (D, docs) {
   Object.values(per).forEach((L) => { L.sort((a, b) => (a.rekon + (a.mulai || '')).localeCompare(b.rekon + (b.mulai || ''))); let asal = null;
     L.forEach((d, i) => { const s = d.simpan, p = L[i - 1], a = D.akunBy[d.akun] || {}; if (!s || d.status !== 'selisih') { if (d.status !== 'selisih') asal = null; return; }
       const isi = (s.baris || 0) !== d.baris || (s.saldoAwal != null && s.saldoAkhir != null && s.saldoAkhir - s.saldoAwal !== d.kredit - d.debet);
-      let o;
-      if (isi) o = { jenis: 'isi', beda: (s.saldoAkhir - s.saldoAwal) - (d.kredit - d.debet), baris: [s.baris || 0, d.baris] };
+      let o; const kb = KV.kembar(D).dok.find((x) => x.a === d.id || x.b === d.id);
+      if (kb) o = { jenis: 'kembar', lain: kb.a === d.id ? kb.b : kb.a, n: kb.n, nIni: kb.a === d.id ? kb.nA : kb.nB, nLain: kb.a === d.id ? kb.nB : kb.nA };
+      else if (isi) o = { jenis: 'isi', beda: (s.saldoAkhir - s.saldoAwal) - (d.kredit - d.debet), baris: [s.baris || 0, d.baris] };
       else if (!p && s.saldoAwal != null && s.saldoAwal !== (a.saldoAwal || 0)) o = { jenis: 'awal', beda: s.saldoAwal - (a.saldoAwal || 0), koran: s.saldoAwal, akun: a.saldoAwal || 0, tgl: d.mulai };
       else if (p && p.simpan && p.simpan.saldoAkhir != null && s.saldoAwal != null && s.saldoAwal !== p.simpan.saldoAkhir) o = { jenis: 'celah', beda: s.saldoAwal - p.simpan.saldoAkhir, dari: p, };
       else o = { jenis: 'turunan', asal: asal || p };
@@ -5958,7 +5972,9 @@ KVP.periksa = function (D, P) {
     const bebas = dekat.filter((o) => !o.pas && o.t && !kunci(o.t)).slice(0, 3), dip = dekat.filter((o) => o.pas);
     const tu = KV.TOPUP_GOPAY.exec(t.cb || ''), nomorLain = keluar && A2 === G && tu && tu[1] && nomG && tu[1].slice(-8) !== nomG ? tu[1] : '';
     const kartu = keluar && A2 === G && KVC.GOJ_RE.test(t.cb || '') && !KV.TOPUP_GOPAY.test(t.cb || '') && !bebas.some((o) => !o.biaya);
-    sisa.push({ t, sem: L.filter((s) => !s.kvId), lawan: A2 || '', bebas, dip, nomorLain, kunci: kc, sebab: !ada ? 'akun' : kartu ? 'kartu' : nomorLain ? 'nomor' : bebas.length ? 'calon' : dip.length ? 'habis' : 'kosong' });
+    // pasangannya sudah dipakai salinan baris ini dari file koran lain (dua file koran tumpang tindih)
+    const kb = KV.kembar(D).by[t.kvId], kembar = kb && dip.some((o) => o.pas && o.pas.kvId === kb.id) ? kb : null;
+    sisa.push({ t, sem: L.filter((s) => !s.kvId), lawan: A2 || '', bebas, dip, nomorLain, kunci: kc, kembar, sebab: !ada ? 'akun' : kembar ? 'kembar' : kartu ? 'kartu' : nomorLain ? 'nomor' : bebas.length ? 'calon' : dip.length ? 'habis' : 'kosong' });
   });
   // satu pindah cukup diputuskan sekali: sisi masuk yang sudah muncul sebagai calon sisi keluar ikut saja (tidak ditagih dua kali)
   { const ikut = new Set(); sisa.forEach((s) => { if (s.t.pos === 'Keluar') s.bebas.forEach((o) => o.t && ikut.add(o.t.id)); }); for (let i = sisa.length - 1; i >= 0; i--) if (sisa[i].t.pos === 'Masuk' && ikut.has(sisa[i].t.id)) sisa.splice(i, 1); }
@@ -6055,6 +6071,7 @@ KVS.ringkas = function (D, s) {
     'kartu bayar langsung tapi tercatat pindah: gojek/gopay ' + (kt.gojek || 0) + ' · toko online ' + (kt.toko || 0),
     (() => { const q = KVB.antrean(D, {}), U = q.L.length ? KVB.klasifikasi(D, q.L, []) : {}, n = {}, al = {}; q.L.forEach((x) => { const u = U[x.n] || {}; n[u.tier || '?'] = (n[u.tier || '?'] || 0) + 1; if (u.tier === 'ragu') { const k = KVC.GOJ_RE.test(x.cb) ? 'gojek' : KVC.TOKO_RE.test(x.cb) ? 'toko' : /koran|pindah|pasangan/i.test(u.why || '') ? 'pindah' : /riwayat|baru|kata kunci/i.test(u.why || '') ? 'merchant baru' : 'lain'; al[k] = (al[k] || 0) + 1; } });
       return 'belum dikategorikan per alasan: ' + (Object.entries(n).map(([k, v]) => k + ' ' + v).join(', ') || '-') + (Object.keys(al).length ? ' · ragu: ' + Object.entries(al).map(([k, v]) => k + ' ' + v).join(', ') : '') + ' · bulan: ' + new Set(q.L.map((x) => x.rekon)).size; })(),
+    'koran kembar antar file: ' + (KV.kembar(D).n ? KV.kembar(D).n + ' baris di ' + KV.kembar(D).dok.length + ' pasang file (' + [...new Set(KV.kembar(D).dok.map((x) => (D.akunBy[x.akun] || {}).jenis || '?'))].join(', ') + ')' + (KV.kembar(D).dok.some((x) => x.n === x.nA || x.n === x.nB) ? ' · ada file yang seluruhnya kembar' : '') : '-'),
     KVS.rincianCek(D),
     'cek gagal: ' + (C.length ? C.map((c) => c.id + ' ' + c.n).join(', ') : 'tidak ada')].join('\n');
 };
@@ -6085,7 +6102,7 @@ if (typeof module !== 'undefined') module.exports = KVS;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:selisih-20261219a';
+const BUILD = 'MZUJI:kembar-20261219b';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -7069,6 +7086,7 @@ function hitungNotif() {
     const o = ak(akun), R = statusKoran(akun), dk = X.docs.filter((d) => d.akun === akun && !['lengkap', 'dikunci'].includes(d.status)), jn = {};
     dk.forEach((d) => (jn[d.status] = jn[d.status] || []).push(d.id));
     Object.keys(jn).forEach((st) => pil(o, st === 'belum-verif' ? 'kuning' : 'merah', '!', 'koran ' + ST_KORAN[st][1].toLowerCase() + blnT(jn[st]), R.koran ? 'rvStatus' : 'lKoranBuka', akun, R.koran ? 'koran' : ''));
+    KV.kembar(D).dok.filter((x) => x.akun === akun).forEach((x) => pil(o, 'merah', '⧉', x.n + ' baris koran ada di dua file · ' + MZ.ymLabel((X.docs.find((d) => d.id === x.b) || {}).rekon || '', 1), 'rvBuka', x.b, ''));
     if (R.kat) pil(o, 'kuning', '✎', R.kat.n + ' baris belum dikategorikan' + blnT(R.kat.docs), 'rvStatus', akun, 'kat');
     if (R.tunggu) { const L = X.pindah.filter((p) => p.status === 'menunggu' && (p.kKeluar || p.kMasuk).akun === akun); pil(o, 'kuning', '◷', R.tunggu.n + ' pindah menunggu koran ' + [...new Set(L.map((p) => p.lawan))].join(', '), 'rvStatus', akun, 'tunggu'); }
   });
@@ -7529,6 +7547,8 @@ function vSelisih(d) {
   const o = KV.selisihSebab(S.D, X.docs)[d.id]; if (!o) return '';
   const bl = (x) => esc(MZ.ymLabel(x.rekon, 1)), btn = (a, v, t, pri) => '<button class="btn' + (pri ? ' pri' : '') + '" data-a="' + a + '" data-v="' + esc(v) + '">' + t + '</button>';
   const F = {
+    kembar: () => { const dl = X.docs.find((x) => x.id === o.lain) || {}, semua = o.n === o.nIni;
+      return ['Baris koran ini juga ada di file lain', o.n + ' dari ' + o.nIni + ' baris koran ini persis sama dengan baris di koran ' + esc(dl.akun || '') + ' ' + esc(MZ.ymLabel(dl.rekon || '', 1)) + (dl.file ? ' (' + esc(dl.file) + ')' : '') + '. Periode dua file ini tumpang tindih, jadi saldo berantai & pasangan pindah ikut kacau.' + (semua ? ' Semua barisnya sudah ada di file itu, jadi impor yang ini bisa dihapus.' : ' Tidak semua barisnya ada di file itu — periksa dulu file mana yang benar sebelum menghapus.'), btn('rvBuka', o.lain, 'Buka koran ' + esc(MZ.ymLabel(dl.rekon || '', 1))) + (semua ? btn('hapusImpor', d.id, 'Hapus impor ini…') : '')]; },
     awal: () => ['Saldo awal akun belum sama dengan koran pertama', 'Saldo Awal ' + esc(d.akun) + ' di sheet Akun ' + rp(o.akun) + ', sedangkan koran ' + bl(d) + ' dimulai dari ' + rp(o.koran) + ' (beda ' + rp(Math.abs(o.beda)) + '). Semua koran sesudahnya ikut beda.', btn('selAwal', d.id, 'Samakan Saldo Awal akun', 1)],
     celah: () => ['Saldo tidak menyambung dari ' + bl(o.dari), 'Koran ini dimulai dari saldo yang berbeda ' + rp(Math.abs(o.beda)) + ' dengan saldo akhir koran ' + bl(o.dari) + '. Biasanya ada koran yang terlewat di antaranya, atau salah satunya file yang keliru.', btn('imKe', 'impor', 'Buka Impor') + btn('timpa', d.id, 'Ganti file koran ini')],
     isi: () => ['Baris koran ini di sheet Konversi tidak lengkap', 'Sheet Dokumen mencatat ' + o.baris[0] + ' baris, di sheet Konversi ada ' + o.baris[1] + (o.beda ? ' (total beda ' + rp(Math.abs(o.beda)) + ')' : '') + '. Impor ulang file yang sama untuk menimpanya — kategori yang sudah tersimpan tetap.', btn('timpa', d.id, 'Impor ulang koran ini', 1)],
@@ -8515,6 +8535,7 @@ async function brSusun() {
 const brGk = (s) => s.t.akun + '|' + s.lawan + '|' + s.t.pos + '|' + (s.sebab === 'nomor' ? s.nomorLain : s.sebab === 'kartu' ? 'kartu' : '');   // kunci kelompok
 const brKet = (t) => esc(KV.rapi(t.cb || '')) || '—';
 const brKini = (t) => (t.pindah ? 'pindah ' + (t.pos === 'Keluar' ? 'ke ' : 'dari ') + (t.akunPindah || '?') : '"' + (KVT.katDi(S.D, t).subj || 'tanpa subjek') + '"');
+const brDok = (id) => { const d = (X.docs || []).find((x) => x.id === id); return d ? MZ.ymLabel(d.rekon, 1) + (d.file ? ' (' + d.file + ')' : '') : id; };
 const brArah = (t) => esc(t.pos === 'Keluar' ? t.akun + ' → ' + (t.akunPindah || '?') : (t.akunPindah || '?') + ' → ' + t.akun);
 function brSebab(s) {
   const t = s.t, L = esc(s.lawan), arah = t.pos === 'Keluar' ? 'masuk' : 'keluar', v = rp(t.pos === 'Keluar' ? t.bersih : t.jml);
@@ -8523,6 +8544,7 @@ function brSebab(s) {
     kartu: 'GoPay/Gojek dibayar langsung dari ' + esc(t.akun) + ', tidak lewat saldo GoPay. Ini pengeluaran, bukan pindah.',
     kartuDr: '',
     calon: 'Tidak ada baris ' + arah + ' yang pas di koran ' + L + ', tetapi ada yang mirip. Cocokkan bila memang itu.',
+    kembar: !s.kembar ? '' : 'Baris ini ada dua kali di koran ' + esc(t.akun) + ' — juga di file ' + esc(brDok(s.kembar.doc)) + ', dan salinan itulah yang sudah berpasangan. Dua file koran ' + esc(t.akun) + ' periodenya tumpang tindih; buka koran itu untuk membereskannya.',
     habis: 'Koran ' + L + ' hanya punya ' + s.dip.length + ' baris ' + arah + ' ' + v + ' di sekitar tanggal ini, dan semuanya sudah berpasangan dengan pindah lain.',
     kosong: 'Koran ' + L + ' tidak punya baris ' + arah + ' ' + v + ' di sekitar tanggal ini.' }[s.sebab];
 }
@@ -8541,7 +8563,7 @@ function brCariP(s) {
     (L.length ? L.map((o) => { const on = pil.includes(o.m.id); return '<button class="kvp-co' + (on ? ' on' : '') + '" data-a="brCo" data-v="' + esc(o.m.id) + '"' + (o.pas ? ' disabled' : '') + '><i class="cbx' + (on ? ' on' : '') + '"></i><span class="t-muted">' + tglPendek(o.m.tgl) + '</span><span class="ell">' + brKet(o.m) + '<small>' + (o.pas ? 'sudah berpasangan dengan ' + esc(o.pas.akun) : 'sekarang ' + esc(brKini(o.m))) + '</small></span><b class="num">' + rp(o.m.jml) + '</b></button>'; }).join('') : '<div class="t-muted kvp-ck">Tidak ada baris yang mungkin di koran ' + esc(s.lawan || '') + ' sekitar tanggal ini.</div>') +
     '<div class="kvp-cf"><span>' + (dip.length ? 'Terpilih ' + dip.length + ' · ' + rp(tot) + (sel > 0 && keluar ? ' · selisih <b>' + rp(sel) + '</b> jadi biaya transfer' : sel === 0 ? ' · <b class="t-ok">pas</b>' : !keluar ? '' : ' · lebih besar dari yang keluar') : 'Belum ada yang dipilih') + '</span><span class="kvp-cb"><button class="btn" data-a="brCari" data-v="">Batal</button><button class="btn pri" data-a="brCariOk" data-v="' + esc(t.id) + '"' + (ok ? '' : ' disabled') + '>Pasangkan' + (dip.length > 1 ? ' ' + dip.length + ' baris' : '') + '</button></span></div></div>';
 }
-const brCariB = (s) => s.kunci || ['kartu', 'nomor', 'akun'].includes(s.sebab) ? '' : S.brCari === s.t.id ? brCariP(s) : '<button class="kv4-link kvt-link kvp-cl" data-a="brCari" data-v="' + esc(s.t.id) + '">Cari pasangannya sendiri…</button>';
+const brCariB = (s) => s.sebab === 'kembar' ? '<button class="kv4-link kvt-link kvp-cl" data-a="rvBuka" data-v="' + esc(s.kembar.doc) + '">Buka koran ' + esc(brDok(s.kembar.doc)) + '</button>' : s.kunci || ['kartu', 'nomor', 'akun'].includes(s.sebab) ? '' : S.brCari === s.t.id ? brCariP(s) : '<button class="kv4-link kvt-link kvp-cl" data-a="brCari" data-v="' + esc(s.t.id) + '">Cari pasangannya sendiri…</button>';
 const brCalon = (s) => s.kunci || s.sebab === 'kartu' || S.brCari === s.t.id ? '' : s.bebas.map((o) => '<button class="btn kvi-calon" data-a="brPasang" data-v="' + esc(s.t.kvId + '~' + o.k.id) + '"><b>Pasangkan</b> ' + tglPendek(o.k.tgl) + ' · ' + rp(o.k.kredit || o.k.debet) + (o.biaya ? ' · selisih ' + rp(o.biaya) : '') + '<small class="ell">' + esc(KV.rapi(o.k.cb || '')) + ' · sekarang ' + esc(brKini(o.t)) + '</small></button>').join('');
 function brDaftar(L, umum) {
   const pilih = (s) => s.kunci ? '<span class="t-muted">' + IK.kunci + ' Bulan dikunci</span>' : pemilih('brBukan', s.t.kvId, s.t.pos, '', s.t.akun, 'full', 'pecah', 'Bukan pindah? pilih kategori…'), thn = new Set(L.map((s) => s.t.tgl.slice(0, 4))).size > 1;
