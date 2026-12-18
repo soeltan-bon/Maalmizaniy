@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:dobel-20261218f';
+const BUILD = 'MZUJI:otomatis-20261218g';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -45,6 +45,7 @@ async function sinkron(opsi) {
     S.raw = raw; S.waktu = new Date().toISOString();
     await SEC.taruh('snap', { raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets });
     hitung(); syncGB().catch(() => {});
+    if (typeof dobelDiam === 'function') setTimeout(() => dobelDiam().then((n) => { if (typeof brDiam === 'function') return brDiam(); }).catch(() => {}), 0);
     if (!(opsi && opsi.diam)) pesan('Data terbaru dimuat · ' + S.D.konv.length + ' baris koran, ' + S.D.dok.length + ' dokumen');
   } catch (e) { pesan(e.message === 'SESI_HABIS' ? 'Sesi Google habis, klik Sinkron lagi.' : e.message, true); throw e; }
   finally { S.busy = ''; render(); }
@@ -119,6 +120,21 @@ async function kirimAntri() {
   } finally { ANTRI.jalan = false; render(); }
 }
 window.addEventListener('online', () => kirimAntri());
+/* perangkat lain (PC/laptop) mungkin sudah menyimpan: saat tab aktif lagi / tiap 5 menit, cek sheet; kalau berubah, muat ulang */
+async function cekSegar(paksa) {
+  if (document.hidden || S.scr !== 'app' || !S.cfg || !S.cfg.ssId || !G.aktif() || ANTRI.L.length || ANTRI.jalan || S.busy || S.tanya || cekSegar.jalan) return;
+  if (!paksa && cekSegar.t && Date.now() - cekSegar.t < 20000) return; cekSegar.jalan = true; cekSegar.t = Date.now();
+  try {
+    const n = ['Transaksi', 'Konversi', 'Dokumen'].filter((x) => S.meta && S.meta.sheets[x] != null), r = await G.baca(S.cfg.ssId, n, n.filter((x) => x === 'Transaksi'));
+    if (ANTRI.L.length || !n.some((x) => JSON.stringify(r.values[x]) !== JSON.stringify(S.raw.values[x]))) return;
+    if (typeof rvDraf === 'function') rvDraf();
+    await sinkron({ diam: true }); if (typeof rvSegar === 'function') rvSegar();
+    pesan('Data diperbarui — ada perubahan dari perangkat lain.');
+  } catch (e) { console.warn('cek segar gagal', e); } finally { cekSegar.jalan = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cekSegar(); });
+window.addEventListener('focus', () => cekSegar());
+setInterval(() => cekSegar(true), 5 * 60000);
 async function perbaruiSesi() {
   try {
     await G.login(S.cfg.email);
