@@ -197,13 +197,14 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   cek('C1 CSV: 5 pembayaran (baris lanjutan digabung), barang diringkas',S0.rows.length===5&&S0.rows[0].ket==='Kabel USB-C ×2, Charger 20W'&&S0.rows[0].sen===12000000);
   // Gojek PDF (hasil IMPB, rekaan): 2 kartu + 1 GoPay saldo
   KVC.tambah(S0,KVC.dariGojek({rows:[{tgl:'2026-09-10',ref:'F-1',layanan:'GoFood',dari:'Ayam Geprek Bu Rini',tujuan:'Rumah',metode:'kartu',jml:-38000},{tgl:'2026-09-11',ref:'RB-2',layanan:'GoRide',dari:'Stasiun',tujuan:'Kantor',metode:'kartu',jml:-27000},{tgl:'2026-09-12',ref:'F-3',layanan:'GoFood',dari:'Bakso',tujuan:'Rumah',metode:'gopay',jml:-20000}]},'gojek.pdf'),'gojek.pdf');
-  cek('C1 Gojek: GoPay saldo diabaikan, 2 pesanan kartu',S0.rows.length===7&&S0.abaikan.ewallet===1);
+  cek('C1 Gojek: pesanan saldo GoPay ikut dibaca (dicocokkan dengan koran GoPay bila ada)',S0.rows.length===8&&S0.rows.some(r=>r.k==='GJ|F-3'&&!r.kartuGo&&r.bayar==='GoPay'));
   let M=KVC.cocok(d,S0.rows,{}); const st=(k)=>M.find(o=>o.r.k.startsWith(k)), sP=(tgl)=>M.find(o=>o.r.sumber==='Shopee'&&o.r.tgl===tgl);
   cek('C1 Shopee [*5142] cocok ke transaksi koran',sP('2026-09-03').st==='cocok'&&sP('2026-09-03').t.akun==='BCA 5142');
   cek('C1 ShopeePay diabaikan, "Bank BCA" perlu peta, DBS tanpa koran tidak ketemu',sP('2026-09-05').st==='abaikan'&&sP('2026-09-06').st==='peta'&&sP('2026-09-21').st==='tak'&&/belum diimpor/.test(sP('2026-09-21').why));
   cek('C1 baris koran belum bertransaksi ditandai',sP('2026-09-19').st==='belum-trx');
   cek('C1 Gojek kartu cocok lewat catatan GOPAY/GOJEK',st('GJ|F-1').st==='cocok'&&st('GJ|RB-2').st==='cocok'&&st('GJ|F-1').k.tgl==='2026-09-10');
   M=KVC.cocok(d,S0.rows,{'Bank BCA':'BCA 5142'}); cek('C1 peta "Bank BCA" → cocok',sP('2026-09-06').st==='cocok');
+  cek('C1 GoPay saldo tanpa koran GoPay: diabaikan',KVC.cocok(d,S0.rows,{}).find(o=>o.r.k==='GJ|F-3').st==='abaikan');
   cek('C1 peta "abaikan"',KVC.cocok(d,S0.rows,{'Bank BCA':'abaikan'}).find(o=>o.r.tgl==='2026-09-06'&&o.r.sumber==='Shopee').st==='abaikan');
   // tebak subjek: merchant sheet (Toko Kabel Jaya → A10), GoFood → makan, GoRide → transport
   cek('C1 tebak subjek',KVC.tebak(d,sP('2026-09-03').r)==='A10'&&KVC.tebak(d,st('GJ|F-1').r)==='A11'&&KVC.tebak(d,st('GJ|RB-2').r)==='A12');
@@ -291,7 +292,7 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   // pelengkap
   const csv={rows:[0,1].map(()=>({tgl:'2026-09-05',jml:-50000,cb:'Buku gambar x1',isi:{merch:'Toko Rekaan',bayar:'Kartu Kredit [*7702]'}}))}; let s={}; KVC.tambah(s,KVC.dariTabel(csv,'a'),'a');
   cek('V3 dua pesanan persis sama dalam satu file: keduanya masuk',s.rows.length===2&&new Set(s.rows.map(x=>x.id)).size===2); cek('V3 file yang sama diunggah lagi: tidak dobel',KVC.tambah(s,KVC.dariTabel(csv,'a'),'a')===0);
-  const gj={rows:[{tgl:'2026-09-06',jml:-9000,metode:'gopay',layanan:'GoRide',dari:'A',tujuan:'B',ref:'1'}]},g={}; KVC.tambah(g,KVC.dariGojek(gj),'g'); KVC.tambah(g,KVC.dariGojek(gj),'g'); cek('V3 hitungan e-wallet diabaikan tidak berlipat',g.abaikan.ewallet===1);
+  const gj={rows:[{tgl:'2026-09-06',jml:-9000,metode:'gopay',layanan:'GoRide',dari:'A',tujuan:'B',ref:'1'}]},g={}; KVC.tambah(g,KVC.dariGojek(gj),'g'); KVC.tambah(g,KVC.dariGojek(gj),'g'); cek('V3 pesanan GoPay diunggah dua kali tidak berlipat',g.rows.length===1);
   let M=KVC.cocok(d,s.rows,{}); cek('V4 usulan awal dari merchant',M.every(o=>o.st==='cocok'&&KVC.usul(d,o)==='A1'));
   const pil={}; M.forEach(o=>pil[o.r.id]='A2'); d=MZ.bangun(MZ.terapkanLokal(r,KVC.rencana(d,M,pil,{}).R)); M=KVC.cocok(d,s.rows,{}); const p2={}; M.forEach(o=>p2[o.r.id]=KVC.usul(d,o));
   cek('V4 unggah ulang: subjek pilihan pengguna tidak ditimpa, semua sudah lengkap',d.trx.every(t=>t.angId==='A2')&&KVC.hitung(d,M,p2,{}).lengkap===2&&!KVC.rencana(d,M,p2,{}).n);
@@ -505,6 +506,13 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   z=per(mk([['BCA 5142','2026-01-10',-500000,'TOKO',{a:'A1'}],['GPY 1770','2026-01-10',500000,'GoPay top up',{a:'A2'}],['BCA 5142','2026-01-12',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['GPY 1770','2026-01-12',500000,'Cashback',{a:'A2'}]],[['GPY 1770','2026-01-12',500000,'s',{p:'BCA 5142',id:'A'}]]));
   cek('P6 "Cashback" tidak otomatis dianggap top up; baris 10 Jan yang dipakai',z.B.auto.length===1&&z.B.auto[0].m.tgl==='2026-01-10'&&z.B.auto[0].x.tgl==='2026-01-12');
   z=per(mk(X1,S1,{kunci:'KV-GPY1770-202601'})); cek('P6 terkunci: tidak ada perubahan otomatis, tetap dilaporkan',!z.B.auto.length&&z.B.sisa.length===18&&z.B.sisa.every(s=>s.kunci));
+  // X. Pelengkap Gojek dibayar saldo GoPay / GoPay Coins: dicocokkan dengan koran GoPay; Coins sebagian → baris kartu lebih kecil
+  { const rw=mk([['GPY 1770','2026-01-01',-43000,'Mie Contoh, Kota',null],['GPY 1770','2026-01-01',43000,'GoPay Coins · Mie Contoh, Kota',null],['GPY 1770','2026-01-01',-134700,'RM Contoh, Kota',null],['DBS 7001','2026-01-02',-40000,'GOJEK RECURRING NON3DS JAKARTA SELAT ID',null]],[]);
+    const S0={}, go=(tgl,j,tj,ref,m)=>({tgl,jml:-j,layanan:'GoFood',dari:'Rumah',tujuan:tj,ref,metode:/kartu/i.test(m)?'kartu':/coins/i.test(m)?'coins':'gopay',metodeTeks:m});
+    KVC.tambah(S0,KVC.dariGojek({rows:[go('2026-01-01',43000,'Mie Contoh, Kota','R1','GoPay Coins'),go('2026-01-01',134700,'RM Contoh, Kota','R2','GoPay Coins'),go('2026-01-02',47300,'Nasi Contoh','R3','GoPay Coins Kartu kredit/debit')]},'go.pdf'),'go.pdf');
+    const D=MZ.bangun(rw), M=KVC.cocok(D,S0.rows,{'xx-0000':'DBS 7001'}), f=(j)=>M.find(o=>o.r.sen===j*100)||{r:{}}; 
+    cek('X1 dibayar GoPay Coins: cocok dengan baris keluar koran GoPay (bukan diabaikan)',f(43000).k&&f(43000).k.akun==='GPY 1770'&&f(43000).k.debet===4300000&&f(134700).k&&f(134700).k.debet===13470000);
+    cek('X2 Coins + kartu: satu-satunya baris Gojek yang lebih kecil diterima',f(47300).k&&f(47300).k.debet===4000000&&f(47300).coins===730000,JSON.stringify([f(47300).st,f(47300).why])); }
   // Q. Pelengkap Gojek: baris kartu yang tersimpan sebagai pindah ke GoPay
   { const GO='GOJEK RECURRING NON3DS JAKARTA SELAT ID', kd=(id)=>({p:'GPY 1770',id});
     const rw=mk([['DBS 7001','2026-01-06',-14500,GO,kd('A')],['DBS 7001','2026-01-07',-15000,GO,kd('B')],['DBS 7001','2026-01-14',-101500,'PARKIR CGK',{a:'A1'}],['DBS 7001','2026-01-20',-40000,GO,kd('C')],['GPY 1770','2026-01-03',-10000,'Warung',{a:'A1'}],['GPY 1770','2026-01-20',38000,'GoPay top up',{a:'A2'}],['DBS 7001','2026-01-22',-30000,GO,kd('D')],['GPY 1770','2026-01-22',30000,'GoPay top up',{p:'DBS 7001',id:'D'}]],

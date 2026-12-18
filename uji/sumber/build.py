@@ -70,6 +70,10 @@ PATCH = [
     ("  const dipakaiT = {};", "  const dipakaiT = {}; if (pre) Object.keys(pre).forEach((n) => { if (pre[n].trxId) dipakaiT[pre[n].trxId] = 1; });"),
     ("    // nominal sama; untuk pindah boleh", "    if (usul[x.n]) return;\n    // nominal sama; untuk pindah boleh"),
     ("    if (usul[a.n] || /QR", "    if (pre || usul[a.n] || /QR"),
+    # Pelengkap Gojek: pesanan yang dibayar penuh GoPay Coins tidak dibuang (dicocokkan dengan koran GoPay); teks metode ikut dibawa (Coins + kartu)
+    ("var m = /kartu|kredit|debit/i.test(met) ? 'kartu' : /^gopay(\\s*saldo)?$/i.test(met) ? 'gopay' : 'lain';",
+     "var m = /kartu|kredit|debit/i.test(met) ? 'kartu' : /^gopay(\\s*saldo)?$/i.test(met) ? 'gopay' : /^gopay\\s*coins$/i.test(met.trim()) ? 'coins' : 'lain';"),
+    ("metode: m, jml: -Math.abs(amt) });", "metode: m, metodeTeks: met, jml: -Math.abs(amt) });"),
 ]
 for a, b in PATCH:
     n = core.count(a)

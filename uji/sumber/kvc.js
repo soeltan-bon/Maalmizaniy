@@ -93,10 +93,13 @@ KVC.dariGojek = function (d, file) {
   const rumah = Object.keys(fr).sort((x, y) => fr[y] - fr[x])[0] || '';
   (d.rows || []).forEach((r) => {
     const sen = Math.round(Math.abs(r.jml) * 100); if (!sen) return;
+    // dibayar saldo GoPay / GoPay Coins: dicocokkan dengan koran GoPay bila ada (KVC.cocok), kalau tidak diabaikan
+    if (r.metode === 'gopay' || r.metode === 'coins') { const antar0 = /ride|car|send|box/i.test(r.layanan);
+      out.push({ k: kunciG(r, sen), sumber: 'Gojek', file, tgl: r.tgl, sen, ket: r.layanan + ' · ' + r.dari + (antar0 ? (r.tujuan ? ' → ' + r.tujuan : '') : r.tujuan && r.tujuan !== rumah ? ' (ke ' + r.tujuan + ')' : ''), merch: KVC.merchGo(r.layanan), layanan: r.layanan, dari: r.dari, tujuan: r.tujuan, kartuGo: false, bayar: r.metode === 'coins' ? 'GoPay Coins' : 'GoPay' }); return; }
     if (r.metode !== 'kartu') { ab.ewallet++; ab.k.push(['ewallet', kunciG(r, sen)]); return; }
     const antar = /ride|car|send|box/i.test(r.layanan);
     const ket = r.layanan + ' · ' + r.dari + (antar ? (r.tujuan ? ' → ' + r.tujuan : '') : r.tujuan && r.tujuan !== rumah ? ' (ke ' + r.tujuan + ')' : '');
-    out.push({ k: kunciG(r, sen), sumber: 'Gojek', file, tgl: r.tgl, sen, ket, merch: KVC.merchGo(r.layanan), layanan: r.layanan, dari: r.dari, tujuan: r.tujuan, kartuGo: true, bayar: 'Kartu (Gojek)' });
+    out.push({ k: kunciG(r, sen), sumber: 'Gojek', file, tgl: r.tgl, sen, ket, merch: KVC.merchGo(r.layanan), layanan: r.layanan, dari: r.dari, tujuan: r.tujuan, kartuGo: true, bayar: 'Kartu (Gojek)', coins: /coin/i.test(r.metodeTeks || '') });
   });
   return { rows: out, abaikan: ab };
 };
@@ -227,7 +230,10 @@ KVC.cocok = function (D, rows0, peta, pilK) {
   const pasti = (r) => { const o = r.kartu && KT[r.kartu]; return o && (o.dari === 'peta' || o.dari === 'nama') ? o.akun : ''; }, goj = (k) => KVC.GOJ_RE.test(k.cb) && !KV.TOPUP_GOPAY.test(k.cb);
   const jarak = (a, b) => Math.abs(MZ.hariSelisih(a, b)), nonE = (k) => (D.akunBy[k.akun] || {}).jenis !== 'tampungan';
   rows.forEach((r) => { if (r.kartuGo) { if (pasti(r) === 'abaikan') sisih[r.id] = { r, st: 'abaikan', why: 'kartu xx-' + r.kartu + ' dipetakan: abaikan' }; return; } const a = KVC.akunBayar(D, r.bayar, peta);
-    if (a.abaikan) sisih[r.id] = { r, st: 'abaikan', why: a.abaikan === 'peta' ? 'metode "' + r.bayar + '" dipetakan: abaikan' : 'dibayar saldo e-wallet — diabaikan dulu' };
+    // dibayar saldo GoPay / GoPay Coins dan akun GoPay punya koran: cocokkan dengan baris koran GoPay (Coins penuh juga tercatat keluar di sana)
+    const gp = a.abaikan === 'ewallet' && /go-?pay|coin/i.test(r.bayar || '') ? KV.akunGopay(D) : '';
+    if (gp && D.koranAkun[gp]) AK[r.id] = gp;
+    else if (a.abaikan) sisih[r.id] = { r, st: 'abaikan', why: a.abaikan === 'peta' ? 'metode "' + r.bayar + '" dipetakan: abaikan' : 'dibayar saldo e-wallet — diabaikan dulu' };
     else if (a.peta != null) sisih[r.id] = { r, st: 'peta', why: r.bayar ? 'metode "' + r.bayar + '" belum dikenali' : 'metode bayar kosong' };
     else AK[r.id] = a.akun; });
   const ambil = (r, k) => { dpt[r.id] = k; pakai[k.id] = 1; };
@@ -242,6 +248,11 @@ KVC.cocok = function (D, rows0, peta, pilK) {
   // nomor kartu di riwayat (xx-nnnn) → akun yang paling sering cocok
   const nk = {}; rows.forEach((r) => { if (r.kartu && dpt[r.id]) { const o = nk[r.kartu] = nk[r.kartu] || {}, n = dpt[r.id].akun; o[n] = (o[n] || 0) + 1; } });
   const akunKartu = (r) => { const o = nk[r.kartu] || {}; return pasti(r) || (r.kartu && KT[r.kartu].akun) || Object.keys(o).sort((x, y) => o[y] - o[x])[0] || ''; };
+  // sebagian dibayar GoPay Coins: baris kartu lebih kecil dari total pesanan → diterima bila hanya ada satu baris Gojek/GoPay yang mungkin (≤ 1 hari, ≥ 50%)
+  const coinsP = {};
+  rows.forEach((r) => { if (sisih[r.id] || dpt[r.id] || !r.coins || !r.kartuGo) return; const ak = akunKartu(r);
+    const C = K.filter((x) => !pakai[x.id] && goj(x) && x.debet < r.sen && x.debet >= r.sen * 0.5 && jarak(x.tgl, r.tgl) <= 1 && (ak ? x.akun === ak : nonE(x)));
+    if (C.length === 1 && !rows.some((z) => z !== r && !dpt[z.id] && z.coins && z.kartuGo && C[0].debet < z.sen && C[0].debet >= z.sen * 0.5 && jarak(C[0].tgl, z.tgl) <= 1)) { ambil(r, C[0]); coinsP[r.id] = r.sen - C[0].debet; } });
   const dobelP = {};
   const M = rows.map((r) => {
     if (sisih[r.id]) return sisih[r.id];
@@ -254,7 +265,7 @@ KVC.cocok = function (D, rows0, peta, pilK) {
       const kt = r.kartu ? 'kartu xx-' + r.kartu + (akun ? ' (' + akun + ')' : '') : akun;
       return { r, st: 'tak', akun, calon, why: akun && !ada ? 'koran ' + akun + ' ' + MZ.ymLabel(ym, 1) + ' belum diimpor' : r.coins ? 'sebagian dibayar GoPay Coins, jadi nominal di ' + (kt || 'kartu') + ' lebih kecil' : r.kartuGo ? 'tidak ada baris Gojek/GoPay sebesar ini dalam ±' + KVC.HARI + ' hari di koran kartu/bank' + (r.kartu ? '; dibayar ' + kt + (akun ? '' : ', pilih akunnya di atas') : '') : 'tidak ada baris ' + akun + ' sebesar ini dalam ±' + KVC.HARI + ' hari' };
     }
-    const tt = T[k.id] || [], o = { r, k, akun: k.akun, pilih: !!(pilK && pilK[r.id] === k.id) }; if (r.kartuGo && !o.pilih && !KVC.GOJ_RE.test(k.cb)) o.lemah = true;
+    const tt = T[k.id] || [], o = { r, k, akun: k.akun, pilih: !!(pilK && pilK[r.id] === k.id) }; if (coinsP[r.id]) o.coins = coinsP[r.id]; if (r.kartuGo && !o.pilih && !KVC.GOJ_RE.test(k.cb)) o.lemah = true;
     if (!tt.length) return Object.assign(o, { st: 'belum-trx', why: 'korannya belum dikategorikan — rincian ini otomatis terisi di Kategorikan' });
     if (tt.length > 1) return Object.assign(o, { st: 'pecah', why: 'transaksinya dipecah ' + tt.length + ' — dilewati' });
     if (KV.terkunci(D, k.akun, String(k.doc).slice(-6))) return Object.assign(o, { st: 'kunci', t: tt[0], why: 'bulan ini dikunci' });
