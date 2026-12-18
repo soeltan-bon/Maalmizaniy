@@ -134,9 +134,19 @@ KV.TOPUP_GOPAY = /(?:(?:GOPAY|GPY)\s*TOP\s*-?UP|TOP\s*-?UP\s*(?:GOPAY|GPY))\s*(\
 KV.nomorGopay = (K, akun) => { const n = {}; K.forEach((k) => { const m = KV.TOPUP_GOPAY.exec(k.cb || ''); if (m && m[1] && k.debet > 0) n[m[1].slice(-8)] = (n[m[1].slice(-8)] || 0) + 1; }); const d4 = String(akun || '').replace(/\D/g, '').slice(-4), cocok = (x) => d4.length === 4 && x.slice(-4) === d4; return Object.keys(n).sort((x, y) => cocok(y) - cocok(x) || n[y] - n[x])[0] || ''; };   // nomor yang berakhiran sama dengan nama akun didahulukan
 /* top up GoPay sendiri: "GOPAY/GPY TOP UP <nomor>" — tanpa nomor, atau nomornya nomor sendiri (yang paling sering) */
 KV.topupGopay = (cb, nomor) => { const m = KV.TOPUP_GOPAY.exec(String(cb || '')); return !!m && (!m[1] || !nomor || m[1].slice(-8) === nomor); };
+/* himpunan 2..maks baris yang jumlahnya persis = target (biaya kecil dulu); C ≤ 30 baris → paling banyak ~4.000 kombinasi */
+KV.cariJumlah = function (C, target, nilai, maks, biaya) {
+  const L = C.filter((c) => nilai(c) > 0 && nilai(c) < target).slice(0, 30); let best = null, bc = Infinity;
+  const jalan = (i, pilih, sum, c) => { if (sum === target && pilih.length >= 2) { if (c < bc) { bc = c; best = pilih.slice(); } return; }
+    if (pilih.length >= maks || sum >= target) return;
+    for (let j = i; j < L.length; j++) { const v = nilai(L[j]); if (sum + v > target) continue; pilih.push(L[j]); jalan(j + 1, pilih, sum + v, c + biaya(L[j])); pilih.pop(); } };
+  jalan(0, [], 0, 0); return best;
+};
+/* catatan bank yang membayar kartu kredit */
+KV.RE_BAYAR_KARTU = /KARTU KREDIT|CREDIT CARD|\bKK\b|PEMBAYARAN KARTU|PEMB(?:AYARAN)?\.? ?CC|CC PAYMENT/i;
 KV.pindah = function (D) {
   // keputusan yang sudah disimpan menang: baris koran yang transaksinya bukan pindah tidak ikut dipasangkan;
-  // yang tersimpan sebagai pindah hanya boleh berpasangan dengan akun yang dipilih (mis. "ke SHP 1770", bukan BCA 8260)
+  // yang tersimpan sebagai pindah hanya boleh berpasangan dengan akun yang dipilih (mis. "ke SHP 1770", bukan BCA 6601)
   const sv = {}; D.trx.forEach((t) => { if (t.kvId) (sv[t.kvId] = sv[t.kvId] || []).push(t); });
   const lawanSv = (k) => { const tt = sv[k.id]; if (!tt) return undefined; const p = tt.find((t) => t.pindah); return p ? p.akunPindah || '' : null; };
   const bolehSv = (k, akun) => { const l = lawanSv(k); return l === undefined || l === akun; };
@@ -147,8 +157,10 @@ KV.pindah = function (D) {
   const idP = {}; D.trx.forEach((t) => { if (t.pindah && t.idPindah && t.kvId) (idP[t.idPindah] = idP[t.idPindah] || []).push(t); });
   const kBy = {}; K.forEach((k) => { kBy[k.id] = k; });
   Object.values(idP).forEach((L) => { const a = L.filter((t) => t.pos === 'Keluar'), b = L.filter((t) => t.pos === 'Masuk'); if (a.length !== 1 || b.length !== 1) return; const k = kBy[a[0].kvId], m = kBy[b[0].kvId];
-    if (!k || !m || k.akun === m.akun || !(k.debet > 0) || !(m.kredit > 0) || a[0].akunPindah !== m.akun || b[0].akunPindah !== k.akun || k.debet - m.kredit !== (a[0].biaya || 0)) return;
-    pakai[k.id] = pakai[m.id] = 1; pas.push({ dari: k.akun, ke: m.akun, jml: m.kredit, biaya: k.debet - m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap' }); });
+    // transfer yang dipecah (satu baris koran keluar → beberapa transaksi, masing-masing berpasangan): nilai sisi keluar = bagiannya
+    const pc = (sv[a[0].kvId] || []).length > 1, kel = pc ? a[0].jml : k && k.debet;
+    if (!k || !m || k.akun === m.akun || !(k.debet > 0) || !(m.kredit > 0) || a[0].akunPindah !== m.akun || b[0].akunPindah !== k.akun || kel - m.kredit !== (a[0].biaya || 0)) return;
+    pakai[k.id] = pakai[m.id] = 1; pas.push(Object.assign({ dari: k.akun, ke: m.akun, jml: m.kredit, biaya: kel - m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap' }, pc ? { pecah: { n: sv[a[0].kvId].length } } : {})); });
   // aturan top up GoPay (v4.5): "GOPAY TOP UP <nomor sendiri>" di koran bank/kartu = pindah ke akun GoPay dengan biaya tetap 1.000.
   // Sisi GoPay = nominal bersih (koran − 1.000), dipasangkan ke baris masuk GoPay yang nominalnya persis (≤ 3 hari, terdekat).
   // Belum ada koran GoPay pada tanggal itu → menunggu; sisi GoPay dicatat sementara sebesar nominal bersih.
@@ -187,6 +199,19 @@ KV.pindah = function (D) {
     if (!m) return;
     pakai[k.id] = pakai[m.id] = 1;
     pas.push({ dari: k.akun, ke: m.akun, jml: m.kredit, biaya: k.debet - m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap' });
+  });
+  // satu transfer dibayarkan ke beberapa baris di koran lawan (mis. kartu utama + kartu tambahan dalam satu tagihan):
+  // jumlahnya persis, ≤ 3 hari, akun lawan disebut catatan bank (atau pembayaran kartu kredit ke kartu yang berkoran)
+  K.filter((k) => k.debet > 0 && !pakai[k.id]).sort((a, b) => a.tgl.localeCompare(b.tgl)).forEach((k) => {
+    const hint = KV.petunjukAkun(D, k), tuju = hint.length === 1 ? hint : !hint.length && KV.RE_BAYAR_KARTU.test(k.cb || '') ? D.akun.filter((a) => a.jenis === 'kartu' && D.koranAkun[a.nama]).map((a) => a.nama) : [];
+    for (const A of tuju) {
+      if (A === k.akun || !D.koranAkun[A] || !bolehSv(k, A)) continue;
+      const C = K.filter((m) => m.akun === A && m.kredit > 0 && !pakai[m.id] && bolehSv(m, k.akun) && Math.abs(MZ.hariSelisih(k.tgl, m.tgl)) <= 3).sort((a, b) => Math.abs(MZ.hariSelisih(k.tgl, a.tgl)) - Math.abs(MZ.hariSelisih(k.tgl, b.tgl)));
+      const g = KV.cariJumlah(C, k.debet, (m) => m.kredit, 3, (m) => Math.abs(MZ.hariSelisih(k.tgl, m.tgl)));
+      if (!g) continue;
+      pakai[k.id] = 1; g.forEach((m, i) => { pakai[m.id] = 1; pas.push({ dari: k.akun, ke: A, jml: m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap', pecah: { n: g.length, i } }); });
+      break;
+    }
   });
   // menunggu: sisi lawan yang disebut catatan bank belum punya koran pada tanggal itu
   const cakup = (akun, tgl) => D.dok.some((d) => d.akun === akun && d.mulai && d.akhir && d.mulai <= tgl && tgl <= d.akhir) || D.konv.some((x) => x.akun === akun && x.tgl >= tgl);

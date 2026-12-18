@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:otomatis-20261218g';
+const BUILD = 'MZUJI:pecah-20261218i';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -19,6 +19,8 @@ function pesan(t, err) { S.toast = { t, err }; clearTimeout(pesan.h); pesan.h = 
 
 function hitung() {
   const D = S.D = MZ.bangun(S.raw);
+  // baris Anggaran baru yang baru dipilih (belum tersimpan) tetap ada walau data dihitung ulang (simpan lain, muat ulang otomatis)
+  if (S.angBaru && S.angBaru.length) { S.angBaru = S.angBaru.filter((a) => !D.angBy[a.id]); S.angBaru.forEach((a) => { D.ang.push(a); D.angBy[a.id] = a; }); }
   const docs = KV.dokumen(D);
   X = { docs, pindah: KV.pindah(D), bulan: MZ.rekonList(D).slice().sort(), stTrx: KVB.status(D) }; X.isu = KV.isuPindah(X.pindah);
   X.saldo = MZ.saldo(D, X.bulan); X.real = MZ.realisasi(D);
@@ -80,6 +82,8 @@ async function tulis(rencana, label, paksaCad) {
     // cadangan = keadaan SEBELUM perubahan (dulu dibuat sesudahnya, jadi tidak bisa dipakai kembali)
     if (paksaCad || !cadangan.t || Date.now() - cadangan.t > 10 * 60000) { cadangan.t = Date.now(); const ok = await cadangan('sebelum ' + label, S.raw); if (paksaCad && !ok) throw new Error('Cadangan gagal dibuat, jadi perubahan dibatalkan.'); }
     S.raw = MZ.terapkanSheet(S.raw, rencana, null); S.waktu = new Date().toISOString(); hitung(); simpanSnap();
+    // sesudah simpan apa pun (termasuk dari laci transaksi): pasangan pindah langsung disusun ulang
+    if (typeof brDiam === 'function') setTimeout(() => brDiam().catch(() => {}), 0);
     ANTRI.L.push(job); await simpanAntri();
     pesan(label + ' · tersimpan');
     kirimAntri();
@@ -99,7 +103,8 @@ async function kirimAntri() {
       if (!job.cekDobel && typeof KVB !== 'undefined' && job.R.tambah.some((x) => x.sheet === 'Transaksi' && x.values['Konversi Item Id'])) {
         const kini = await G.baca(S.cfg.ssId, ['Transaksi', 'Konversi', 'Anggaran', 'Akun']), sb = (job.sebelum.values.Transaksi || {});
         const hid = new Set(job.R.hapusBaris.filter((x) => x.sheet === 'Transaksi').map((x) => sb[x.row - 1] && String(sb[x.row - 1][0]).trim()).filter(Boolean));
-        const n = KVB.jagaDobel(MZ.bangun(Object.assign({}, S.raw, { values: Object.assign({}, S.raw.values, kini.values) })), job.R, hid);
+        const jid = {}; job.R.ubah.forEach((x) => { const r = x.sheet === 'Transaksi' && x.kolom === 'Jumlah' && sb[x.row - 1]; if (r) jid[String(r[0]).trim()] = Math.round((+x.baru || 0) * 100); });
+        const n = KVB.jagaDobel(MZ.bangun(Object.assign({}, S.raw, { values: Object.assign({}, S.raw.values, kini.values) })), job.R, hid, jid);
         job.cekDobel = 1; await simpanAntri();
         if (n) { ANTRI.dobel = (ANTRI.dobel || 0) + n; pesan(n + ' baris sudah dicatat dari perangkat lain — tidak ditambahkan lagi.'); verifikasiLatar(job.sheets); }
         if (!job.R.ubah.length && !job.R.tambah.length && !job.R.hapusBaris.length) { ANTRI.L.shift(); await simpanAntri(); continue; }

@@ -83,7 +83,7 @@ function angBuat(pos, b) {
   const kat = (D.ang.find((x) => MZ.norm(x.kat) === MZ.norm(b.kat)) || {}).kat || t(b.kat), ids = D.ang.map((x) => x.id).concat(D.pos.map((x) => x.id));
   const id = 'ANG' + String(ids.reduce((m, x) => Math.max(m, +(String(x).replace(/\D/g, '')) || 0), 0) + 1).padStart(3, '0');
   a = { _baru: 1, id, pos, kat, sub: t(b.sub), subj: t(b.subj), obj: t(b.obj), kel: b.kel || 'Biasa', bulan: MZ.MON.map(() => null) };
-  D.ang.push(a); D.angBy[a.id] = a; PAKAI = null; return a;
+  D.ang.push(a); D.angBy[a.id] = a; (S.angBaru = S.angBaru || []).push(a); PAKAI = null; return a;
 }
 const ubin = (aksi, v, judul, sub, n, on, ikon) => '<button type="button" class="kv4-tile' + (on ? ' on' : '') + '" data-a="' + aksi + '" data-v="' + esc(v) + '">' + (ikon || '') + '<span class="kv4-tt"><b>' + judul + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (n ? '<i class="pkn">' + n + '×</i>' : '') + '</button>';
 function vPk(pos, pilih, akunSendiri, m) {
@@ -112,8 +112,8 @@ function vPk(pos, pilih, akunSendiri, m) {
     jalur = [P.kat, P.sub, P.subj].filter(Boolean); kol = 3; P.pertama = rin[0] ? 'A:' + rin[0].id : '';
     isi = rin.map((a) => ubin('pkPilih', 'A:' + a.id, a.obj ? esc(a.obj) : '<span class="t-muted">Tanpa objek</span>', esc(a.kel || ''), c[a.id] || 0, pilih === 'A:' + a.id)).join('') +
       (punya.has('') ? '' : ubin('pkObj', '', '<span class="t-muted">Tanpa objek</span>', 'baris baru', 0, false)) +
-      objekLain(pos, P.kat, punya).map((o) => ubin('pkObj', o, '+ ' + esc(o), 'objek lain', 0, false)).join('') +
-      '<div class="kv4-objbaru"><input type="text" data-i="pkObjBaru" placeholder="Objek baru, mis. Anak 3" aria-label="Objek baru"><button type="button" class="btn" data-a="pkObj">Tambah</button></div>';
+      // hanya objek yang memang ada di Anggaran untuk subjek ini; objek lain lewat "Tambah objek" (membuat baris Anggaran baru), nama lama jadi saran ketik
+      '<div class="kv4-objbaru"><datalist id="kv4-dlobj">' + objekLain(pos, P.kat, punya).map((o) => '<option value="' + esc(o) + '"></option>').join('') + '</datalist><input type="text" data-i="pkObjBaru" list="kv4-dlobj" placeholder="Objek lain, mis. Anak 3" aria-label="Tambah objek"><button type="button" class="btn" data-a="pkObj">+ Tambah objek</button></div>';
   }
   const lng = { kat: 'Kategori', sub: 'Subkategori', subj: 'Subjek', obj: 'Objek' }[P.mode];
   return '<div class="pkpop kv4-pk" role="dialog" aria-label="Pilih kategori"><div class="kv4-pkh">' + (P.mode !== 'kat' && !q ? '<button type="button" class="ib" data-a="pkKembali" aria-label="Kembali">‹</button>' : '') +
@@ -239,7 +239,7 @@ Object.assign(A, {
     S.cfg = Object.assign({}, S.cfg, { pemilik: L }); await SEC.simpanCfg(S.cfg); pesan(L.length ? 'Nama pemilik disimpan di perangkat ini (terenkripsi).' : 'Nama pemilik dikosongkan.');
   }
 });
-function buangAngBaru() { const D = S.D; if (!D) return; D.ang.filter((a) => a._baru && !a._dr).forEach((a) => delete D.angBy[a.id]); D.ang = D.ang.filter((a) => !a._baru || a._dr); PAKAI = null; }   // "Belum dirinci" (otomatis) tidak ikut dibuang
+function buangAngBaru() { S.angBaru = []; const D = S.D; if (!D) return; D.ang.filter((a) => a._baru && !a._dr).forEach((a) => delete D.angBy[a.id]); D.ang = D.ang.filter((a) => !a._baru || a._dr); PAKAI = null; }   // "Belum dirinci" (otomatis) tidak ikut dibuang
 function inputB(el, ketik) {
   const k = el.dataset.i, I = S.trx;
   if (k === 'pkCari' && S.pk) { S.pk.q = el.value; cariNanti(); return true; }

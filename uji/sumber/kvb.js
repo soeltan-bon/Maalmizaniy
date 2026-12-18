@@ -94,6 +94,8 @@ KVB.klasifikasi = function (D, L, pemilik) {
     const keluar = x.pos === 'Keluar', lawanK = keluar ? p.kMasuk : p.kKeluar, lawan = keluar ? p.ke : p.dari;
     const dasar = { jenis: 'Pindah', angId: KVB.angPindah(D, x.pos, x.akun, lawan), akunPindah: lawan, merch: '' };
     if (p.biaya) dasar.biaya = p.biaya;   // selisih pasangan = Biaya Transfer di sisi keluar (v8.6)
+    // dibayarkan terpisah (kartu utama + tambahan): disimpan sebagai pindah tanpa sisi sementara, lalu Susun memecah sisi keluarnya
+    if (p.pecah && p.pecah.i != null) { delete dasar.biaya; pre[x.n] = Object.assign(dasar, { tier: 'pindah', tanpaSementara: true, why: keluar ? 'dibayarkan ' + p.pecah.n + ' kali di koran ' + lawan + ' (jumlahnya pas) — dipecah otomatis' : 'bagian dari transfer ' + p.dari + ' ' + KVB.angka(p.kKeluar.debet) + ' (dibayarkan ' + p.pecah.n + ' kali)' }); return; }
     if (p.status === 'lengkap') {
       const y = diL[lawanK.id], my = y && manBy[y.n]; if (my && !my.pindah) return;   // sisi lawannya dicatat manual sebagai bukan pindah
       if (my) { pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'sisi ' + lawan + ' dicatat manual sebagai pindah, nominalnya berbeda — cek' }); return; }
@@ -311,13 +313,15 @@ KVB.dobel = function (D) {
   return { L, R, kunci };
 };
 /* penjaga sebelum menulis: transaksi baru untuk baris koran yang sudah punya transaksi (yang tidak ikut dihapus) dibuang */
-KVB.jagaDobel = function (D, R, hapusId) {   // hapusId: Set Id transaksi yang ikut dihapus (bila nomor barisnya dari data lain)
+KVB.jagaDobel = function (D, R, hapusId, jmlId) {   // hapusId / jmlId (Id → Jumlah baru, sen): bila nomor barisnya dari data lain
   const T = KVB.tertaut(D), hapus = new Set(R.hapusBaris.filter((h) => h.sheet === 'Transaksi').map((h) => h.row)), baru = {}; let n = 0;
+  const jmlR = {}; R.ubah.forEach((u) => { if (u.sheet === 'Transaksi' && u.kolom === 'Jumlah') jmlR[u.row] = Math.round((+u.baru || 0) * 100); });
+  const nilai = (t) => (jmlId && jmlId[t.id] != null ? jmlId[t.id] : !jmlId && jmlR[t._r] != null ? jmlR[t._r] : t.jml);
   R.tambah = R.tambah.filter((x) => { const id = x.sheet === 'Transaksi' && x.values['Konversi Item Id']; if (!id) return true;
     const ada = (T[id] || []).filter((t) => (hapusId ? !hapusId.has(t.id) : !hapus.has(t._r))), nom = D.konvBy[id] ? Math.abs(MZ.kvSen(D.konvBy[id])) : 0;
-    // pecahan dalam rencana yang sama boleh, asal totalnya tidak melebihi nominal koran
-    baru[id] = (baru[id] || 0) + Math.round((+x.values.Jumlah || 0) * 100);
-    if (ada.length || (nom && baru[id] > nom)) { n++; return false; } return true; });
+    // pecahan (transaksi lama yang diperkecil + bagian baru) boleh, asal totalnya tidak melebihi nominal koran; transaksi ganda selalu melebihi
+    const sdh = ada.reduce((s, t) => s + nilai(t), 0) + (baru[id] || 0), v = Math.round((+x.values.Jumlah || 0) * 100);
+    if (nom ? sdh + v > nom : ada.length) { n++; return false; } baru[id] = (baru[id] || 0) + v; return true; });
   return n;
 };
 

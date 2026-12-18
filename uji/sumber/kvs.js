@@ -19,13 +19,13 @@ KVS.sementara = function (D) {
 KVS.susun = function (raw, D0) {
   const D = D0 || MZ.bangun(raw), S0 = KVS.sementara(D), hapus = S0.L.map((t) => ({ sheet: 'Transaksi', row: t._r, alasan: 'catatan sementara (koran sudah jadi sumber)' }));
   const raw2 = hapus.length ? MZ.terapkanLokal(raw, { ubah: [], tambah: [], hapusBaris: hapus }) : raw, D2 = hapus.length ? MZ.bangun(raw2) : D, B = KVP.periksa(D2, KV.pindah(D2));
-  const auto = B.auto.filter((a) => a.jenis === 'pasang' || !D2.koranAkun[a.x.akunPindah]), R2 = auto.length ? KVP.rencana(D2, auto).R : { ubah: [], tambah: [], hapusBaris: [] };
+  const auto = B.auto.filter((a) => a.jenis === 'pasang' || a.jenis === 'pecah' || !D2.koranAkun[a.x.akunPindah]), R2 = auto.length ? KVP.rencana(D2, auto).R : { ubah: [], tambah: [], hapusBaris: [] };
   // nomor baris D2 → nomor baris raw (baris yang dihapus tidak ada di D2)
   const del = new Set(hapus.map((h) => h.row)), peta = [0, 1]; for (let r = 2; r <= (raw.values.Transaksi || []).length; r++) if (!del.has(r)) peta.push(r);
   const ke = (o) => (o.sheet === 'Transaksi' ? Object.assign({}, o, { row: peta[o.row] }) : o);
   const R = { ubah: R2.ubah.map(ke), tambah: R2.tambah, hapusBaris: hapus.concat(R2.hapusBaris.map(ke)) };
   const n = (j) => auto.filter((a) => a.jenis === j).length;
-  return { R, auto, sisa: B.sisa, D2, info: { sem: hapus.length, semKunci: S0.kunci.length, pasang: n('pasang'), ganti: auto.filter((a) => a.ganti).length, sisi: n('sisi'), samakan: n('samakan'), dobel: R2.hapusBaris.length }, kosong: !R.ubah.length && !R.tambah.length && !R.hapusBaris.length };
+  return { R, auto, sisa: B.sisa, pas: B.pas, D2, info: { sem: hapus.length, semKunci: S0.kunci.length, pasang: n('pasang'), pecah: n('pecah'), ganti: auto.filter((a) => a.ganti).length, sisi: n('sisi'), samakan: n('samakan'), dobel: R2.hapusBaris.length }, kosong: !R.ubah.length && !R.tambah.length && !R.hapusBaris.length };
 };
 /* kembalikan sheet Transaksi ke salinan sebelum susun (dicocokkan lewat kolom Id) */
 KVS.balik = function (raw, lama) {

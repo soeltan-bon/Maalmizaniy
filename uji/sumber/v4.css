@@ -377,3 +377,13 @@ button.kvg-kpi:disabled{cursor:default}button.kvg-kpi:disabled:hover{border-colo
 .kv5-pl.kv5-merah{color:var(--color-danger)}.kv5-pl.kv5-kuning{color:var(--color-warning)}html.dark .kv5-pl.kv5-merah{color:#FF8F8F}html.dark .kv5-pl.kv5-kuning{color:#FFC46B}
 @media (max-width:699px){#app .kv-hrow{min-height:50px}.kv5-pl{white-space:normal;padding:6px 10px}}
 #app .kvc-tb .kvc-kor .sm{white-space:normal;overflow-wrap:anywhere}
+/* Pindah: cari pasangan sendiri (boleh lebih dari satu baris) */
+.kvp-jp{margin:-4px 0 12px}#app .kvp-cl{display:block;width:fit-content;margin:6px 0 2px}
+.kvp-cari{margin:8px 0 4px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-2,var(--color-surface));overflow:hidden}
+.kvp-ch{padding:10px 12px;border-bottom:1px solid var(--color-border);font-size:13px}
+#app .kvp-co{display:grid;grid-template-columns:22px 56px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:8px 12px;border:0;border-bottom:1px solid var(--color-border);background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
+#app .kvp-co:disabled{opacity:.5;cursor:default}#app .kvp-co.on{background:color-mix(in srgb,var(--brand-primary) 12%,transparent)}
+.kvp-co small{display:block;color:var(--color-text-muted);font-size:12px}.kvp-co .ell{min-width:0}
+.kvp-co .cbx{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--color-text-muted);display:inline-block;position:relative}.kvp-co .cbx.on{background:var(--brand-primary);border-color:var(--brand-primary)}.kvp-co .cbx.on::after{content:'';position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.kvp-ck{padding:12px}.kvp-cf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;font-size:13px}.kvp-cb{display:flex;gap:8px}
+@media (max-width:699px){.kvp-cb{flex:1 1 100%}.kvp-cb .btn{flex:1;min-height:44px}#app .kvp-co{grid-template-columns:22px 48px minmax(0,1fr) auto}}
