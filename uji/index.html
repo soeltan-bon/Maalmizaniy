@@ -5924,7 +5924,25 @@ KVS.ringkas = function (D, s) {
     'kartu bayar langsung tapi tercatat pindah: gojek/gopay ' + (kt.gojek || 0) + ' · toko online ' + (kt.toko || 0),
     (() => { const q = KVB.antrean(D, {}), U = q.L.length ? KVB.klasifikasi(D, q.L, []) : {}, n = {}, al = {}; q.L.forEach((x) => { const u = U[x.n] || {}; n[u.tier || '?'] = (n[u.tier || '?'] || 0) + 1; if (u.tier === 'ragu') { const k = KVC.GOJ_RE.test(x.cb) ? 'gojek' : KVC.TOKO_RE.test(x.cb) ? 'toko' : /koran|pindah|pasangan/i.test(u.why || '') ? 'pindah' : /riwayat|baru|kata kunci/i.test(u.why || '') ? 'merchant baru' : 'lain'; al[k] = (al[k] || 0) + 1; } });
       return 'belum disimpan per alasan: ' + (Object.entries(n).map(([k, v]) => k + ' ' + v).join(', ') || '-') + (Object.keys(al).length ? ' · ragu: ' + Object.entries(al).map(([k, v]) => k + ' ' + v).join(', ') : '') + ' · bulan: ' + new Set(q.L.map((x) => x.rekon)).size; })(),
+    KVS.rincianCek(D),
     'cek gagal: ' + (C.length ? C.map((c) => c.id + ' ' + c.n).join(', ') : 'tidak ada')].join('\n');
+};
+
+/* rincian cek nominal & mutasi tanpa nama/angka: jenis selisih, jenis transaksi, jenis akun */
+KVS.rincianCek = function (D) {
+  const T = KVB.tertaut(D), jen = (ak) => ((D.akun.find((a) => a.nama === ak) || {}).jenis || '?'), inc = (o, k) => { o[k] = (o[k] || 0) + 1; }, f = (o) => Object.entries(o).map(([k, v]) => k + ' ' + v).join(', ');
+  const sb = {}, tr = {}, ak = {}, dokN = new Set();
+  Object.keys(T).forEach((id) => { const k = D.konvBy[id], L = T[id]; if (!k) return;
+    const tot = L.reduce((s, t) => s + t.jml, 0), pos = k.kredit > 0 ? 'Masuk' : 'Keluar', nom = Math.abs(MZ.kvSen(k)), bi = L.reduce((s, t) => s + (t.biaya || 0), 0);
+    let x = '';
+    if (tot !== nom) x = tot === nom * L.length && L.length > 1 ? 'tertaut ' + L.length + ' transaksi penuh' : bi && tot - nom === bi ? 'lebih sebesar biaya' : bi && nom - tot === bi ? 'kurang sebesar biaya' : tot > nom ? 'lebih' + (tot - nom <= nom * 0.02 ? ' ≤2%' : '') : 'kurang' + (nom - tot <= nom * 0.02 ? ' ≤2%' : '');
+    else if (L.some((t) => t.pos !== pos)) x = 'arah'; else if (L.some((t) => t.akun !== k.akun)) x = 'akun';
+    if (!x) return; inc(sb, x); dokN.add(k.doc); inc(ak, jen(k.akun));
+    inc(tr, L.length > 1 ? 'pecah ' + L.length : L[0].pindah ? (L[0].idPindah ? 'pindah' : 'pindah tanpa id') : KVC.isDr(D, L[0].angId) ? 'belum dirinci' : !L[0].angId ? 'tanpa kategori' : 'kategori biasa'); });
+  const st = KVB.status(D), mt = {}; let mtN = 0;
+  Object.keys(st).forEach((doc) => { if (st[doc].belum) return; const mut = D.konv.filter((k) => k.doc === doc).reduce((s, k) => s + MZ.kvSen(k), 0); let n = 0; D.trx.forEach((t) => { const k = t.kvId && D.konvBy[t.kvId]; if (k && k.doc === doc) n += t.pos === 'Masuk' ? t.jml : -t.jml; });
+    if (n !== mut) { mtN++; inc(mt, jen(D.konv.find((k) => k.doc === doc).akun) + (dokN.has(doc) ? ' (ada baris nominal salah)' : ' (nominal per baris benar)')); } });
+  return 'cek nominal: ' + (f(sb) || '-') + (Object.keys(tr).length ? ' · transaksi: ' + f(tr) + ' · akun: ' + f(ak) : '') + ' · cek mutasi: ' + (mtN ? f(mt) : '-');
 };
 
 if (typeof module !== 'undefined') module.exports = KVS;
@@ -5936,7 +5954,7 @@ if (typeof module !== 'undefined') module.exports = KVS;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:dirinci-20261218d';
+const BUILD = 'MZUJI:cek-20261218e';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};

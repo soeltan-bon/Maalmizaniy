@@ -92,6 +92,7 @@ let HK=KV.rencanaHapus(D7,'KV-DBSKK8058-202609'); cek('B hapus impor kartu: 1 tr
 // B6. cek menangkap jumlah salah
 let rawX=MZ.terapkanLokal(raw5,{ubah:[{sheet:'Transaksi',row:2,kolom:'Jumlah',baru:1}],tambah:[],hapusBaris:[]});
 cek('B cek menangkap jumlah salah',!KVB.cek(MZ.bangun(rawX)).find(c=>c.id==='nominal').ok);
+{ const t=KVS.rincianCek(MZ.bangun(rawX)); cek('B6 ringkasan merinci cek nominal tanpa angka',/cek nominal: kurang/.test(t)&&/transaksi: /.test(t)&&!/\d{4,}/.test(t)); cek('B6 ringkasan bersih saat cek lolos',/cek nominal: - · cek mutasi: -/.test(KVS.rincianCek(MZ.bangun(raw5)))); }
 // 8. saldo dari koran
 let sal=MZ.saldo(D6,['202609','202610']); console.log('saldo shape',JSON.stringify(sal).slice(0,300));
 let B=KV.baris(D6,'KV-BCA5142-202609'); cek('saldo berjalan akhir = saldo akhir',B.rows[B.rows.length-1].saldo===120000000);
