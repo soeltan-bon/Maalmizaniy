@@ -393,6 +393,7 @@ function vReview(bag) {
     '<div class="kv5-sal"><div><span>Saldo awal</span><b class="num">' + rp(d.saldoAwal) + '</b></div><div><span>Kredit · ' + nK + '</span><b class="num kv4-plus">+' + rp(d.kredit) + '</b></div><div><span>Debet · ' + nD + '</span><b class="num kv4-min">−' + rp(d.debet) + '</b></div><div><span>Saldo akhir</span><b class="num">' + rp(d.saldoAkhir) + '</b>' + (s && !d.cocok ? '<small class="t-err" title="saldo akhir di sheet Dokumen">≠ ' + rp(s.saldoAkhir) + '</small>' : '') + '</div></div>' +
     (hp ? '' : '<span class="kv3-kopaksi"><button class="btn' + (!kunci && !st.belum && !isu && d.cocok ? ' pri' : '') + '" data-a="kunciDok" data-v="' + esc(d.id) + '"' + (!kunci && (st.belum || !d.cocok) ? ' disabled title="' + (st.belum ? 'kategorikan & simpan semua baris dulu' : 'saldo belum cocok dengan sheet Dokumen') + '"' : '') + '>' + (kunci ? IK.kunci + ' Buka kunci' : IK.buka + ' Kunci') + '</button>' +
       '<span class="kv2-lagiw"><button class="btn" data-a="dokLagi" aria-expanded="' + !!S.dokLagi + '" aria-label="Aksi lain">⋯</button>' + (S.dokLagi ? vLagi(d, kunci, st) : '') + '</span></span>') + '</div>';
+  if (d.status === 'selisih') h += vSelisih(d);
   const nRapi = KVT.belumRapi(D, X.pindah, d.id).length;
   // baris 2: status + saring + cari (satu baris)
   h += '<div class="kv5-r2">' + (ST_KORAN[d.status] && !['lengkap', 'dikunci'].includes(d.status) ? badge(ST_KORAN[d.status][0], 'Koran ' + ST_KORAN[d.status][1].toLowerCase(), ST_KORAN[d.status][2], '', '', 1) : '') +
@@ -533,6 +534,18 @@ async function rvSimpan() {
   if (await tulis(R, 'Review ' + stat.lingkup)) { S.statB = stat; rvMulai(sesi.ids, sesi); await brDiam(); pesan([stat.total ? stat.total + ' baris disimpan (' + Math.round(stat.otomatis / stat.total * 100) + '% otomatis)' : '', nU ? nU + ' diperbarui' : '', stat.aturan ? stat.aturan + ' aturan baru' : ''].filter(Boolean).join(' · ')); }
 }
 
+/* saldo koran beda dengan sheet Dokumen: sebab + langkah perbaikan */
+function vSelisih(d) {
+  const o = KV.selisihSebab(S.D, X.docs)[d.id]; if (!o) return '';
+  const bl = (x) => esc(MZ.ymLabel(x.rekon, 1)), btn = (a, v, t, pri) => '<button class="btn' + (pri ? ' pri' : '') + '" data-a="' + a + '" data-v="' + esc(v) + '">' + t + '</button>';
+  const F = {
+    awal: () => ['Saldo awal akun belum sama dengan koran pertama', 'Saldo Awal ' + esc(d.akun) + ' di sheet Akun ' + rp(o.akun) + ', sedangkan koran ' + bl(d) + ' dimulai dari ' + rp(o.koran) + ' (beda ' + rp(Math.abs(o.beda)) + '). Semua koran sesudahnya ikut beda.', btn('selAwal', d.id, 'Samakan Saldo Awal akun', 1)],
+    celah: () => ['Saldo tidak menyambung dari ' + bl(o.dari), 'Koran ini dimulai dari saldo yang berbeda ' + rp(Math.abs(o.beda)) + ' dengan saldo akhir koran ' + bl(o.dari) + '. Biasanya ada koran yang terlewat di antaranya, atau salah satunya file yang keliru.', btn('imKe', 'impor', 'Buka Impor') + btn('timpa', d.id, 'Ganti file koran ini')],
+    isi: () => ['Baris koran ini di sheet Konversi tidak lengkap', 'Sheet Dokumen mencatat ' + o.baris[0] + ' baris, di sheet Konversi ada ' + o.baris[1] + (o.beda ? ' (total beda ' + rp(Math.abs(o.beda)) + ')' : '') + '. Impor ulang file yang sama untuk menimpanya — kategori yang sudah tersimpan tetap.', btn('timpa', d.id, 'Impor ulang koran ini', 1)],
+    turunan: () => ['Bedanya terbawa dari koran sebelumnya', 'Koran ini sendiri sudah benar. Saldo dihitung berantai, jadi beda di koran ' + (o.asal ? bl(o.asal) : 'sebelumnya') + ' ikut terbawa ke sini — perbaiki di sana, yang ini ikut beres.', o.asal ? btn('rvBuka', o.asal.id, 'Buka koran ' + bl(o.asal)) : '']
+  }, T = F[o.jenis]();
+  return '<div class="kv2-info kvt-awas kvs-sel"><span><b>' + T[0] + '</b><br>' + T[1] + '</span><span class="kvs-selb">' + T[2] + '</span></div>';
+}
 /* ---------- aksi v3 ---------- */
 Object.assign(A, {
   async dobelRapikan() {
@@ -557,6 +570,14 @@ Object.assign(A, {
   notifTutup() { S.notif = false; S.cekBuka = ''; S.notifMerch = false; },
   notifMerch() { S.notifMerch = !S.notifMerch; },
   // dari notifikasi: langsung ke halaman review (tanpa dialog "Lihat koran?"; perubahan yang belum disimpan tetap ditanyakan)
+  async selAwal(el) {
+    const d = X.docs.find((x) => x.id === el.dataset.v), o = d && KV.selisihSebab(S.D, X.docs)[d.id], a = d && S.D.akunBy[d.akun]; if (!o || o.jenis !== 'awal' || !a) return;
+    const lama = S.D.trx.filter((t) => t.akun === a.nama && t.tgl < d.mulai).length;
+    if (!await tanya('Samakan Saldo Awal ' + a.nama + '?', 'Saldo Awal di sheet Akun: ' + rp(o.akun) + (a.tglAwal ? ' per ' + MZ.tglLabel(a.tglAwal) : '') + '\nDiganti jadi: ' + rp(o.koran) + ' per ' + MZ.tglLabel(d.mulai) + ' (saldo awal koran ' + MZ.ymLabel(d.rekon, 1) + ')' + (lama ? '\n\n' + lama + ' transaksi ' + a.nama + ' bertanggal sebelum koran ini tidak lagi ikut menghitung saldo awal.' : ''), 'Samakan')) return;
+    const R = { ubah: [{ sheet: 'Akun', row: a._r, kolom: 'Saldo Awal', lama: (a.saldoAwal || 0) / 100, baru: o.koran / 100, alasan: 'samakan dengan koran ' + d.rekon }], tambah: [], hapusBaris: [] };
+    if (a.tglAwal !== d.mulai) R.ubah.push({ sheet: 'Akun', row: a._r, kolom: 'Tanggal Saldo Awal', lama: a.tglAwal || '', baru: d.mulai, alasan: 'samakan dengan koran ' + d.rekon });
+    if (await tulis(R, 'Saldo Awal ' + a.nama)) pesan('Saldo Awal ' + a.nama + ' disamakan dengan koran ' + MZ.ymLabel(d.rekon, 1) + '.');
+  },
   async rvBuka(el) {
     const d = X.docs.find((x) => x.id === el.dataset.v); if (!d) return;
     rvDraf();

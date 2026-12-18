@@ -387,3 +387,6 @@ button.kvg-kpi:disabled{cursor:default}button.kvg-kpi:disabled:hover{border-colo
 .kvp-co .cbx{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--color-text-muted);display:inline-block;position:relative}.kvp-co .cbx.on{background:var(--brand-primary);border-color:var(--brand-primary)}.kvp-co .cbx.on::after{content:'';position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .kvp-ck{padding:12px}.kvp-cf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;font-size:13px}.kvp-cb{display:flex;gap:8px}
 @media (max-width:699px){.kvp-cb{flex:1 1 100%}.kvp-cb .btn{flex:1;min-height:44px}#app .kvp-co{grid-template-columns:22px 48px minmax(0,1fr) auto}}
+/* saldo koran selisih: sebab + aksi */
+.kvs-sel{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:10px 0}.kvs-sel>span:first-child{flex:1 1 320px;min-width:0}.kvs-selb{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:699px){.kvs-selb{flex:1 1 100%}.kvs-selb .btn{flex:1;min-height:44px}}

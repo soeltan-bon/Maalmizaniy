@@ -61,6 +61,24 @@ KV.dokumen = function (D) {
     return Object.assign({}, d, { simpan: s, cocok, tertaut, status, jenis: a ? a.jenis : '' });
   });
 };
+/* kenapa saldo koran beda dengan sheet Dokumen: dihitung berantai dari Saldo Awal akun → cari titik awal bedanya
+   awal   : koran pertama akun — Saldo Awal di sheet Akun ≠ saldo awal di koran
+   celah  : saldo awal koran ini ≠ saldo akhir koran sebelumnya (ada bulan yang terlewat / salah file)
+   isi    : baris koran ini di sheet Konversi tidak sama dengan dokumennya (jumlah baris / total) → impor ulang (timpa)
+   turunan: koran ini sendiri benar; bedanya terbawa dari koran sebelumnya */
+KV.selisihSebab = function (D, docs) {
+  const out = {}, per = {}; docs.forEach((d) => (per[d.akun] = per[d.akun] || []).push(d));
+  Object.values(per).forEach((L) => { L.sort((a, b) => (a.rekon + (a.mulai || '')).localeCompare(b.rekon + (b.mulai || ''))); let asal = null;
+    L.forEach((d, i) => { const s = d.simpan, p = L[i - 1], a = D.akunBy[d.akun] || {}; if (!s || d.status !== 'selisih') { if (d.status !== 'selisih') asal = null; return; }
+      const isi = (s.baris || 0) !== d.baris || (s.saldoAwal != null && s.saldoAkhir != null && s.saldoAkhir - s.saldoAwal !== d.kredit - d.debet);
+      let o;
+      if (isi) o = { jenis: 'isi', beda: (s.saldoAkhir - s.saldoAwal) - (d.kredit - d.debet), baris: [s.baris || 0, d.baris] };
+      else if (!p && s.saldoAwal != null && s.saldoAwal !== (a.saldoAwal || 0)) o = { jenis: 'awal', beda: s.saldoAwal - (a.saldoAwal || 0), koran: s.saldoAwal, akun: a.saldoAwal || 0, tgl: d.mulai };
+      else if (p && p.simpan && p.simpan.saldoAkhir != null && s.saldoAwal != null && s.saldoAwal !== p.simpan.saldoAkhir) o = { jenis: 'celah', beda: s.saldoAwal - p.simpan.saldoAkhir, dari: p, };
+      else o = { jenis: 'turunan', asal: asal || p };
+      if (o.jenis !== 'turunan') asal = d; out[d.id] = o; }); });
+  return out;
+};
 KV.LABEL = { lengkap: ['✓ Koran lengkap', 'hijau'], dikunci: ['🔒 Dikunci', 'biru'], selisih: ['! Saldo beda dengan sheet Dokumen', 'merah'], 'tanpa-dok': ['! Belum di sheet Dokumen', 'kuning'], 'belum-verif': ['Belum diverifikasi', 'kuning'], kosong: ['Belum ada koran', 'kuning'] };
 
 /* kisi akun × bulan untuk akun ber-koran: bulan kosong di antara koran pertama & bulan terakhir = "belum ada koran" */

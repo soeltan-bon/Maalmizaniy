@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:coins-20261218l';
+const BUILD = 'MZUJI:selisih-20261219a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -424,7 +424,7 @@ function render() {
   if (ANTRI.err && S.scr === 'app') h += '<div class="antri-err" role="alert"><b>' + ANTRI.L.length + ' perubahan belum terkirim</b><span>' + esc(ANTRI.err) + '</span><button class="btn" data-a="antriCoba">Coba lagi</button><button class="btn" data-a="antriBuang" style="color:var(--color-danger)">Buang &amp; muat ulang</button></div>';
   if (S.busy) h += '<div class="busy">' + esc(S.busy) + '</div>';
   if (S.sandiPdf) h += '<div class="modal-bg" style="z-index:95"><form class="modal" data-f="sandiPdf" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">Password PDF</b><div class="sm" style="margin:6px 0 10px">' + esc(S.sandiPdf.nama) + (S.sandiPdf.salah ? ' — <b class="out">password salah, coba lagi</b>' : ' terkunci password (biasanya dari bank).') + '</div><input type="password" name="pw" autocomplete="off" autofocus required style="width:100%;height:40px"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button type="button" class="btn" data-a="sandiPdfBatal">Lewati file ini</button><button class="btn pri">Buka</button></div></form></div>';
-  if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + esc(S.tanya.isi) + '</div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button>' + (S.tanya.lain ? '<button class="btn kvt-bahaya" data-a="tanyaJawab" data-v="2">' + esc(S.tanya.lain) + '</button>' : '') + '<button class="btn pri" data-a="tanyaJawab" data-v="1"' + (S.tanya.bahaya ? ' style="background:var(--color-danger);border-color:var(--color-danger)"' : '') + '>' + esc(S.tanya.ok || 'OK') + '</button></div></div></div>';
+  if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + esc(S.tanya.isi) + '</div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button>' + [].concat(S.tanya.lain || []).map((l, i) => '<button class="btn' + (Array.isArray(S.tanya.lain) ? '' : ' kvt-bahaya') + '" data-a="tanyaJawab" data-v="' + (2 + i) + '">' + esc(l) + '</button>').join('') + '<button class="btn pri" data-a="tanyaJawab" data-v="1"' + (S.tanya.bahaya ? ' style="background:var(--color-danger);border-color:var(--color-danger)"' : '') + '>' + esc(S.tanya.ok || 'OK') + '</button></div></div></div>';
   if (S.toast) h += '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.t) + '</div>';
   if (POP_HP) h += '<div class="kvi-pkbg" data-a="pkTutup"></div>' + POP_HP;
   const ae = document.activeElement, halus = ae && ae.dataset && KOTAK_CARI.has(ae.dataset.i) && app.contains(ae), fo = ae && ae.dataset && ae.dataset.i ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') + (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : '') : null;
@@ -466,7 +466,7 @@ const A = {
   lanjutLokal() { S.scr = 'app'; },
   async antriCoba() { if (!G.aktif()) return perbaruiSesi(); ANTRI.err = ''; await kirimAntri(); },
   async antriBuang() { if (!await tanya('Buang perubahan yang belum terkirim', ANTRI.L.map((j) => j.label).join(', ') + ' dibuang, lalu data dibaca ulang dari spreadsheet UJI.', 'Buang & muat ulang', true)) return; ANTRI.L = []; ANTRI.err = ''; await simpanAntri(); await sinkron({}).catch(() => {}); },
-  tanyaJawab(el) { const t = S.tanya; S.tanya = null; if (t) t.res(el.dataset.v === '2' ? 2 : el.dataset.v === '1'); },
+  tanyaJawab(el) { const t = S.tanya, v = +el.dataset.v; S.tanya = null; if (t) t.res(v >= 2 ? v : v === 1); },
   sandiPdfBatal() { const t = S.sandiPdf; S.sandiPdf = null; if (t) t.res(''); },
   async lupa() { if (await tanya('Lupa kata sandi UJI', 'Hapus kata sandi, salinan, dan antrean versi UJI di perangkat ini? Aplikasi harian (app/) dan spreadsheet tidak terpengaruh.', 'Hapus data UJI', true)) { await SEC.lupa(); S.scr = 'buatpin'; S.err = ''; } },
   formTutup() { S.form = null; },
