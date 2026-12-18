@@ -487,8 +487,8 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   // P2. pasangan tertukar: baris 24 memakai baris GoPay 26 → tukar, tidak ada yang tertinggal
   z=beres(mk([['BCA 5142','2026-01-24',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['BCA 5142','2026-01-28',-501000,TU,{p:'GPY 1770',id:'B',b:1000}],['GPY 1770','2026-01-24',500000,'GoPay top up',{a:'A2'}],['GPY 1770','2026-01-26',500000,'GoPay top up',{p:'BCA 5142',id:'B'}]],[['GPY 1770','2026-01-24',500000,TU,{p:'BCA 5142',id:'A'}]]));
   cek('P2 biasa: yang sudah benar tidak disentuh',z.awal.B.auto.length===1&&z.awal.B.auto[0].x.tgl==='2026-01-24'&&C(z.D,INTI));
-  z=beres(mk([['BCA 5142','2026-01-24',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['BCA 5142','2026-01-27',-501000,TU,{p:'GPY 1770',id:'B',b:1000}],['GPY 1770','2026-01-23',500000,'GoPay top up',{a:'A2'}],['GPY 1770','2026-01-25',500000,'GoPay top up',{p:'BCA 5142',id:'A'}]],[['GPY 1770','2026-01-27',500000,TU,{p:'BCA 5142',id:'B'}]]));
-  cek('P2 tertukar: rantai digeser, keduanya berpasangan',z.awal.B.auto.length===2&&C(z.D,INTI)&&!z.B.auto.length&&!z.B.sisa.length&&z.D.trx.find(t=>t.tgl==='2026-01-27'&&t.kvId).idPindah===z.D.trx.find(t=>t.tgl==='2026-01-25').idPindah);
+  z=beres(mk([['BCA 5142','2026-01-26',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['BCA 5142','2026-01-29',-501000,TU,{p:'GPY 1770',id:'B',b:1000}],['GPY 1770','2026-01-26',500000,'GoPay top up',{a:'A2'}],['GPY 1770','2026-01-28',500000,'GoPay top up',{p:'BCA 5142',id:'A'}]],[['GPY 1770','2026-01-29',500000,TU,{p:'BCA 5142',id:'B'}]]));
+  cek('P2 tertukar: rantai digeser, keduanya berpasangan',z.awal.B.auto.length===2&&C(z.D,INTI)&&!z.B.auto.length&&!z.B.sisa.length&&z.D.trx.find(t=>t.tgl==='2026-01-29'&&t.kvId).idPindah===z.D.trx.find(t=>t.tgl==='2026-01-28').idPindah);
   // P3. kedua sisi punya catatan sementara sendiri (tercatat dobel)
   z=beres(mk([['BCA 5142','2026-01-10',-200000,'TRF DBS',{a:'P1',p:'DBS 7001',id:'A'}],['DBS 7001','2026-01-11',200000,'INCOMING',{a:'P2',p:'BCA 5142',id:'B'}]],[['DBS 7001','2026-01-10',200000,'s',{a:'P2',p:'BCA 5142',id:'A'}],['BCA 5142','2026-01-11',-200000,'s',{a:'P1',p:'DBS 7001',id:'B'}]]));
   cek('P3 dobel dua arah disatukan',z.D.trx.length===2&&C(z.D,INTI));
@@ -635,11 +635,12 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   { const d0=MZ.bangun(r), k=d0.konv.find(k=>k.kredit===60000000); const H0=r.values.Konversi[0], iK=H0.indexOf('Kredit'); if(iK>=0){ r.values.Konversi[k._r-1][iK]=599000; } }
   d=MZ.bangun(r); cek('V3 jumlah tidak pas: tidak dipecah',!KV.pindah(d).some(p=>p.pecah));
   // V4 lebih dari 2 hari: tidak dipecah
-  r=awal(); { const H0=r.values.Konversi[0], iT=H0.indexOf('Tgl Transaksi')>=0?H0.indexOf('Tgl Transaksi'):H0.indexOf('Tanggal'); r.values.Konversi.forEach((x,i)=>{ if(i&&x.join('|').includes('4401')&&iT>=0) x[iT]='2026-09-13'; }); }
-  d=MZ.bangun(r); cek('V4 selisih 3 hari: tidak dipecah (maks. 2 hari)',KV.HARI_PINDAH===2&&d.konv.filter(k=>k.akun==='BCA KK 4401'&&k.tgl==='2026-09-13').length===2&&!KV.pindah(d).some(p=>p.pecah));
+  r=awal(); { const H0=r.values.Konversi[0], iT=H0.indexOf('Tgl Transaksi')>=0?H0.indexOf('Tgl Transaksi'):H0.indexOf('Tanggal'); r.values.Konversi.forEach((x,i)=>{ if(i&&x.join('|').includes('4401')&&iT>=0) x[iT]='2026-09-15'; }); }
+  d=MZ.bangun(r); cek('V4 selisih 3 hari kerja: tidak dipecah (maks. 2 hari kerja)',KV.HARI_PINDAH===2&&d.konv.filter(k=>k.akun==='BCA KK 4401'&&k.tgl==='2026-09-15').length===2&&!KV.pindah(d).some(p=>p.pecah));
   // V5 nomor terkait di sheet Akun mengenali akun lawan
   { const rr=awal(), A=rr.values.Akun, H0=A[0]; let j=H0.indexOf('Nomor Terkait'); if(j<0){H0.push('Nomor Terkait');j=H0.length-1;A.slice(1).forEach(x=>x.length=H0.length);} A.find(x=>x[H0.indexOf('Akun')]==='BCA KK 4401')[j]='4111 2222 3333 9876, 0812-0000-5555';
     const dd=MZ.bangun(rr), k0={akun:'BCA 5142',cb:'TRSF E-BANKING DB 4111222233339876 BAYAR'}, k1={akun:'BCA 5142',cb:'TOP UP 081200005555'}, k2={akun:'BCA 5142',cb:'TRSF 9999888877776666'};
     cek('V5 nomor terkait (kartu lengkap / nomor HP) → akun lawan dikenali',KV.petunjukAkun(dd,k0).join()==='BCA KK 4401'&&KV.petunjukAkun(dd,k1).join()==='BCA KK 4401'&&!KV.petunjukAkun(dd,k2).length); }
 }
+cek('W1 jarak hari kerja: Kamis 24 Des → Senin 28 Des = 1 (libur & akhir pekan dilewati)',KV.jarak('2026-12-24','2026-12-28')===1&&KV.jarak('2026-12-28','2026-12-24')===1&&KV.jarak('2026-09-10','2026-09-10')===0&&KV.jarak('2026-09-07','2026-09-10')===3&&KV.jarak('2026-09-11','2026-09-14')===1);
 console.log('lulus',ok,'gagal',fail);

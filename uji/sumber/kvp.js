@@ -11,7 +11,7 @@ KVP.RE_MASUK = /\btop\s*-?\s*up\b|\bisi (?:ulang|saldo)\b/i;
 KVP.periksa = function (D, P) {
   if (D._kvpB && D._kvpB.P === P) return D._kvpB;
   const T = {}; D.trx.forEach((t) => { if (t.kvId && KVB.sah(D, t)) (T[t.kvId] = T[t.kvId] || []).push(t); });
-  const kunci = (t) => KV.terkunci(D, t.akun, t.rekon), S1 = Object.values(T).filter((L) => L.length === 1).map((L) => L[0]), hari = (a, b) => Math.abs(MZ.hariSelisih(a.tgl, b.tgl));
+  const kunci = (t) => KV.terkunci(D, t.akun, t.rekon), S1 = Object.values(T).filter((L) => L.length === 1).map((L) => L[0]), hari = (a, b) => KV.jarak(a.tgl, b.tgl);
   const pas = {}, taut = (x, m) => { pas[x.id] = m; pas[m.id] = x; }, lw = (t) => KVT.lawan(D, t);
   const saling = (x, m) => x.pindah && m.pindah && x.akunPindah === m.akun && m.akunPindah === x.akun;
   // 1. yang sudah berpasangan tetap
@@ -56,7 +56,7 @@ KVP.periksa = function (D, P) {
       else if (keluar && L2.length === 1 && !L2[0].kvId && L2[0].jml !== perlu) auto.push({ jenis: 'samakan', x: t, m: L2[0], tgl: t.tgl });
       return;
     }
-    const n = t.jml, dekat = !ada ? [] : D.konv.filter((k) => k.akun === A2 && (keluar ? k.kredit : k.debet) > 0 && Math.abs(MZ.hariSelisih(k.tgl, t.tgl)) <= KV.HARI_PINDAH).map((k) => { const v = k.kredit || k.debet, b = keluar ? n - v : v - n, t2 = (T[k.id] || []).length === 1 ? T[k.id][0] : null; return { k, biaya: b, hari: Math.abs(MZ.hariSelisih(k.tgl, t.tgl)), t: t2, pas: t2 && pas[t2.id] || null }; })
+    const n = t.jml, dekat = !ada ? [] : D.konv.filter((k) => k.akun === A2 && (keluar ? k.kredit : k.debet) > 0 && KV.jarak(k.tgl, t.tgl) <= KV.HARI_PINDAH).map((k) => { const v = k.kredit || k.debet, b = keluar ? n - v : v - n, t2 = (T[k.id] || []).length === 1 ? T[k.id][0] : null; return { k, biaya: b, hari: Math.abs(MZ.hariSelisih(k.tgl, t.tgl)), t: t2, pas: t2 && pas[t2.id] || null }; })
       .filter((o) => o.biaya >= 0 && o.biaya <= Math.max(2500000, Math.round(n * 0.05))).sort((a, b) => !!a.pas - !!b.pas || a.biaya - b.biaya || a.hari - b.hari);
     const bebas = dekat.filter((o) => !o.pas && o.t && !kunci(o.t)).slice(0, 3), dip = dekat.filter((o) => o.pas);
     const tu = KV.TOPUP_GOPAY.exec(t.cb || ''), nomorLain = keluar && A2 === G && tu && tu[1] && nomG && tu[1].slice(-8) !== nomG ? tu[1] : '';
