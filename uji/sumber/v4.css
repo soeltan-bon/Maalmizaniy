@@ -370,3 +370,4 @@ button.kvg-kpi:disabled{cursor:default}button.kvg-kpi:disabled:hover{border-colo
 .kvm-gt{display:flex;flex-direction:column;gap:8px}.kvm-gt>div{display:flex;gap:10px;align-items:center}.kvm-semua{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}.kvm-pil{flex:0 1 380px;min-width:260px}.kvm-kosong{border-color:var(--color-warning)!important;background-color:var(--color-warning-bg)!important}
 @media (min-width:700px) and (max-width:1100px){.kvm-tab button{padding:0 10px}}
 .kvc-prow{grid-template-columns:130px minmax(0,1fr) minmax(200px,300px)}
+.kvp-ang{display:flex;flex-wrap:wrap;gap:8px 28px}.kvp-ang>div{display:flex;flex-direction:column}.kvp-ang b{font-size:20px}.kvp-ang span{font-size:13px;color:var(--color-text-secondary)}.kvp-cad{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-top:10px;padding-bottom:10px}.kvp-kaki{display:flex;justify-content:center;padding:8px 0}

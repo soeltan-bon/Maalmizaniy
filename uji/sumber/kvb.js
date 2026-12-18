@@ -107,7 +107,7 @@ KVB.klasifikasi = function (D, L, pemilik) {
         else pre[x.n] = Object.assign(dasar, { tier: 'pindah', idPindah: tp.idPindah, why: 'pasangan transaksi ' + lawan + tg });
       } else if (tl.length) pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'baris pasangannya di ' + lawan + ' sudah dicatat bukan sebagai pindah — cek' });
       else pre[x.n] = Object.assign(dasar, { tier: 'pindah', tanpaSementara: true, why: 'pasangan koran ' + lawan + tg + ' (sisi itu dibuat saat korannya diproses)' });
-    } else if (p.status === 'menunggu') pre[x.n] = Object.assign(dasar, { tier: 'pindah', sementara: true, why: 'menunggu koran ' + lawan + ' — sisi itu dicatat sementara' + (p.biaya ? ' ' + KVB.angka(x.jml - p.biaya) + ' · biaya transfer ' + KVB.angka(p.biaya) : '') });
+    } else if (p.status === 'menunggu') pre[x.n] = Object.assign(dasar, { tier: 'pindah', sementara: true, why: 'menunggu koran ' + lawan + ' — tersambung sendiri saat korannya diimpor' + (p.biaya ? ' ' + KVB.angka(x.jml - p.biaya) + ' · biaya transfer ' + KVB.angka(p.biaya) : '') });
     else pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'catatan bank menyebut ' + lawan + ', tetapi barisnya tidak ada di koran ' + lawan });
   });
   const U = IMPOR.klasifikasi(Dk, L, pre);
@@ -205,6 +205,7 @@ KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
     { const n = x.jml - (x.pos === 'Keluar' && k.biaya ? k.biaya : 0), s = D.trx.filter((t) => t.kvId && t.pindah && t.akun === k.akunPindah && t.akunPindah === x.akun && t.pos === posL && t.jml === n && !sudah['T|' + t.id] && Math.abs(MZ.hariSelisih(t.tgl, x.tgl)) <= KVT.hariPindah(D, x.akun, k.akunPindah) && !D.trx.some((l) => l !== t && l.kvId && l.kvId !== x.kvId && l.idPindah && l.idPindah === t.idPindah))
       .sort((a, b) => Math.abs(MZ.hariSelisih(a.tgl, x.tgl)) - Math.abs(MZ.hariSelisih(b.tgl, x.tgl)))[0];
       if (s) { sudah['T|' + s.id] = 1; if (s.idPindah) baris.values['Id Pindah'] = s.idPindah; else kvbUbah(R, s, 'Id Pindah', id, 'pasangan pindah'); return; } }
+    if (D.koranAkun[k.akunPindah]) return;   // akun lawan punya koran: menunggu korannya, tidak dibuat catatan sementara
     const ang = D.angBy[KVB.angPindah(D, posL, x.akun, k.akunPindah)] || {}, jL = x.jml - (x.pos === 'Keluar' && k.biaya ? k.biaya : 0);   // sisi lawan = nominal bersih (biaya di sisi keluar)
     R.tambah.push({ sheet: 'Transaksi', alasan: 'sementara ' + x.kvId, values: { Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': rekonL, 'Bulan Transaksi': KV.ymAng(x.tgl), Akun: k.akunPindah, 'Anggaran Id': ang.id || '',
       Pos: posL, Kategori: ang.kat || '', Subkategori: ang.sub || '', Subjek: ang.subj || '', Objek: ang.obj || '', Kelompok: ang.kel || '', 'Merchant Id': '', Merchant: '',
@@ -320,7 +321,7 @@ KVB.cek = function (D) {
   const pSalah = [];
   P.forEach((t) => {
     const lawan = (byId[t.idPindah] || []).filter((s) => s !== t && s.akun === t.akunPindah && s.pos !== t.pos);
-    const sebab = !t.idPindah ? 'tanpa Id Pindah' : !t.akunPindah ? 'akun pindah kosong' : !lawan.length ? 'sisi ' + t.akunPindah + ' tidak ada' : t.pos === 'Keluar' && lawan.reduce((s, x) => s + x.jml, 0) !== t.bersih ? 'nominal sisi lawan beda' : '';
+    const sebab = !t.idPindah ? 'tanpa Id Pindah' : !t.akunPindah ? 'akun pindah kosong' : !lawan.length ? (D.koranAkun[t.akunPindah] && !KVT.tercakup(D, t.akunPindah, t.tgl) ? '' : 'sisi ' + t.akunPindah + ' tidak ada') : t.pos === 'Keluar' && lawan.reduce((s, x) => s + x.jml, 0) !== t.bersih ? 'nominal sisi lawan beda' : '';
     if (sebab) pSalah.push({ akun: t.akun, tgl: t.tgl, cb: t.cb, kvId: t.kvId || '', doc: t.kvId && D.konvBy[t.kvId] ? D.konvBy[t.kvId].doc : '', jml: t.pos === 'Masuk' ? t.jml : -t.jml, teks: sebab });
   });
   item('pindah', 'Pindah tercatat 2 baris berpasangan (Id Pindah sama, nominal sama)', pSalah, P.length, 'sisi yang korannya belum diproses dihitung belum berpasangan');
@@ -332,8 +333,8 @@ KVB.cek = function (D) {
   // baris koran yang semestinya menggantikan catatan sementara: pasangan pindah dari sisi bank yang ber-Id Pindah sama
   const PP = KV.pindah(D), bersama = (t) => { const s = D.trx.find((u) => u !== t && u.kvId && u.idPindah && u.idPindah === t.idPindah), p = s && PP.find((q) => q.kKeluar && q.kMasuk && [q.kKeluar.id, q.kMasuk.id].includes(s.kvId));
     const k = p ? (p.kKeluar.akun === t.akun ? p.kKeluar : p.kMasuk) : null; return k && k.akun === t.akun ? k : null; };
-  const sem = D.trx.filter((t) => !t.kvId && PS.uji.has(t.id) && D.koranAkun[t.akun]), sSem = sem.filter((t) => D.dok.some((d) => d.akun === t.akun && d.mulai && d.akhir && d.mulai <= t.tgl && t.tgl <= d.akhir))
-    .map((t) => { const k = bersama(t); return { akun: t.akun, tgl: t.tgl, cb: t.cb, jml: t.pos === 'Masuk' ? t.jml : -t.jml, kvId: k ? k.id : '', doc: k ? k.doc : '', trxId: t.id, teks: k ? 'sementara ' + KVB.angka(t.jml) + ' belum ditautkan ke baris koran ini' + (k.kredit && k.kredit !== t.jml ? ' (' + KVB.angka(k.kredit) + ')' : '') : 'koran ' + t.akun + ' sudah ada, tapi baris pasangannya tidak ketemu' }; });
+  const sem = D.trx.filter((t) => !t.kvId && PS.uji.has(t.id) && D.koranAkun[t.akun]), SS = KVS.sementara(D), sSem = SS.L.concat(SS.kunci)
+    .map((t) => { const k = bersama(t); return { akun: t.akun, tgl: t.tgl, cb: t.cb, jml: t.pos === 'Masuk' ? t.jml : -t.jml, kvId: k ? k.id : '', doc: k ? k.doc : '', trxId: t.id, teks: k ? 'catatan sementara lama ' + KVB.angka(t.jml) + ' — dibuang lewat Susun ulang pindah' + (k.kredit && k.kredit !== t.jml ? ' (' + KVB.angka(k.kredit) + ')' : '') : 'koran ' + t.akun + ' sudah ada, tapi baris pasangannya tidak ketemu' }; });
   item('sementara', 'Catatan sementara sudah diganti baris koran bila korannya ada', sSem, sem.length);
   return out;
 };

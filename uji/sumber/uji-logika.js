@@ -2,8 +2,8 @@ const fs=require('fs'),vm=require('vm');
 const html=fs.readFileSync(process.argv[2],'utf8');
 const sc=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 const ctx={console,crypto:require('crypto').webcrypto,TextEncoder,TextDecoder,module:undefined};vm.createContext(ctx);
-vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;',ctx);
-const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,IMPB}=ctx; let ok=0,fail=0; const cek=(n,c)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n);}};
+vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;',ctx);
+const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,IMPB}=ctx; let ok=0,fail=0; const cek=(n,c)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n);}};
 const H=(n)=>MZ.SCHEMA[n];
 const raw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>raw.values[n]=[H(n).slice()]);
 const row=(n,o)=>H(n).map(h=>o[h]!=null?o[h]:'');
@@ -534,6 +534,39 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 8058'][
     const q=KVB.antrean(D,{}), U=KVB.klasifikasi(D,q.L,[]), K={}; q.L.forEach(x=>{ if(U[x.n].tier!=='ragu') K[x.n]=Object.assign({},U[x.n]); }); const n=KVC.isiReview(D,q.L,M.concat(MS),U,K), x8=q.L.find(x=>x.jml===2300000), xs=q.L.find(x=>x.jml===7700000);
     cek('R7 baris baru terisi rincian & tidak jadi pindah',n===2&&/Jl Contoh/.test(U[x8.n].ket)&&/Sabun/.test(U[xs.n].ket)&&U[x8.n].jenis!=='Pindah'&&U[xs.n].jenis!=='Pindah');
     const h=[]; for(let i=1;i<=5;i++) h.push(['DBS 7001','2025-12-0'+i,-20000,'SHOPEE JAKARTA ID',{p:'SHP 1770',id:'H'+i}]); const d9=MZ.bangun(mk([['DBS 7001','2026-01-25',-22000,'SHOPEE JAKARTA ID',null]],h)), u9=KVB.klasifikasi(d9,KVB.antrean(d9,{}).L,[])[0]; cek('R8 Shopee di kartu tidak lagi otomatis pindah ke tampungan',u9.jenis!=='Pindah'&&u9.tier==='ragu'); }
+  // S. satu mesin pindah: susun ulang, urutan impor, impor ulang, kembalikan
+  { const susun=(rw)=>{ const s=KVS.susun(rw); return s.kosong?rw:MZ.terapkanLokal(rw,s.R); };
+    const kanon=(rw)=>{ const D=MZ.bangun(rw), k=(t)=>t.akun+'|'+t.tgl+'|'+t.pos+'|'+t.jml; return D.trx.map(t=>{ const l=t.pindah?D.trx.filter(u=>u!==t&&u.idPindah&&u.idPindah===t.idPindah).map(k).sort().join('&'):''; return [k(t),t.bersih,t.kvId?'k':'s',t.pindah?'P>'+t.akunPindah:t.angId,l].join(' '); }).sort().join('\n'); };
+    const semKoran=(rw)=>{ const D=MZ.bangun(rw); return D.trx.filter(t=>!t.kvId&&D.koranAkun[t.akun]&&t.tgl>=KVS.awalKoran(D,t.akun)).length; };
+    // S1 data lama yang kacau (P1): sekali susun beres, kedua kali tidak ada perubahan
+    let r1=mk(X1,S1); const s1=KVS.susun(r1); r1=MZ.terapkanLokal(r1,s1.R); const z1=per(r1);
+    cek('S1 susun ulang: sementara dibuang, 18 tersambung, semua cek lolos',s1.info.sem===18&&s1.info.pasang===18&&s1.info.ganti===18&&C(z1.D,INTI)&&!semKoran(r1)&&z1.P.filter(p=>p.status==='lengkap').length===18);
+    cek('S1 susun lagi: tidak ada perubahan (idempoten)',KVS.susun(r1).kosong);
+    // S2 urutan impor & impor ulang. "Pengguna": top up → pindah ke GoPay; lainnya keluar A1 / masuk A2
+    const TOP=/TOPUP|TOP UP/;
+    const simpan=(rw)=>{ const D=MZ.bangun(rw), q=KVB.antrean(D,{}); if(!q.L.length) return susun(rw); const U=KVB.klasifikasi(D,q.L,[]), K={};
+      q.L.forEach(x=>{ const u=U[x.n]; if(u.tier!=='ragu') K[x.n]=Object.assign({},u); else if(x.pos==='Keluar'&&TOP.test(x.cb)) K[x.n]={jenis:'Pindah',angId:KVB.angPindah(D,'Keluar',x.akun,'GPY 1770'),akunPindah:'GPY 1770'}; else K[x.n]={jenis:x.pos,angId:x.pos==='Keluar'?'A1':'A2'}; });
+      return susun(MZ.terapkanLokal(rw,KVB.rencana(D,q.L,K,U,[],'2026-02-01 00:00'))); };
+    const gab=(a,b)=>{ const o=JSON.parse(JSON.stringify(a)); ['Konversi','Dokumen'].forEach(n=>o.values[n].push(...b.values[n].slice(1))); o.formulas=o.values; return o; };
+    const ulang=(rw)=>{ let o=rw; MZ.bangun(o).dok.forEach(d=>{ const D=MZ.bangun(o), rows=D.konv.filter(k=>k.doc===d.id).map((k,i)=>({no:i+1,tgl:k.tgl,cb:k.cb,sen:MZ.kvSen(k)})); const T=KVB.rencanaTimpa(D,d.id,rows); o=MZ.terapkanLokal(o,T.R); }); return simpan(o); };
+    const BC=[],GP=[]; for(let i=1;i<=6;i++){ BC.push(['BCA 5142','2026-01-'+d2(i*3),-201000-i*1000*0,TU]); GP.push(['GPY 1770','2026-01-'+d2(i*3),200000,'GoPay top up']); }
+    BC.push(['BCA 5142','2026-01-05',-75000,'TOKO A'],['BCA 5142','2026-01-09',-310000,'TRSF KE DBS 7001']); GP.push(['GPY 1770','2026-01-07',-30000,'Warung']); const DB=[['DBS 7001','2026-01-10',310000,'TRSF DARI BCA 5142']];
+    const kb=mk(BC.map(r=>r.concat([null]))), kg=mk(GP.map(r=>r.concat([null]))), kd=mk(DB.map(r=>r.concat([null]))), kos=(rw)=>{ const o=JSON.parse(JSON.stringify(rw)); ['Konversi','Dokumen','Transaksi'].forEach(n=>o.values[n]=[o.values[n][0]]); o.formulas=o.values; return o; };
+    const A=simpan(gab(simpan(gab(simpan(gab(kos(kb),kb)),kg)),kd)), B=simpan(gab(simpan(gab(simpan(gab(kos(kb),kg)),kd)),kb)), Cc=simpan(gab(simpan(gab(kos(kb),kd)),gab(kb,kg)));
+    const zA=per(A); cek('S2 urutan BCA→GoPay→DBS: semua cek lolos, tanpa sementara',C(zA.D,INTI)&&!semKoran(A)&&zA.P.filter(p=>p.status==='lengkap').length===7);
+    cek('S2 urutan GoPay→DBS→BCA dan DBS→(BCA+GoPay): hasil sama persis',kanon(A)===kanon(B)&&kanon(A)===kanon(Cc));
+    const A2=ulang(ulang(A)); cek('S2 impor ulang 2×: tidak ada yang berubah, tidak ada baris yang perlu ditinjau lagi',kanon(A2)===kanon(A)&&!KVB.antrean(MZ.bangun(A2),{}).L.length);
+    // S3 koran lawan belum ada: tidak ada catatan sementara, cek tidak gagal; begitu koran datang langsung tersambung
+    const kb2=gab(mk([['GPY 1770','2025-12-20',-10000,'Warung',null]]),kb), M1=simpan(gab(kos(kb),kb2)), zM=per(M1);   // GoPay sudah punya koran (Des), Januarinya belum
+    cek('S3 menunggu koran lawan: tanpa catatan sementara di GoPay, cek lolos',!MZ.bangun(M1).trx.some(t=>!t.kvId&&t.akun==='GPY 1770')&&C(zM.D,INTI)&&zM.P.filter(p=>p.status==='menunggu').length===7);
+    const M2=simpan(gab(M1,kg)), zM2=per(M2); cek('S3 koran GoPay Januari datang: langsung tersambung',C(zM2.D,INTI)&&!MZ.bangun(M2).trx.some(t=>!t.kvId&&t.akun==='GPY 1770')&&zM2.P.filter(p=>p.status==='lengkap').length===6);
+    const M0=simpan(gab(kos(kb),kb)); cek('S3 akun lawan belum punya koran sama sekali: sisinya dicatat seperti tampungan',MZ.bangun(M0).trx.filter(t=>!t.kvId).length===7&&C(per(M0).D,INTI));
+    // S4 kembalikan
+    const r4=mk(X1,S1), s4=KVS.susun(r4), r4b=MZ.terapkanLokal(r4,s4.R), r4c=MZ.terapkanLokal(r4b,KVS.balik(r4b,r4.values.Transaksi)); cek('S4 kembalikan: sheet Transaksi kembali seperti semula',kanon(r4c)===kanon(r4)&&MZ.bangun(r4c).trx.length===MZ.bangun(r4).trx.length);
+    // S5 yang sah tidak dibuang: sisi tampungan tanpa koran, catatan sebelum koran pertama, catatan manual di bulan tanpa koran
+    const r5=mk([['BCA 5142','2026-02-03',-100000,'TRF SHP',{a:'P1',p:'SHP 1770',id:'T1'}],['GPY 1770','2026-02-10',-5000,'x',{a:'A1'}]],[['SHP 1770','2026-02-03',100000,'TRF SHP',{a:'P2',p:'BCA 5142',id:'T1'}],['GPY 1770','2026-01-20',50000,'s',{p:'BCA 5142',id:'Z'}],['GPY 1770','2026-03-05',40000,'manual',{p:'DBS 7001',id:'M'}]]);
+    cek('S5 catatan yang sah dibiarkan',KVS.sementara(MZ.bangun(r5)).L.length===0);
+    cek('S6 ringkasan tanpa nama akun & nominal',(()=>{ const D=MZ.bangun(r1), t=KVS.ringkas(D,KVS.susun(r1)); return !/BCA|GPY|DBS|501|500\.000/.test(t)&&/perlu diputuskan: 0/.test(t); })()); }
   // P7. acak: 200 susunan berantakan → sekali jalan selesai; baris koran & nominalnya tidak pernah berubah
   let sd=7; const rnd=()=>(sd=(sd*1103515245+12345)%2147483648)/2147483648, ri=(n)=>Math.floor(rnd()*n); let gagal=0;
   for(let u=0;u<200;u++){ const X=[],Sm=[],n=3+ri(10); let g=0;

@@ -1,0 +1,57 @@
+/* ===== KVS · susun pindah (uji) — SATU mesin untuk semua pasangan pindah =====
+   Aturan:
+   1. Koran = sumber. Akun yang punya koran tidak diberi catatan sementara. Bila koran lawannya belum diimpor,
+      baris pindah cukup "menunggu" dan tersambung sendiri saat koran itu masuk.
+   2. Catatan sementara hanya untuk akun tanpa koran sama sekali (tampungan), dan untuk tanggal sebelum koran pertama akun itu.
+   3. Susun = keadaan akhir dihitung dari nol atas SEMUA koran (lintas akun & bulan), lalu hanya selisihnya yang ditulis.
+      Menjalankannya dua kali tidak mengubah apa-apa; urutan impor tidak berpengaruh. */
+const KVS = {};
+KVS.awalKoran = (D, akun) => D.dok.filter((d) => d.akun === akun && d.mulai).map((d) => d.mulai).sort()[0] || '';
+/* catatan sementara yang tidak dipakai lagi: tanpa baris koran, di akun yang punya koran, sejak koran pertamanya */
+KVS.sementara = function (D) {
+  const sah = new Set(D.trx.filter((t) => t.kvId && KVB.sah(D, t) && t.idPindah).map((t) => t.idPindah)), aw = {}, L = [], kunci = [];
+  D.trx.forEach((t) => { if (t.kvId || !t.pindah || !D.koranAkun[t.akun]) return; const a = aw[t.akun] = aw[t.akun] != null ? aw[t.akun] : KVS.awalKoran(D, t.akun); if (!a || t.tgl < a) return;
+    if (!(t.idPindah && sah.has(t.idPindah)) && !KVT.tercakup(D, t.akun, t.tgl)) return;   // catatan manual di bulan yang korannya belum ada: dibiarkan
+    (KV.terkunci(D, t.akun, t.rekon) ? kunci : L).push(t); });
+  return { L, kunci };
+};
+/* hasil: R (rencana tulis terhadap raw), auto (yang disambungkan/dilengkapi), sisa (perlu diputuskan), info */
+KVS.susun = function (raw, D0) {
+  const D = D0 || MZ.bangun(raw), S0 = KVS.sementara(D), hapus = S0.L.map((t) => ({ sheet: 'Transaksi', row: t._r, alasan: 'catatan sementara (koran sudah jadi sumber)' }));
+  const raw2 = hapus.length ? MZ.terapkanLokal(raw, { ubah: [], tambah: [], hapusBaris: hapus }) : raw, D2 = hapus.length ? MZ.bangun(raw2) : D, B = KVP.periksa(D2, KV.pindah(D2));
+  const auto = B.auto.filter((a) => a.jenis === 'pasang' || !D2.koranAkun[a.x.akunPindah]), R2 = auto.length ? KVP.rencana(D2, auto).R : { ubah: [], tambah: [], hapusBaris: [] };
+  // nomor baris D2 → nomor baris raw (baris yang dihapus tidak ada di D2)
+  const del = new Set(hapus.map((h) => h.row)), peta = [0, 1]; for (let r = 2; r <= (raw.values.Transaksi || []).length; r++) if (!del.has(r)) peta.push(r);
+  const ke = (o) => (o.sheet === 'Transaksi' ? Object.assign({}, o, { row: peta[o.row] }) : o);
+  const R = { ubah: R2.ubah.map(ke), tambah: R2.tambah, hapusBaris: hapus.concat(R2.hapusBaris.map(ke)) };
+  const n = (j) => auto.filter((a) => a.jenis === j).length;
+  return { R, auto, sisa: B.sisa, D2, info: { sem: hapus.length, semKunci: S0.kunci.length, pasang: n('pasang'), ganti: auto.filter((a) => a.ganti).length, sisi: n('sisi'), samakan: n('samakan'), dobel: R2.hapusBaris.length }, kosong: !R.ubah.length && !R.tambah.length && !R.hapusBaris.length };
+};
+/* kembalikan sheet Transaksi ke salinan sebelum susun (dicocokkan lewat kolom Id) */
+KVS.balik = function (raw, lama) {
+  const V = raw.values.Transaksi, H = V[0].map((h) => String(h).trim()), iId = H.indexOf('Id'), H0 = lama[0].map((h) => String(h).trim()), j0 = H0.indexOf('Id'), R = { ubah: [], tambah: [], hapusBaris: [] };
+  if (iId < 0 || j0 < 0) throw new Error('Kolom Id tidak ada.');
+  const kini = {}; V.slice(1).forEach((r, i) => { if (r[iId]) kini[r[iId]] = { r, row: i + 2 }; });
+  const ada = new Set(); lama.slice(1).forEach((r) => { const id = r[j0]; if (!id) return; ada.add(id); const o = kini[id], v = {}; H0.forEach((h, j) => { v[h] = r[j] == null ? '' : r[j]; });
+    if (!o) return R.tambah.push({ sheet: 'Transaksi', alasan: 'kembalikan', values: v });
+    H0.forEach((h, j) => { const c = H.indexOf(h); if (c < 0) return; const a = o.r[c] == null ? '' : o.r[c]; if (String(a) !== String(v[h])) R.ubah.push({ sheet: 'Transaksi', row: o.row, kolom: h, lama: a, baru: v[h], alasan: 'kembalikan' }); }); });
+  Object.keys(kini).forEach((id) => { if (!ada.has(id)) R.hapusBaris.push({ sheet: 'Transaksi', row: kini[id].row, alasan: 'kembalikan' }); });
+  return R;
+};
+/* ringkasan tanpa nama akun, tanpa nominal: untuk ditempel ke percakapan saat ada masalah */
+KVS.ringkas = function (D, s) {
+  const PS = KVB.pisah(D), C = KVB.cek(D).filter((c) => !c.ok), P = KV.pindah(D), sb = {}, kt = {};
+  s.sisa.forEach((x) => { sb[x.sebab] = (sb[x.sebab] || 0) + 1; });
+  D.trx.forEach((t) => { const k = t.kvId && t.pindah && D.konvBy[t.kvId]; if (k && KVC.bukanPindah(D, t, k)) kt[KVC.TOKO_RE.test(k.cb) ? 'toko' : 'gojek'] = (kt[KVC.TOKO_RE.test(k.cb) ? 'toko' : 'gojek'] || 0) + 1; });
+  const jn = {}; D.akun.forEach((a) => { if (D.koranAkun[a.nama]) jn[a.jenis] = (jn[a.jenis] || 0) + 1; });
+  return ['Maalmizaniy UJI · ringkasan pindah · ' + (typeof BUILD === 'string' ? BUILD.replace('MZUJI:', '') : ''),
+    'koran: ' + D.dok.length + ' dokumen · akun berkoran: ' + Object.entries(jn).map(([k, v]) => k + ' ' + v).join(', '),
+    'baris koran: ' + D.konv.length + ' · belum disimpan: ' + KVB.antrean(D, {}).L.length + ' · transaksi uji: ' + PS.uji.size,
+    'pindah dari koran: lengkap ' + P.filter((p) => p.status === 'lengkap').length + ' · menunggu ' + P.filter((p) => p.status === 'menunggu').length + ' · tidak ketemu ' + P.filter((p) => p.status === 'tidak-ketemu').length,
+    'susun: sementara dibuang ' + s.info.sem + (s.info.semKunci ? ' (+' + s.info.semKunci + ' di bulan terkunci)' : '') + ' · disambungkan ' + s.info.pasang + ' (diubah jadi pindah ' + s.info.ganti + ') · sisi tampungan ' + s.info.sisi + ' · samakan ' + s.info.samakan,
+    'perlu diputuskan: ' + s.sisa.length + (s.sisa.length ? ' (' + Object.entries(sb).map(([k, v]) => k + ' ' + v).join(', ') + ')' : ''),
+    'kartu bayar langsung tapi tercatat pindah: gojek/gopay ' + (kt.gojek || 0) + ' · toko online ' + (kt.toko || 0),
+    'cek gagal: ' + (C.length ? C.map((c) => c.id + ' ' + c.n).join(', ') : 'tidak ada')].join('\n');
+};
+
+if (typeof module !== 'undefined') module.exports = KVS;

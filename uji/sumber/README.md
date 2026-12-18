@@ -10,6 +10,7 @@
 - **`ui-t.js`** → layar Transaksi: daftar (laptop/iPad/HP), laci ubah, laci Catat, ubah massal, bukti Google Drive (folder sendiri, ditandai `mzUji`).
 - **`kva.js`** → logika menu Anggaran (status tagihan tunggal: lunas ≥ 95% · lewat · menunggu koran; pos, tahunan, rencana simpan subjek/paket/kategori/pos/sel, usulan awal).
 - **`kvp.js`** → bereskan pindah: semua baris koran yang tersimpan sebagai pindah dicocokkan sekaligus lintas akun & bulan (pasangan benar tidak dilepas, yang bernominal sama ditukar sampai semua kebagian); sisanya diberi alasan dan calon.
+- **`kvs.js`** → SATU mesin pindah: `KVS.susun(raw)` menghitung keadaan akhir semua pasangan dari koran (idempoten, tidak bergantung urutan impor) dan hanya menulis selisihnya. Akun berkoran tidak diberi catatan sementara. `KVS.balik` = kembalikan sheet Transaksi; `KVS.ringkas` = ringkasan tanpa nama/nominal.
 - **`ui-a.js`** → layar Anggaran: tab Kategori, Tagihan, Setahun, laci isian, isi lonceng. CSS berawalan `kvg-`.
 - **`ui-g.js`** → logo merchant/akun & foto objek. Gambar v8.6 di Google Drive hanya dibaca; gambar dari uji masuk folder sendiri (`mz=gambar-uji`). CSS berawalan `kvi-`.
 - **`ui-p.js`** → halaman "Pindah antar akun" (dari lonceng, pill "Pindah isu", dan laci transaksi). CSS berawalan `kvp-`.
