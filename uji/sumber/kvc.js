@@ -1,4 +1,8 @@
 /* kolom opsional Kartu di sheet Akun (4 digit terakhir, dipisah koma): pilihan akun kartu tersimpan di spreadsheet, sama di semua perangkat */
+/* kolom opsional "Nomor Terkait" di sheet Akun: nomor kartu (utama & tambahan), virtual account, nomor HP e-wallet, rekening lain milik akun itu
+   (dipisah koma). Dipakai mengenali akun lawan pindah dari catatan bank. Nomornya hanya ada di spreadsheet, tidak di kode. */
+if (typeof MZ !== 'undefined' && MZ.SCHEMA && !MZ.SCHEMA.Akun.includes('Nomor Terkait')) { MZ.SCHEMA.Akun.push('Nomor Terkait'); (MZ.KOLOM_OPSIONAL.Akun = MZ.KOLOM_OPSIONAL.Akun || []).push('Nomor Terkait');
+  const b1 = MZ.bangun; MZ.bangun = function (raw) { const D = b1.apply(this, arguments); try { const V = raw.values.Akun, H = V[0].map((h) => String(h).trim()), i = H.indexOf('Nomor Terkait'), j = H.indexOf('Akun'); if (i >= 0) V.slice(1).forEach((r) => { const a = D.akunBy[String(r[j] || '').trim()]; if (a) a.nomorTeks = String(r[i] || '').trim(), a.nomor = String(r[i] || '').split(/[,;\n]+/).map((x) => x.replace(/\D/g, '')).filter((x) => x.length >= 4); }); } catch (e) {} return D; }; }
 if (typeof MZ !== 'undefined' && MZ.SCHEMA && !MZ.SCHEMA.Akun.includes('Kartu')) { MZ.SCHEMA.Akun.push('Kartu'); (MZ.KOLOM_OPSIONAL.Akun = MZ.KOLOM_OPSIONAL.Akun || []).push('Kartu');
   const b0 = MZ.bangun; MZ.bangun = function (raw) { const D = b0.apply(this, arguments); try { const V = raw.values.Akun, H = V[0].map((h) => String(h).trim()), i = H.indexOf('Kartu'), j = H.indexOf('Akun'); if (i >= 0) V.slice(1).forEach((r) => { const a = D.akunBy[String(r[j] || '').trim()]; if (a) a.kartu = String(r[i] || '').match(/\d{4}/g) || []; }); } catch (e) {} return D; }; }
 /* ===== Maalmizaniy · UJI Konversi-C — rincian pelengkap =====

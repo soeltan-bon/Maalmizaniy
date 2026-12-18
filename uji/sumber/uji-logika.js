@@ -75,7 +75,7 @@ cek('hapus Okt masih boleh (kunci per akun-bulan)',!KV.rencanaHapus(D5,'KV-BCA51
 // 6. impor ulang file sama = verifikasi
 cek('impor ulang identik = verifikasi',IMPOR.dokumen(D5,d10,'BCA 5142',null,{}).status==='verifikasi');
 // 7. pindah: kartu menerima 150.000 tgl 24 (4 hari, kartu ≤7)
-let kk=doc('202609',-200000,-50000,[{tgl:'2026-09-24',cb:'PEMBAYARAN - TERIMA KASIH',jml:150000}],'2026-09-01','2026-09-30','7702','kk.pdf'); kk.bank='DBS';
+let kk=doc('202609',-200000,-50000,[{tgl:'2026-09-22',cb:'PEMBAYARAN - TERIMA KASIH',jml:150000}],'2026-09-01','2026-09-30','7702','kk.pdf'); kk.bank='DBS';
 let okk=IMPOR.dokumen(D5,kk,'DBS KK 7702',null,{}); cek('KK lolos',okk.status==='ok');
 let P0=KV.pindah(D5); cek('sebelum koran KK: 1 menunggu DBS KK',P0.length===1&&P0[0].status==='menunggu'&&P0[0].ke==='DBS KK 7702');
 let D6=MZ.bangun(MZ.terapkanLokal(raw5,IMPOR.rencana(D5,[okk],[],{},[],'t3'))); let P1=KV.pindah(D6);
@@ -84,7 +84,7 @@ cek('setelah koran KK: 1 baris lengkap BCA→KK',P1.length===1&&P1[0].status==='
 let QK=KVB.antrean(D6,{akun:['DBS KK 7702']}),UK=KVB.klasifikasi(D6,QK.L,[]);
 cek('B kartu: sementara ditautkan',QK.L.length===1&&UK[0].jenis==='tautkan');
 let KK2={0:Object.assign({},UK[0])}; let RK=KVB.rencana(D6,QK.L,KK2,UK,[],'t');
-cek('B kartu: hanya ubah (Konversi Item Id, Tanggal 24, Bulan Rekon), tanpa tambah',!RK.tambah.length&&RK.ubah.some(u=>u.kolom==='Konversi Item Id')&&RK.ubah.some(u=>u.kolom==='Tanggal'&&u.baru==='2026-09-24'));
+cek('B kartu: hanya ubah (Konversi Item Id, Tanggal 22, Bulan Rekon), tanpa tambah',!RK.tambah.length&&RK.ubah.some(u=>u.kolom==='Konversi Item Id')&&RK.ubah.some(u=>u.kolom==='Tanggal'&&u.baru==='2026-09-22'));
 let D7=MZ.bangun(MZ.terapkanLokal(MZ.terapkanLokal(raw5,IMPOR.rencana(D5,[okk],[],{},[],'t3')),RK)); let C7=KVB.cek(D7);
 cek('B setelah kartu: cek pindah & sementara ok',C7.find(c=>c.id==='pindah').ok&&C7.find(c=>c.id==='sementara').ok&&C7.find(c=>c.id==='nominal').ok);
 // B5. hapus impor kartu (dokumen terakhir) ikut menghapus transaksi yang tertaut ke korannya
@@ -414,10 +414,10 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   const rw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>rw.values[n]=[H(n).slice()]);
   ['BCA 5142','DBS 7702'].forEach((a,i)=>rw.values.Akun.push(row('Akun',{Akun:a,Tipe:'Bank','Saldo Awal':10000000,'Tanggal Saldo Awal':'2026-09-01',Urutan:i+1})));
   [['ANG001','Keluar','Pindah','Pindah keluar'],['ANG002','Masuk','Pindah','Pindah masuk'],['ANG003','Masuk','Lain','Uang masuk'],['ANG004','Keluar','Lain','Belanja']].forEach(([i,p,k,s])=>rw.values.Anggaran.push(row('Anggaran',{'Anggaran Id':i,Pos:p,Kategori:k,Subjek:s,Kelompok:'Biasa'})));
-  [['BCA 5142','KV-BCA5142-202609','2026-09-10',1006500,0,'TRSF KE DBS 7702'],['DBS 7702','KV-DBS7702-202609','2026-09-14',0,1000000,'INCOMING FT']].forEach(([a,id,t,de,kr,cb])=>{ rw.values.Konversi.push(row('Konversi',{'Konversi Item Id':id+'-001','Id Konversi':id,Akun:a,'Bulan Rekon':'202609',Tanggal:t,Debet:de,Kredit:kr,'Catatan Bank':cb})); rw.values.Dokumen.push(row('Dokumen',{'Id Dokumen':id,Akun:a,'Bulan Rekon':'202609','Tgl Mulai':'2026-09-01','Tgl Akhir':'2026-09-30'})); });
+  [['BCA 5142','KV-BCA5142-202609','2026-09-10',1006500,0,'TRSF KE DBS 7702'],['DBS 7702','KV-DBS7702-202609','2026-09-12',0,1000000,'INCOMING FT']].forEach(([a,id,t,de,kr,cb])=>{ rw.values.Konversi.push(row('Konversi',{'Konversi Item Id':id+'-001','Id Konversi':id,Akun:a,'Bulan Rekon':'202609',Tanggal:t,Debet:de,Kredit:kr,'Catatan Bank':cb})); rw.values.Dokumen.push(row('Dokumen',{'Id Dokumen':id,Akun:a,'Bulan Rekon':'202609','Tgl Mulai':'2026-09-01','Tgl Akhir':'2026-09-30'})); });
   const tx=(o)=>rw.values.Transaksi.push(row('Transaksi',Object.assign({'Bulan Rekon':'202609','Bulan Transaksi':'202609'},o)));
   tx({Id:'T1',Tanggal:'2026-09-10',Akun:'BCA 5142','Anggaran Id':'ANG001',Pos:'Keluar',Kategori:'Pindah',Subjek:'Pindah keluar',Jumlah:1006500,'Jumlah Bersih':1006500,'Akun Pindah':'DBS 7702','Id Pindah':'PX','Konversi Item Id':'KV-BCA5142-202609-001'});
-  tx({Id:'T2',Tanggal:'2026-09-14',Akun:'DBS 7702','Anggaran Id':'ANG003',Pos:'Masuk',Kategori:'Lain',Subjek:'Uang masuk',Jumlah:1000000,'Jumlah Bersih':1000000,'Konversi Item Id':'KV-DBS7702-202609-001'});
+  tx({Id:'T2',Tanggal:'2026-09-12',Akun:'DBS 7702','Anggaran Id':'ANG003',Pos:'Masuk',Kategori:'Lain',Subjek:'Uang masuk',Jumlah:1000000,'Jumlah Bersih':1000000,'Konversi Item Id':'KV-DBS7702-202609-001'});
   const d0=MZ.bangun(rw),P0=KV.pindah(d0),p=P0.find(x=>x.status==='tidak-ketemu'); cek('P1 pindah tanpa pasangan terdeteksi',!!p&&p.lawan==='DBS 7702');
   { // P4 catatan sementara lama tertinggal → dirapikan sekali klik; P5 tidak terjadi lagi saat pindah dipilih manual
     const r2=JSON.parse(JSON.stringify(rw)); const tb=r2.values.Transaksi, kol=(n)=>H('Transaksi').indexOf(n);
@@ -487,8 +487,8 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   // P2. pasangan tertukar: baris 24 memakai baris GoPay 26 → tukar, tidak ada yang tertinggal
   z=beres(mk([['BCA 5142','2026-01-24',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['BCA 5142','2026-01-28',-501000,TU,{p:'GPY 1770',id:'B',b:1000}],['GPY 1770','2026-01-24',500000,'GoPay top up',{a:'A2'}],['GPY 1770','2026-01-26',500000,'GoPay top up',{p:'BCA 5142',id:'B'}]],[['GPY 1770','2026-01-24',500000,TU,{p:'BCA 5142',id:'A'}]]));
   cek('P2 biasa: yang sudah benar tidak disentuh',z.awal.B.auto.length===1&&z.awal.B.auto[0].x.tgl==='2026-01-24'&&C(z.D,INTI));
-  z=beres(mk([['BCA 5142','2026-01-24',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['BCA 5142','2026-01-29',-501000,TU,{p:'GPY 1770',id:'B',b:1000}],['GPY 1770','2026-01-23',500000,'GoPay top up',{a:'A2'}],['GPY 1770','2026-01-26',500000,'GoPay top up',{p:'BCA 5142',id:'A'}]],[['GPY 1770','2026-01-29',500000,TU,{p:'BCA 5142',id:'B'}]]));
-  cek('P2 tertukar: rantai digeser, keduanya berpasangan',z.awal.B.auto.length===2&&C(z.D,INTI)&&!z.B.auto.length&&!z.B.sisa.length&&z.D.trx.find(t=>t.tgl==='2026-01-29'&&t.kvId).idPindah===z.D.trx.find(t=>t.tgl==='2026-01-26').idPindah);
+  z=beres(mk([['BCA 5142','2026-01-24',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['BCA 5142','2026-01-27',-501000,TU,{p:'GPY 1770',id:'B',b:1000}],['GPY 1770','2026-01-23',500000,'GoPay top up',{a:'A2'}],['GPY 1770','2026-01-25',500000,'GoPay top up',{p:'BCA 5142',id:'A'}]],[['GPY 1770','2026-01-27',500000,TU,{p:'BCA 5142',id:'B'}]]));
+  cek('P2 tertukar: rantai digeser, keduanya berpasangan',z.awal.B.auto.length===2&&C(z.D,INTI)&&!z.B.auto.length&&!z.B.sisa.length&&z.D.trx.find(t=>t.tgl==='2026-01-27'&&t.kvId).idPindah===z.D.trx.find(t=>t.tgl==='2026-01-25').idPindah);
   // P3. kedua sisi punya catatan sementara sendiri (tercatat dobel)
   z=beres(mk([['BCA 5142','2026-01-10',-200000,'TRF DBS',{a:'P1',p:'DBS 7001',id:'A'}],['DBS 7001','2026-01-11',200000,'INCOMING',{a:'P2',p:'BCA 5142',id:'B'}]],[['DBS 7001','2026-01-10',200000,'s',{a:'P2',p:'BCA 5142',id:'A'}],['BCA 5142','2026-01-11',-200000,'s',{a:'P1',p:'DBS 7001',id:'B'}]]));
   cek('P3 dobel dua arah disatukan',z.D.trx.length===2&&C(z.D,INTI));
@@ -496,7 +496,7 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   z=beres(mk([['BCA 5142','2026-01-10',-201000,'TRF TTP',{a:'P1',p:'TTP 3003',id:'A',b:1000}],['BCA 5142','2026-01-12',-300000,'TRF TTP',{a:'P1',p:'TTP 3003'}],['BCA 5142','2026-01-13',400000,'DARI TTP',{a:'P2',p:'TTP 3003',id:'C'}],['BCA 5142','2026-01-14',-501000,'TRF TTP',{a:'P1',p:'TTP 3003',id:'D',b:1000}]],[['TTP 3003','2026-01-14',501000,'s',{a:'P2',p:'BCA 5142',id:'D'}]]));
   cek('P4 sisi hilang dibuat, nominal disamakan',z.awal.B.auto.map(a=>a.jenis).join()==='sisi,sisi,sisi,samakan'&&C(z.D,INTI)&&!z.B.auto.length&&!z.B.sisa.length&&z.D.trx.filter(t=>t.akun==='TTP 3003').map(t=>t.pos+t.jml/100).sort().join()==='Keluar400000,Masuk200000,Masuk300000,Masuk500000');
   // P5. benar-benar tidak ada: alasan yang tepat, lalu "bukan pindah" menutupnya
-  const Q=mk([['BCA 5142','2026-01-10',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['BCA 5142','2026-01-10',-501000,TU,{p:'GPY 1770',id:'B',b:1000}],['GPY 1770','2026-01-10',500000,'GoPay top up',{p:'BCA 5142',id:'A'}],['BCA 5142','2026-01-20',-91000,NL,{p:'GPY 1770',id:'C',b:1000}],['BCA 5142','2026-01-21',-71000,TU,{p:'GPY 1770',id:'D',b:1000}],['BCA 5142','2026-01-25',-310000,'TRF',{a:'P1',p:'DBS 7001',id:'E'}],['DBS 7001','2026-01-31',309000,'MASUK',{a:'A2'}],['BCA 5142','2026-01-26',-50000,TU,null]],
+  const Q=mk([['BCA 5142','2026-01-10',-501000,TU,{p:'GPY 1770',id:'A',b:1000}],['BCA 5142','2026-01-10',-501000,TU,{p:'GPY 1770',id:'B',b:1000}],['GPY 1770','2026-01-10',500000,'GoPay top up',{p:'BCA 5142',id:'A'}],['BCA 5142','2026-01-20',-91000,NL,{p:'GPY 1770',id:'C',b:1000}],['BCA 5142','2026-01-21',-71000,TU,{p:'GPY 1770',id:'D',b:1000}],['BCA 5142','2026-01-25',-310000,'TRF',{a:'P1',p:'DBS 7001',id:'E'}],['DBS 7001','2026-01-27',309000,'MASUK',{a:'A2'}],['BCA 5142','2026-01-26',-50000,TU,null]],
     [['GPY 1770','2026-01-10',500000,TU,{p:'BCA 5142',id:'B'}],['GPY 1770','2026-01-20',90000,NL,{p:'BCA 5142',id:'C'}],['GPY 1770','2026-01-21',70000,TU,{p:'BCA 5142',id:'D'}],['DBS 7001','2026-01-25',310000,'s',{a:'P2',p:'BCA 5142',id:'E'}]]);
   z=per(Q); cek('P5 alasan: habis, nomor lain, kosong, calon',!z.B.auto.length&&z.B.sisa.map(s=>s.sebab).join()==='habis,nomor,kosong,calon'&&z.B.sisa[3].bebas[0].biaya===100000);
   let r5=MZ.terapkanLokal(Q,KVP.rencanaBukan(z.D,z.B.sisa.slice(0,3).map(s=>s.t),'A1')); z=per(r5); cek('P5 bukan pindah: kategori terpasang, sementara terhapus, tinggal 1',z.B.sisa.length===1&&z.D.trx.filter(t=>!t.kvId).length===1&&z.D.trx.filter(t=>t.angId==='A1').length===3&&z.D.trx.filter(t=>t.angId==='A1').every(t=>t.bersih===t.jml&&!t.idPindah));
@@ -634,5 +634,12 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   r=awal(); r.values.Konversi.forEach((row0,i)=>{ if(i&&String(row0.join('|')).includes('600000')) {} });
   { const d0=MZ.bangun(r), k=d0.konv.find(k=>k.kredit===60000000); const H0=r.values.Konversi[0], iK=H0.indexOf('Kredit'); if(iK>=0){ r.values.Konversi[k._r-1][iK]=599000; } }
   d=MZ.bangun(r); cek('V3 jumlah tidak pas: tidak dipecah',!KV.pindah(d).some(p=>p.pecah));
+  // V4 lebih dari 2 hari: tidak dipecah
+  r=awal(); { const H0=r.values.Konversi[0], iT=H0.indexOf('Tgl Transaksi')>=0?H0.indexOf('Tgl Transaksi'):H0.indexOf('Tanggal'); r.values.Konversi.forEach((x,i)=>{ if(i&&x.join('|').includes('4401')&&iT>=0) x[iT]='2026-09-13'; }); }
+  d=MZ.bangun(r); cek('V4 selisih 3 hari: tidak dipecah (maks. 2 hari)',KV.HARI_PINDAH===2&&d.konv.filter(k=>k.akun==='BCA KK 4401'&&k.tgl==='2026-09-13').length===2&&!KV.pindah(d).some(p=>p.pecah));
+  // V5 nomor terkait di sheet Akun mengenali akun lawan
+  { const rr=awal(), A=rr.values.Akun, H0=A[0]; let j=H0.indexOf('Nomor Terkait'); if(j<0){H0.push('Nomor Terkait');j=H0.length-1;A.slice(1).forEach(x=>x.length=H0.length);} A.find(x=>x[H0.indexOf('Akun')]==='BCA KK 4401')[j]='4111 2222 3333 9876, 0812-0000-5555';
+    const dd=MZ.bangun(rr), k0={akun:'BCA 5142',cb:'TRSF E-BANKING DB 4111222233339876 BAYAR'}, k1={akun:'BCA 5142',cb:'TOP UP 081200005555'}, k2={akun:'BCA 5142',cb:'TRSF 9999888877776666'};
+    cek('V5 nomor terkait (kartu lengkap / nomor HP) → akun lawan dikenali',KV.petunjukAkun(dd,k0).join()==='BCA KK 4401'&&KV.petunjukAkun(dd,k1).join()==='BCA KK 4401'&&!KV.petunjukAkun(dd,k2).length); }
 }
 console.log('lulus',ok,'gagal',fail);

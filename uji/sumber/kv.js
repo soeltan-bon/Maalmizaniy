@@ -4,7 +4,7 @@
    - rencana hapus impor (hanya dokumen terakhir di rantai akun; yang lain lewat "timpa")
    - pindah antar-koran: tersimpan 2 baris, ditampilkan 1 baris; sisi yang belum ada korannya = "menunggu" */
 const KV = {};
-KV.HARI_PINDAH = 3; KV.HARI_PINDAH_KARTU = 7;
+KV.HARI_PINDAH = 2; KV.HARI_PINDAH_KARTU = 2;   // pasangan pindah: tanggal sama atau selisih paling banyak 2 hari (bank & kartu)
 KV.bolehBiaya = (keluar, masuk) => keluar > masuk && keluar - masuk <= Math.max(250000, Math.min(750000, masuk * 0.02));   // sen; sama dengan fee() v8.6
 
 /* catatan bank untuk DITAMPILKAN: Huruf Besar Di Awal Kata, seragam untuk semua bank. Data aslinya tidak diubah (pencocokan, kata kunci, dan sheet tetap memakai teks asli).
@@ -124,7 +124,9 @@ KV.petunjukAkun = function (D, k) {
   // panjang 4 atau 10–16 digit (nomor rekening/kartu), dan bukan stempel tanggal/waktu (diawali 20yy).
   const angka = (String(k.cb || '').match(/(?<![A-Za-z0-9])\d{4,16}(?![A-Za-z0-9])/g) || [])
     .filter((n) => (n.length === 4 || n.length >= 10) && !(n.length >= 8 && /^20[2-3]\d(0[1-9]|1[0-2])/.test(n)));
-  return D.akun.filter((a) => a.nama !== k.akun && a.jenis !== 'aset').filter((a) => { const d4 = a.nama.replace(/\D/g, '').slice(-4); return d4.length === 4 && angka.some((n) => n.slice(-4) === d4); }).map((a) => a.nama);
+  // nomor terkait (kolom Kartu & Nomor Terkait di sheet Akun): 4 digit = 4 digit terakhir; lebih panjang = 8 digit terakhir sama
+  const sama = (r, n) => (r.length <= 4 ? n.slice(-4) === r.slice(-4) : n.length >= 8 && n.slice(-8) === r.slice(-8));
+  return D.akun.filter((a) => a.nama !== k.akun && a.jenis !== 'aset').filter((a) => { const d4 = a.nama.replace(/\D/g, '').slice(-4); return (d4.length === 4 && angka.some((n) => n.slice(-4) === d4)) || (a.kartu || []).concat(a.nomor || []).some((r) => angka.some((n) => sama(r, n))); }).map((a) => a.nama);
 };
 KV.BIAYA_GOPAY = 100000;   // sen = Rp1.000
 /* akun GoPay: akun bernama GoPay (bukan "GoPay Coins"), yang punya koran didahulukan */
@@ -201,12 +203,12 @@ KV.pindah = function (D) {
     pas.push({ dari: k.akun, ke: m.akun, jml: m.kredit, biaya: k.debet - m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap' });
   });
   // satu transfer dibayarkan ke beberapa baris di koran lawan (mis. kartu utama + kartu tambahan dalam satu tagihan):
-  // jumlahnya persis, ≤ 3 hari, akun lawan disebut catatan bank (atau pembayaran kartu kredit ke kartu yang berkoran)
+  // jumlahnya persis, ≤ 2 hari (KV.HARI_PINDAH), akun lawan disebut catatan bank (atau pembayaran kartu kredit ke kartu yang berkoran)
   K.filter((k) => k.debet > 0 && !pakai[k.id]).sort((a, b) => a.tgl.localeCompare(b.tgl)).forEach((k) => {
     const hint = KV.petunjukAkun(D, k), tuju = hint.length === 1 ? hint : !hint.length && KV.RE_BAYAR_KARTU.test(k.cb || '') ? D.akun.filter((a) => a.jenis === 'kartu' && D.koranAkun[a.nama]).map((a) => a.nama) : [];
     for (const A of tuju) {
       if (A === k.akun || !D.koranAkun[A] || !bolehSv(k, A)) continue;
-      const C = K.filter((m) => m.akun === A && m.kredit > 0 && !pakai[m.id] && bolehSv(m, k.akun) && Math.abs(MZ.hariSelisih(k.tgl, m.tgl)) <= 3).sort((a, b) => Math.abs(MZ.hariSelisih(k.tgl, a.tgl)) - Math.abs(MZ.hariSelisih(k.tgl, b.tgl)));
+      const C = K.filter((m) => m.akun === A && m.kredit > 0 && !pakai[m.id] && bolehSv(m, k.akun) && Math.abs(MZ.hariSelisih(k.tgl, m.tgl)) <= KV.HARI_PINDAH).sort((a, b) => Math.abs(MZ.hariSelisih(k.tgl, a.tgl)) - Math.abs(MZ.hariSelisih(k.tgl, b.tgl)));
       const g = KV.cariJumlah(C, k.debet, (m) => m.kredit, 3, (m) => Math.abs(MZ.hariSelisih(k.tgl, m.tgl)));
       if (!g) continue;
       pakai[k.id] = 1; g.forEach((m, i) => { pakai[m.id] = 1; pas.push({ dari: k.akun, ke: A, jml: m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap', pecah: { n: g.length, i } }); });
