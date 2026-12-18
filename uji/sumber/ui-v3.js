@@ -107,7 +107,7 @@ function vNotif() {
     '<div style="flex:1;min-width:0"><b class="kv-judul">Notifikasi</b><div class="t-muted">' + (N.length ? N.length + ' perlu ditindaklanjuti' + (nM ? ' · ' + nM + ' perlu diperbaiki' : '') : 'tidak ada yang perlu ditindaklanjuti') + '</div></div>' +
     (gagal ? badge('!', 'Cek uji ' + (C.length - gagal) + '/' + C.length, 'merah', '', 'Syarat lolos uji Konversi-B yang sudah terpenuhi', 1) : badge('✓', 'Cek uji lolos', 'hijau', '', '', 1)) + (hp ? '' : '<button class="ib" data-a="notifTutup" aria-label="Tutup">✕</button>') + '</div><div class="dr-s kv2-ls">' +
     (N.length ? grup('Perlu diperbaiki', N.filter((n) => n.w === 'merah')) + grup('Perlu dicek & dirapikan', N.filter((n) => n.w !== 'merah'))
-      : '<div class="kv5-nkosong"><b>✓</b><div><b>Semua beres</b><div class="t-muted">Tidak ada koran bermasalah, baris yang belum disimpan, tagihan lewat tempo, atau anggaran yang lewat.</div></div></div>') + statusGB() + '</div></aside>';
+      : '<div class="kv5-nkosong"><b>✓</b><div><b>Semua beres</b><div class="t-muted">Tidak ada koran bermasalah, baris yang belum disimpan, tagihan lewat tempo, atau anggaran yang lewat.</div></div></div>') + statusGB() + '<div class="kvi-stat"><span><b>Ringkasan untuk Claude</b><small>angka saja, tanpa nama akun dan nominal</small></span><button class="btn" data-a="brSalin">Salin</button></div></div></aside>';
 }
 function vDiagMerchant() {
   const g = KVB.diagMerchant(S.D); if (!g.total) return '<div class="kv2-cekrow"><div>' + badge('ⓘ', 'Merchant kosong', 'kuning', '', '', 1) + '</div><div><b>Sheet Merchant UJI kosong</b><div class="t-muted">Tanpa riwayat, kategori otomatis datang dari kata kunci/nama merchant. Salin sheet Merchant asli ke UJI.</div></div></div>';
