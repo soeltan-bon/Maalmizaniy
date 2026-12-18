@@ -296,6 +296,31 @@ KVB.rencanaTimpa = function (D, docId, rows) {
 };
 MZ.kvSen = (k) => (k.kredit > 0 ? k.kredit : -k.debet);
 
+/* ---------- baris koran yang tercatat dua kali (transaksi penuh ganda, mis. disimpan dari dua perangkat) ----------
+   satu disimpan (yang berkategori/berpasangan), sisanya dihapus; sisi sementara yatim dibereskan Susun */
+KVB.dobel = function (D) {
+  const T = KVB.tertaut(D), L = [], kunci = [], R = { ubah: [], tambah: [], hapusBaris: [] };
+  const nilai = (t) => (t.angId && !KVC.isDr(D, t.angId) ? 8 : 0) + (t.pindah && t.idPindah && D.trx.some((s) => s !== t && s.idPindah === t.idPindah) ? 4 : 0) + (t.ket ? 2 : 0) + (t.merch ? 1 : 0);
+  Object.keys(T).forEach((id) => { const k = D.konvBy[id], ts = T[id]; if (!k || ts.length < 2) return;
+    const nom = Math.abs(MZ.kvSen(k)), pos = k.kredit > 0 ? 'Masuk' : 'Keluar';
+    if (!ts.every((t) => t.jml === nom && t.pos === pos && t.akun === k.akun)) return;
+    if (ts.some((t) => KV.terkunci(D, t.akun, t.rekon))) { kunci.push(k); return; }
+    const urut = ts.slice().sort((a, b) => nilai(b) - nilai(a) || a._r - b._r);
+    L.push({ k, simpan: urut[0], hapus: urut.slice(1) });
+    urut.slice(1).forEach((t) => R.hapusBaris.push({ sheet: 'Transaksi', row: t._r, alasan: 'baris koran ' + id + ' tercatat dua kali' })); });
+  return { L, R, kunci };
+};
+/* penjaga sebelum menulis: transaksi baru untuk baris koran yang sudah punya transaksi (yang tidak ikut dihapus) dibuang */
+KVB.jagaDobel = function (D, R, hapusId) {   // hapusId: Set Id transaksi yang ikut dihapus (bila nomor barisnya dari data lain)
+  const T = KVB.tertaut(D), hapus = new Set(R.hapusBaris.filter((h) => h.sheet === 'Transaksi').map((h) => h.row)), baru = {}; let n = 0;
+  R.tambah = R.tambah.filter((x) => { const id = x.sheet === 'Transaksi' && x.values['Konversi Item Id']; if (!id) return true;
+    const ada = (T[id] || []).filter((t) => (hapusId ? !hapusId.has(t.id) : !hapus.has(t._r))), nom = D.konvBy[id] ? Math.abs(MZ.kvSen(D.konvBy[id])) : 0;
+    // pecahan dalam rencana yang sama boleh, asal totalnya tidak melebihi nominal koran
+    baru[id] = (baru[id] || 0) + Math.round((+x.values.Jumlah || 0) * 100);
+    if (ada.length || (nom && baru[id] > nom)) { n++; return false; } return true; });
+  return n;
+};
+
 /* ---------- cek lolos uji: dihitung dari isi sheet ---------- */
 KVB.cek = function (D) {
   const T = KVB.tertaut(D), st = KVB.status(D), out = [];

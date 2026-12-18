@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:cek-20261218e';
+const BUILD = 'MZUJI:dobel-20261218f';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -71,6 +71,8 @@ async function simpanAntri() { try { await SEC.taruh('antri', ANTRI.L); } catch 
 async function tulis(rencana, label, paksaCad) {
   if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) { pesan('Tidak ada yang perlu diubah.'); return false; }
   try {
+    const nJaga = S.D && typeof KVB !== 'undefined' ? KVB.jagaDobel(S.D, rencana) : 0; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
+    if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) { pesan('Sudah tersimpan sebelumnya.'); return false; }
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
@@ -92,10 +94,19 @@ async function kirimAntri() {
     while (ANTRI.L.length) {
       const job = ANTRI.L[0];
       let h;
+      // sebelum mengirim: perangkat lain mungkin sudah mencatat baris koran yang sama → jangan ditambahkan lagi
+      if (!job.cekDobel && typeof KVB !== 'undefined' && job.R.tambah.some((x) => x.sheet === 'Transaksi' && x.values['Konversi Item Id'])) {
+        const kini = await G.baca(S.cfg.ssId, ['Transaksi', 'Konversi', 'Anggaran', 'Akun']), sb = (job.sebelum.values.Transaksi || {});
+        const hid = new Set(job.R.hapusBaris.filter((x) => x.sheet === 'Transaksi').map((x) => sb[x.row - 1] && String(sb[x.row - 1][0]).trim()).filter(Boolean));
+        const n = KVB.jagaDobel(MZ.bangun(Object.assign({}, S.raw, { values: Object.assign({}, S.raw.values, kini.values) })), job.R, hid);
+        job.cekDobel = 1; await simpanAntri();
+        if (n) { ANTRI.dobel = (ANTRI.dobel || 0) + n; pesan(n + ' baris sudah dicatat dari perangkat lain — tidak ditambahkan lagi.'); verifikasiLatar(job.sheets); }
+        if (!job.R.ubah.length && !job.R.tambah.length && !job.R.hapusBaris.length) { ANTRI.L.shift(); await simpanAntri(); continue; }
+      }
       try { h = await G.tulis(S.cfg.ssId, job.R, job.sebelum, S.meta.sheets); }
       catch (e) {
         if (!/berubah sejak dibaca/.test(e.message) || (job.rebase || 0) >= 2) throw e;
-        const kini = await G.baca(S.cfg.ssId, job.sheets), info = rebaseJob(job, kini);
+        const kini = await G.baca(S.cfg.ssId, job.sheets), info = rebaseJob(job, kini); job.cekDobel = 0;
         if (!info.ok) throw new Error(info.alasan);
         job.rebase = (job.rebase || 0) + 1; await simpanAntri(); continue;
       }

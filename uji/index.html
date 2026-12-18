@@ -4846,6 +4846,31 @@ KVB.rencanaTimpa = function (D, docId, rows) {
 };
 MZ.kvSen = (k) => (k.kredit > 0 ? k.kredit : -k.debet);
 
+/* ---------- baris koran yang tercatat dua kali (transaksi penuh ganda, mis. disimpan dari dua perangkat) ----------
+   satu disimpan (yang berkategori/berpasangan), sisanya dihapus; sisi sementara yatim dibereskan Susun */
+KVB.dobel = function (D) {
+  const T = KVB.tertaut(D), L = [], kunci = [], R = { ubah: [], tambah: [], hapusBaris: [] };
+  const nilai = (t) => (t.angId && !KVC.isDr(D, t.angId) ? 8 : 0) + (t.pindah && t.idPindah && D.trx.some((s) => s !== t && s.idPindah === t.idPindah) ? 4 : 0) + (t.ket ? 2 : 0) + (t.merch ? 1 : 0);
+  Object.keys(T).forEach((id) => { const k = D.konvBy[id], ts = T[id]; if (!k || ts.length < 2) return;
+    const nom = Math.abs(MZ.kvSen(k)), pos = k.kredit > 0 ? 'Masuk' : 'Keluar';
+    if (!ts.every((t) => t.jml === nom && t.pos === pos && t.akun === k.akun)) return;
+    if (ts.some((t) => KV.terkunci(D, t.akun, t.rekon))) { kunci.push(k); return; }
+    const urut = ts.slice().sort((a, b) => nilai(b) - nilai(a) || a._r - b._r);
+    L.push({ k, simpan: urut[0], hapus: urut.slice(1) });
+    urut.slice(1).forEach((t) => R.hapusBaris.push({ sheet: 'Transaksi', row: t._r, alasan: 'baris koran ' + id + ' tercatat dua kali' })); });
+  return { L, R, kunci };
+};
+/* penjaga sebelum menulis: transaksi baru untuk baris koran yang sudah punya transaksi (yang tidak ikut dihapus) dibuang */
+KVB.jagaDobel = function (D, R, hapusId) {   // hapusId: Set Id transaksi yang ikut dihapus (bila nomor barisnya dari data lain)
+  const T = KVB.tertaut(D), hapus = new Set(R.hapusBaris.filter((h) => h.sheet === 'Transaksi').map((h) => h.row)), baru = {}; let n = 0;
+  R.tambah = R.tambah.filter((x) => { const id = x.sheet === 'Transaksi' && x.values['Konversi Item Id']; if (!id) return true;
+    const ada = (T[id] || []).filter((t) => (hapusId ? !hapusId.has(t.id) : !hapus.has(t._r))), nom = D.konvBy[id] ? Math.abs(MZ.kvSen(D.konvBy[id])) : 0;
+    // pecahan dalam rencana yang sama boleh, asal totalnya tidak melebihi nominal koran
+    baru[id] = (baru[id] || 0) + Math.round((+x.values.Jumlah || 0) * 100);
+    if (ada.length || (nom && baru[id] > nom)) { n++; return false; } return true; });
+  return n;
+};
+
 /* ---------- cek lolos uji: dihitung dari isi sheet ---------- */
 KVB.cek = function (D) {
   const T = KVB.tertaut(D), st = KVB.status(D), out = [];
@@ -5954,7 +5979,7 @@ if (typeof module !== 'undefined') module.exports = KVS;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:cek-20261218e';
+const BUILD = 'MZUJI:dobel-20261218f';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -6022,6 +6047,8 @@ async function simpanAntri() { try { await SEC.taruh('antri', ANTRI.L); } catch 
 async function tulis(rencana, label, paksaCad) {
   if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) { pesan('Tidak ada yang perlu diubah.'); return false; }
   try {
+    const nJaga = S.D && typeof KVB !== 'undefined' ? KVB.jagaDobel(S.D, rencana) : 0; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
+    if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) { pesan('Sudah tersimpan sebelumnya.'); return false; }
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
@@ -6043,10 +6070,19 @@ async function kirimAntri() {
     while (ANTRI.L.length) {
       const job = ANTRI.L[0];
       let h;
+      // sebelum mengirim: perangkat lain mungkin sudah mencatat baris koran yang sama → jangan ditambahkan lagi
+      if (!job.cekDobel && typeof KVB !== 'undefined' && job.R.tambah.some((x) => x.sheet === 'Transaksi' && x.values['Konversi Item Id'])) {
+        const kini = await G.baca(S.cfg.ssId, ['Transaksi', 'Konversi', 'Anggaran', 'Akun']), sb = (job.sebelum.values.Transaksi || {});
+        const hid = new Set(job.R.hapusBaris.filter((x) => x.sheet === 'Transaksi').map((x) => sb[x.row - 1] && String(sb[x.row - 1][0]).trim()).filter(Boolean));
+        const n = KVB.jagaDobel(MZ.bangun(Object.assign({}, S.raw, { values: Object.assign({}, S.raw.values, kini.values) })), job.R, hid);
+        job.cekDobel = 1; await simpanAntri();
+        if (n) { ANTRI.dobel = (ANTRI.dobel || 0) + n; pesan(n + ' baris sudah dicatat dari perangkat lain — tidak ditambahkan lagi.'); verifikasiLatar(job.sheets); }
+        if (!job.R.ubah.length && !job.R.tambah.length && !job.R.hapusBaris.length) { ANTRI.L.shift(); await simpanAntri(); continue; }
+      }
       try { h = await G.tulis(S.cfg.ssId, job.R, job.sebelum, S.meta.sheets); }
       catch (e) {
         if (!/berubah sejak dibaca/.test(e.message) || (job.rebase || 0) >= 2) throw e;
-        const kini = await G.baca(S.cfg.ssId, job.sheets), info = rebaseJob(job, kini);
+        const kini = await G.baca(S.cfg.ssId, job.sheets), info = rebaseJob(job, kini); job.cekDobel = 0;
         if (!info.ok) throw new Error(info.alasan);
         job.rebase = (job.rebase || 0) + 1; await simpanAntri(); continue;
       }
@@ -6896,6 +6932,7 @@ function hitungNotif() {
   const D = S.D, out = [], P = KVB.pisah(D), C = KVB.cek(D), B = brs(), nB = brN();
   { const n = KV.rencanaPeriode(D).n; if (n) out.push({ w: 'kuning', judul: 'Bulan anggaran 25–24', c: [{ w: 'kuning', ikon: '◷', teks: n + ' transaksi lama masih memakai bulan kalender' }], a: 'periodeTerap', aksi: 'Sesuaikan' }); }
   if (nB) out.unshift({ w: 'merah', judul: B.kosong ? B.sisa.length + ' pindah perlu diputuskan' : S.cfg && S.cfg.susun ? 'Pindah belum tersusun' : 'Susun ulang semua pindah', c: [!B.kosong ? { w: 'merah', ikon: '⇄', teks: (B.info.pasang ? B.info.pasang + ' disambungkan' : '') + (B.info.sem ? (B.info.pasang ? ' · ' : '') + B.info.sem + ' catatan sementara dibuang' : '') || 'disusun dari koran' } : null, B.sisa.length ? { w: 'merah', ikon: '?', teks: B.sisa.length + ' perlu Anda putuskan' } : null].filter(Boolean), a: 'brBuka', aksi: B.kosong ? 'Putuskan' : 'Susun' });
+  { const db = KVB.dobel(D), n = db.L.length + db.kunci.length; if (n) out.unshift({ w: 'merah', judul: n + ' baris koran tercatat dua kali', c: [{ w: 'merah', ikon: '⧉', teks: [...new Set(db.L.map((x) => x.k.akun).concat(db.kunci.map((k) => k.akun)))].join(', ') + ' — transaksinya ganda, saldo & total ikut dobel' }, db.kunci.length ? { w: 'kuning', ikon: '🔒', teks: db.kunci.length + ' di bulan terkunci — buka kuncinya dulu' } : null].filter(Boolean), a: 'dobelRapikan', aksi: db.L.length ? 'Rapikan' : 'Lihat' }); }
   if (P.lama.length) out.push({ w: 'merah', judul: P.lama.length + ' transaksi lama di periode koran', c: [{ w: 'merah', ikon: '⧉', teks: 'akan dobel dengan transaksi dari koran UJI' }], a: 'hapusLama', aksi: 'Tinjau & hapus' });
   /* satu baris per akun (bukan per bulan), isinya pill seperti di tabel Akun: tiap pill membuka semua bulan akun itu yang terkena */
   const AK = {}, ak = (akun) => (AK[akun] = AK[akun] || { akun, c: [], merah: false }), pil = (o, w, ikon, teks, a, v, k) => { o.c.push({ w, ikon, teks, a, v, k }); if (w === 'merah') o.merah = true; };
@@ -6907,8 +6944,10 @@ function hitungNotif() {
     if (R.kat) pil(o, 'kuning', '✎', R.kat.n + ' baris belum disimpan' + blnT(R.kat.docs), 'rvStatus', akun, 'kat');
     if (R.tunggu) { const L = X.pindah.filter((p) => p.status === 'menunggu' && (p.kKeluar || p.kMasuk).akun === akun); pil(o, 'kuning', '◷', R.tunggu.n + ' pindah menunggu koran ' + [...new Set(L.map((p) => p.lawan))].join(', '), 'rvStatus', akun, 'tunggu'); }
   });
+  // baris yang tercatat dua kali sudah punya notif sendiri (Rapikan) — tidak diulang sebagai pill nominal/mutasi
+  const dbK = new Set(KVB.dobel(D).L.concat(KVB.dobel(D).kunci.map((k) => ({ k }))).map((x) => x.k.id)), dbD = new Set([...dbK].map((id) => D.konvBy[id] && D.konvBy[id].doc));
   C.filter((c) => !c.ok && CEK_PENDEK[c.id] && !(nB && ['pindah', 'sementara'].includes(c.id))).forEach((c) => {
-    const by = {}; c.contoh.forEach((e) => { const ym = e.tgl ? MZ.ymOfTgl(e.tgl) : '', doc = e.doc || (X.docs.find((d) => d.akun === e.akun && d.rekon === ym) || {}).id || '', z = by[e.akun] = by[e.akun] || { n: 0, docs: [] }; z.n++; if (doc) { z.docs.push(doc); (NOTIF_CEK[doc] = NOTIF_CEK[doc] || []).push({ k: cekKunci(e), teks: e.teks, cb: e.cb, tgl: e.tgl, jml: e.jml, akun: e.akun, trxId: e.trxId || '', kvId: e.kvId || '' }); } });
+    const by = {}; c.contoh.filter((e) => !(c.id === 'nominal' && dbK.has(e.kvId)) && !(c.id === 'mutasi' && dbD.has(e.doc))).forEach((e) => { const ym = e.tgl ? MZ.ymOfTgl(e.tgl) : '', doc = e.doc || (X.docs.find((d) => d.akun === e.akun && d.rekon === ym) || {}).id || '', z = by[e.akun] = by[e.akun] || { n: 0, docs: [] }; z.n++; if (doc) { z.docs.push(doc); (NOTIF_CEK[doc] = NOTIF_CEK[doc] || []).push({ k: cekKunci(e), teks: e.teks, cb: e.cb, tgl: e.tgl, jml: e.jml, akun: e.akun, trxId: e.trxId || '', kvId: e.kvId || '' }); } });
     Object.entries(by).forEach(([akun, z]) => { const d0 = z.docs.sort((p, q) => (X.docs.find((d) => d.id === p) || {}).rekon > (X.docs.find((d) => d.id === q) || {}).rekon ? 1 : -1)[0];
       pil(ak(akun), 'merah', CEK_PENDEK[c.id][0], z.n + (c.n > c.contoh.length ? '+' : '') + ' ' + CEK_PENDEK[c.id][1] + blnT(z.docs), d0 ? 'rvBuka' : 'lKoranBuka', d0 || akun, d0 ? 'cek' : ''); });
   });
@@ -7358,6 +7397,12 @@ async function rvSimpan() {
 
 /* ---------- aksi v3 ---------- */
 Object.assign(A, {
+  async dobelRapikan() {
+    const db = KVB.dobel(S.D); if (!db.L.length) return pesan(db.kunci.length ? db.kunci.length + ' baris ada di bulan terkunci (' + [...new Set(db.kunci.map((k) => k.akun + ' ' + MZ.ymLabel(k.rekon, 1)))].join(', ') + '). Buka kuncinya dulu, lalu Rapikan.' : 'Tidak ada yang tercatat dua kali.', !!db.kunci.length);
+    const cth = db.L.slice(0, 6).map((x) => '· ' + MZ.tglLabel(x.k.tgl) + ' ' + x.k.akun + ' ' + rp(x.simpan.jml) + ' → disimpan: ' + (x.simpan.pindah ? 'pindah ' + (x.simpan.pos === 'Keluar' ? 'ke ' : 'dari ') + x.simpan.akunPindah : x.simpan.subj || 'tanpa kategori')).join('\n');
+    if (!await tanya('Rapikan ' + db.L.length + ' baris yang tercatat dua kali?', 'Tiap baris koran ini punya dua transaksi atau lebih, masing-masing dengan jumlah penuh. Satu disimpan (yang berkategori/berpasangan), ' + db.R.hapusBaris.length + ' lainnya dihapus.\n\n' + cth + (db.L.length > 6 ? '\n· … ' + (db.L.length - 6) + ' lagi' : '') + '\n\nCadangan dibuat dulu.', 'Rapikan', true)) return;
+    if (await tulis(db.R, 'Rapikan ' + db.L.length + ' transaksi dobel', true)) { await brDiam(); rvSegar(); }
+  },
   async ke(el) {
     const v = el.dataset.v; if (v === 'impor' && !IMTAB.includes(S.view) && S.impTab && S.impTab !== 'impor') return A.imKe({ dataset: { v: S.impTab } }); if (v === S.view || (v === 'impor' && IMTAB.includes(S.view))) return;
     rvDraf();

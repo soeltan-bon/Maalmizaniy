@@ -92,6 +92,14 @@ let HK=KV.rencanaHapus(D7,'KV-DBSKK8058-202609'); cek('B hapus impor kartu: 1 tr
 // B6. cek menangkap jumlah salah
 let rawX=MZ.terapkanLokal(raw5,{ubah:[{sheet:'Transaksi',row:2,kolom:'Jumlah',baru:1}],tambah:[],hapusBaris:[]});
 cek('B cek menangkap jumlah salah',!KVB.cek(MZ.bangun(rawX)).find(c=>c.id==='nominal').ok);
+{ const d5=MZ.bangun(raw5), t0=d5.trx.find(t=>t.kvId&&!t.pindah&&!KV.terkunci(d5,t.akun,t.rekon))||d5.trx.find(t=>t.kvId&&!t.pindah), hdr=raw5.values.Transaksi[0], row=raw5.values.Transaksi[t0._r-1].slice(); row[hdr.indexOf('Transaksi Id')>=0?hdr.indexOf('Transaksi Id'):0]='TRXDOBEL';
+  const kunciAsli=KV.terkunci; KV.terkunci=()=>false; const rD=JSON.parse(JSON.stringify(raw5)); rD.values.Transaksi.push(row); const dD=MZ.bangun(rD), db=KVB.dobel(dD);
+  cek('B7 dobel: baris koran bertransaksi ganda terdeteksi, satu dihapus',db.L.length===1&&db.R.hapusBaris.length===1&&!KVB.cek(dD).find(c=>c.id==='nominal').ok);
+  cek('B7 setelah dirapikan cek nominal lolos',KVB.cek(MZ.bangun(MZ.terapkanLokal(rD,db.R))).find(c=>c.id==='nominal').ok);
+  const vals={}; hdr.forEach((h,i)=>vals[h]=row[i]); const Rj={ubah:[],tambah:[{sheet:'Transaksi',values:vals}],hapusBaris:[]};
+  cek('B7 penjaga: transaksi baru untuk baris koran yang sudah bertransaksi dibuang',KVB.jagaDobel(d5,Rj)===1&&!Rj.tambah.length);
+  const Rk={ubah:[],tambah:[{sheet:'Transaksi',values:vals}],hapusBaris:[{sheet:'Transaksi',row:t0._r}]}; cek('B7 penjaga: pengganti (yang lama ikut dihapus) tetap boleh',KVB.jagaDobel(d5,Rk)===0&&Rk.tambah.length===1);
+  const Rh={ubah:[],tambah:[{sheet:'Transaksi',values:vals}],hapusBaris:[{sheet:'Transaksi',row:999}]}; cek('B7 penjaga: hapus dikenali lewat Id',KVB.jagaDobel(d5,Rh,new Set([t0.id]))===0); cek('B7 bulan terkunci tidak disentuh',(KV.terkunci=kunciAsli, KV.terkunci(dD,t0.akun,t0.rekon)?KVB.dobel(dD).L.length===0:true)); }
 { const t=KVS.rincianCek(MZ.bangun(rawX)); cek('B6 ringkasan merinci cek nominal tanpa angka',/cek nominal: kurang/.test(t)&&/transaksi: /.test(t)&&!/\d{4,}/.test(t)); cek('B6 ringkasan bersih saat cek lolos',/cek nominal: - · cek mutasi: -/.test(KVS.rincianCek(MZ.bangun(raw5)))); }
 // 8. saldo dari koran
 let sal=MZ.saldo(D6,['202609','202610']); console.log('saldo shape',JSON.stringify(sal).slice(0,300));
