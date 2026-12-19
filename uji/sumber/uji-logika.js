@@ -2,8 +2,8 @@ const fs=require('fs'),vm=require('vm');
 const html=fs.readFileSync(process.argv[2],'utf8');
 const sc=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 const ctx={console,crypto:require('crypto').webcrypto,TextEncoder,TextDecoder,module:undefined};vm.createContext(ctx);
-vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;this.KVO=KVO;',ctx);
-const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,KVO,IMPB}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
+vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;this.KVO=KVO;this.KVL=KVL;',ctx);
+const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,KVO,IMPB,KVL}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
 const H=(n)=>MZ.SCHEMA[n];
 const raw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>raw.values[n]=[H(n).slice()]);
 const row=(n,o)=>H(n).map(h=>o[h]!=null?o[h]:'');
@@ -717,5 +717,70 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   cek('O2 info: Transaksi diubah/hapus, Konversi dikembalikan',P.info.Transaksi.hapus===1&&P.info.Konversi.tambah===1&&!!dihapus);
   cek('O3 cadangan = sekarang → kosong',KVO.rencanaPulih(r0,r0).kosong);
   const r2=JSON.parse(JSON.stringify(r)); r2.values.Transaksi.push(row('Transaksi',{Keterangan:'tanpa id'})); cek('O3 baris tanpa Id dibiarkan & dilaporkan',KVO.rencanaPulih(r2,r0).info.Transaksi.tanpaId===1); }
+// L1–L13 modul Pinjaman: penerima dikenali dari catatan bank, paket dipecah, cicilan mengurangi hutang, terapkan ke transaksi lama
+{ const r={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>r.values[n]=[H(n).slice()]);
+  r.values.Akun.push(row('Akun',{Akun:'BCA 5142',Tipe:'Bank','Saldo Awal':10000000,'Tanggal Saldo Awal':'2026-09-01',Urutan:1}));
+  r.values.Akun.push(row('Akun',{Akun:'TTP 4321',Tipe:'Tampungan','Saldo Awal':-5000000,'Tanggal Saldo Awal':'2026-09-01',Urutan:2}));
+  [['A01','Masuk','Pekerjaan','Gaji','Gaji','Rutin'],['A03','Keluar','Rumah','Utilitas','Listrik','Tagihan'],['A04','Keluar','Rumah','Utilitas','Air','Tagihan'],['A05','Keluar','Makan','Online','Makan online','Biasa'],['P05','Keluar','Pindah Akun','Pindah','E-wallet',''],['P06','Masuk','Pindah Akun','Pindah','E-wallet','']]
+    .forEach(([id,pos,kat,sub,subj,kel])=>r.values.Anggaran.push(row('Anggaran',{'Anggaran Id':id,Pos:pos,Kategori:kat,Subkategori:sub,Subjek:subj,Kelompok:kel})));
+  let d=MZ.bangun(r), rr=r;
+  const t1=KVL.token('9988776655, 0812-3456-7890, kerabat a');
+  cek('L1 kenali: nomor rekening, nomor HP (0812 = 62812), kata utuh',KVL.cocok(t1[0],'TRSF E-BANKING DB 0509 9988776655 KERABAT')&&KVL.cocok(t1[1],'GOPAY TOP UP 6281234567890')&&KVL.cocok(t1[2],'TRF KE KERABAT A')&&!KVL.cocok(t1[2],'TRF KE KERABATAN')&&!KVL.cocok({n:'2026'},'TGL 20260905 X'));
+  // L2 pinjaman baru: baris Pinjaman + subjek masuk/keluar (Di luar)
+  let R=KVL.rencanaPinjaman(d,'',{nama:'Hutang kerabat',jenis:'Hutang',pokok:500000000,tgl:'2026-09-01',akun:'BCA 5142'});
+  rr=MZ.terapkanLokal(rr,R); d=MZ.bangun(rr);
+  const aK=KVL.angPinj(d,'Hutang','Keluar',false), aM=KVL.angPinj(d,'Hutang','Masuk',false);
+  cek('L2 pinjaman PJ001 + 2 subjek pinjaman (Di luar, dikenali sebagai pinjaman)',d.pinj.length===1&&d.pinj[0].id==='PJ001'&&d.pinj[0].pokok===500000000&&aK&&aM&&aK.kel==='Di luar'&&MZ.subjPinjaman(aK)&&MZ.subjPinjaman(aM)&&aK.pos==='Keluar'&&aM.pos==='Masuk');
+  // L3 penerima paket: 2 tagihan + cicilan
+  R=KVL.rencanaPenerima(d,null,{nama:'Kerabat A',kenali:'9988776655',aturan:'paket',komp:[{angId:'A03',jml:30000000},{angId:'A04',jml:20000000},{angId:aK.id,jml:100000000}],pinj:'PJ001',mulai:'',aktif:true});
+  rr=MZ.terapkanLokal(rr,R); d=MZ.bangun(rr); const pn=KVL.penerima(d)[0];
+  cek('L3 penerima: 3 baris (Id unik, Id Penerima sama), aturan paket, cicilan memakai PJ001',R.tambah.length===3&&new Set(R.tambah.map(t=>t.values.Id)).size===3&&pn&&pn.aturan==='paket'&&pn.komp.length===3&&KVL.pinjBagian(d,pn,aK.id)==='PJ001'&&KVL.pinjBagian(d,pn,'A03')==='');
+  // L4–L5 impor koran Sep: transfer 1.500.000 dipecah 3, masuk 2.000.000 = pinjaman diterima
+  const s9=doc('202609',10000000,10500000,[{tgl:'2026-09-05',cb:'TRSF E-BANKING DB 0509/FTSCY/WS1 9988776655 KERABAT',jml:-1500000},{tgl:'2026-09-10',cb:'TRSF E-BANKING CR 1009/WS2 9988776655 KERABAT',jml:2000000}],'2026-09-01','2026-09-30');
+  rr=MZ.terapkanLokal(rr,IMPOR.rencana(d,[IMPOR.dokumen(d,s9,'BCA 5142',null,{})],[],{},[],'t')); d=MZ.bangun(rr);
+  let q=KVB.antrean(d,{}), U=KVB.klasifikasi(d,q.L,[]); const xK=q.L.find(x=>x.pos==='Keluar'), xM=q.L.find(x=>x.pos==='Masuk');
+  cek('L4 klasifikasi: keluar = paket 3 bagian pas, masuk = terima pinjaman PJ001',U[xK.n].jenis==='pecah'&&U[xK.n].bagian.length===3&&U[xK.n].bagian.reduce((s,b)=>s+b.jml,0)===xK.jml&&U[xM.n].angId===aM.id&&U[xM.n].idPinjaman==='PJ001',JSON.stringify([U[xK.n],U[xM.n]]));
+  let K={}; q.L.forEach(x=>K[x.n]=Object.assign({},U[x.n])); R=KVB.rencana(d,q.L,K,U,[],'t'); const TT=R.tambah.filter(t=>t.sheet==='Transaksi');
+  cek('L5 tulis: 4 transaksi; hanya bagian cicilan & masuk yang bertanda PJ001',TT.length===4&&TT.filter(t=>t.values['Id Pinjaman']==='PJ001').length===2&&TT.find(t=>t.values['Anggaran Id']===aK.id).values['Id Pinjaman']==='PJ001'&&TT.find(t=>t.values['Anggaran Id']==='A03').values['Id Pinjaman']==='',JSON.stringify(TT.map(t=>[t.values['Anggaran Id'],t.values['Id Pinjaman'],t.values.Jumlah])));
+  rr=MZ.terapkanLokal(rr,R); d=MZ.bangun(rr);
+  let h=KVL.hitung(d,d.pinj[0],'2026-09-30');
+  cek('L6 sisa = pokok 5jt + diterima 2jt − cicilan 1jt = 6jt; realisasi Listrik 300rb masuk anggaran',h.sisa===600000000&&h.cair===700000000&&h.bayar===100000000&&MZ.realisasi(d).A03['202609']===30000000&&KVB.cek(d).every(c=>c.ok||!['nominal','subjek'].includes(c.id)),JSON.stringify([h.sisa,h.cair,h.bayar]));
+  cek('L6b daftar penerima: Sep sudah sesuai',KVL.daftar(d,KVL.penerima(d)[0]).every(o=>o.ok)&&!KVL.belum(d).length);
+  // L7 Okt: transfer 1.550.000 → usulan dari bulan lalu, selisih +50.000 ditandai
+  const s10=doc('202610',10500000,8950000,[{tgl:'2026-10-05',cb:'TRSF E-BANKING DB 0510/FTSCY/WS3 9988776655 KERABAT',jml:-1550000}],'2026-10-01','2026-10-31');
+  rr=MZ.terapkanLokal(rr,IMPOR.rencana(d,[IMPOR.dokumen(d,s10,'BCA 5142',null,{})],[],{},[],'t')); d=MZ.bangun(rr);
+  q=KVB.antrean(d,{}); U=KVB.klasifikasi(d,q.L,[]); const u7=U[q.L[0].n], o7=KVL.usulPaket(d,KVL.penerima(d)[0],q.L[0]);
+  cek('L7 Okt: usulan = pecahan Sep, beda +50.000 ditandai (tidak pas → perlu dipilih)',u7.jenis==='pecah'&&o7.dari==='2026-09-05'&&o7.selisih===5000000&&/beda/.test(u7.why)&&u7.bagian.reduce((s,b)=>s+b.jml,0)===q.L[0].jml-5000000,JSON.stringify([u7.why,o7]));
+  // L8 transaksi lama: Okt tersimpan sebagai pindah ke akun titipan + catatan pengeluaran manual di titipan → terapkan
+  K={}; K[q.L[0].n]={jenis:'Pindah',angId:'P05',akunPindah:'TTP 4321'}; rr=MZ.terapkanLokal(rr,KVB.rencana(d,q.L,K,U,[],'t')); d=MZ.bangun(rr);
+  rr=MZ.terapkanLokal(rr,{ubah:[],hapusBaris:[],tambah:[KVT.baris(d,{tgl:'2026-10-06',akun:'TTP 4321',pos:'Keluar',jml:30000000,angId:'A03'}),KVT.baris(d,{tgl:'2026-10-06',akun:'TTP 4321',pos:'Keluar',jml:25000000,angId:'A04'})]}); d=MZ.bangun(rr);
+  let p=KVL.penerima(d)[0], L=KVL.daftar(d,p), o8=L.find(o=>!o.ok), DB=KVL.dobelTampungan(d,p,L);
+  cek('L8 daftar: Okt pindah ke titipan belum sesuai; 2 catatan titipan terdeteksi dobel',L.length===3&&o8&&o8.g.t.pindah&&o8.usul.jenis==='pecah'&&DB.length===2&&KVL.belum(d)[0].n===1,JSON.stringify([L.map(o=>o.ok),DB.length]));
+  const nSem=d.trx.filter(t=>t.akun==='TTP 4321'&&t.pindah).length;
+  let H8=KVL.rencanaTerapkan(d,p,[{kvId:o8.g.kvId,bagian:[{angId:'A03',jml:30000000,pinj:''},{angId:'A04',jml:25000000,pinj:''},{angId:aK.id,jml:100000000,pinj:'PJ001'}]}],DB.map(t=>t.id));
+  rr=MZ.terapkanLokal(rr,H8.R); d=MZ.bangun(rr); p=KVL.penerima(d)[0];
+  const g8=d.trx.filter(t=>t.kvId===o8.g.kvId);
+  cek('L8b terapkan: pindah jadi 3 pecahan (total = koran), sisi titipan & 2 catatan dobel dihapus, cicilan PJ001',nSem===1&&g8.length===3&&g8.every(t=>!t.pindah&&!t.idPindah)&&g8.reduce((s,t)=>s+t.jml,0)===155000000&&g8.find(t=>t.angId===aK.id).idPinjaman==='PJ001'&&!d.trx.some(t=>t.akun==='TTP 4321')&&KVL.daftar(d,p).every(o=>o.ok),JSON.stringify(g8.map(t=>[t.angId,t.jml,t.idPinjaman])));
+  h=KVL.hitung(d,d.pinj[0],'2026-10-31'); cek('L8c sisa hutang turun lagi 1jt = 5jt; cek uji nominal tetap lolos',h.sisa===500000000&&KVB.cek(d).find(c=>c.id==='nominal').ok,JSON.stringify(h.sisa));
+  // L9 aturan tampungan & kategori untuk penerima lain; L11 tanggal mulai
+  R=KVL.rencanaPenerima(d,null,{nama:'Isi dompet B',kenali:'0812-3456-7890',aturan:'kategori',komp:[{angId:'A05',jml:0}],pinj:'',mulai:'2026-10-01',aktif:true}); rr=MZ.terapkanLokal(rr,R); d=MZ.bangun(rr);
+  const s11=doc('202611',8950000,8850000,[{tgl:'2026-11-03',cb:'GOPAY TOP UP 6281234567890',jml:-100000}],'2026-11-01','2026-11-30');
+  rr=MZ.terapkanLokal(rr,IMPOR.rencana(d,[IMPOR.dokumen(d,s11,'BCA 5142',null,{})],[],{},[],'t')); d=MZ.bangun(rr);
+  q=KVB.antrean(d,{}); U=KVB.klasifikasi(d,q.L,[]);
+  cek('L9 top up ke nomor lain = kategori tetap (bukan ragu, bukan pindah)',U[q.L[0].n].angId==='A05'&&U[q.L[0].n].jenis==='Keluar'&&U[q.L[0].n].tier==='aturan',JSON.stringify(U[q.L[0].n]));
+  const pB=KVL.penerima(d).find(x=>x.nama==='Isi dompet B');
+  cek('L11 mulai berlaku: baris sebelum tanggal mulai tidak dikenali',!KVL.kenal(d,'GOPAY TOP UP 6281234567890','2026-09-15')&&KVL.kenal(d,'GOPAY TOP UP 6281234567890','2026-10-02').p===pB);
+  // L12 ubah paket jadi 2 bagian → baris ketiga dihapus, bukan ditambah
+  R=KVL.rencanaPenerima(d,p.id,{nama:'Kerabat A',kenali:'9988776655',aturan:'paket',komp:[{angId:'A03',jml:30000000},{angId:aK.id,jml:100000000}],pinj:'PJ001',mulai:'',aktif:true});
+  cek('L12 ubah penerima: 1 baris dihapus, Jumlah bagian 2 diganti, tanpa baris baru',R.hapusBaris.length===1&&!R.tambah.length&&R.ubah.some(u=>u.kolom==='Anggaran Id'&&u.baru===aK.id),JSON.stringify(R));
+  // L10 hapus pinjaman: tanda dilepas di transaksi & penerima
+  const Hh=KVL.rencanaHapusPinjaman(d,'PJ001'); const rH=MZ.terapkanLokal(rr,Hh.R), dH=MZ.bangun(rH);
+  cek('L10 hapus pinjaman: transaksi tetap, tanda & Id Pinjaman penerima dilepas',!dH.pinj.length&&!dH.trx.some(t=>t.idPinjaman)&&dH.trx.length===d.trx.length&&KVL.penerima(dH).every(x=>!x.pinj));
+  // L13 ringkasan & privasi
+  cek('L13 ringkasan memuat pinjaman & penerima, tanpa nama',/pinjaman: hutang 1/.test(KVL.ringkas(d))&&!/Kerabat|Isi dompet/.test(KVL.ringkas(d)));
+  const sb=require('path').dirname(process.argv[1]); cek('L13b tidak ada nama pribadi di sumber Pinjaman',['kvl.js','ui-l.js'].every(f=>!/\b(erna|fadhil|hasan|amira)\b/i.test(fs.readFileSync(sb+'/'+f,'utf8'))));
+  // L14 titipan → pokok awal: saldo akhir bulan sebelum tanggal mulai
+  const s=MZ.saldo(d,MZ.rekonList(d).slice().sort()), dt=KVL.dariTitipan(d,s,'TTP 4321','2026-10-01');
+  cek('L14 dari akun titipan: saldo awal −5jt + pindah Sep (tidak ada) → hutang 5jt',dt.jenis==='Hutang'&&dt.pokok===500000000,JSON.stringify(dt)); }
 cek('W1 jarak hari kerja: Kamis 24 Des → Senin 28 Des = 1 (libur & akhir pekan dilewati)',KV.jarak('2026-12-24','2026-12-28')===1&&KV.jarak('2026-12-28','2026-12-24')===1&&KV.jarak('2026-09-10','2026-09-10')===0&&KV.jarak('2026-09-07','2026-09-10')===3&&KV.jarak('2026-09-11','2026-09-14')===1);
 console.log('lulus',ok,'gagal',fail);

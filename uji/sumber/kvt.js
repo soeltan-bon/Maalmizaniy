@@ -144,7 +144,7 @@ KVT.angBaru = function (D, R) {
 KVT.baris = function (D, o) {
   const a = D.angBy[o.angId] || {}, ym = MZ.ymOfTgl(o.tgl), b = o.biaya || 0;
   return { sheet: 'Transaksi', alasan: o.alasan || 'catat manual', values: Object.assign({ Id: MZ.uid('T'), Tanggal: o.tgl, 'Bulan Rekon': o.rekon || ym, 'Bulan Transaksi': o.bln || KV.ymAng(o.tgl), Akun: o.akun, Pos: o.pos, 'Merchant Id': KVT.idMerch(D, o.merch, o.angId), Merchant: o.merch || '',
-    Jumlah: o.jml / 100, 'Biaya Transfer': b / 100, 'Jumlah Bersih': (o.jml - b) / 100, Keterangan: o.ket || '', 'Catatan Bank': o.cb || '', 'Akun Pindah': o.akunPindah || '', Bukti: o.bukti || '', 'Id Pindah': o.idPindah || '', 'Id Pinjaman': o.pinj || '', 'Konversi Item Id': o.kvId || '' }, KVT.isiAng(a), { 'Anggaran Id': o.angId || '' }) };
+    Jumlah: o.jml / 100, 'Biaya Transfer': b / 100, 'Jumlah Bersih': (o.jml - b) / 100, Keterangan: o.ket || '', 'Catatan Bank': o.cb || '', 'Akun Pindah': o.akunPindah || '', Bukti: o.bukti || '', 'Id Pindah': o.idPindah || '', 'Id Pinjaman': o.pinj || (o.cb && !o.akunPindah ? MZ.tebakPinjaman(D, o.angId, o.merch, o.cb) : '') || '', 'Konversi Item Id': o.kvId || '' }, KVT.isiAng(a), { 'Anggaran Id': o.angId || '' }) };
 };
 KVT.hariPindah = (D, a, b) => ([a, b].some((n) => (D.akunBy[n] || {}).jenis === 'kartu') ? KV.HARI_PINDAH_KARTU : KV.HARI_PINDAH);
 /* baris yang sudah ada dan cocok menjadi satu sisi pindah: akun, arah, nominal sama; belum berpasangan; baris koran didahulukan */
@@ -260,7 +260,7 @@ KVT.rencanaPecah = function (D, t, bagian, o) {
   const merch = o && o.merch != null ? o.merch : P[0].merch, ket0 = o && o.ket != null ? o.ket : KVT.polos(P[0].ket);
   bagian.forEach((b, i) => {
     const ket = [ket0, n > 1 ? '(pecahan ' + (i + 1) + '/' + n + ')' : ''].filter(Boolean).join(' '), x = P[i];
-    if (x) KVT.set(R, x, Object.assign({ Jumlah: b.jml / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': b.jml / 100, Keterangan: ket, Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, b.angId) }, x.angId !== b.angId ? { 'Id Pinjaman': '' } : {}, KVT.isiAng(D.angBy[b.angId]), o && o.bln ? { 'Bulan Transaksi': o.bln } : {}), 'pecah');
+    if (x) KVT.set(R, x, Object.assign({ Jumlah: b.jml / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': b.jml / 100, Keterangan: ket, Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, b.angId) }, x.angId !== b.angId ? { 'Id Pinjaman': MZ.tebakPinjaman(D, b.angId, merch, x.cb) || '' } : {}, KVT.isiAng(D.angBy[b.angId]), o && o.bln ? { 'Bulan Transaksi': o.bln } : {}), 'pecah');
     else { const r = KVT.baris(D, { tgl: P[0].tgl, rekon: P[0].rekon, akun: P[0].akun, pos: P[0].pos, jml: b.jml, angId: b.angId, merch, ket, cb: P[0].cb, kvId: P[0].kvId, alasan: 'pecah' }); r.values['Bulan Transaksi'] = (o && o.bln) || P[0].bln; R.tambah.push(r); }
   });
   P.slice(n).forEach((x) => R.hapusBaris.push({ sheet: 'Transaksi', row: x._r, alasan: 'pecahan digabung' }));
