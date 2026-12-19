@@ -3119,7 +3119,7 @@ IMPOR.suara = function (H, x) {
 };
 IMPOR.cocokKata = function (kata, cb) {
   const k = MZ.norm(kata); if (k.length < 3) return false;
-  // kata utuh (bukan potongan kata: "binta" tidak cocok dengan "bintaro")
+  // kata utuh (bukan potongan kata: "band" tidak cocok dengan "bandung")
   const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (new RegExp('(^|[^a-z0-9])' + esc + '($|[^a-z0-9])').test(MZ.norm(cb))) return true;
   const kb = IMPOR.bersih(k).trim();
@@ -3913,7 +3913,7 @@ document.addEventListener('keydown', (ev) => {
 let KP_RAF = 0; const kpIkut = () => { if (!KP.terbuka() || KP_RAF) return; KP_RAF = requestAnimationFrame(() => { KP_RAF = 0; KP.posisi(); }); };
 window.addEventListener('resize', kpIkut); document.addEventListener('scroll', kpIkut, true);
 if (window.visualViewport) { visualViewport.addEventListener('resize', kpIkut); visualViewport.addEventListener('scroll', kpIkut); }
-const namaPemilik = () => (S.cfg && Array.isArray(S.cfg.pemilik) ? S.cfg.pemilik : ['HASAN ASSEGAF']);
+const namaPemilik = () => (S.cfg && Array.isArray(S.cfg.pemilik) ? S.cfg.pemilik : []);   // nama pemilik hanya dari pengaturan perangkat, tidak tertulis di kode
 /* saldo yang memuat catatan sementara (koran bulan itu belum masuk) ditandai ≈ */
 const tSem = (nama, ym) => { const z = ((X.saldo || {})[nama] || {}).sem; return z && z[ym] ? z[ym] : null; };
 const rpSaldo = (nama, ym, v) => { const z = tSem(nama, ym); if (!z) return rp(v); const t = []; if (z.n) t.push(z.n + ' catatan belum ke koran (' + MZ.rp(z.v) + ')'); if (z.adj) t.push('penyesuaian saldo m-banking ' + MZ.rp(z.adj)); return '<span class="smt" title="sementara: termasuk ' + esc(t.join(' + ')) + ' — hilang sendiri setelah koran yang mencakupnya diimpor">≈ ' + rp(v) + '</span>'; };
@@ -4238,7 +4238,7 @@ function vCepat(hp) {
 function vBeranda() {
   const D = S.D, Y = yms(), ya = ymAkhir(), hp = diHP(), hariIni = MZ.hariIni();
   const jam = new Date().getHours(), salam = jam < 4 ? 'Selamat malam' : jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 18 ? 'Selamat sore' : 'Selamat malam';
-  const nama = lsAmbil('mz5.nama', 'Keluarga Hasan');
+  const nama = lsAmbil('mz5.nama', 'Keluarga');
   const rpj = (v) => (S.mask ? 'Rp •••••' : Math.abs(v) >= 1e8 ? (v < 0 ? '−' : '') + 'Rp ' + (Math.abs(v) / 1e8).toLocaleString('id-ID', { maximumFractionDigits: Math.abs(v) >= 1e10 ? 1 : 2 }) + ' jt' : rp(v));
   const ada = D.trx.some((t) => Y.includes(t.bln)) || D.konv.some((k) => Y.includes(k.rekon));
   const kepala = (kalimat) => '<section class="bsapa"><div class="bsapat"><h1>' + esc(salam) + ', ' + esc(nama) + '</h1><p>' + kalimat + '</p></div>' + (hp ? '' : vCepat(false)) + '</section>';
@@ -5262,7 +5262,7 @@ function vForm() {
     judul = P.length === 1 ? (P[0].id ? 'Paket ' + (P[0].nama || '') : 'Paket tagihan baru') : 'Paket tagihan'; ik = 'cal'; ket = 'paket = kelompok pengingat · tiap komponen dibayar sendiri (transfer, Shopee, bertahap) dan tercentang dari transaksinya';
     isi = (!S.meta.sheets.Tagihan ? '<div class="dbox" style="margin:0 0 10px"><span class="sm">Paket disimpan di tab baru <b>Tagihan</b> di spreadsheet yang sama. Tab itu dibuat sekali saat kamu menekan Simpan (dengan konfirmasi).</span></div>' : '') +
       P.map((q, i) => { const tot = q.komp.reduce((x, c) => x + (c.jml || 0), 0);
-        return '<div class="pkc"><div class="pkc-h"><input type="text" name="p' + i + '_nama" value="' + esc(q.nama) + '" placeholder="Nama paket, mis. Sekolah Fadhil" required><span class="sm">Total <b>' + MZ.rp(tot) + '</b> / bulan</span>' + (P.length > 1 ? '<button type="button" class="ib" data-a="paketHapus" data-v="' + i + '" title="Hapus paket" aria-label="Hapus paket">✕</button>' : '<span></span>') + '</div>' +
+        return '<div class="pkc"><div class="pkc-h"><input type="text" name="p' + i + '_nama" value="' + esc(q.nama) + '" placeholder="Nama paket, mis. Sekolah Anak" required><span class="sm">Total <b>' + MZ.rp(tot) + '</b> / bulan</span>' + (P.length > 1 ? '<button type="button" class="ib" data-a="paketHapus" data-v="' + i + '" title="Hapus paket" aria-label="Hapus paket">✕</button>' : '<span></span>') + '</div>' +
           '<div class="pkc-r pkc-rh sm"><span>Komponen</span><span class="r">Jumlah mulai ' + MZ.BLS[blnMulai()] + '</span><span>Jatuh tempo</span><span></span></div>' +
           q.komp.map((c, k) => '<div class="pkc-r"><span style="min-width:0">' + selAng('p' + i + '_k' + k + '_ang', c.angId) + '</span><input type="text" class="nom" name="p' + i + '_k' + k + '_jml" value="' + (c.jml ? (c.jml / 100).toLocaleString('id-ID') : '') + '" placeholder="0" style="text-align:right"><input type="number" name="p' + i + '_k' + k + '_hari" value="' + (c.hari || '') + '" min="1" max="31" placeholder="tgl"><button type="button" class="ib" data-a="komHapus" data-v="' + i + '_' + k + '" aria-label="Hapus komponen">✕</button></div>').join('') +
           '<div class="pkc-f"><button type="button" class="btn" style="height:28px" data-a="komTambah" data-v="' + i + '">+ Komponen</button></div></div>'; }).join('') +
@@ -5283,7 +5283,7 @@ function vForm() {
       baris('Bulan', '<select name="bln">' + MZ.BLS.map((b, i) => '<option value="' + i + '" ' + ((jn === 'tahunan' && ti && ti.bln.length ? ti.bln[0] : m0) === i ? 'selected' : '') + '>' + b + '</option>').join('') + '</select>', 'bulanan: mulai bulan ini s.d. Des · tahunan: bulan jatuh tempo') +
       (() => { const pk = a ? D.paket.find((q) => q.komp.some((c) => c.angId === a.id)) : null, kk = pk ? pk.komp.find((c) => c.angId === a.id) : null;
         return baris('Jatuh tempo', '<input type="number" name="hari" min="1" max="31" value="' + ((kk && kk.hari) || (a ? MZ.hariBiasa(D, a.id) || '' : '')) + '" placeholder="tgl" style="width:90px">', 'tanggal pengingat tiap bulan (tagihan bulanan)') +
-          baris('Masuk paket', '<select name="paket" data-i="tagPaket"><option value="">— tanpa paket (sendiri) —</option>' + D.paket.map((q) => '<option value="' + esc(q.id) + '" ' + (pk && pk.id === q.id ? 'selected' : '') + '>' + esc(q.nama) + ' · ' + q.komp.length + ' komponen</option>').join('') + '<option value="__baru">+ Paket baru…</option></select><input type="text" name="paketNama" placeholder="Nama paket baru, mis. Sekolah Fadhil" style="margin-top:6px;width:100%;display:none">', 'untuk tagihan bulanan: dikelompokkan di daftar Tagihan'); })();
+          baris('Masuk paket', '<select name="paket" data-i="tagPaket"><option value="">— tanpa paket (sendiri) —</option>' + D.paket.map((q) => '<option value="' + esc(q.id) + '" ' + (pk && pk.id === q.id ? 'selected' : '') + '>' + esc(q.nama) + ' · ' + q.komp.length + ' komponen</option>').join('') + '<option value="__baru">+ Paket baru…</option></select><input type="text" name="paketNama" placeholder="Nama paket baru, mis. Sekolah Anak" style="margin-top:6px;width:100%;display:none">', 'untuk tagihan bulanan: dikelompokkan di daftar Tagihan'); })();
   } else if (j === 'sederhana') {
     const U = d.U, pos = Object.keys(U.pos).sort(), angLama = (k) => U.pos[k].lama, rata = (k) => U.pos[k].rata;
     judul = 'Sederhanakan anggaran'; ik = 'pie'; ket = 'usulan dari transaksi 6–12 bulan terakhir · ubah angkanya sesukamu, lalu simpan';
@@ -5321,7 +5321,7 @@ function vForm() {
   } else if (j === 'akun') {
     const a = d.nama ? D.akunBy[d.nama] : null, adaTrx = a && D.trx.some((t) => t.akun === a.nama || t.akunPindah === a.nama), tipe = a ? a.tipe || 'Bank' : d.tipe || 'Bank';
     judul = a ? 'Ubah akun ' + a.nama : 'Akun baru'; ik = 'bank'; ket = a ? 'baris akun di sheet Akun' + (adaTrx ? ' · nama terkunci karena sudah dipakai transaksi' : '') : 'menambah baris di sheet Akun';
-    isi = baris('Nama', '<input type="text" name="nama" value="' + esc(a ? a.nama : d.nama2 || '') + '" ' + (adaTrx ? 'readonly' : 'required') + ' placeholder="mis. BCA 1234 / Rumah Bintaro">') +
+    isi = baris('Nama', '<input type="text" name="nama" value="' + esc(a ? a.nama : d.nama2 || '') + '" ' + (adaTrx ? 'readonly' : 'required') + ' placeholder="mis. BCA 1234 / Rumah Utama">') +
       baris('Tipe', '<select name="tipe">' + ['Bank', 'Kartu Kredit', 'Tampungan', 'Aset'].map((k) => '<option ' + (MZ.tipeAkun(tipe) === MZ.tipeAkun(k) ? 'selected' : '') + '>' + k + '</option>').join('') + '</select>', 'Tampungan: tanpa koran (e-wallet virtual, titipan orang) · Aset: rumah/kendaraan, tidak dihitung sebagai uang') +
       baris('Saldo awal (Rp)', '<input type="text" inputmode="decimal" class="nom" name="saldo" value="' + (a && a.saldoAwal ? esc((a.saldoAwal / 100).toLocaleString('id-ID')) : '') + '" style="text-align:right" placeholder="0">', 'boleh negatif — mis. hutang lama ke keluarga, atau tagihan kartu · Aset: nilai taksiran') +
       baris('Tanggal saldo awal', '<input type="date" name="tgl" value="' + esc(a ? a.tglAwal || '' : '2026-01-01') + '">') +
@@ -5996,7 +5996,7 @@ function vData() {
   h += '<section class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))"><div class="card pad"><b style="font-size:var(--fs-card-title)">Data &amp; akses</b>' +
     '<div class="fl"><span>Google Sheet<div class="sm">' + esc(S.meta ? S.meta.title : '') + '</div></span><span class="mono">' + esc(S.cfg.ssId.slice(0, 6) + '…' + S.cfg.ssId.slice(-4)) + '</span></div>' +
     '<div class="fl"><span>Akun Google yang diizinkan<div class="sm">akun lain ditolak walau berhasil login</div></span><span>' + esc(S.cfg.email) + '</span></div>' +
-    '<div class="fl"><span>Nama pemilik rekening<div class="sm">transfer dengan nama ini di catatan bank dianggap pindah antar akun sendiri saat impor · pisahkan dengan koma</div></span><input type="text" data-i="pemilik" value="' + esc(namaPemilik().join(', ')) + '" style="width:320px" placeholder="mis. Hasan Assegaf"></div>' +
+    '<div class="fl"><span>Nama pemilik rekening<div class="sm">transfer dengan nama ini di catatan bank dianggap pindah antar akun sendiri saat impor · pisahkan dengan koma</div></span><input type="text" data-i="pemilik" value="' + esc(namaPemilik().join(', ')) + '" style="width:320px" placeholder="mis. Nama Lengkap"></div>' +
     '<div class="fl"><span>Struktur sheet</span><span>' + SHEETS.map((n) => (MZ.OPSIONAL.includes(n) && !S.meta.sheets[n] ? pill(n + ' (opsional, belum ada)') : pill(n + (D.T[n].missing.length ? ' ✕' : ' ✓'), D.T[n].missing.length ? 'merah' : 'hijau'))).join(' ') + '</span></div>' +
     '<div class="fl"><span>Ganti spreadsheet / akun<div class="sm">membuka layar penyiapan lagi</div></span><button class="btn" data-a="ulangSiap">Ubah</button></div></div>' +
     '<form class="card pad" data-f="aman"><b style="font-size:var(--fs-card-title)">Keamanan</b>' +
@@ -7607,7 +7607,7 @@ function vPkBaru(pos) {
   const ada = D.ang.find((a) => a.pos === pos && MZ.norm(a.kat) === MZ.norm(b.kat) && MZ.norm(a.subj) === MZ.norm(b.subj) && MZ.norm(a.obj) === MZ.norm(b.obj || ''));
   return '<div class="pkpop" role="dialog" aria-label="Tambah subjek baru"><div style="padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
     '<b style="grid-column:1/-1;font-size:var(--fs-card-title)">Tambah subjek baru · ' + esc(pos) + '</b>' +
-    f('kat', 'Kategori', 'pilih atau ketik baru', kats) + f('sub', 'Subkategori', 'mis. Biaya Kegiatan', subs) + f('subj', 'Subjek', 'mis. Les Renang', null) + f('obj', 'Objek', 'opsional, mis. Hasan', null) +
+    f('kat', 'Kategori', 'pilih atau ketik baru', kats) + f('sub', 'Subkategori', 'mis. Biaya Kegiatan', subs) + f('subj', 'Subjek', 'mis. Les Renang', null) + f('obj', 'Objek', 'opsional, mis. Anak 1', null) +
     '<label style="display:flex;flex-direction:column;gap:4px;font-size:var(--fs-small);color:var(--color-text-secondary)">Kelompok<select data-i="pkBaruKel">' + kels.map((k) => '<option ' + (k === b.kel ? 'selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></label>' +
     '<div class="sm" style="grid-column:1/-1">' + (ada ? '<b class="warn">Subjek ini sudah ada</b> — akan dipilih yang sudah ada.' : 'Baris baru ditambahkan ke sheet <b>Anggaran</b> (tanpa nominal) saat transaksi ini disimpan. Nominal anggaran bisa diisi nanti di menu Anggaran.') + '</div></div>' +
     '<div class="pkfoot"><button type="button" data-a="pkBaruBatal">‹ Kembali</button><button type="button" class="btn pri" style="margin-left:auto" data-a="pkBaruSimpan">' + (ada ? 'Pilih yang sudah ada' : 'Tambah &amp; pilih') + '</button></div></div>';

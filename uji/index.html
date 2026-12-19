@@ -3794,7 +3794,7 @@ IMPOR.suara = function (H, x) {
 };
 IMPOR.cocokKata = function (kata, cb) {
   const k = MZ.norm(kata); if (k.length < 3) return false;
-  // kata utuh (bukan potongan kata: "binta" tidak cocok dengan "bintaro")
+  // kata utuh (bukan potongan kata: "band" tidak cocok dengan "bandung")
   const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (new RegExp('(^|[^a-z0-9])' + esc + '($|[^a-z0-9])').test(MZ.norm(cb))) return true;
   const kb = IMPOR.bersih(k).trim();
