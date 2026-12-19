@@ -250,6 +250,13 @@ KVT.lepasLawan = function (D, R, lw, info) {
     else { R.hapusBaris.push({ sheet: 'Transaksi', row: s._r, alasan: 'sisi lawan pindah' }); info.push('Sisi ' + s.akun + ' ' + MZ.tglLabel(s.tgl) + ' dihapus.'); } });
 };
 /* pecah / ubah pecahan / gabungkan lagi (satu bagian): total wajib sama; baris yang ada dipakai dulu, Id transaksi pertama tetap */
+/* Id Pinjaman satu pecahan: pilihan pengguna (b.pinj, '' = tidak ditautkan) menang; kalau tidak dipilih dan subjeknya subjek pinjaman,
+   tanda lama baris itu dipertahankan, atau ditebak (penerima di catatan bank, lawan yang sama, atau satu-satunya pinjaman sejenis). Subjek lain = kosong. */
+KVT.pinjPecahan = function (D, b, x, merch, cb) {
+  if (!MZ.subjPinjaman(D.angBy[b.angId])) return '';
+  if (b.pinj !== undefined && b.pinj !== null) return b.pinj || '';
+  return (x && x.angId === b.angId && x.idPinjaman) || MZ.tebakPinjaman(D, b.angId, merch, cb) || '';
+};
 KVT.rencanaPecah = function (D, t, bagian, o) {
   const P = KVT.pecahan(D, t) || [t], tot = P.reduce((s, x) => s + x.jml, 0), R = kvtR(), n = bagian.length, info = [];
   KVT.cekKunci(D, P);
@@ -259,9 +266,10 @@ KVT.rencanaPecah = function (D, t, bagian, o) {
   if (bagian.some((b) => D.angBy[b.angId].pos !== P[0].pos || MZ.isPindahKat(D.angBy[b.angId].kat))) throw new Error('Semua pecahan harus ' + P[0].pos.toLowerCase() + ', bukan pindah.');
   const merch = o && o.merch != null ? o.merch : P[0].merch, ket0 = o && o.ket != null ? o.ket : KVT.polos(P[0].ket);
   bagian.forEach((b, i) => {
-    const ket = [ket0, n > 1 ? '(pecahan ' + (i + 1) + '/' + n + ')' : ''].filter(Boolean).join(' '), x = P[i];
-    if (x) KVT.set(R, x, Object.assign({ Jumlah: b.jml / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': b.jml / 100, Keterangan: ket, Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, b.angId) }, x.angId !== b.angId ? { 'Id Pinjaman': MZ.tebakPinjaman(D, b.angId, merch, x.cb) || '' } : {}, KVT.isiAng(D.angBy[b.angId]), o && o.bln ? { 'Bulan Transaksi': o.bln } : {}), 'pecah');
-    else { const r = KVT.baris(D, { tgl: P[0].tgl, rekon: P[0].rekon, akun: P[0].akun, pos: P[0].pos, jml: b.jml, angId: b.angId, merch, ket, cb: P[0].cb, kvId: P[0].kvId, alasan: 'pecah' }); r.values['Bulan Transaksi'] = (o && o.bln) || P[0].bln; R.tambah.push(r); }
+    const ket = [ket0, n > 1 ? '(pecahan ' + (i + 1) + '/' + n + ')' : ''].filter(Boolean).join(' '), x = P[i], pj = KVT.pinjPecahan(D, b, x, merch, P[0].cb);
+    if (pj && !D.pinj.some((q) => q.id === pj)) throw new Error('Pinjaman ' + pj + ' tidak ada.');
+    if (x) KVT.set(R, x, Object.assign({ Jumlah: b.jml / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': b.jml / 100, Keterangan: ket, Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, b.angId), 'Id Pinjaman': pj }, KVT.isiAng(D.angBy[b.angId]), o && o.bln ? { 'Bulan Transaksi': o.bln } : {}), 'pecah');
+    else { const r = KVT.baris(D, { tgl: P[0].tgl, rekon: P[0].rekon, akun: P[0].akun, pos: P[0].pos, jml: b.jml, angId: b.angId, merch, ket, cb: P[0].cb, kvId: P[0].kvId, alasan: 'pecah' }); r.values['Bulan Transaksi'] = (o && o.bln) || P[0].bln; r.values['Id Pinjaman'] = pj; R.tambah.push(r); }
   });
   P.slice(n).forEach((x) => R.hapusBaris.push({ sheet: 'Transaksi', row: x._r, alasan: 'pecahan digabung' }));
   return { R: KVT.angBaru(D, R), info };

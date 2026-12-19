@@ -162,7 +162,7 @@ function terapkanPilih(key, n, v) {
   if (lPilihKat(key, n, v)) return;
   if (brPilih(key, n, v)) return;
   const I = S.trx; if (!I) return;
-  if (key === 'pecahSub') { const [rn, i] = String(n).split('_'); I.K[rn].bagian[+i].angId = v && v.startsWith('A:') ? v.slice(2) : ''; return; }
+  if (key === 'pecahSub') { const [rn, i] = String(n).split('_'), b = I.K[rn].bagian[+i], a = v && v.startsWith('A:') ? v.slice(2) : ''; if (b.angId !== a) delete b.pinj; b.angId = a; return; }
   if (key === 'grpPilih') { grpTerap(I, I.G[+n], v); return; }
   if (key !== 'rowPilih') return;
   const x = I.L[+n], lama = I.K[x.n], merch = lama && lama.merch != null ? lama.merch : (I.U[x.n] || {}).merch || '';
@@ -178,7 +178,7 @@ function vPecahB(x) {
   return '<tr class="kv-pecah"><td></td><td colspan="' + (I._kol || 7) + '"><div class="t-muted" style="margin-bottom:6px">✂ Pecah <b>' + rp(x.jml) + '</b> · ' + esc(KV.rapi(x.cb)) + ' — semua pecahan tetap tertaut ke baris koran yang sama</div>' +
     k.bagian.map((b, i) => '<div class="kv-pbar"><span class="t-muted">' + (i + 1) + '.</span>' + pemilih('pecahSub', x.n + '_' + i, x.pos, b.angId ? 'A:' + b.angId : '', x.akun, 340, 'pecah') +
       '<input type="text" inputmode="decimal" data-i="pecahJml" data-n="' + x.n + '_' + i + '" value="' + (b.jml ? (b.jml / 100).toLocaleString('id-ID') : '') + '" placeholder="jumlah" class="kv-nom kvt-nom" aria-label="Jumlah pecahan ' + (i + 1) + '">' +
-      (k.bagian.length > 2 ? '<button class="ib" data-a="pecahHapus" data-v="' + x.n + '_' + i + '" aria-label="Hapus pecahan">✕</button>' : '') + '</div>').join('') +
+      (k.bagian.length > 2 ? '<button class="ib" data-a="pecahHapus" data-v="' + x.n + '_' + i + '" aria-label="Hapus pecahan">✕</button>' : '') + pilihPinjB(b, 'pecahPj', x.n + '_' + i, KVT.pinjPecahan(S.D, b, null, k.merch, x.cb)) + '</div>').join('') +
     '<div class="kv-pbar"><button class="btn" data-a="pecahTambah" data-v="' + x.n + '">+ Pecahan</button>' + (sisa ? '<button class="btn" data-a="pecahSisa" data-v="' + x.n + '">Isi sisa ke pecahan terakhir</button>' : '') +
     '<b class="' + (sisa ? 't-err' : pecahOk(k, x) ? 't-ok' : 't-warn') + '">' + (sisa ? (sisa > 0 ? 'Sisa ' + rp(sisa) : 'Kelebihan ' + rp(-sisa)) : pecahOk(k, x) ? '✓ Pas' : 'Lengkapi subjek tiap pecahan') + '</b><button class="btn" data-a="pecahBatal" data-v="' + x.n + '" style="margin-left:auto">Batal pecah</button></div></td></tr>';
 }
@@ -247,6 +247,7 @@ function inputB(el, ketik) {
   if (k === 'pkBaru' && S.pk && S.pk.baru) { S.pk.baru[el.dataset.n] = el.value; if (!ketik && (el.dataset.n === 'kat' || el.dataset.n === 'subj')) render(); return true; }
   if (k === 'pkBaruKel' && S.pk && S.pk.baru) { S.pk.baru.kel = el.value; return true; }
   if (!I || ketik) return false;
+  if (k === 'pecahPj') { const [rn, i] = el.dataset.n.split('_'); I.K[rn].bagian[+i].pinj = el.value; render(); return true; }
   if (k === 'pecahJml') { const [rn, i] = el.dataset.n.split('_'); I.K[rn].bagian[+i].jml = Math.max(0, NOM.sen(el.value) || 0); render(); return true; }
   return false;
 }

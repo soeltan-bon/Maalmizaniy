@@ -768,6 +768,9 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   rr=MZ.terapkanLokal(rr,IMPOR.rencana(d,[IMPOR.dokumen(d,s11,'BCA 5142',null,{})],[],{},[],'t')); d=MZ.bangun(rr);
   q=KVB.antrean(d,{}); U=KVB.klasifikasi(d,q.L,[]);
   cek('L9 top up ke nomor lain = kategori tetap (bukan ragu, bukan pindah)',U[q.L[0].n].angId==='A05'&&U[q.L[0].n].jenis==='Keluar'&&U[q.L[0].n].tier==='aturan',JSON.stringify(U[q.L[0].n]));
+  { const x=q.L[0], tulisK=(pj)=>{const K={};K[x.n]={jenis:'pecah',pos:'Keluar',merch:'',bagian:[{angId:'A05',jml:6000000},Object.assign({angId:aK.id,jml:4000000},pj===undefined?{}:{pinj:pj})]};return KVB.rencana(d,q.L,K,U,[],'t').tambah.filter(t=>t.sheet==='Transaksi');};
+    const R1=tulisK(undefined), R2=tulisK('');
+    cek('L16 Kategorikan: pecahan bersubjek pinjaman tertaut (satu-satunya hutang), bisa dilepas sendiri; pecahan biasa tanpa tanda',R1.find(t=>t.values['Anggaran Id']===aK.id).values['Id Pinjaman']==='PJ001'&&R1.find(t=>t.values['Anggaran Id']==='A05').values['Id Pinjaman']===''&&R2.find(t=>t.values['Anggaran Id']===aK.id).values['Id Pinjaman']==='',JSON.stringify([R1.map(t=>t.values['Id Pinjaman']),R2.map(t=>t.values['Id Pinjaman'])])); }
   const pB=KVL.penerima(d).find(x=>x.nama==='Isi dompet B');
   cek('L11 mulai berlaku: baris sebelum tanggal mulai tidak dikenali',!KVL.kenal(d,'GOPAY TOP UP 6281234567890','2026-09-15')&&KVL.kenal(d,'GOPAY TOP UP 6281234567890','2026-10-02').p===pB);
   // L12 ubah paket jadi 2 bagian → baris ketiga dihapus, bukan ditambah
@@ -778,6 +781,11 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
     cek('L15 setahun: Agu kosong (sebelum mulai), Sep diterima 2jt · dibayar 1jt · sisa 6jt · 2 transaksi, Okt sisa 5jt',agu.sisa==null&&sep.cair===200000000&&sep.bayar===100000000&&sep.sisa===600000000&&sep.n===2&&okt.sisa===500000000&&KVL.tahun(r15).join()==='2026',JSON.stringify(B.slice(7,11)));
     const R15=KVL.rencanaPinjaman(d,'PJ001',{nama:'Hutang kerabat',jenis:'Hutang',pokok:500000000,tgl:'2026-09-01',akun:'BCA 5142',ket:'tanpa bunga'}), d15=MZ.bangun(MZ.terapkanLokal(rr,R15));
     cek('L15b keterangan pinjaman tersimpan di kolom Keterangan',R15.ubah.length===1&&R15.ubah[0].kolom==='Keterangan'&&d15.pinj[0].ket==='tanpa bunga',JSON.stringify(R15.ubah)); }
+  // L17 laci transaksi: pecah ulang transaksi paket — bagian pinjaman tetap/tertaut, pilihan kosong melepas
+  { const g=d.trx.filter(t=>t.kvId&&t.tgl==='2026-09-05').sort((x,y)=>x._r-y._r), t=g[0];
+    const Ra=KVT.rencanaPecah(d,t,[{angId:'A03',jml:30000000},{angId:aK.id,jml:120000000}]).R, da=MZ.bangun(MZ.terapkanLokal(rr,Ra)), ga=da.trx.filter(x=>x.kvId===t.kvId);
+    const Rb=KVT.rencanaPecah(d,t,[{angId:'A03',jml:30000000},{angId:aK.id,jml:120000000,pinj:''}]).R, db=MZ.bangun(MZ.terapkanLokal(rr,Rb)), gb=db.trx.filter(x=>x.kvId===t.kvId);
+    cek('L17 pecah di laci transaksi: bagian hutang tertaut PJ001 (tebakan), bisa dilepas, subjek biasa tanpa tanda',ga.length===2&&ga.find(x=>x.angId===aK.id).idPinjaman==='PJ001'&&ga.find(x=>x.angId==='A03').idPinjaman===''&&gb.find(x=>x.angId===aK.id).idPinjaman==='',JSON.stringify(ga.map(x=>[x.angId,x.idPinjaman]))); }
   // L10 hapus pinjaman: tanda dilepas di transaksi & penerima
   const Hh=KVL.rencanaHapusPinjaman(d,'PJ001'); const rH=MZ.terapkanLokal(rr,Hh.R), dH=MZ.bangun(rH);
   cek('L10 hapus pinjaman: transaksi tetap, tanda & Id Pinjaman penerima dilepas',!dH.pinj.length&&!dH.trx.some(t=>t.idPinjaman)&&dH.trx.length===d.trx.length&&KVL.penerima(dH).every(x=>!x.pinj));

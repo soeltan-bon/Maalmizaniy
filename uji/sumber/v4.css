@@ -468,3 +468,7 @@ button.kvl-br2{all:unset;box-sizing:border-box;display:grid;grid-template-column
 @media (max-width:699px){.kvl-thn>.t-muted{display:none}.tb.kvl-tbl td,.tb.kvl-tbl th{padding:6px 4px;font-size:12px}}
 .kvl-cb{width:24%}@media (max-width:699px){.kvl-cb{width:19%}}
 .kvl-laci .dr-s>*{flex-shrink:0}
+/* pinjaman per pecahan (laci transaksi & Kategorikan) */
+.kvt-bpj{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:-2px 0 4px;font-size:12px;color:var(--color-text-muted)}.kvt-bpj select{flex:1;min-width:0;height:32px;font-size:13px}.kvt-bpj select.kvt-bpj0{border-color:var(--color-warning)}
+.kv-pbar{flex-wrap:wrap}.kv-pbar .kvt-bpj{flex:1 1 100%;padding-left:22px;max-width:560px}
+.kvl-usel{height:34px;max-width:240px;font-size:13px}@media (max-width:699px){.kvl-usel{flex:1 1 100%;max-width:none}}

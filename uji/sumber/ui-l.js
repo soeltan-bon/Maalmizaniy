@@ -41,7 +41,7 @@ function vUsulL() {
   const U = KVL.usulan(S.D); if (!U.length) return '';
   return '<section class="card kvl-usul"><div class="ch kv-ch"><b>Usulan dari transaksi</b><span class="t-muted">' + U.reduce((s, u) => s + u.L.length, 0) + ' transaksi bersubjek pinjaman belum ditautkan ke pinjaman mana pun</span></div>' +
     U.map((u, i) => '<div class="kvl-ur"><span class="kvl-nm"><b class="ell">' + esc(u.k) + '</b><small class="t-muted">' + u.jenis + ' · ' + u.L.length + ' transaksi sejak ' + tglPendek(u.mulai) + ' ' + u.mulai.slice(0, 4) + ' · ' + esc(u.akun) + (u.cair ? ' · ' + KVL.JENIS[u.jenis].lCair.toLowerCase() + ' ' + rp(u.cair) : '') + (u.bayar ? ' · ' + KVL.JENIS[u.jenis].lBayar.toLowerCase() + ' ' + rp(u.bayar) : '') + '</small></span><button class="kvg-link" data-a="lUsulLihat" data-v="' + i + '">lihat ›</button>' +
-      (u.ada ? '<button class="btn pri" data-a="lUsulTaut" data-v="' + i + '">Tautkan ke ' + esc(u.ada.nama) + '</button>' : '<button class="btn pri" data-a="lUsulBuat" data-v="' + i + '">Buat pinjaman…</button>') + '</div>').join('') + '</section>';
+      (S.D.pinj.length ? '<select class="kvl-usel" data-i="lUsulPilih" data-n="' + i + '" aria-label="Pinjaman untuk ' + esc(u.k) + '">' + S.D.pinj.slice().sort((x, y) => (x.jenis !== u.jenis) - (y.jenis !== u.jenis)).map((p) => '<option value="' + esc(p.id) + '"' + (p.id === ((lG().usul || {})[i] || (u.ada || {}).id) ? ' selected' : '') + '>' + esc(p.nama) + ' · ' + p.jenis.toLowerCase() + '</option>').join('') + '</select><button class="btn pri" data-a="lUsulTaut" data-v="' + i + '">Tautkan</button>' : '') + '<button class="btn" data-a="lUsulBuat" data-v="' + i + '">Pinjaman baru…</button>' + '</div>').join('') + '</section>';
 }
 
 /* ---------- tab Penerima ---------- */
@@ -212,7 +212,7 @@ Object.assign(A, {
   lSel(el) { const [kv, i] = el.dataset.v.split('|'), B = S.lL.N.bag[kv], p = KVL.penerima(S.D).find((x) => x.id === S.lL.id), o = KVL.daftar(S.D, p).find((x) => x.g.kvId === kv); if (!B || !o) return; const sel = o.g.jml - B.reduce((s, v) => s + (v || 0), 0); B[+i] = Math.max(0, (B[+i] || 0) + sel); S.lL.N.pilih[kv] = true; },
   lNotif(el) { const v = el.dataset.v || ''; Object.assign(lG(), { tab: v ? 'penerima' : 'hutang', q: '' }); ke('pinjaman'); if (v) lTerapMulai(v); },
   lUsulLihat(el) { const u = KVL.usulan(S.D)[+el.dataset.v]; if (u) bukaIntip(el, u.k, u.L.length + ' transaksi bersubjek pinjaman', u.L, { ym: '', f: { ids: u.L.map((t) => t.id) } }); },
-  async lUsulTaut(el) { const u = KVL.usulan(S.D)[+el.dataset.v]; if (u && u.ada && await tanya('Tautkan ke ' + u.ada.nama + '?', u.L.length + ' transaksi diberi tanda pinjaman ' + u.ada.nama + '. Kategorinya tidak berubah.', 'Tautkan')) await tulis(KVL.rencanaTaut(S.D, u.L, u.ada.id), u.L.length + ' transaksi ditautkan ke ' + u.ada.nama); },
+  async lUsulTaut(el) { const i = +el.dataset.v, u0 = KVL.usulan(S.D)[i], id = (lG().usul || {})[i] || (u0 && u0.ada || {}).id || (S.D.pinj[0] || {}).id, u = u0 && Object.assign({}, u0, { ada: S.D.pinj.find((p) => p.id === id) }); if (u && u.ada && await tanya('Tautkan ke ' + u.ada.nama + '?', u.L.length + ' transaksi diberi tanda pinjaman ' + u.ada.nama + '. Kategorinya tidak berubah.', 'Tautkan')) await tulis(KVL.rencanaTaut(S.D, u.L, u.ada.id), u.L.length + ' transaksi ditautkan ke ' + u.ada.nama); },
   lUsulBuat(el) { const u = KVL.usulan(S.D)[+el.dataset.v]; if (!u) return; return lPindah(() => lLaci('pinj', { id: '', taut: u.L.map((t) => t.id) }, { nama: u.k === '(tanpa nama)' ? '' : u.k, jenis: u.jenis, pokok: u.cair ? 0 : null, tgl: u.mulai, akun: u.akun, ket: '', titip: '' })); },
   lTutup() { return lPindah(() => {}); },
   lSimpan() { return tCoba(async () => { const L = S.lL, taut = L && L.taut, nama = L && L.N.nama; await lSimpan(); if (taut && !S.lL) { const p = S.D.pinj.find((x) => MZ.norm(x.nama) === MZ.norm(nama)), T = S.D.trx.filter((t) => taut.includes(t.id)); if (p && T.length) await tulis(KVL.rencanaTaut(S.D, T, p.id), T.length + ' transaksi ditautkan ke ' + p.nama); } }); }
@@ -224,6 +224,7 @@ function lPilihKat(key, n, v) {
 function inputL(el, ketik) {
   const k = el.dataset.i;
   if (k === 'lCari') { lG().q = el.value; if (ketik) cariNanti(); return true; }
+  if (k === 'lUsulPilih') { (lG().usul = lG().usul || {})[el.dataset.n] = el.value; return true; }
   const L = S.lL; if (!['lN', 'lBag', 'lPilih', 'lHapus'].includes(k)) return false; if (!L) return true;
   const sen = () => (el.value.trim() === '' ? null : NOM.sen(el.value));
   if (k === 'lPilih') L.N.pilih[el.dataset.n] = el.checked;

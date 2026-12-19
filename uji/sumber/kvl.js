@@ -102,7 +102,7 @@ KVL.usulan = function (D) {
   const G = {};
   D.trx.filter((t) => !t.idPinjaman && !t.pindah && MZ.subjPinjaman(D.angBy[t.angId])).forEach((t) => { const m = KVL.kenal(D, t.cb), k = m ? m.p.nama : MZ.lawanPinjaman(t) || IMPOR.namaTebak(t.cb || '') || '(tanpa nama)'; (G[k] = G[k] || []).push(t); });
   return Object.keys(G).map((k) => { const L = G[k].sort((x, y) => x.tgl.localeCompare(y.tgl)), jenis = MZ.jenisPinjaman(D.angBy[L[0].angId]), J = KVL.JENIS[jenis];
-    const ada = D.pinj.find((p) => MZ.norm(p.nama) === MZ.norm(k) || (KVL.kenal(D, L[0].cb) || { p: {} }).p.pinj === p.id);
+    const sejenis = D.pinj.filter((p) => p.jenis === jenis), ada = D.pinj.find((p) => MZ.norm(p.nama) === MZ.norm(k) || (KVL.kenal(D, L[0].cb) || { p: {} }).p.pinj === p.id) || (sejenis.length === 1 ? sejenis[0] : null);
     const akun = Object.entries(L.reduce((m, t) => (m[t.akun] = (m[t.akun] || 0) + 1, m), {})).sort((x, y) => y[1] - x[1])[0][0];
     return { k, L, jenis, ada, akun, mulai: L[0].tgl, cair: L.filter((t) => t.pos === J.cair).reduce((s, t) => s + t.bersih, 0), bayar: L.filter((t) => t.pos !== J.cair).reduce((s, t) => s + t.bersih, 0) }; });
 };
@@ -179,7 +179,9 @@ if (typeof KVB !== 'undefined' && !KVB._kvl) { const k0 = KVB.klasifikasi; KVB._
 /* Id Pinjaman bagian cicilan / pinjaman: dari penerima yang disebut catatan bank (dipakai IMPOR.rencana, KVT.baris, KVT.rencanaPecah) */
 if (typeof MZ !== 'undefined' && MZ.tebakPinjaman && !MZ._kvl) { const t0 = MZ.tebakPinjaman; MZ._kvl = 1; MZ.tebakPinjaman = function (D, angId, merch, cb) {
   try { if (cb && MZ.subjPinjaman(D.angBy[angId])) { const m = KVL.kenal(D, cb); const id = m && KVL.pinjBagian(D, m.p, angId); if (id && D.pinj.some((q) => q.id === id)) return id; } } catch (e) {}
-  return t0.apply(this, arguments); }; }
+  const h = t0.apply(this, arguments); if (h) return h;
+  try { const a = D.angBy[angId]; if (MZ.subjPinjaman(a)) { const C = D.pinj.filter((q) => q.jenis === MZ.jenisPinjaman(a)); if (C.length === 1) return C[0].id; } } catch (e) {}
+  return ''; }; }
 
 /* ---------- penerima: tambah / ubah / hapus ----------
    N = { nama, kenali (teks), aturan, komp: [{ angId, jml }], pinj, akun, mulai, aktif } */

@@ -218,6 +218,9 @@ KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
       Jumlah: jL / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': jL / 100, Keterangan: '', 'Catatan Bank': x.cb, 'Akun Pindah': x.akun, Bukti: '', 'Id Pindah': id, 'Id Pinjaman': '', 'Konversi Item Id': '' } });
     sudah[id + '|' + k.akunPindah] = 1;
   });
+  // pinjaman yang dipilih sendiri di pecahan (Kategorikan) menang atas tebakan IMPOR.rencana
+  L.forEach((x) => { const k = K2[x.n]; if (!k || k.jenis !== 'pecah' || !x.kvId) return; const pakai = new Set();
+    k.bagian.forEach((b) => { const r = R.tambah.find((t) => t.sheet === 'Transaksi' && !pakai.has(t) && t.values['Konversi Item Id'] === x.kvId && t.values['Anggaran Id'] === b.angId); if (!r) return; pakai.add(r); r.values['Id Pinjaman'] = KVT.pinjPecahan(D, b, null, k.merch, x.cb); }); });
   // "Belum dirinci" yang baru dibuat ikut ditulis ke Anggaran, dari jalur simpan mana pun
   const pk = new Set(R.tambah.filter((t) => t.sheet === 'Transaksi').map((t) => t.values['Anggaran Id'])); D.ang.filter((a) => a._dr && a._baru && pk.has(a.id) && !R.tambah.some((t) => t.sheet === 'Anggaran' && t.values['Anggaran Id'] === a.id)).forEach((a) => R.tambah.unshift({ sheet: 'Anggaran', alasan: 'Belum dirinci', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } }));
   return R;

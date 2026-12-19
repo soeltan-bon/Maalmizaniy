@@ -141,7 +141,7 @@ const lewatT = (w) => [w.kunci && w.kunci + ' di bulan terkunci', w.pindah && w.
 /* ---------- laci ubah ---------- */
 function tMulai(id) {
   const D = S.D, t = KVT.cari(D, id); if (!t) return null; const P = KVT.pecahan(D, t);
-  const N = { v: t.pindah ? 'P:' + t.akunPindah : t.angId && D.angBy[t.angId] ? 'A:' + t.angId : '', merch: t.merch || '', ket: KVT.polos(t.ket), pinj: t.idPinjaman || '', tgl: t.tgl, akun: t.akun, jml: t.jml, biaya: t.biaya || 0, bln: t.bln === KV.ymAng(t.tgl) ? '' : t.bln, bagian: P ? P.map((x) => ({ angId: x.angId, jml: x.jml })) : null };
+  const N = { v: t.pindah ? 'P:' + t.akunPindah : t.angId && D.angBy[t.angId] ? 'A:' + t.angId : '', merch: t.merch || '', ket: KVT.polos(t.ket), pinj: t.idPinjaman || '', tgl: t.tgl, akun: t.akun, jml: t.jml, biaya: t.biaya || 0, bln: t.bln === KV.ymAng(t.tgl) ? '' : t.bln, bagian: P ? P.map((x) => ({ angId: x.angId, jml: x.jml, pinj: x.idPinjaman || '' })) : null };
   // laci transaksi harus kelihatan walau dibuka dari panel lonceng (mis. "Salah kategori? Buka")
   S.tU = { id: P ? P[0].id : id, N, N0: JSON.stringify(N) }; S.pk = null; S.notif = false; return S.tU;
 }
@@ -154,9 +154,15 @@ const fBln = (key, tgl, v, dis) => fT('Untuk bulan', selBln('data-i="' + key + '
 const tagBln = (t) => (!t.pindah && t.bln && t.bln !== KV.ymAng(t.tgl) ? '<span class="kvi-bln" title="Dihitung di anggaran ' + esc(MZ.ymLabel(t.bln)) + '">untuk ' + esc(MZ.ymLabel(t.bln, 1)) + '</span>' : '');
 const fTd = (l, isi, cls) => '<div class="kv4-f' + (cls ? ' ' + cls : '') + '"><span>' + l + '</span>' + isi + '</div>';   // berisi tombol: bukan <label>
 const optAkun = (pilih, kec) => S.D.akun.filter((a) => a.jenis !== 'aset' && (a.aktif !== false || a.nama === pilih) && a.nama !== kec).sort((x, y) => x.urutan - y.urutan).map((a) => '<option value="' + esc(a.nama) + '"' + (a.nama === pilih ? ' selected' : '') + '>' + esc(a.nama) + '</option>').join('');
+/* pilihan pinjaman untuk satu pecahan yang subjeknya subjek pinjaman (laci transaksi & Kategorikan) */
+function pilihPinjB(b, key, n, nilai) {
+  const D = S.D, a = D.angBy[b.angId]; if (!a || !MZ.subjPinjaman(a) || !D.pinj.length) return '';
+  const j = MZ.jenisPinjaman(a), L = D.pinj.slice().sort((x, y) => (x.jenis !== j) - (y.jenis !== j));
+  return '<label class="kvt-bpj"><span>' + (j === 'Piutang' ? 'Piutang' : 'Pinjaman') + '</span><select data-i="' + key + '" data-n="' + n + '" class="' + (nilai ? '' : 'kvt-bpj0') + '"><option value="">— tidak ditautkan —</option>' + L.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === nilai ? ' selected' : '') + '>' + esc(p.nama) + ' · ' + p.jenis.toLowerCase() + '</option>').join('') + '</select></label>';
+}
 function vBagianT(N, t, tot) {
   const jum = N.bagian.reduce((s, b) => s + (b.jml || 0), 0), sisa = tot - jum;
-  return '<div class="kvt-bagian"><div class="t-muted sm">Total harus ' + rp(tot) + (t.kvId ? ' — sama dengan baris korannya' : '') + '</div>' + N.bagian.map((b, i) => '<div class="kvt-bb">' + pemilih('tPecah', i, t.pos, b.angId ? 'A:' + b.angId : '', t.akun, 'full', 'pecah') + nomT('data-i="tBagian" data-n="' + i + '" aria-label="Jumlah pecahan ' + (i + 1) + '"', b.jml) + '<button class="ib" data-a="tBagHapus" data-v="' + i + '" aria-label="Hapus pecahan ' + (i + 1) + '">✕</button></div>').join('') +
+  return '<div class="kvt-bagian"><div class="t-muted sm">Total harus ' + rp(tot) + (t.kvId ? ' — sama dengan baris korannya' : '') + '</div>' + N.bagian.map((b, i) => '<div class="kvt-bb">' + pemilih('tPecah', i, t.pos, b.angId ? 'A:' + b.angId : '', t.akun, 'full', 'pecah') + nomT('data-i="tBagian" data-n="' + i + '" aria-label="Jumlah pecahan ' + (i + 1) + '"', b.jml) + '<button class="ib" data-a="tBagHapus" data-v="' + i + '" aria-label="Hapus pecahan ' + (i + 1) + '">✕</button>' + pilihPinjB(b, 'tPinjB', i, KVT.pinjPecahan(S.D, b, (KVT.pecahan(S.D, t) || [])[i], N.merch, t.cb)) + '</div>').join('') +
     '<div class="kvt-bk2"><button class="btn" data-a="tBagTambah">+ Pecahan</button>' + (sisa > 0 ? '<button class="btn" data-a="tBagSisa">Isi sisa ke pecahan terakhir</button>' : '') + '<b class="' + (sisa ? 't-err' : 't-ok') + '">' + (sisa ? (sisa > 0 ? 'Sisa ' + rp(sisa) : 'Kelebihan ' + rp(-sisa)) : '✓ Pas') + '</b></div></div>';
 }
 function vLaciT() {
@@ -272,7 +278,7 @@ function tPilihKat(key, n, v) {
   if (key === 'aKomp') { if (S.agL && v.startsWith('A:')) { const c = S.agL.N.komp[+n], a = S.D.angBy[v.slice(2)]; c.angId = a.id; if (!c.jml) c.jml = a.bulan[blnA()] || 0; } return true; }
   if (key === 'cAng') { if (S.catat && v.startsWith('A:')) S.catat.angId = v.slice(2); return true; }
   if (key === 'tMass') { if (S.tM && v.startsWith('A:')) S.tM.v = v; return true; }
-  if (key === 'tPecah') { if (S.tU && v.startsWith('A:')) S.tU.N.bagian[+n].angId = v.slice(2); return true; }
+  if (key === 'tPecah') { if (S.tU && v.startsWith('A:')) { const b = S.tU.N.bagian[+n]; if (b.angId !== v.slice(2)) delete b.pinj; b.angId = v.slice(2); } return true; }
   if (key !== 'tUbah') return false;
   const U = S.tU, t = U && KVT.cari(S.D, U.id); if (!t) return true;
   if (v === 'S:') { U.N.bagian = [{ angId: U.N.v.startsWith('A:') ? U.N.v.slice(2) : '', jml: t.jml }, { angId: '', jml: 0 }]; return true; }
@@ -363,7 +369,7 @@ const NOMN = new Set(['jml', 'biaya']);
 function inputT(el, ketik) {
   const k = el.dataset.i, n = el.dataset.n, v = el.value, isi = (o) => { o[n] = NOMN.has(n) ? NOM.sen(v) : v; };
   if (k === 'tN') { if (S.tU) isi(S.tU.N); } else if (k === 'cN') { if (S.catat) isi(S.catat); } else if (k === 'cCepat') { if (S.catat) S.catat.q = v; return true; }
-  else if (k === 'tBagian') { if (S.tU && S.tU.N.bagian) S.tU.N.bagian[+n].jml = NOM.sen(v); } else if (k === 'tmTeks') { if (S.tM) S.tM.teks = v; return true; }
+  else if (k === 'tBagian') { if (S.tU && S.tU.N.bagian) S.tU.N.bagian[+n].jml = NOM.sen(v); } else if (k === 'tPinjB') { if (S.tU && S.tU.N.bagian) S.tU.N.bagian[+n].pinj = v; } else if (k === 'tmTeks') { if (S.tM) S.tM.teks = v; return true; }
   else if (k === 'tCari') { tF().q = v; S.tHal = 0; if (ketik) cariNanti(); return true; }
   else if (k === 'tDimCari') { if (S.tDim) S.tDim.q = v; if (ketik) cariNanti(); return true; }
   else if (k === 'tMin' || k === 'tMax') { tF()[k === 'tMin' ? 'min' : 'max'] = v.trim(); S.tHal = 0; } else return false;
