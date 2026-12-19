@@ -3,7 +3,7 @@
 
 /* ---------- isian nominal: titik ribuan + kalkulator (v8.6 NOM): 50.000+25.000 · 3x45.000 · 1.500.000/3 ---------- */
 const NOM = {
-  angka: (t) => { const s = String(t).trim().replace(/\s/g, ''); if (!s) return NaN; const k = s.lastIndexOf(','), d = s.lastIndexOf('.');
+  angka: (t) => { let s = String(t).trim().replace(/\s/g, ''); const neg = /^[-−]/.test(s); s = s.replace(/^[-−]/, ''); if (!s) return NaN; if (neg) return -NOM.angka(s); const k = s.lastIndexOf(','), d = s.lastIndexOf('.');
     if (k > d) return parseFloat(s.replace(/\./g, '').replace(',', '.'));
     if (d >= 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) return parseFloat(s.replace(/\./g, ''));
     return parseFloat(s.replace(/,/g, '')); },
@@ -20,14 +20,14 @@ const NOM = {
   ketik(el) {
     const v = el.value; if (NOM.ekspresi(v) || /[a-z]/i.test(v.replace(/x/gi, ''))) return NOM.tip(el);
     const pos = el.selectionStart, nSeb = v.slice(0, pos).replace(/[^\d,]/g, '').length, raw = v.replace(/[^\d,]/g, ''); if (!raw) return NOM.tip(el);
-    const [bulat, des] = raw.split(','), baru = (bulat ? (+bulat).toLocaleString('id-ID') : '0') + (des != null ? ',' + des.slice(0, 2) : '');
+    const neg = /^\s*[-−]/.test(v), [bulat, des] = raw.split(','), baru = (neg ? '-' : '') + (bulat ? (+bulat).toLocaleString('id-ID') : '0') + (des != null ? ',' + des.slice(0, 2) : '');
     if (baru !== v) { el.value = baru; let n = 0, p = 0; while (p < baru.length && n < nSeb) { if (/[\d,]/.test(baru[p])) n++; p++; } try { el.setSelectionRange(p, p); } catch (e) {} }
     NOM.tip(el); },
-  tip(el) { let t = el.parentElement.querySelector('.kvt-tip'); if (!NOM.ekspresi(el.value)) { if (t) t.remove(); return; } const v = NOM.hitung(el.value);
+  tip(el) { let t = el.parentElement.querySelector('.kvt-tip'); if (!NOM.ekspresi(el.value)) { if (document.activeElement === el && !el.value.trim()) { if (!t) { t = document.createElement('small'); t.className = 'kvt-tip kvt-tip0'; el.insertAdjacentElement('afterend', t); } t.textContent = 'bisa dihitung: 50.000+25.000 · 3x45.000'; } else if (t) t.remove(); return; } const v = NOM.hitung(el.value); if (t) t.classList.remove('kvt-tip0');
     if (!t) { t = document.createElement('small'); t.className = 'kvt-tip'; el.insertAdjacentElement('afterend', t); } t.textContent = isNaN(v) ? '…' : '= ' + NOM.fmt(v); },
-  selesai(el) { if (!NOM.ekspresi(el.value)) return; const v = NOM.hitung(el.value); if (isNaN(v)) return; el.value = NOM.fmt(v); NOM.tip(el); }
+  selesai(el) { const t0 = el.parentElement && el.parentElement.querySelector('.kvt-tip0'); if (t0) t0.remove(); if (!NOM.ekspresi(el.value)) return; const v = NOM.hitung(el.value); if (isNaN(v)) return; el.value = NOM.fmt(v); NOM.tip(el); }
 };
-const nomT = (attr, sen, ph) => '<input type="text" inputmode="decimal" class="kv-angka kvt-nom" ' + attr + ' value="' + esc(sen ? nomIsi(sen) : '') + '" placeholder="' + (ph || '0') + '" autocomplete="off">';
+const nomT = (attr, sen, ph) => '<input type="text" inputmode="decimal" class="kv-angka kvt-nom" title="Bisa dihitung, mis. 50.000+25.000 atau 3x45.000" ' + attr + ' value="' + esc(sen ? nomIsi(sen) : '') + '" placeholder="' + (ph || '0') + '" autocomplete="off">';
 
 /* ---------- keadaan layar ---------- */
 const tF = () => (S.tf = S.tf || KVT.F0()), tSel = () => (S.tSel = S.tSel || new Set());
@@ -380,6 +380,7 @@ document.addEventListener('pointerdown', () => { tekan = true; }, true);
 document.addEventListener('focusout', (ev) => { if (inputT.tgl && ev.target.type === 'date' && ev.target.isConnected) { inputT.tgl = false; gambarNanti(); } }, true);
 document.addEventListener('input', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.ketik(ev.target); }, true);
 document.addEventListener('focusout', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.selesai(ev.target); }, true);
+document.addEventListener('focusin', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.tip(ev.target); }, true);
 document.addEventListener('keydown', (ev) => { const el = ev.target; if (ev.key !== 'Enter' || !el.dataset) return;
   if (el.classList.contains('kvt-nom')) NOM.selesai(el); if (el.dataset.i === 'cCepat') { ev.preventDefault(); A.cCepat(); render(); } });
 document.addEventListener('click', (ev) => { if (S.tDim && !ev.target.closest('.kvt-sw,.kvn-chip')) { S.tDim = null; render(); } });

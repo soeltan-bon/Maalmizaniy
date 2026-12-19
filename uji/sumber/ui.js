@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:pinjaman-20261219h';
+const BUILD = 'MZUJI:pinjaman-20261219i';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -324,7 +324,7 @@ function vGerbang() {
     I.dok.map((d, i) => {
       const doc = I.docs[i];
       const hasil = d.status === 'gagal' ? pill('✕ ' + d.masalah[0], 'merah') : d.status === 'verifikasi' ? pill('✓ Cocok · verifikasi ' + d.ada + ' baris tersimpan', 'hijau') : d.timpa ? pill('✓ Cocok · menimpa ' + d.timpa + ' baris lama dengan ' + d.rows.length + ' baris', 'biru') : pill('✓ Cocok · ' + (d.tambahan ? d.tambahan + ' baris tambahan' : d.rows.length + ' baris baru'), 'hijau');
-      const saldoIn = (k, v) => '<input type="text" inputmode="decimal" data-i="docSaldo" data-n="' + i + '" data-k="' + k + '" value="' + (v == null ? '' : (v / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })) + '" placeholder="isi dari koran" style="width:130px;text-align:right">';
+      const saldoIn = (k, v) => '<input type="text" inputmode="decimal" class="kvt-nom" data-i="docSaldo" data-n="' + i + '" data-k="' + k + '" value="' + (v == null ? '' : (v / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })) + '" placeholder="isi dari koran" style="width:130px;text-align:right">';
       return '<tr><td class="ell" style="max-width:240px;white-space:normal">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + (doc.kunci ? ' · no. …' + esc(String(doc.kunci).slice(-4)) : '') + '</span></td>' +
         '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.filter((a) => a.aktif !== false).map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + esc(MZ.ymLabel(d.rekon, 1) || '—') + '</td><td class="r num">' + d.rows.length + '</td>' +
         '<td class="r num">' + (doc.saldoAwal == null || doc._manual ? saldoIn('saldoAwal', d.saldoAwal) : rp(d.saldoAwal)) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num klr">' + rp(d.debet) + '</td><td class="r num"><b>' + (doc.saldoAkhir == null || doc._manual ? saldoIn('saldoAkhir', d.saldoAkhir) : rp(d.saldoAkhir)) + '</b></td>' +
@@ -365,7 +365,7 @@ function vForm() {
   const tipe = S.form.tipe || (a ? JTIPE.find((k) => MZ.tipeAkun(k) === a.jenis) || 'Bank' : 'Bank'), kartu = MZ.tipeAkun(tipe) === 'kartu';
   const sal = a && X.saldo[a.nama], adj = sal && sal.adj, nTrx = a ? D.trx.filter((t) => t.akun === a.nama).length : 0, adaLogo = a && gbr('logo', 'akun ' + a.nama);
   const f = (l, isi, cat, cls) => '<label class="kv4-f' + (cls ? ' ' + cls : '') + '"><span>' + l + (cat ? ' <i class="kv4-i" title="' + esc(cat) + '">ⓘ</i>' : '') + '</span>' + isi + '</label>';
-  const nom = (n, v, ph) => '<input type="text" inputmode="decimal" name="' + n + '" value="' + esc(nomIsi(v)) + '" placeholder="' + (ph || '0') + '" class="kv-angka">';
+  const nom = (n, v, ph) => '<input type="text" inputmode="decimal" name="' + n + '" value="' + esc(nomIsi(v)) + '" placeholder="' + (ph || '0') + '" class="kv-angka kvt-nom">';
   const kartuF = (j, isi) => '<section class="kv4-kartu"><h3>' + j + '</h3><div class="kv4-grid">' + isi + '</div></section>';
   const isi = kartuF('Identitas',
       f('Nama akun', '<input type="text" name="nama" value="' + esc(a ? a.nama : '') + '" ' + (adaTrx ? 'readonly' : 'required') + ' placeholder="mis. BCA 1234" autocomplete="off">', adaTrx ? 'Terkunci: sudah dipakai koran/transaksi (relasi lewat nama).' : '4 digit terakhir dipakai mencocokkan file koran.') +
@@ -390,7 +390,7 @@ function vForm() {
 
 /* kotak cari: saat diketik layar diperbarui di sekelilingnya, kotaknya sendiri tidak pernah diganti.
    (Dulu seluruh layar ditulis ulang tiap huruf: di HP keyboard kehilangan huruf dan terasa tersendat.) */
-const KOTAK_CARI = new Set(['fcari', 'tCari', 'aCari', 'rvCari', 'pkCari', 'tDimCari']);
+const KOTAK_CARI = new Set(['fcari', 'tCari', 'aCari', 'rvCari', 'pkCari', 'tDimCari', 'lCari', 'lN', 'lBag']);
 function cariNanti() { clearTimeout(cariNanti.h); cariNanti.h = setTimeout(() => { if (S.scr === 'app') render(); }, diHP2() ? 280 : 160); }
 function tambal(a, b) {
   if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
@@ -398,8 +398,8 @@ function tambal(a, b) {
   const ae = document.activeElement, pas = a === ae;
   [...a.attributes].forEach((x) => { if (!b.hasAttribute(x.name) && !(pas && x.name === 'value') && x.name !== 'style') a.removeAttribute(x.name); });
   [...b.attributes].forEach((x) => { if (!(pas && x.name === 'value') && a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
-  if (pas) { const v = b.getAttribute('value') || ''; if (a.value !== v) a.value = v; return; }
-  const A1 = [...a.childNodes], B1 = [...b.childNodes], i = A1.findIndex((x) => x.contains(ae)), sel = '[data-i="' + ae.dataset.i + '"]', j = i < 0 ? -1 : B1.findIndex((x) => x.nodeType === 1 && (x.matches(sel) || x.querySelector(sel)));
+  if (pas) { const v = b.getAttribute('value') || ''; if (a.value !== v && !a.classList.contains('kvt-nom')) a.value = v; return; }   // isian nominal yang sedang diketik (mis. 3x45.000) tidak ditimpa angka hasil
+  const A1 = [...a.childNodes], B1 = [...b.childNodes], i = A1.findIndex((x) => x.contains(ae)), sel = '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + CSS.escape(ae.dataset.n) + '"]' : ''), j = i < 0 ? -1 : B1.findIndex((x) => x.nodeType === 1 && (x.matches(sel) || x.querySelector(sel)));
   if (i < 0 || j < 0) { a.replaceChildren(...B1); return; }
   const urus = (L, M, akhir) => { const n = Math.min(L.length, M.length); for (let k = 0; k < n; k++) if (!L[k].isEqualNode(M[k])) L[k].replaceWith(M[k]); L.slice(n).forEach((x) => x.remove()); M.slice(n).forEach((x) => a.insertBefore(x, akhir)); };
   urus(A1.slice(0, i), B1.slice(0, j), A1[i]); urus(A1.slice(i + 1), B1.slice(j + 1), null); tambal(A1[i], B1[j]);
@@ -433,13 +433,14 @@ function render() {
   const ae = document.activeElement, halus = ae && ae.dataset && KOTAK_CARI.has(ae.dataset.i) && app.contains(ae), fo = ae && ae.dataset && ae.dataset.i ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') + (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : '') : null;
   // isian laci akun yang sedang diketik tidak hilang saat layar digambar ulang (pesan, logo, dll.)
   const fLama = app.querySelector('form[data-f="akun"]'), isiLama = fLama && S.form ? { k: fLama.dataset.k, v: [...fLama.elements].filter((x) => x.name).map((x) => [x.name, x.type === 'checkbox' ? x.checked : x.value]) } : null;
-  if (halus) { const t = document.createElement('div'); t.innerHTML = h; if (t.querySelector('[data-i="' + ae.dataset.i + '"]')) { const b = app.cloneNode(false); b.replaceChildren(...t.childNodes); tambal(app, b); } else app.innerHTML = h; } else app.innerHTML = h;
+  if (halus) { const t = document.createElement('div'); t.innerHTML = h; if (t.querySelector('[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + CSS.escape(ae.dataset.n) + '"]' : ''))) { const b = app.cloneNode(false); b.replaceChildren(...t.childNodes); tambal(app, b); } else app.innerHTML = h; } else app.innerHTML = h;
   const fBaru = app.querySelector('form[data-f="akun"]');
   if (isiLama && !fBaru && S.form) S.formIsi = isiLama;   // laci transaksi menutupi form akun: isian disimpan untuk saat kembali
   const pulih = isiLama || S.formIsi;
   if (fBaru && pulih && S.form && pulih.k === (S.form.nama || '')) { pulih.v.forEach(([n, v]) => { const x = fBaru.elements[n]; if (x && !x.length) { if (x.type === 'checkbox') x.checked = v; else x.value = v; } }); S.formIsi = null; const r = fBaru.querySelector('.kv-limit'), tp = fBaru.elements.tipe; if (r && tp) r.hidden = MZ.tipeAkun(tp.value) !== 'kartu'; }
   if (!S.form || (S.formIsi && S.formIsi.k !== (S.form.nama || ''))) S.formIsi = null;
   S.anim = { view: false, data: false, akun: '' };
+  { const f = document.activeElement; if (f && f.classList && f.classList.contains('kvt-nom') && app.contains(f) && typeof NOM !== 'undefined') NOM.tip(f); }   // petunjuk/hasil kalkulator tetap tampil walau layar digambar ulang
   const hd = app.querySelector('.kv-hdr'), fb = app.querySelector('.kv-filter'); app.classList.toggle('kv2-hpmode', diHP2());
   app.style.setProperty('--kv-hh', (hd ? hd.offsetHeight : 0) + 'px'); app.style.setProperty('--kv-fh', (fb ? fb.offsetHeight : 0) + 'px');
   const rt = app.querySelector('.kv5-rvtop'); app.style.setProperty('--kv-rh', (rt && getComputedStyle(rt).position === 'sticky' ? rt.offsetHeight : 0) + 'px');
@@ -567,7 +568,7 @@ const F = {
   },
   async akun(fd) {
     const D = S.D, a = S.form.nama ? D.akunBy[S.form.nama] : null, t = (k) => String(fd.get(k) || '').trim(), nama = a && fd.get('nama') == null ? a.nama : t('nama');
-    const sen = (k) => (t(k) === '' ? null : MZ.sen(t(k)));
+    const sen = (k) => (t(k) === '' ? null : NOM.sen(t(k)));
     const saldo = sen('saldo') || 0, min = sen('min') || 0, lim = sen('limit'), sem = sen('sem'), tglSem = t('tglSem');
     if (!nama) return pesan('Isi nama akun.', true);
     if ([saldo, min, lim, sem].some((v) => v != null && !isFinite(v))) return pesan('Ada nominal yang tidak terbaca.', true);
@@ -610,7 +611,7 @@ function inputImpor(el) {
   if (el.dataset.i === 'akunTipe' && S.form) { S.form.tipe = el.value; const r = document.querySelector('.kv-limit'); if (r) r.hidden = MZ.tipeAkun(el.value) !== 'kartu'; return; }
   const I = S.imp, k = el.dataset.i; if (!I) return;
   if (k === 'docAkun') { I.docs[+el.dataset.n].akun = el.value; susunImpor(); }
-  else if (k === 'docSaldo') { const d = I.docs[+el.dataset.n], v = el.value.trim(); d[el.dataset.k] = v === '' ? null : MZ.sen(v) / 100; d._manual = true; susunImpor(); }
+  else if (k === 'docSaldo') { const d = I.docs[+el.dataset.n], v = el.value.trim(); d[el.dataset.k] = v === '' ? null : NOM.sen(v) / 100; d._manual = true; susunImpor(); }
   else if (k === 'peta') { const t = I.tabel[+el.dataset.n]; t.map = t.map || { header: 0 }; t.map[el.dataset.k] = el.dataset.k === 'header' ? Math.max(0, +el.value - 1) : el.value === '' ? null : +el.value; render(); }
   else if (k === 'tabAkun') { I.tabel[+el.dataset.n].akun = el.value; render(); }
 }
