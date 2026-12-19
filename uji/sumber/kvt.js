@@ -67,38 +67,40 @@ KVT.angkaCari = function (x) {
   const v = parseFloat(a) * (/^(rb|ribu|k)$/.test(suf) ? 1e3 : /^(jt|juta)$/.test(suf) ? 1e6 : 1); return isFinite(v) ? Math.round(v * 100) : null;
 };
 KVT.cariNominal = function (qs) {
-  const o = { min: null, max: null, pas: [], sisa: '' }, lain = [], N = KVT.angkaCari;
+  const o = { min: null, max: null, pas: [], alt: [], sisa: '' }, lain = [], N = KVT.angkaCari;
   String(qs || '').trim().split(/\s+/).filter(Boolean).forEach((w) => { let m;
     if ((m = w.match(/^(>=?|<=?|≥|≤)(.+)$/)) && N(m[2]) != null) { const v = N(m[2]); if (/^[>≥]/.test(m[1])) o.min = v + (m[1] === '>' ? 1 : 0); else o.max = v - (m[1] === '<' ? 1 : 0); }
     else if ((m = w.match(/^(.+?)(?:-|–|\.\.)(.+)$/)) && N(m[1]) != null && N(m[2]) != null) { o.min = N(m[1]); o.max = N(m[2]); }
-    else if (/^(rp\.?)?\d/i.test(w) && /(rb|ribu|k|jt|juta)$|^\d{1,3}([.,]\d{3})+$|^\d{4,}$/i.test(w) && N(w) != null) { o.pas.push(N(w)); if (/^\d{4}$/.test(w)) lain.push(w); }   // 4 digit bisa juga akhiran nomor akun
+    else if (/^\d{4,}$/.test(w)) o.alt.push({ v: N(w), w });   // angka polos 4+ digit: nominal ATAU bagian teks (nomor akun/HP: "top up 0822233")
+    else if (/^(rp\.?)?\d/i.test(w) && /(rb|ribu|k|jt|juta)$|^\d{1,3}([.,]\d{3})+$/i.test(w) && N(w) != null) o.pas.push(N(w));
     else lain.push(w); });
   o.sisa = lain.join(' '); return o;
 };
 
 /* ---------- saringan ----------
    f = { yms, jenis, akun[], kat[], sub[], angIds[], merchs[], status[], ids[], min, max, q, urut } */
-KVT.F0 = () => ({ jenis: 'Semua', akun: [], kat: [], sub: [], angIds: [], merchs: [], status: [], ids: [], min: '', max: '', q: '', urut: 'tgl-' });
+KVT.F0 = () => ({ jenis: 'Semua', akun: [], kat: [], sub: [], angIds: [], merchs: [], pinjs: [], status: [], ids: [], min: '', max: '', q: '', urut: 'tgl-' });
 KVT.katDi = (D, t) => { const a = D.angBy[t.angId] || {}; return { kat: a.kat || t.kat || '', sub: a.sub || t.sub || '', subj: a.subj || t.subj || '', obj: a.obj || t.obj || '' }; };
 KVT.saring = function (D, f, kecuali) {
   const on = (k) => k !== kecuali && f[k] && f[k].length, N = KVT.cariNominal(f.q);
   let min = f.min !== '' && f.min != null ? MZ.sen(f.min) : null, max = f.max !== '' && f.max != null ? MZ.sen(f.max) : null;
   if (N.min != null) min = Math.max(min == null ? -Infinity : min, N.min); if (N.max != null) max = Math.min(max == null ? Infinity : max, N.max);
-  const q = MZ.norm(N.sisa), q4 = N.pas.filter((v) => N.sisa.split(' ').includes(String(v / 100)));
-  const teks = (t) => { const k = KVT.katDi(D, t); return MZ.norm([k.subj, k.obj, t.merch, t.cb, t.ket, t.akun, t.akunPindah, k.kat, k.sub].join(' ')); };
+  const W = MZ.norm(N.sisa).split(/\s+/).filter(Boolean), PJ = {}; (D.pinj || []).forEach((p) => { PJ[p.id] = p.nama + ' ' + p.jenis; });
+  const teks = (t) => { const k = KVT.katDi(D, t); return MZ.norm([k.subj, k.obj, t.merch, t.cb, t.ket, t.akun, t.akunPindah, k.kat, k.sub, PJ[t.idPinjaman] || ''].join(' ')); };
   const L = [];
   KVT.daftar(D).forEach((o) => {
     if (on('ids') ? !o.rows.some((t) => f.ids.includes(t.id)) : f.yms && !o.rows.some((t) => f.yms.includes(t.bln))) return;
     if (kecuali !== 'jenis' && f.jenis && f.jenis !== 'Semua' && o.jenis !== f.jenis) return;
     if (on('status') && !f.status.some((s) => o.st === s || o.tanda.includes(s))) return;
     const cocok = o.rows.filter((t) => { const k = KVT.katDi(D, t);
-      return (!on('akun') || f.akun.includes(t.akun)) && (!on('kat') || f.kat.includes(k.kat)) && (!on('sub') || f.sub.includes(k.kat + '|' + k.sub)) && (!on('angIds') || f.angIds.includes(t.angId)) && (!on('merchs') || f.merchs.includes(t.merch)); });
+      return (!on('akun') || f.akun.includes(t.akun)) && (!on('kat') || f.kat.includes(k.kat)) && (!on('sub') || f.sub.includes(k.kat + '|' + k.sub)) && (!on('angIds') || f.angIds.includes(t.angId)) && (!on('merchs') || f.merchs.includes(t.merch)) && (!on('pinjs') || f.pinjs.includes(t.idPinjaman)); });
     if (!cocok.length) return;
     const nom = [o.jml].concat(o.rows.map((t) => t.jml), o.rows.map((t) => t.bersih));
     if ((min != null || max != null) && !nom.some((v) => (min == null || v >= min) && (max == null || v <= max))) return;
-    const pas = N.pas.length && N.pas.some((v) => nom.includes(v)), tq = (z) => o.rows.some((t) => teks(t).indexOf(z) >= 0);
-    if (N.pas.length && !pas && !(q4.length && tq(q))) return;
-    if (q && !(pas && q4.length && q === String(q4[0] / 100)) && !tq(q)) return;
+    if (N.pas.length && !N.pas.some((v) => nom.includes(v))) return;
+    if (W.length || N.alt.length) { const s = o.rows.map(teks).join(' '), s0 = s.replace(/[\s.\-]/g, '');
+      if (W.some((z) => s.indexOf(z) < 0)) return;   // tiap kata harus ada, urutan bebas
+      if (N.alt.some((a) => !nom.includes(a.v) && s0.indexOf(a.w) < 0)) return; }
     L.push(Object.assign({}, o, { cocok }));
   });
   const u = f.urut || 'tgl-', kk = u.replace(/[+-]$/, ''), arah = /-$/.test(u) ? -1 : 1;
@@ -113,8 +115,8 @@ KVT.arus = function (D, L) { const s = new Set(); L.forEach((o) => (o.jenis === 
 KVT.nilaiDim = function (D, f, dim) {
   const c = {}, add = (v) => { if (v !== '' && v != null) c[v] = (c[v] || 0) + 1; };
   KVT.saring(D, f, dim).forEach((o) => { const s = new Set(); if (dim === 'status') [o.st].concat(o.tanda).forEach((x) => s.add(x));
-    else o.cocok.forEach((t) => { const k = KVT.katDi(D, t); s.add({ akun: t.akun, kat: k.kat, sub: k.kat + '|' + k.sub, angIds: t.angId, merchs: t.merch }[dim]); }); s.forEach(add); });
-  const lab = (v) => (dim === 'sub' ? [v.split('|')[1] || '(tanpa subkategori)', v.split('|')[0]] : dim === 'angIds' ? (D.angBy[v] ? [D.angBy[v].subj + (D.angBy[v].obj ? ' · ' + D.angBy[v].obj : ''), D.angBy[v].kat + ' › ' + (D.angBy[v].sub || '')] : [v, '']) : dim === 'status' ? [(KVT.STATUS[v] || [])[1] || KVT.TANDA[v] || v, ''] : dim === 'akun' ? [v, (D.akunBy[v] || {}).tipe || ''] : [v, '']);
+    else o.cocok.forEach((t) => { const k = KVT.katDi(D, t); s.add({ akun: t.akun, kat: k.kat, sub: k.kat + '|' + k.sub, angIds: t.angId, merchs: t.merch, pinjs: t.idPinjaman }[dim]); }); s.forEach(add); });
+  const lab = (v) => (dim === 'sub' ? [v.split('|')[1] || '(tanpa subkategori)', v.split('|')[0]] : dim === 'angIds' ? (D.angBy[v] ? [D.angBy[v].subj + (D.angBy[v].obj ? ' · ' + D.angBy[v].obj : ''), D.angBy[v].kat + ' › ' + (D.angBy[v].sub || '')] : [v, '']) : dim === 'status' ? [(KVT.STATUS[v] || [])[1] || KVT.TANDA[v] || v, ''] : dim === 'akun' ? [v, (D.akunBy[v] || {}).tipe || ''] : dim === 'pinjs' ? (() => { const p = (D.pinj || []).find((q) => q.id === v); return p ? [p.nama, p.jenis] : [v, '']; })() : [v, '']);
   return [...new Set(Object.keys(c).concat(f[dim] || []))].map((v) => ({ v, n: c[v] || 0, l: lab(v) })).sort((x, y) => ((f[dim] || []).includes(y.v) - (f[dim] || []).includes(x.v)) || y.n - x.n || x.l[0].localeCompare(y.l[0], 'id'));
 };
 /* rincian: keluar per kategori · masuk per subkategori · pindah per tujuan */

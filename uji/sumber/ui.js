@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:rincian-20261219p';
+const BUILD = 'MZUJI:cari-20261220q';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -405,6 +405,11 @@ function tambal(a, b) {
   urus(A1.slice(0, i), B1.slice(0, j), A1[i]); urus(A1.slice(i + 1), B1.slice(j + 1), null); tambal(A1[i], B1[j]);
 }
 let POP_HP = '';   // pemilih kategori di HP digambar di lapisan paling atas, bukan di dalam tabel (di iPhone tertindih baris lain)
+function gulirLaci(app, P) {
+  const L = [...app.querySelectorAll('.drawer, .drawer *')].filter((e) => e.scrollHeight > e.clientHeight + 2 || (P && 0));
+  if (!P) return L.map((e, i) => [e.className + '#' + i, e.scrollTop, e.scrollLeft]).filter((x) => x[1] || x[2]);
+  P.forEach(([k, t, l]) => { const i = +k.split('#').pop(), e = L[i]; if (e && e.className + '#' + i === k) { e.scrollTop = t; e.scrollLeft = l; } });
+}
 function render() {
   clearTimeout(cariNanti.h); POP_HP = ''; if (S.scr === 'app') simpanSesi();
   const app = $('#app'); let h;
@@ -417,7 +422,7 @@ function render() {
     else h = vBar() + '<main class="pg' + (S.anim.view ? ' kv-masuk' : '') + (diHP2() ? ' kv2-hp' : '') + '">' + ({ akun: vAkun, impor: vImporHal, review: vReview, transaksi: vTransaksi, anggaran: vAnggaran, pinjaman: vPinjamanL, pindah: vPindah, atur: vAtur, pelengkap: () => (diHP2() ? '<section class="card pad">Pelengkap dibuka di laptop atau iPad.</section>' : vPelengkap()) }[S.view] || vAkun)() + '</main>';
     // laci: satu yang tampil (paling atas); menutupnya memperlihatkan yang di bawahnya → kembali ke tempat semula
     const kunciLaci = S.notif ? 'n' : S.catat ? 'c' : S.tU ? 'u' : S.agL ? 'a:' + S.agL.j + (S.agL.id || S.agL.kat || '') : S.lL ? 'l:' + S.lL.j + (S.lL.id || '') : S.xL ? 'x:' + S.xL.file : S.form ? 'f:' + S.form.nama : S.lKoran ? 'k:' + S.lKoran : '';
-    S.drAnim = kunciLaci && kunciLaci !== S.drKey ? ' anim' : ''; S.drKey = kunciLaci;
+    S.drAnim = kunciLaci && kunciLaci !== S.drKey ? ' anim' : ''; S.drSama = !!kunciLaci && kunciLaci === S.drKey; S.drKey = kunciLaci;
     if (S.scr === 'app' && S.D) {
       if (S.notif) h += vNotif(); else if (S.xL) h += vLaciX(); else if (S.catat) h += vLaciCatat(); else if (S.tU) h += vLaciT(); else if (S.agL) h += vLaciA(); else if (S.lL) h += vLaciL(); else if (S.form) h += vForm(); else if (S.lKoran) h += vLaciKoran();
       if (S.intip && !S.notif && !S.catat && (!S.tU || S.intip.atas)) h += vIntip();
@@ -432,8 +437,10 @@ function render() {
   if (POP_HP) h += '<div class="kvi-pkbg" data-a="pkTutup"></div>' + POP_HP;
   const ae = document.activeElement, halus = ae && ae.dataset && KOTAK_CARI.has(ae.dataset.i) && app.contains(ae), fo = ae && ae.dataset && ae.dataset.i ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') + (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : '') : null;
   // isian laci akun yang sedang diketik tidak hilang saat layar digambar ulang (pesan, logo, dll.)
+  const gulir = S.drSama ? gulirLaci(app) : null;   // posisi gulir di laci yang sama tidak kembali ke atas
   const fLama = app.querySelector('form[data-f="akun"]'), isiLama = fLama && S.form ? { k: fLama.dataset.k, v: [...fLama.elements].filter((x) => x.name).map((x) => [x.name, x.type === 'checkbox' ? x.checked : x.value]) } : null;
   if (halus) { const t = document.createElement('div'); t.innerHTML = h; if (t.querySelector('[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + CSS.escape(ae.dataset.n) + '"]' : ''))) { const b = app.cloneNode(false); b.replaceChildren(...t.childNodes); tambal(app, b); } else app.innerHTML = h; } else app.innerHTML = h;
+  if (gulir) gulirLaci(app, gulir);
   const fBaru = app.querySelector('form[data-f="akun"]');
   if (isiLama && !fBaru && S.form) S.formIsi = isiLama;   // laci transaksi menutupi form akun: isian disimpan untuk saat kembali
   const pulih = isiLama || S.formIsi;

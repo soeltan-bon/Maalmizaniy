@@ -321,7 +321,7 @@ KVL.rencanaTalangan = function (D, C) {
     if (!(x.jml > 0)) throw new Error(no + 'isi jumlah lebih dari 0.');
     if (!a || a.pos !== 'Keluar' || MZ.isPindahKat(a.kat) || MZ.subjPinjaman(a)) throw new Error(no + 'pilih kategori pengeluarannya (mis. Pendidikan › SPP).');
     if (D.akunBy[KVL.TLG]) KVT.cekKunci(D, [{ akun: KVL.TLG, rekon: MZ.ymOfTgl(tgl) }]);
-    const k = KVT.baris(D, { tgl, akun: KVL.TLG, pos: 'Keluar', jml: x.jml, angId: a.id, merch, ket: ket || 'ditalangi ' + pj.nama, bukti: C.bukti, bln: (x.tgl ? '' : C.bln) || KV.ymAng(tgl), alasan: 'talangan' });
+    const k = KVT.baris(D, { tgl, akun: KVL.TLG, pos: 'Keluar', jml: x.jml, angId: a.id, merch, ket: ket || 'ditalangi ' + pj.nama, bukti: C.bukti, bln: x.bln || (x.tgl ? '' : C.bln) || KV.ymAng(tgl), alasan: 'talangan' });
     k.values.Id = MZ.uid(kel === 'B' ? 'TLB' : 'TLG') + '-K'; k.values['Id Pinjaman'] = pj.id;
     R.tambah.push(k);
   });

@@ -8,7 +8,7 @@
    Impor hanya menambah/melengkapi; baris yang sudah ada dilewati. */
 const KVX = {};
 KVX.T = {
-  talangan: { nama: 'Talangan', kol: ['Tanggal', 'Ditalangi oleh', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan', 'Kelompok'], alias: { Kelompok: ['Grup'] }, wajib: ['Tanggal', 'Ditalangi oleh', 'Kategori', 'Jumlah'], ket: 'biaya yang dibayar dulu oleh pemberi pinjaman → hutang bertambah, biaya tetap di kategorinya' },
+  talangan: { nama: 'Talangan', kol: ['Tanggal', 'Bulan', 'Ditalangi oleh', 'Kategori', 'Keterangan', 'Jumlah', 'Merchant', 'Kelompok'], alias: { Kelompok: ['Grup'], Bulan: ['Bulan Anggaran', 'Untuk Bulan', 'Periode'] }, wajib: ['Tanggal', 'Ditalangi oleh', 'Kategori', 'Jumlah'], ket: 'biaya yang dibayar dulu oleh pemberi pinjaman → hutang bertambah, biaya tetap di kategorinya' },
   manual: { nama: 'Catatan manual', kol: ['Tanggal', 'Akun', 'Arah', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Akun', 'Kategori', 'Jumlah'], ket: 'transaksi yang belum ada di koran (mis. kartu kredit sementara) → ditautkan otomatis saat korannya diimpor' },
   rincian: { nama: 'Rincian transaksi koran', kol: ['Grup', 'Tanggal', 'Akun', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Akun', 'Kategori', 'Jumlah'], ket: 'melengkapi transaksi koran yang sudah ada: kategori, merchant, keterangan; Grup sama = dipecah' }
 };
@@ -28,6 +28,13 @@ KVX.csv = function (teks) {
     f += c;
   }
   return out.filter((r) => r.sel.some((x) => String(x).trim()) && !/^\s*#/.test(r.sel[0] || ''));
+};
+/* kolom Bulan → bulan anggaran 'yyyymm'; kosong = dari tanggal (''); 'Jan' tanpa tahun = tahun terdekat dari tanggal; tak terbaca = null */
+KVX.bulan = function (v, tgl) {
+  const s = String(v == null ? '' : v).trim(); if (!s) return ''; let m;
+  if ((m = /^(\d{4})(\d{2})$/.exec(s)) && +m[2] >= 1 && +m[2] <= 12) return s;
+  if ((m = /^([A-Za-z]+)\.?$/.exec(s)) && KVX.bln(m[1])) { if (!/^\d{4}-/.test(tgl || '')) return null; const y = +tgl.slice(0, 4), mo = KVX.bln(m[1]), t = +tgl.slice(5, 7), yy = mo - t > 6 ? y - 1 : t - mo > 6 ? y + 1 : y; return yy + String(mo).padStart(2, '0'); }
+  const i = KVX.tglInfo(s); return i.tgl ? i.tgl.slice(0, 4) + i.tgl.slice(5, 7) : null;
 };
 KVX.angka = function (v) {
   let s = String(v == null ? '' : v).replace(/rp\.?/i, '').replace(/\s/g, ''); if (!s) return NaN;
@@ -117,7 +124,7 @@ KVX.periksa = function (D, jenis, B, U) {
     const kat = (pos, posT) => { if (u.angId && D.angBy[u.angId]) { o.a = D.angBy[u.angId]; return; } const k = KVX.kategori(D, r.Kategori, pos);
       if (k.kosong && (pos || posT)) { const t = KVX.tebak(D, o.merch, o.ket, pos || posT); if (t) { o.a = t; o.cat.push('kategori ditebak: ' + KVX.jalur(t)); return; } }
       o.a = k.a; if (k.catatan) o.cat.push(k.catatan); if (k.e) { err(k.e); o.perluKat = true; } };
-    if (jenis === 'talangan') { o.kel = String(r.Kelompok || '').trim() ? (kelAkhir = KVL.kelompokTeks(r.Kelompok)) : kelAkhir; const p = KVX.pinjaman(D, u.pinj || r['Ditalangi oleh']); o.pj = p.p; err(p.e); kat('Keluar'); if (o.a && MZ.subjPinjaman(o.a)) { err('kategori talangan harus biaya, bukan subjek pinjaman'); o.perluKat = true; } }
+    if (jenis === 'talangan') { o.kel = String(r.Kelompok || '').trim() ? (kelAkhir = KVL.kelompokTeks(r.Kelompok)) : kelAkhir; o.bln = KVX.bulan(r.Bulan, o.tgl); if (o.bln === null) err('Bulan "' + r.Bulan + '" tidak terbaca (contoh: Jan 2026 atau 2026-01)'); const p = KVX.pinjaman(D, u.pinj || r['Ditalangi oleh']); o.pj = p.p; err(p.e); kat('Keluar'); if (o.a && MZ.subjPinjaman(o.a)) { err('kategori talangan harus biaya, bukan subjek pinjaman'); o.perluKat = true; } }
     else {
       const ak = KVX.akun(D, r.Akun); o.akun = ak.a; err(ak.e);
       o.pos = jenis === 'manual' ? (/^m/i.test(r.Arah || '') ? 'Masuk' : /^k/i.test(r.Arah || '') || !r.Arah ? 'Keluar' : '') : '';
@@ -131,7 +138,8 @@ KVX.periksa = function (D, jenis, B, U) {
   // talangan yang sudah ada: dilewati — kecuali kolom Kelompok/Grup diisi dan kelompoknya berbeda (mis. diimpor sebelum ada kolom Kelompok) → dipindah kelompoknya
   if (jenis === 'talangan') { const kelAda = B.some((r) => String(r.Kelompok || '').trim()), pakai = new Set();
     H.forEach((o) => { if (o.e.length) return; const t = D.trx.find((x) => !pakai.has(x) && x.akun === KVL.TLG && x.pos === 'Keluar' && x.tgl === o.tgl && x.jml === o.jml && x.angId === o.a.id); if (!t) return; pakai.add(t);
-      if (kelAda && KVL.reK.test(t.id || '') && (KVL.kelompokK(t.id) !== o.kel || t.idPinjaman !== o.pj.id)) { o.ganti = t; o.awas = 'sudah ada — ' + (KVL.kelompokK(t.id) !== o.kel ? 'dipindah ke ' + KVL.KEL[o.kel] : 'ditautkan ke ' + o.pj.nama); }
+      const bedaK = kelAda && KVL.kelompokK(t.id) !== o.kel, bedaP = kelAda && t.idPinjaman !== o.pj.id, bedaB = !!o.bln && o.bln !== t.bln;
+      if (KVL.reK.test(t.id || '') && (bedaK || bedaP || bedaB)) { o.ganti = t; o.awas = 'sudah ada — ' + [bedaK && 'dipindah ke ' + KVL.KEL[o.kel], bedaB && 'bulan ' + MZ.ymLabel(o.bln), bedaP && 'ditautkan ke ' + o.pj.nama].filter(Boolean).join(', '); }
       else o.sudah = 'sudah ada di ' + KVL.TLG; }); }
   if (jenis === 'manual') H.forEach((o) => { if (o.e.length) return;
     const t = D.trx.find((x) => x.akun === o.akun.nama && x.pos === o.pos && x.jml === o.jml && x.tgl === o.tgl && x.angId === o.a.id); if (t) { o.sudah = 'sudah tercatat'; return; }
@@ -164,8 +172,8 @@ KVX.cocokRincian = function (D, H) {
 };
 /* rencana tulis untuk baris yang dipilih (o.ok, dan untuk rincian: seluruh grupnya dipilih) */
 KVX.rencana = function (D, jenis, H) {
-  if (jenis === 'talangan') { const G = H.filter((o) => o.ganti), N = H.filter((o) => !o.ganti), R = N.length ? KVL.rencanaTalangan(D, { baris: N.map((o) => ({ tgl: o.tgl, pinj: o.pj.id, kel: o.kel, angId: o.a.id, jml: o.jml, merch: o.merch, ket: o.ket })) }).R : { ubah: [], tambah: [], hapusBaris: [] };
-    G.forEach((o) => { const t = o.ganti, id = (o.kel === 'B' ? 'TLB' : 'TLG') + t.id.slice(3); KVT.cekKunci(D, [t]); if (id !== t.id) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Id', lama: t.id, baru: id, alasan: 'talangan: kelompok dari CSV' }); if (t.idPinjaman !== o.pj.id) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Id Pinjaman', lama: t.idPinjaman || '', baru: o.pj.id, alasan: 'talangan: pinjaman dari CSV' }); });
+  if (jenis === 'talangan') { const G = H.filter((o) => o.ganti), N = H.filter((o) => !o.ganti), R = N.length ? KVL.rencanaTalangan(D, { baris: N.map((o) => ({ tgl: o.tgl, bln: o.bln, pinj: o.pj.id, kel: o.kel, angId: o.a.id, jml: o.jml, merch: o.merch, ket: o.ket })) }).R : { ubah: [], tambah: [], hapusBaris: [] };
+    G.forEach((o) => { const t = o.ganti, id = (o.kel === 'B' ? 'TLB' : 'TLG') + t.id.slice(3); KVT.cekKunci(D, [t]); if (id !== t.id) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Id', lama: t.id, baru: id, alasan: 'talangan: kelompok dari CSV' }); if (t.idPinjaman !== o.pj.id) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Id Pinjaman', lama: t.idPinjaman || '', baru: o.pj.id, alasan: 'talangan: pinjaman dari CSV' }); if (o.bln && o.bln !== t.bln) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Bulan Transaksi', lama: t.bln, baru: o.bln, alasan: 'talangan: bulan dari CSV' }); });
     if (G.length) KVL.susunTalangan(D, R);
     return { R, info: [] }; }
   if (jenis === 'talangan') return KVL.rencanaTalangan(D, { baris: H.map((o) => ({ tgl: o.tgl, pinj: o.pj.id, kel: o.kel, angId: o.a.id, jml: o.jml, merch: o.merch, ket: o.ket })) });
@@ -177,22 +185,25 @@ KVX.rencana = function (D, jenis, H) {
 };
 /* ---------- template & daftar ---------- */
 const kvxSel = (v) => { const s = String(v == null ? '' : v); return /[;"\n,]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-KVX.tulisCsv = (L) => '\uFEFF' + L.map((r) => (r.length === 1 && /^#/.test(r[0]) ? r[0].replace(/[;\r\n]/g, ',') : r.map(kvxSel).join(';'))).join('\r\n') + '\r\n';   // baris catatan (#) ditulis apa adanya
+KVX.tulisCsv = (L) => '\uFEFF' + L.map((r) => r.map(kvxSel).join(',')).join('\r\n') + '\r\n';   // pemisah koma (Excel langsung memecah kolom); baris catatan # dikutip bila perlu
+KVX.tglCsv = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t || '') ? t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4) : t || '');   // seperti di Excel: 24/01/2026
+KVX.blnCsv = (ym) => (/^\d{6}$/.test(ym || '') ? ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][+ym.slice(4) - 1] + ' ' + ym.slice(0, 4) : '');
+KVX.jmlCsv = (sen) => String(sen / 100);
 KVX.template = function (D, jenis) {
   const T = KVX.T[jenis], kel = D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a)), k1 = kel[0] ? KVX.jalur(kel[0]) : 'Kategori › Subkategori › Subjek', k2 = kel[1] ? KVX.jalur(kel[1]) : k1;
-  const akun = (D.akun.find((a) => a.jenis === 'kartu') || D.akun.find((a) => a.jenis !== 'aset') || { nama: 'BCA 1234' }).nama, h = D.pinj.find((p) => p.jenis !== 'Piutang'), kini = MZ.hariIni();
-  const catatan = ['# ' + T.nama + ': ' + T.ket + '.', '# Baris berawalan # diabaikan — boleh dihapus. Tanggal: 2026-12-05 atau 05/12/2026. Jumlah: 1.500.000 atau 1500000.', '# Kategori: Kategori › Subkategori › Subjek (lihat file daftar), cukup bagian belakangnya bila tidak ambigu, atau Anggaran Id.'];
-  if (jenis === 'talangan') catatan.push('# Kelompok: Hutang baru atau Bulanan (kosong = sama dengan baris di atasnya; baris pertama kosong = Hutang baru). Jadi kolom terpisah di tabel pinjaman; Terima dijumlahkan otomatis per bulan & kelompok.');
+  const akun = (D.akun.find((a) => a.jenis === 'kartu') || D.akun.find((a) => a.jenis !== 'aset') || { nama: 'BCA 1234' }).nama, h = D.pinj.find((p) => p.jenis !== 'Piutang'), kini = KVX.tglCsv(MZ.hariIni()), blnKini = KVX.blnCsv(KV.ymAng(MZ.hariIni()));
+  const catatan = ['# ' + T.nama + ': ' + T.ket + '.', '# Baris berawalan # diabaikan — boleh dihapus. Tanggal: 05/12/2026 atau 2026-12-05. Jumlah: 1500000 atau 1.500.000.', '# Kategori: Kategori › Subkategori › Subjek (lihat file daftar), cukup bagian belakangnya bila tidak ambigu, atau Anggaran Id.'];
+  if (jenis === 'talangan') catatan.push('# Bulan: bulan tabel pinjaman yang dituju (Jan 2026, Jan, atau 2026-01); kosong = dari tanggal (bulan anggaran 25–24).', '# Kelompok: Hutang baru atau Bulanan (kosong = sama dengan baris di atasnya; baris pertama kosong = Hutang baru). Jadi kolom terpisah di tabel pinjaman; Terima dijumlahkan otomatis per bulan & kelompok.');
   if (jenis === 'rincian') catatan.push('# Grup: baris dengan Grup sama = pecahan satu transaksi koran (totalnya harus sama dengan nominal koran). Kosong = satu baris satu transaksi.');
-  const ex = jenis === 'talangan' ? [[kini, h ? h.nama : 'Nama hutang', k1, '1.500.000', '', 'contoh: SPP Desember', 'Hutang baru'], [kini, h ? h.nama : 'Nama hutang', k2, '250.000', '', '', 'Bulanan']]
-    : jenis === 'manual' ? [[kini, akun, 'Keluar', k1, '125.000', 'Toko contoh', 'contoh'], [kini, akun, 'Keluar', k2, '80.000', '', '']]
-    : [['1', kini, akun, k1, '300.000', 'Toko A', 'barang 1'], ['1', kini, akun, k2, '200.000', 'Toko A', 'barang 2'], ['', kini, akun, k1, '75.000', '', '']];
+  const ex = jenis === 'talangan' ? [[kini, blnKini, h ? h.nama : 'Nama hutang', k1, 'contoh: SPP Desember', '1500000', '', 'Hutang baru'], [kini, blnKini, h ? h.nama : 'Nama hutang', k2, '', '250000', '', 'Bulanan']]
+    : jenis === 'manual' ? [[kini, akun, 'Keluar', k1, '125000', 'Toko contoh', 'contoh'], [kini, akun, 'Keluar', k2, '80000', '', '']]
+    : [['1', kini, akun, k1, '300000', 'Toko A', 'barang 1'], ['1', kini, akun, k2, '200000', 'Toko A', 'barang 2'], ['', kini, akun, k1, '75000', '', '']];
   return catatan.map((c) => [c]).concat([T.kol]).concat(ex);
 };
 /* biaya talangan → CSV berformat template Talangan (bisa diimpor ulang; yang sudah ada dikenali) */
 KVX.csvTalangan = function (D, L) {
   const T = KVX.T.talangan, rows = L.slice().sort((x, y) => KVL.kelompokK(y.id).localeCompare(KVL.kelompokK(x.id)) || x.tgl.localeCompare(y.tgl) || x._r - y._r);
-  return [T.kol].concat(rows.map((t) => { const a = D.angBy[t.angId], p = D.pinj.find((q) => q.id === t.idPinjaman); return [t.tgl, p ? p.nama : t.idPinjaman || '', a ? KVX.jalur(a) : t.subj || '', String(t.jml / 100).replace('.', ','), t.merch || '', KVT.polos ? KVT.polos(t.ket) : t.ket || '', KVL.KEL[KVL.kelompokK(t.id)]]; }));
+  return [T.kol].concat(rows.map((t) => { const a = D.angBy[t.angId], p = D.pinj.find((q) => q.id === t.idPinjaman); return [KVX.tglCsv(t.tgl), KVX.blnCsv(t.bln), p ? p.nama : t.idPinjaman || '', a ? KVX.jalur(a) : t.subj || '', KVT.polos(t.ket).replace(/^ditalangi .*/i, ''), KVX.jmlCsv(t.jml), t.merch || '', KVL.KEL[KVL.kelompokK(t.id)]]; }));
 };
 KVX.daftar = function (D) {
   const L = [['Jenis', 'Nama', 'Pos', 'Kelompok', 'Anggaran Id']];

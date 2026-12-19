@@ -30,12 +30,12 @@ const NOM = {
 const nomT = (attr, sen, ph) => '<input type="text" inputmode="decimal" class="kv-angka kvt-nom" title="Bisa dihitung, mis. 50.000+25.000 atau 3x45.000" ' + attr + ' value="' + esc(sen ? nomIsi(sen) : '') + '" placeholder="' + (ph || '0') + '" autocomplete="off">';
 
 /* ---------- keadaan layar ---------- */
-const tF = () => (S.tf = S.tf || KVT.F0()), tSel = () => (S.tSel = S.tSel || new Set());
+const tF = () => (S.tf = S.tf ? (S.tf.pinjs ? S.tf : Object.assign(KVT.F0(), S.tf)) : KVT.F0()), tSel = () => (S.tSel = S.tSel || new Set());
 const tSaring = (o, kec) => KVT.saring(S.D, Object.assign({}, tF(), { yms: periodeY() }, o), kec);
 const HAL_T = 100;
 const IKT = { bukti: SVG('<path d="M21 12.5 12.6 21a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/>', 15), tambah: SVG('<path d="M12 5v14M5 12h14"/>', 16), saring: SVG('<path d="M3 5h18l-7 9v5l-4 2v-7z"/>', 14), salin: SVG('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/>', 14) };
 const HARI_T = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], hariT = (t) => HARI_T[new Date(t + 'T00:00:00').getDay()];
-const DIM_T = [['akun', 'Akun'], ['kat', 'Kategori'], ['sub', 'Subkategori'], ['angIds', 'Subjek'], ['merchs', 'Merchant'], ['status', 'Status'], ['nominal', 'Nominal']];
+const DIM_T = [['akun', 'Akun'], ['kat', 'Kategori'], ['sub', 'Subkategori'], ['angIds', 'Subjek'], ['merchs', 'Merchant'], ['pinjs', 'Pinjaman'], ['status', 'Status'], ['nominal', 'Nominal']];
 const pillSt = (st, w) => { const x = KVT.STATUS[st]; return badge(x[0], x[1], x[2], '', x[3], w == null ? 1 : w); };
 const pindahDua = (o) => { const t = o.t, k = t.pos === 'Keluar'; return [k ? t.akun : t.akunPindah || '?', k ? t.akunPindah || '?' : t.akun]; };
 function judulT(o) {
@@ -47,7 +47,7 @@ function judulT(o) {
 const jmlT = (o) => '<b class="num ' + (o.jenis === 'Pindah' ? 't-muted' : o.jenis === 'Masuk' ? 'kv4-plus' : 'kv4-min') + '">' + (o.jenis === 'Pindah' ? '' : o.jenis === 'Masuk' ? '+' : '−') + rp(o.jml) + '</b>';
 
 /* ---------- saringan di bilah kedua ---------- */
-const nmV = (k, v) => (k === 'angIds' ? (S.D.angBy[v] ? rinNama(S.D.angBy[v]) : v) : k === 'sub' ? v.split('|')[1] || v.split('|')[0] : k === 'status' ? (KVT.STATUS[v] || [])[1] || KVT.TANDA[v] : v);
+const nmV = (k, v) => (k === 'pinjs' ? ((S.D.pinj.find((p) => p.id === v) || {}).nama || v) : k === 'angIds' ? (S.D.angBy[v] ? rinNama(S.D.angBy[v]) : v) : k === 'sub' ? v.split('|')[1] || v.split('|')[0] : k === 'status' ? (KVT.STATUS[v] || [])[1] || KVT.TANDA[v] : v);
 function chipT() {
   const f = tF(), L = [], x = (k) => 'data-a="tLepas" data-v="' + k + '"', b = (k) => 'data-a="tDim" data-v="' + k + '"';
   if (f.ids.length) L.push(chipN('Notifikasi', f.ids.length + ' transaksi', '', x('ids'))); if (f.jenis !== 'Semua') L.push(chipN('Jenis', f.jenis, '', 'data-a="tJenis" data-v="Semua"'));
@@ -276,10 +276,11 @@ function vRincianTlg(t, kunci) {
   const lab = (x) => { const k = KVT.polos(x.ket); return esc(k && !/^ditalangi /i.test(k) ? k : x.merch || KVT.katDi(D, x).subj || '—'); };
   const baris = (x, g) => '<tr class="click" data-a="tBuka" data-v="' + esc(x.id) + '" title="Buka biaya ini"><td><span class="kvl-rl">' + lab(x) + '</span><small class="t-muted">' + esc(KVT.katDi(D, x).subj) + ' · ' + esc(tglPendek(x.tgl)) + '</small></td><td class="r num">' + rpB(x.jml) + '</td><td class="r">' + (kunci ? '' : '<button class="ib kvl-kel" data-a="tlgKel" data-v="' + esc(x.id) + '|' + lain[g.k] + '" title="Pindah ke ' + KVL.KEL[lain[g.k]] + '" aria-label="Pindah ke ' + KVL.KEL[lain[g.k]] + '">⇅</button>') + '</td></tr>';
   return '<section class="kv4-kartu kvl-rtl"><h3>Rincian talangan <small>· ' + esc(pj ? pj.nama : X.pinj) + ' · ' + esc(MZ.ymLabel(X.bln)) + '</small></h3>' +
-    '<div class="sm t-muted" style="margin-bottom:8px">Baris Terima ini dijumlahkan otomatis dari biaya di bawah. Ubah biayanya (klik barisnya) — totalnya ikut. ⇅ memindahkan biaya antara Bulanan dan Hutang baru.</div>' +
-    '<table class="tb kvl-tbl kvl-rt"><colgroup><col><col style="width:130px"><col style="width:40px"></colgroup><tbody><tr class="kvl-rtot"><td><b>Total</b></td><td class="r num"><b>' + rpB(X.jml) + '</b></td><td></td></tr>' +
-    X.G.filter((g) => g.L.length).map((g) => '<tr class="kvl-rg' + (g.k === X.kel ? ' ini' : '') + '"><td><b>' + g.nama + '</b> <small class="t-muted">' + g.L.length + ' biaya' + (g.k === X.kel ? ' · baris ini' : '') + '</small></td><td class="r num"><b>' + rpB(g.jml) + '</b></td><td></td></tr>' + g.L.map((x) => baris(x, g)).join('')).join('') +
-    '</tbody></table><div class="kvl-rbt"><button class="btn" data-a="tlgCsv" data-v="' + esc(t.id) + '" title="Unduh biaya-biaya ini dalam format template Talangan">⇩ Data CSV</button>' + (pj ? '<button class="btn" data-a="tlgPinj" data-v="' + esc(pj.id) + '">Buka pinjaman ›</button>' : '') + '</div></section>';
+    '<div class="sm t-muted" style="margin-bottom:8px">Baris Terima ini = jumlah biaya ' + esc(KVL.KEL[X.kel].toLowerCase()) + ' di bawah, dihitung otomatis. Klik biaya untuk mengubahnya; ⇅ memindahkannya ke ' + esc(KVL.KEL[X.kel === 'B' ? 'H' : 'B'].toLowerCase()) + '.</div>' +
+    (() => { const g = X.G.find((z) => z.k === X.kel), o = X.G.find((z) => z.k !== X.kel), mo = o.L.length && D.trx.find((z) => z.id === t.id.slice(0, -1) + o.k);
+      return '<table class="tb kvl-tbl kvl-rt"><colgroup><col><col style="width:130px"><col style="width:40px"></colgroup><tbody><tr class="kvl-rg ini"><td><b>' + g.nama + '</b> <small class="t-muted">' + g.L.length + ' biaya</small></td><td class="r num"><b>' + rpB(g.jml) + '</b></td><td></td></tr>' + g.L.map((x) => baris(x, g)).join('') + '</tbody></table>' +
+        (mo ? '<button class="kvl-lain" data-a="tBuka" data-v="' + esc(mo.id) + '"><span>' + o.nama + ' bulan ini · ' + o.L.length + ' biaya</span><b class="num">' + rpB(o.jml) + '</b><span>›</span></button>' : ''); })() +
+    '<div class="kvl-rbt"><button class="btn" data-a="tlgCsv" data-v="' + esc(t.id) + '" title="Unduh biaya-biaya ini dalam format template Talangan">⇩ Data CSV</button>' + (pj ? '<button class="btn" data-a="tlgPinj" data-v="' + esc(pj.id) + '">Buka pinjaman ›</button>' : '') + '</div></section>';
 }
 function vBuktiT(t, kunci) {
   const L = daftarBukti(t.bukti);
