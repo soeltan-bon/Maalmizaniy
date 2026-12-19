@@ -6104,7 +6104,22 @@ KVS.ringkas = function (D, s) {
       return 'belum dikategorikan per alasan: ' + (Object.entries(n).map(([k, v]) => k + ' ' + v).join(', ') || '-') + (Object.keys(al).length ? ' · ragu: ' + Object.entries(al).map(([k, v]) => k + ' ' + v).join(', ') : '') + ' · bulan: ' + new Set(q.L.map((x) => x.rekon)).size; })(),
     'koran kembar antar file: ' + (KV.kembar(D).n ? KV.kembar(D).n + ' baris di ' + KV.kembar(D).dok.length + ' pasang file (' + [...new Set(KV.kembar(D).dok.map((x) => (D.akunBy[x.akun] || {}).jenis || '?'))].join(', ') + ')' + (KV.kembar(D).dok.some((x) => x.n === x.nA || x.n === x.nB) ? ' · ada file yang seluruhnya kembar' : '') : '-'),
     KVS.rincianCek(D),
-    'cek gagal: ' + (C.length ? C.map((c) => c.id + ' ' + c.n).join(', ') : 'tidak ada')].join('\n');
+    'cek gagal: ' + (C.length ? C.map((c) => c.id + ' ' + c.n).join(', ') : 'tidak ada'),
+    KVS.rincianSisa(D, s, C)].filter(Boolean).join('\n');
+};
+/* rincian tiap "perlu diputuskan" & cek pindah gagal — tanpa nama akun & nominal (jenis akun + 4 digit tidak ditulis; akun ditandai A, B, …) */
+KVS.rincianSisa = function (D, s, C) {
+  const kode = {}, ak = (n) => { if (!n) return '-'; if (!kode[n]) kode[n] = String.fromCharCode(65 + Object.keys(kode).length); return kode[n] + '(' + ((D.akunBy[n] || {}).jenis || '?') + ')'; };
+  const bl = (t) => (t.kvId ? (D.konvBy[t.kvId] ? 'koran ' + D.konvBy[t.kvId].rekon : 'tautan hilang') : 'tanpa koran') + (KV.terkunci(D, t.akun, t.rekon) ? ' terkunci' : '');
+  const tr = (t) => ak(t.akun) + ' ' + t.tgl + ' ' + t.pos + (t.pindah ? ' pindah→' + ak(t.akunPindah) : ' bukan pindah') + ' · ' + bl(t) + ' · id ' + (t.idPindah ? t.idPindah.slice(-4) : 'kosong');
+  const L = s.sisa.slice(0, 8).map((x, i) => {
+    const lw = KVT.lawan(D, x.t), sama = (o) => o.t ? (o.t.jml === x.t.jml ? 'nominal sama' : 'beda nominal') : '';
+    return '  ' + (i + 1) + '. [' + x.sebab + '] ' + tr(x.t) + (x.kunci ? ' · KUNCI' : '') +
+      '\n     sisi lawan (id sama): ' + (lw.length ? lw.map(tr).join(' ; ') : 'tidak ada') +
+      (x.dip.length ? '\n     calon sudah dipakai: ' + x.dip.map((o) => (o.t ? tr(o.t) + ' ' + sama(o) : o.k.tgl + ' belum bertransaksi') + ' ⇄ ' + (o.pas ? tr(o.pas) + (KV.kembar(D).by[o.pas.kvId] ? ' (kembar)' : '') : '-')).join(' ; ') : '') +
+      (x.bebas.length ? '\n     calon bebas: ' + x.bebas.length : ''); });
+  const cp = (C || []).find((c) => c.id === 'pindah'), Lp = cp && cp.contoh ? cp.contoh.slice(0, 8).map((r) => '  · ' + ak(r.akun) + ' ' + r.tgl + ' ' + (r.jml < 0 ? 'Keluar' : 'Masuk') + ' · ' + r.teks.replace(/sisi .+ tidak ada/, 'sisi lawan tidak ada') + (r.doc ? ' · koran ' + r.doc.slice(-6) : '')) : [];
+  return (L.length ? 'rinci perlu diputuskan:\n' + L.join('\n') : '') + (Lp.length ? (L.length ? '\n' : '') + 'rinci cek pindah:\n' + Lp.join('\n') : '');
 };
 
 /* rincian cek nominal & mutasi tanpa nama/angka: jenis selisih, jenis transaksi, jenis akun */
@@ -6133,7 +6148,7 @@ if (typeof module !== 'undefined') module.exports = KVS;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:csv-20261219d';
+const BUILD = 'MZUJI:csv-20261219e';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
