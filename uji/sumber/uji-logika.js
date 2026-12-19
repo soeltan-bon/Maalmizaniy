@@ -3,7 +3,7 @@ const html=fs.readFileSync(process.argv[2],'utf8');
 const sc=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 const ctx={console,crypto:require('crypto').webcrypto,TextEncoder,TextDecoder,module:undefined};vm.createContext(ctx);
 vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;',ctx);
-const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,IMPB}=ctx; let ok=0,fail=0; const cek=(n,c)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n);}};
+const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,IMPB}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
 const H=(n)=>MZ.SCHEMA[n];
 const raw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>raw.values[n]=[H(n).slice()]);
 const row=(n,o)=>H(n).map(h=>o[h]!=null?o[h]:'');
@@ -695,6 +695,15 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
     const n0=f.trx.length, kb0=KV.kembar(f).n, sk=KV.saringKembar(f,c,'BCA 5142'), o=IMPOR.dokumen(f,sk.doc,'BCA 5142',null,{timpa:true});
     const T=KVB.rencanaTimpa(f,o.id,o.rows), Rr=IMPOR.rencana(f,[o],[],{},[],'t'); Rr.ubah.push(...T.R.ubah); Rr.hapusBaris.push(...T.R.hapusBaris); r1=MZ.terapkanLokal(r1,Rr); f=MZ.bangun(r1);
     cek('X5 timpa CSV: baris kembar & transaksinya hilang, baris lain tetap berkategori',kb0===1&&o.status==='ok'&&o.timpa===2&&!KV.kembar(f).n&&f.trx.length===n0-1&&f.trx.some(t=>t.cb==='BELI'&&t.angId==='A02'&&t.kvId)&&KV.dokumen(f).every(x=>x.status==='lengkap'),JSON.stringify([kb0,o.status,o.masalah,n0,f.trx.length,KV.dokumen(f).map(x=>x.status)])); }
+  // X6 CSV unduhan vs PDF koran: catatan bank ditulis beda → cukup tanggal & nominal di dalam periode koran tersimpan
+  { let r1=raw, f=MZ.bangun(r1); const p=Object.assign(doc('202610',1000000,800000,[{tgl:'2026-10-23',cb:'TRSF E-BANKING DB 2310/FTSCY/WS95051 KE BCA',jml:-150000},{tgl:'2026-10-23',cb:'BIAYA TXN',jml:-50000}],'2026-10-01','2026-10-31'),{format:'DBS digibank Tabungan (PDF)'});
+    r1=MZ.terapkanLokal(r1,IMPOR.rencana(f,[IMPOR.dokumen(f,p,'BCA 5142',null,{})],[],{},[],'t')); f=MZ.bangun(r1);
+    const c=Object.assign(doc('202611',1000000,780000,[{tgl:'2026-10-23',cb:'Transfer to BCA 5142',jml:-150000},{tgl:'2026-10-23',cb:'Transfer Fee',jml:-50000},{tgl:'2026-11-02',cb:'Toko',jml:-20000}],'2026-10-23','2026-12-19','5142','unduh.csv'),{format:'Tabel CSV'});
+    const K=KV.saringKembar(f,c,'BCA 5142'), o=IMPOR.dokumen(f,K.doc,'BCA 5142',null,{});
+    cek('X6 CSV beda tulisan: 2 baris 23 Okt dilewati, saldo menyambung',K.info.lewat===2&&o.status==='ok'&&o.rows.length===1,JSON.stringify([K.info,o.masalah]));
+    const c2=Object.assign({},c,{format:'DBS digibank Tabungan (PDF)',nama:'lain.pdf'}); cek('X6 format sama + tulisan beda: tidak dianggap kembar',KV.saringKembar(f,c2,'BCA 5142').info.lewat===0);
+    const o0=IMPOR.dokumen(f,c,'BCA 5142',null,{}); o0.saldoAwal=80000000; const f2=MZ.bangun(MZ.terapkanLokal(r1,IMPOR.rencana(f,[Object.assign(o0,{status:'ok',masalah:[]})],[],{},[],'t')));
+    cek('X6 yang terlanjur tersimpan terdeteksi kembar',KV.kembar(f2).n===2,JSON.stringify(KV.kembar(f2).dok)); }
   cek('X4 baris yang ada di koran sesudahnya ditolak (blok)',KV.saringKembar(e,sep2,'BCA 5142').info.nBlok===1); }
 cek('W1 jarak hari kerja: Kamis 24 Des → Senin 28 Des = 1 (libur & akhir pekan dilewati)',KV.jarak('2026-12-24','2026-12-28')===1&&KV.jarak('2026-12-28','2026-12-24')===1&&KV.jarak('2026-09-10','2026-09-10')===0&&KV.jarak('2026-09-07','2026-09-10')===3&&KV.jarak('2026-09-11','2026-09-14')===1);
 console.log('lulus',ok,'gagal',fail);

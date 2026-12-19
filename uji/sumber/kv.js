@@ -65,15 +65,22 @@ KV.dokumen = function (D) {
    (periode dua file tumpang tindih, atau satu periode diimpor dua kali dengan id berbeda) → saldo berantai & pasangan pindah kacau */
 KV.kembar = function (D) {
   if (D._kembar) return D._kembar;
-  const g = {}, by = {}, pr = {}, nDok = {}; D.konv.forEach((k) => { nDok[k.doc] = (nDok[k.doc] || 0) + 1; const key = [k.akun, k.tgl, k.debet, k.kredit, String(k.cb || '').replace(/\s+/g, ' ').trim().toUpperCase()].join('|'); (g[key] = g[key] || []).push(k); });
-  Object.values(g).forEach((L) => { const docs = [...new Set(L.map((k) => k.doc))]; if (docs.length < 2) return;
-    // pasangkan salinan per dokumen (baris kembar di dokumen yang sama — mis. dua transfer identik sehari — bukan kembar)
+  const by = {}, pr = {}, nDok = {}; D.konv.forEach((k) => { nDok[k.doc] = (nDok[k.doc] || 0) + 1; });
+  // pasangkan salinan per dokumen (baris kembar di dokumen yang sama — mis. dua transfer identik sehari — bukan kembar)
+  const pasang = (g) => Object.values(g).forEach((L) => { L = L.filter((k) => !by[k.id]); const docs = [...new Set(L.map((k) => k.doc))]; if (docs.length < 2) return;
     const per = {}; L.forEach((k) => (per[k.doc] = per[k.doc] || []).push(k)); const [d0, ...lain] = docs.sort();
-    lain.forEach((d1) => { const n = Math.min(per[d0].length, per[d1].length); for (let i = 0; i < n; i++) { by[per[d0][i].id] = per[d1][i]; by[per[d1][i].id] = per[d0][i]; }
-      const o = pr[d0 + '|' + d1] = pr[d0 + '|' + d1] || { a: d0, b: d1, n: 0, akun: L[0].akun }; o.n += n; }); });
+    lain.forEach((d1) => { const A = per[d0].filter((k) => !by[k.id]), B = per[d1].filter((k) => !by[k.id]), n = Math.min(A.length, B.length); for (let i = 0; i < n; i++) { by[A[i].id] = B[i]; by[B[i].id] = A[i]; }
+      if (!n) return; const o = pr[d0 + '|' + d1] = pr[d0 + '|' + d1] || { a: d0, b: d1, n: 0, akun: L[0].akun }; o.n += n; }); });
+  // 1. persis sama (catatan bank sama)
+  const g1 = {}; D.konv.forEach((k) => { (g1[KV.kunciBaris(k.akun + '|' + k.tgl, k.debet, k.kredit, k.cb)] = g1[KV.kunciBaris(k.akun + '|' + k.tgl, k.debet, k.kredit, k.cb)] || []).push(k); }); pasang(g1);
+  // 2. format file berbeda (CSV unduhan vs PDF koran): catatan banknya ditulis lain → cukup tanggal & nominal, asal tanggalnya di dalam periode kedua file
+  const g2 = {}; D.konv.forEach((k) => { if (by[k.id]) return; (g2[[k.akun, k.tgl, k.debet, k.kredit].join('|')] = g2[[k.akun, k.tgl, k.debet, k.kredit].join('|')] || []).push(k); });
+  Object.keys(g2).forEach((key) => { const L = g2[key]; if (new Set(L.map((k) => k.doc)).size < 2) return; L.forEach((k, i) => { const m = L.find((x, j) => j !== i && !by[x.id] && !by[k.id] && x.doc !== k.doc && KV.formatBeda(x, k) && KV.dalam(k.tgl, x) && KV.dalam(x.tgl, k)); if (m) { const [a, b] = [k, m].sort((p, q) => p.doc.localeCompare(q.doc)); by[a.id] = b; by[b.id] = a; const o = pr[a.doc + '|' + b.doc] = pr[a.doc + '|' + b.doc] || { a: a.doc, b: b.doc, n: 0, akun: a.akun }; o.n++; } }); });
   const dok = Object.values(pr).map((o) => Object.assign(o, { nA: nDok[o.a], nB: nDok[o.b] }));
   return (D._kembar = { by, dok, n: Object.keys(by).length / 2 });
 };
+KV.formatBeda = (a, b) => /csv|tabel|excel/i.test((a.pola || '') + ' ' + (a.file || '')) !== /csv|tabel|excel/i.test((b.pola || '') + ' ' + (b.file || ''));
+KV.dalam = (tgl, k) => !!(k.mulai && k.akhir && tgl >= k.mulai && tgl <= k.akhir);
 /* impor: file koran yang periodenya tumpang tindih dengan koran lain akun itu (mis. unduhan CSV sebagian yang ikut memuat
    baris bulan sebelumnya). Baris yang persis sama (tanggal, nominal, catatan bank) dengan baris koran yang tersimpan:
    - di koran bulan SEBELUMNYA → dilewati; saldo awal file digeser sebesar baris yang dilewati, jadi rantai saldo tetap menyambung
@@ -83,14 +90,17 @@ KV.kunciBaris = (tgl, debet, kredit, cb) => [tgl, debet, kredit, String(cb || ''
 KV.saringKembar = function (D, doc, akun) {
   const rekon = String(doc.bulan || ''), id = 'KV-' + String(akun || '').replace(/\s+/g, '') + '-' + rekon, info = { lewat: 0, dari: {}, blok: {}, nBlok: 0 };
   if (!akun || !/^\d{6}$/.test(rekon) || !doc.rows) return { doc, info };
-  const sisa = {}; D.konv.forEach((k) => { if (k.akun !== akun || k.doc === id) return; const key = KV.kunciBaris(k.tgl, k.debet, k.kredit, k.cb); (sisa[key] = sisa[key] || []).push(k); });
+  const sisa = {}, longgar = {}, ini = { pola: doc.format || '', file: doc.nama || '' }; D.konv.forEach((k) => { if (k.akun !== akun || k.doc === id) return; const key = KV.kunciBaris(k.tgl, k.debet, k.kredit, k.cb); (sisa[key] = sisa[key] || []).push(k);
+    if (KV.formatBeda(k, ini)) { const k2 = [k.tgl, k.debet, k.kredit].join('|'); (longgar[k2] = longgar[k2] || []).push(k); } });
   if (!Object.keys(sisa).length) return { doc, info };
+  const pakai = new Set(), ambil = (L) => { const i = (L || []).findIndex((k) => !pakai.has(k.id)); if (i < 0) return null; pakai.add(L[i].id); return L[i]; };
   let geser = 0, tglMaks = '';
   const rows = doc.rows.map((r) => {
     if (r.lewati) return r;
-    const sen = Math.round(r.jml * 100), L = sisa[KV.kunciBaris(r.tgl, sen < 0 ? -sen : 0, sen > 0 ? sen : 0, r.cb)];
-    if (!L || !L.length) return r;
-    const k = L.shift();
+    const sen = Math.round(r.jml * 100), db = sen < 0 ? -sen : 0, kr = sen > 0 ? sen : 0;
+    // persis sama dulu; file beda format (CSV vs PDF) cukup tanggal & nominal, asal tanggalnya di dalam periode koran yang tersimpan
+    const k = ambil(sisa[KV.kunciBaris(r.tgl, db, kr, r.cb)]) || ambil((longgar[[r.tgl, db, kr].join('|')] || []).filter((x) => KV.dalam(r.tgl, x)));
+    if (!k) return r;
     if (k.rekon >= rekon) { info.blok[k.doc] = (info.blok[k.doc] || 0) + 1; info.nBlok++; return r; }
     info.dari[k.doc] = (info.dari[k.doc] || 0) + 1; info.lewat++; geser += sen; if (r.tgl > tglMaks) tglMaks = r.tgl;
     return Object.assign({}, r, { lewati: true, kembar: k.doc });
