@@ -1586,7 +1586,7 @@ MZ.str = (t, row, h) => String(MZ.cell(t, row, h)).trim();
 
 /* ---------- model ---------- */
 MZ.isPindahKat = (k) => /^pindah/i.test(k || '');
-/* akun yang dihitung ke total saldo: bukan aset, dan bukan tampungan (e-wallet, Erna, Belanja Online = uang yang sudah keluar, tinggal dicatat/dikategorikan). Tipe "Tunai"/"Cash" tetap dihitung. */
+/* akun yang dihitung ke total saldo: bukan aset, dan bukan tampungan (e-wallet, titipan, Belanja Online = uang yang sudah keluar, tinggal dicatat/dikategorikan). Tipe "Tunai"/"Cash" tetap dihitung. */
 MZ.diSaldo = function (a) { return !!a && a.jenis !== 'aset' && !(a.jenis === 'tampungan' && !/tunai|cash/i.test(a.tipe || '')); };
 MZ.tipeAkun = function (t) { t = MZ.norm(t); return /kartu|kredit|cc/.test(t) ? 'kartu' : /aset|properti|rumah|kendaraan/.test(t) ? 'aset' : /tampung|wallet|tunai|cash/.test(t) ? 'tampungan' : 'bank'; };
 
@@ -2188,7 +2188,7 @@ MZ.usulanPaket = function (D, ymAkhir) {
     dasar.forEach((t) => new Set(MZ.tokenCb(t.cb || t.ket || t.merch)).forEach((w) => { n[w] = (n[w] || 0) + 1; }));
     const kunci = Object.keys(n).filter((w) => n[w] >= Math.max(1, Math.ceil(dasar.length * 0.6))).sort((a, b) => n[b] - n[a]).slice(0, 3).join(' '), objs = [...new Set(L.map((a) => a.obj).filter(Boolean))];
     const nama = L.length === 1 ? L[0].subj + (L[0].obj ? ' ' + L[0].obj : '') : objs.length === 1 ? L.map((a) => a.subj).slice(0, 1).join('') + ' ' + objs[0] : kunci ? kap(kunci) : L[0].subj;
-    return { nama: L.length > 1 && /erna/i.test(kunci) ? 'Erna' : L.length > 1 && objs.length === 1 ? 'Sekolah ' + objs[0] : nama, cara: 'pecah', akun: '', kunci, komp: L.map((a) => { const ks = new Set(multi.map((t) => t.kvId || t.id)), dariPecah = tr.filter((t) => t.angId === a.id && L.length > 1 && ks.has(t.kvId || t.id)).map((t) => t.jml);
+    return { nama: L.length > 1 && objs.length === 1 ? 'Sekolah ' + objs[0] : nama, cara: 'pecah', akun: '', kunci, komp: L.map((a) => { const ks = new Set(multi.map((t) => t.kvId || t.id)), dariPecah = tr.filter((t) => t.angId === a.id && L.length > 1 && ks.has(t.kvId || t.id)).map((t) => t.jml);
       return { angId: a.id, jml: dariPecah.length ? MZ.median(dariPecah) : a.bulan[m0] || MZ.median(tr.filter((t) => t.angId === a.id).map((t) => t.jml)) || 0 }; }), hari: null };
   }).sort((a, b) => b.komp.length - a.komp.length || MZ.paketTotal(b) - MZ.paketTotal(a));
 };
@@ -3112,7 +3112,7 @@ const pilihSuara = (r, akhir) => { const vs = Object.keys(r).filter((v) => v !==
 IMPOR.suara = function (H, x) {
   const k = IMPOR.kunciCb(x.cb), rp = k && H.persis[x.pos + '|' + k];
   if (rp) { const s = pilihSuara(rp, true); s.persis = true; s.kuat = !s.baru && ((s.n >= 2 && s.n / s.tot >= 0.8) || s.n === s.tot); return s; }
-  // mirip: bigram yang sama (mis. "erna sari") — ambil bigram paling konsisten
+  // mirip: bigram yang sama (mis. nama penerima) — ambil bigram paling konsisten
   let best = null;
   [...new Set(IMPOR.bigram(x.cb))].forEach((b) => { const r = H.bi[x.pos + '|' + b]; if (!r) return; const s = pilihSuara(r); s.kata = b; s.kuat = !s.baru && s.n >= 2 && s.n / s.tot >= 0.9; if (!best || (s.kuat && !best.kuat) || (s.kuat === best.kuat && s.n > best.n)) best = s; });
   return best;
@@ -4181,7 +4181,7 @@ function parseCepat(q) {
   const tg = /\s(?:tgl\s*)?(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\s/.exec(sisa) || /\stgl\s*(\d{1,2})\s/.exec(sisa);
   if (tg) { const h0 = MZ.hariIni(), y = tg[3] ? (tg[3].length === 2 ? '20' + tg[3] : tg[3]) : h0.slice(0, 4), mo = tg[2] || h0.slice(5, 7), d = String(tg[1]).padStart(2, '0'), t = y + '-' + String(mo).padStart(2, '0') + '-' + d; if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t)) { o.tgl = t; sisa = sisa.replace(tg[0], ' '); } }
   // akun: nama akun, kata pertamanya, 4 angka terakhir, atau sebutan umum
-  const SEBUT = [[/\s(gopay|gojek|ewa)\s/, (a) => /^ewa/i.test(a.nama) || /gopay/i.test(a.nama)], [/\s(shopee|shopeepay|tokopedia|tokped)\s/, (a) => /belanja online/i.test(a.nama)], [/\s(tunai|cash)\s/, (a) => /tunai|cash/i.test(a.nama)], [/\s(kartu|cc|kredit)\s/, (a) => a.jenis === 'kartu'], [/\s(erna|ern)\s/, (a) => /^ern/i.test(a.nama)]];
+  const SEBUT = [[/\s(gopay|gojek|ewa)\s/, (a) => /^ewa/i.test(a.nama) || /gopay/i.test(a.nama)], [/\s(shopee|shopeepay|tokopedia|tokped)\s/, (a) => /belanja online/i.test(a.nama)], [/\s(tunai|cash)\s/, (a) => /tunai|cash/i.test(a.nama)], [/\s(kartu|cc|kredit)\s/, (a) => a.jenis === 'kartu'], [/\s(titip|titipan)\s/, (a) => MZ.akunOrang(a)]];
   const ketemu = [];
   D.akun.filter((a) => a.aktif !== false).forEach((a) => { const n = MZ.norm(a.nama), w = n.split(' '), dg = (n.match(/\d{4}/) || [])[0];
     const kata = [n, w[0].length >= 3 ? w[0] : '', dg || ''].filter(Boolean); const k = kata.find((x) => sisa.indexOf(' ' + x + ' ') >= 0); if (k) ketemu.push({ a, i: sisa.indexOf(' ' + k + ' '), k }); });
@@ -4463,7 +4463,7 @@ const stTrx = (t) => { const D = S.D, ks = !t.kvId && D.koranAkun[t.akun] ? kora
 const STATUS = {
   koran: ['Terverifikasi', 'hijau', '✓✓', 'Cocok dengan baris rekening koran. Angkanya final dan terkunci.'],
   sementara: ['Sementara', 'kuning', '⟳', 'Catatan manual di akun ber-koran; koran yang mencakup tanggalnya belum diimpor. Sudah dihitung (saldo bertanda ≈), lalu dicocokkan saat koran masuk.'],
-  tampung: ['Tercatat', 'abu', '✓', 'Akun tampungan (e-wallet, Belanja Online, Erna) yang memang tanpa koran. Catatan manual ini sudah final.']
+  tampung: ['Tercatat', 'abu', '✓', 'Akun tampungan (e-wallet, Belanja Online, titipan) yang memang tanpa koran. Catatan manual ini sudah final.']
 };
 const stPill = (t) => { const L = stTrx(t), x = STATUS[L[0]], cek = L.includes('cekkoran'); return '<span class="pill st p-' + x[1] + '" title="' + esc(cek ? 'Sementara — koran ' + t.akun + ' sudah masuk sampai ' + MZ.tglLabel(koranSampai(t.akun, t.rekon)) + ' tapi baris ini belum ditemukan di sana. Buka detail untuk mencocokkan.' : x[3]) + '"><i>' + x[2] + '</i><span class="stl">' + x[0] + '</span>' + (cek ? ' <b class="out" aria-label="belum ditemukan di koran">•</b>' : '') + '</span>'; };
 function vStInfo() {
@@ -5322,15 +5322,15 @@ function vForm() {
     const a = d.nama ? D.akunBy[d.nama] : null, adaTrx = a && D.trx.some((t) => t.akun === a.nama || t.akunPindah === a.nama), tipe = a ? a.tipe || 'Bank' : d.tipe || 'Bank';
     judul = a ? 'Ubah akun ' + a.nama : 'Akun baru'; ik = 'bank'; ket = a ? 'baris akun di sheet Akun' + (adaTrx ? ' · nama terkunci karena sudah dipakai transaksi' : '') : 'menambah baris di sheet Akun';
     isi = baris('Nama', '<input type="text" name="nama" value="' + esc(a ? a.nama : d.nama2 || '') + '" ' + (adaTrx ? 'readonly' : 'required') + ' placeholder="mis. BCA 1234 / Rumah Bintaro">') +
-      baris('Tipe', '<select name="tipe">' + ['Bank', 'Kartu Kredit', 'Tampungan', 'Aset'].map((k) => '<option ' + (MZ.tipeAkun(tipe) === MZ.tipeAkun(k) ? 'selected' : '') + '>' + k + '</option>').join('') + '</select>', 'Tampungan: tanpa koran (e-wallet virtual, Erna) · Aset: rumah/kendaraan, tidak dihitung sebagai uang') +
-      baris('Saldo awal (Rp)', '<input type="text" inputmode="decimal" class="nom" name="saldo" value="' + (a && a.saldoAwal ? esc((a.saldoAwal / 100).toLocaleString('id-ID')) : '') + '" style="text-align:right" placeholder="0">', 'boleh negatif — mis. hutang lama ke Erna, atau tagihan kartu · Aset: nilai taksiran') +
+      baris('Tipe', '<select name="tipe">' + ['Bank', 'Kartu Kredit', 'Tampungan', 'Aset'].map((k) => '<option ' + (MZ.tipeAkun(tipe) === MZ.tipeAkun(k) ? 'selected' : '') + '>' + k + '</option>').join('') + '</select>', 'Tampungan: tanpa koran (e-wallet virtual, titipan orang) · Aset: rumah/kendaraan, tidak dihitung sebagai uang') +
+      baris('Saldo awal (Rp)', '<input type="text" inputmode="decimal" class="nom" name="saldo" value="' + (a && a.saldoAwal ? esc((a.saldoAwal / 100).toLocaleString('id-ID')) : '') + '" style="text-align:right" placeholder="0">', 'boleh negatif — mis. hutang lama ke keluarga, atau tagihan kartu · Aset: nilai taksiran') +
       baris('Tanggal saldo awal', '<input type="date" name="tgl" value="' + esc(a ? a.tglAwal || '' : '2026-01-01') + '">') +
       baris('Saldo minimum (Rp)', '<input type="text" inputmode="decimal" class="nom" name="min" value="' + (a && a.saldoMin ? esc((a.saldoMin / 100).toLocaleString('id-ID')) : '') + '" style="text-align:right" placeholder="0">') +
       baris('Limit kartu (Rp)', '<input type="text" inputmode="decimal" class="nom" name="limit" value="' + (a && a.limit > 0 ? esc((a.limit / 100).toLocaleString('id-ID')) : '') + '" style="text-align:right" placeholder="khusus kartu kredit">', 'kartu kredit: tersedia = limit − tagihan · kolom Limit dibuat otomatis di sheet Akun bila belum ada') +
       baris('Aktif', '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="aktif" ' + (!a || a.aktif !== false ? 'checked' : '') + ' style="width:auto;height:auto"> tampil di daftar & form</label>');
   } else if (j === 'pinjaman') {
     judul = 'Pinjaman baru'; ik = 'list'; ket = 'menambah baris di sheet Pinjaman · transaksinya ditandai lewat kolom Pinjaman di detail transaksi';
-    isi = baris('Nama', '<input type="text" name="nama" required placeholder="mis. KPR BTN / Hutang Erna">') +
+    isi = baris('Nama', '<input type="text" name="nama" required placeholder="mis. KPR BTN / Hutang keluarga">') +
       baris('Jenis', '<select name="jenis"><option>Hutang</option><option>Piutang</option></select>') +
       baris('Pokok awal (Rp)', '<input type="text" inputmode="decimal" class="nom" name="pokok" style="text-align:right" placeholder="sisa pokok di tanggal mulai">') +
       baris('Tgl mulai', '<input type="date" name="tgl" value="2026-01-01">') +
@@ -5586,7 +5586,7 @@ function dataTampung() {
   // 2. tarik tunai yang dicatat pindah ke tampungan → jadi pengeluaran
   O.atm = D.trx.filter((t) => t.pindah && t.pos === 'Keluar' && /TARIKAN ATM|TARIK TUNAI/i.test(t.cb) && tp.some((a) => a.nama === t.akunPindah));
   // 3. pindah dengan ERN berlabel e-wallet → Titipan
-  O.ern = D.trx.filter((t) => t.pindah && (t.akun === 'ERN 6390' || t.akunPindah === 'ERN 6390') && !/titip/i.test(t.subj));
+  O.ern = D.trx.filter((t) => t.pindah && (MZ.akunOrang(D.akunBy[t.akun]) || MZ.akunOrang(D.akunBy[t.akunPindah])) && !/titip/i.test(t.subj));
   O.tp = tp; return O;
 }
 /* Pisahkan GoPay (EWA ber-koran) dari belanja kartu: pratinjau + pilih subjek per kelompok + satu kali simpan */
@@ -5624,7 +5624,7 @@ function vEwa() {
 function langkahSemua(O) {
   const T = S.tamp || {}, L = [], E = dataEwa(), nKel = Object.values(E.info.kel || {}).reduce((s, x) => s + x.length, 0);
   if (E.A && (E.R.ubah.length || E.R.tambah.length || E.R.hapusBaris.length || nKel)) L.push(['ewaJalan', 'Pisahkan GoPay dari belanja kartu']);
-  if (O.ern.length) L.push(['tampErn', O.ern.length + ' transaksi ERN → Titipan']);
+  if (O.ern.length) L.push(['tampErn', O.ern.length + ' transaksi akun titipan → Titipan']);
   if (O.atm.length && T.atm) L.push(['tampAtm', O.atm.length + ' tarik tunai → pengeluaran']);
   const nB = O.beli.filter((t) => (T.row || {})[t.id] || (T.grp || {})[IMPOR.potong(t.cb) || t.cb]).length; if (nB) L.push(['tampBeli', nB + ' pembelian kartu → pengeluaran']);
   const nR = S.rinc ? cocokRincian().filter((o) => okRinc(o)).length : 0; if (nR) L.push(['rincSimpan', nR + ' baris rincian belanja']);
@@ -5634,7 +5634,7 @@ function vSemua(O) {
   const L = langkahSemua(O); if (!L.length) return '<section class="card pad" style="display:flex;align-items:center;gap:10px"><span class="in" style="font-size:var(--fs-title)">✓</span><span><b>Tampungan rapi</b><span class="sm" style="display:block">tidak ada perapian yang siap dijalankan · pilih subjek di bagian bawah untuk menyiapkan</span></span></section>';
   return '<section class="card pad" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--brand-primary-tint)"><span><b>Rapikan semua sekaligus</b><span class="sm" style="display:block">yang siap: ' + L.map((x) => esc(x[1])).join(' · ') + ' — bagian yang belum dipilih subjeknya dilewati</span></span><button class="btn pri" style="margin-left:auto" data-a="rapikanSemua">Rapikan semua · ' + L.length + ' langkah</button></section>';
 }
-/* catatan rutin (mis. kewajiban bulanan ke Erna): pengeluaran manual bulan terakhir di akun tanpa koran → disalin ke bulan berikutnya */
+/* catatan rutin (mis. kewajiban bulanan ke keluarga): pengeluaran manual bulan terakhir di akun tanpa koran → disalin ke bulan berikutnya */
 function rutinDari(nama) {
   const D = S.D; if (D.koranAkun[nama]) return null;
   const L0 = D.trx.filter((t) => t.akun === nama && !t.pindah && !t.kvId && t.pos === 'Keluar'); if (!L0.length) return null;
@@ -5645,7 +5645,7 @@ function rutinDari(nama) {
 function vTampung() {
   const D = S.D, O = dataTampung(), T = S.tamp || (S.tamp = { grp: {}, row: {}, buka: {} }), ya = ymAkhir();
   let h = '<section class="grid3" style="grid-template-columns:repeat(' + Math.max(1, O.tp.length) + ',minmax(0,1fr))">' + O.tp.map((a) => { const sl = (X.saldo[a.nama] || {}).per || {}, L = D.trx.filter((t) => t.akun === a.nama);
-    return '<div class="card bk"><div class="kh">' + ikAkun(a, 32, '<span class="akb">' + esc(a.nama.split(' ')[0]) + '</span>') + '<b>' + esc(a.nama) + '</b><span class="sm faint" style="margin-left:auto">' + L.length + ' transaksi</span></div><div class="kv2 num ' + ((sl[ya] || 0) < 0 ? 'out' : '') + '">' + rp(sl[ya] || 0) + '</div><span class="sm">' + (/\bern|erna/i.test(a.nama) ? ((sl[ya] || 0) < 0 ? '<b class="out">kamu berhutang ke Erna ' + rp(-(sl[ya] || 0)) + '</b>' : 'Erna memegang / ditalangi ' + rp(sl[ya] || 0)) + ' · ' : '') + 'saldo dari transaksi · akhir ' + esc(MZ.ymLabel(ya)) + '</span><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" data-a="catatBuka" data-v="' + esc(a.nama) + '">+ Catat transaksi</button><a href="#" class="btn" data-a="keAkun" data-v="' + esc(a.nama) + '">Lihat transaksi</a>' + (rutinDari(a.nama) ? '<button class="btn" data-a="ulangRutin" data-v="' + esc(a.nama) + '" title="salin pengeluaran manual bulan terakhir ke bulan berikutnya (mis. kewajiban bulanan)">⟳ Ulangi ' + rutinDari(a.nama).L.length + ' catatan ' + esc(MZ.ymLabel(rutinDari(a.nama).m)) + '</button>' : '') + '<button class="lnk" data-a="formBuka" data-v="akun" data-k="' + esc(a.nama) + '">saldo awal / ubah</button></div></div>'; }).join('') + '</section>';
+    return '<div class="card bk"><div class="kh">' + ikAkun(a, 32, '<span class="akb">' + esc(a.nama.split(' ')[0]) + '</span>') + '<b>' + esc(a.nama) + '</b><span class="sm faint" style="margin-left:auto">' + L.length + ' transaksi</span></div><div class="kv2 num ' + ((sl[ya] || 0) < 0 ? 'out' : '') + '">' + rp(sl[ya] || 0) + '</div><span class="sm">' + (MZ.akunOrang(a) ? ((sl[ya] || 0) < 0 ? '<b class="out">kamu berhutang ke ' + esc(a.nama) + ' ' + rp(-(sl[ya] || 0)) + '</b>' : esc(a.nama) + ' memegang / ditalangi ' + rp(sl[ya] || 0)) + ' · ' : '') + 'saldo dari transaksi · akhir ' + esc(MZ.ymLabel(ya)) + '</span><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" data-a="catatBuka" data-v="' + esc(a.nama) + '">+ Catat transaksi</button><a href="#" class="btn" data-a="keAkun" data-v="' + esc(a.nama) + '">Lihat transaksi</a>' + (rutinDari(a.nama) ? '<button class="btn" data-a="ulangRutin" data-v="' + esc(a.nama) + '" title="salin pengeluaran manual bulan terakhir ke bulan berikutnya (mis. kewajiban bulanan)">⟳ Ulangi ' + rutinDari(a.nama).L.length + ' catatan ' + esc(MZ.ymLabel(rutinDari(a.nama).m)) + '</button>' : '') + '<button class="lnk" data-a="formBuka" data-v="akun" data-k="' + esc(a.nama) + '">saldo awal / ubah</button></div></div>'; }).join('') + '</section>';
   h = vSemua(O) + h + vEwa() + vRincian();
   // pembelian kartu
   const G = {}; O.beli.forEach((t) => { const k = IMPOR.potong(t.cb) || t.cb; (G[k] = G[k] || []).push(t); });
@@ -5660,7 +5660,7 @@ function vTampung() {
   h += '<section class="card pad"><div class="fl" style="flex-wrap:wrap;gap:10px"><span><b>Tarik tunai → pengeluaran</b><div class="sm">' + O.atm.length + ' tarikan ATM · ' + rp(O.atm.reduce((x, t) => x + t.jml, 0)) + ' sekarang dicatat pindah ke tampungan. Diubah jadi pengeluaran langsung dari rekening; sisi tampungannya dihapus.</div></span>' +
     (O.atm.length ? '<span style="display:flex;gap:8px;align-items:center">' + pemilih('tampAtm', 0, 'Keluar', T.atm ? 'A:' + T.atm : '', '', 320, 'trx') + '<button class="btn pri" data-a="tampAtm"' + (T.atm ? '' : ' disabled') + '>Ubah ' + O.atm.length + ' tarikan</button></span>' : '<span class="in">✓ Tidak ada.</span>') + '</div></section>';
   // ERN titipan
-  h += '<section class="card pad"><div class="fl" style="flex-wrap:wrap;gap:10px"><span><b>ERN 6390 → Titipan</b><div class="sm">' + O.ern.length + ' transaksi pindah dengan ERN masih berlabel "' + esc([...new Set(O.ern.map((t) => t.subj))].join(', ') || '-') + '". Diganti subjek <b>Titipan</b> (Pindah Akun); subjek dibuat di sheet Anggaran bila belum ada.</div></span>' +
+  h += '<section class="card pad"><div class="fl" style="flex-wrap:wrap;gap:10px"><span><b>Akun titipan → Titipan</b><div class="sm">' + O.ern.length + ' transaksi pindah dengan akun titipan masih berlabel "' + esc([...new Set(O.ern.map((t) => t.subj))].join(', ') || '-') + '". Diganti subjek <b>Titipan</b> (Pindah Akun); subjek dibuat di sheet Anggaran bila belum ada.</div></span>' +
     (O.ern.length ? '<button class="btn pri" data-a="tampErn">Ganti ' + O.ern.length + ' transaksi</button>' : '<span class="in">✓ Sudah rapi.</span>') + '</div></section>';
   return h;
 }
@@ -5808,17 +5808,19 @@ function usulPinj() {
     return { k, L, jenis, cair, bayar, ada, akun, mulai: L[0].tgl }; });
 }
 /* ubah / hapus data pinjaman (sheet Pinjaman) */
-/* rencana pelunasan: total hutang (pinjaman + posisi dengan Erna) dibanding aset (mis. rumah) */
-const akunErna = () => S.D.akun.filter((a) => a.jenis === 'tampungan' && /\bern|erna/i.test(a.nama));
+/* rencana pelunasan: total hutang (pinjaman + posisi akun titipan) dibanding aset (mis. rumah) */
+/* akun titipan orang: tampungan yang bukan e-wallet, belanja online, atau tunai (nama orangnya hanya ada di sheet Akun) */
+MZ.akunOrang = (a) => !!a && a.jenis === 'tampungan' && !/gopay|\bgpy\b|\bewa\b|ovo|\bdana\b|shopee|\bshp\b|linkaja|belanja|online|tunai|cash|wallet|e-?money|flazz/i.test(a.nama + ' ' + (a.tipe || ''));
+const akunTitip = () => S.D.akun.filter((a) => MZ.akunOrang(a));
 function vPelunasan(H) {
   const D = S.D, ya = X.bulan[X.bulan.length - 1], sal = (a) => ((X.saldo[a.nama] || {}).per || {})[ya] || 0;
-  const hP = H.reduce((s, r) => s + Math.max(0, r.sisa || 0), 0), E = akunErna(), hE = E.reduce((s, a) => s + Math.max(0, -sal(a)), 0), tE = E.reduce((s, a) => s + Math.max(0, sal(a)), 0);
+  const hP = H.reduce((s, r) => s + Math.max(0, r.sisa || 0), 0), E = akunTitip(), hE = E.reduce((s, a) => s + Math.max(0, -sal(a)), 0), tE = E.reduce((s, a) => s + Math.max(0, sal(a)), 0);
   const AS = D.akun.filter((a) => a.jenis === 'aset'), nA = AS.reduce((s, a) => s + sal(a), 0), tot = hP + hE;
   const kas = D.akun.filter(MZ.diSaldo).reduce((s, a) => s + sal(a), 0), bersih = kas + nA - hP;
   const p = tot ? Math.min(100, nA / tot * 100) : 100;
   return '<section class="card pad"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:var(--fs-card-title)">Rencana pelunasan</b><span class="sm">posisi ' + esc(MZ.ymLabel(ya)) + ' · total hutang dibanding aset</span><span style="margin-left:auto;display:flex;gap:8px">' + (AS.length ? '' : '<button class="btn" data-a="formBuka" data-v="akun">+ Aset (mis. rumah)</button>') + '</span></div>' +
     '<div class="grid4" style="margin-top:10px">' +
-    [['Sisa pokok pinjaman', rp(hP), H.length + ' pinjaman hutang', hP ? 'out' : ''], ['Hutang ke Erna', rp(hE), E.length ? (tE ? 'Erna memegang ' + rp(tE) + ' milikmu' : 'dari saldo akun ' + E.map((a) => a.nama).join(', ') + (hE ? '' : ' · isi saldo awal negatif bila ada hutang lama')) : 'belum ada akun Erna', hE ? 'out' : ''],
+    [['Sisa pokok pinjaman', rp(hP), H.length + ' pinjaman hutang', hP ? 'out' : ''], ['Posisi akun titipan', rp(hE), E.length ? (tE ? E.map((a) => a.nama).join(', ') + ' memegang ' + rp(tE) + ' milikmu' : 'dari saldo akun ' + E.map((a) => a.nama).join(', ') + (hE ? '' : ' · isi saldo awal negatif bila ada hutang lama')) : 'belum ada akun titipan', hE ? 'out' : ''],
      ['Aset', rp(nA), AS.length ? AS.map((a) => a.nama).join(', ') + ' · nilai taksiran' : 'tambahkan rumah sebagai akun tipe Aset', 'in'], ['Kekayaan bersih', rp(bersih), 'kas & saldo akun + aset − sisa pinjaman', bersih < 0 ? 'out' : 'in']]
       .map((k) => '<div class="kpi" style="padding:10px 12px;background:var(--color-surface-2);border-radius:10px"><div class="t">' + k[0] + '</div><div class="v num ' + k[3] + '" style="font-size:var(--fs-title)">' + k[1] + '</div><div class="s">' + esc(k[2]) + '</div></div>').join('') + '</div>' +
     (tot ? '<div style="margin-top:12px"><div class="sm" style="display:flex;justify-content:space-between"><span>Aset menutup <b>' + Math.round(nA / tot * 100) + '%</b> dari total hutang ' + rp(tot) + '</span><span>' + (nA >= tot ? 'sisa setelah lunas ' + rp(nA - tot) : 'kurang ' + rp(tot - nA)) + '</span></div><span class="bar" style="margin-top:6px;height:8px"><i style="width:' + p + '%;background:' + (nA >= tot ? 'var(--color-success-mid)' : 'var(--brand-orange)') + '"></i></span></div>' : '') + '</section>';
@@ -5918,9 +5920,9 @@ function vTabelAkun(ya) {
   const lbl = MZ.ymLabel(ya, 1), cols = modeTab() ? 9 : 11, rg = modeTab();   // v8.4 iPad mendatar: tanpa Masuk/Keluar/Pindah/Tren/Terakhir (ada di laci akun)
   let h = '<section class="card"><div class="ch"><b>Akun &amp; saldo</b><span class="sm">' + D.akun.length + ' akun · ' + esc(labelBulan()) + ' · per akhir ' + esc(MZ.ymLabel(ya)) + '</span><button class="lnk" data-a="saldoInfo" style="margin-left:auto">ⓘ cara hitung saldo</button><button class="btn" data-a="formBuka" data-v="akun">+ Akun</button></div>';
   if (S.saldoInfo) h += '<div class="stinfo" style="margin:0 16px 12px"><div class="stinfo-h"><b>Cara saldo dihitung</b><button class="ib" data-a="saldoInfo" aria-label="Tutup">✕</button></div><div class="stgrid">' +
-    '<div><b>Saldo akhir</b><span class="sm">Saldo awal akun (di tanggal saldo awal) + semua mutasi sampai akhir bulan terpilih. Kartu kredit minus = tagihan.</span></div><div><b>Saldo bank &amp; kas (Beranda)</b><span class="sm">Bank + kas aktif. Kartu kredit dan akun tampungan (e-wallet, belanja online, Erna) tidak ikut; akun nonaktif tidak ikut.</span></div><div><b>Kartu kredit</b><span class="sm">Ditampilkan terpisah: saldo minus = tagihan, plus = kelebihan bayar (memotong tagihan berikut). Tersedia = limit − tagihan (+ kelebihan bayar). Isi limit lewat ✎ di baris kartu. Kartu tanpa transaksi bulan ini tetap membawa tagihan dari bulan sebelumnya (≈ = sementara sampai koran masuk).</span></div>' +
+    '<div><b>Saldo akhir</b><span class="sm">Saldo awal akun (di tanggal saldo awal) + semua mutasi sampai akhir bulan terpilih. Kartu kredit minus = tagihan.</span></div><div><b>Saldo bank &amp; kas (Beranda)</b><span class="sm">Bank + kas aktif. Kartu kredit dan akun tampungan (e-wallet, belanja online, titipan) tidak ikut; akun nonaktif tidak ikut.</span></div><div><b>Kartu kredit</b><span class="sm">Ditampilkan terpisah: saldo minus = tagihan, plus = kelebihan bayar (memotong tagihan berikut). Tersedia = limit − tagihan (+ kelebihan bayar). Isi limit lewat ✎ di baris kartu. Kartu tanpa transaksi bulan ini tetap membawa tagihan dari bulan sebelumnya (≈ = sementara sampai koran masuk).</span></div>' +
     '<div><b>Akun ber-koran (bank, kartu)</b><span class="sm">Sampai tanggal terakhir koran, mutasinya dari rekening koran. Catatan manual dari web/HP setelah tanggal itu langsung ikut dihitung — saldo diberi tanda <span class="smt">≈</span> sementara dan otomatis diganti angka koran begitu koran masuk.</span></div>' +
-    '<div><b>Akun tampungan</b><span class="sm">E-wallet, Belanja Online, Erna: tanpa koran, saldo dari semua transaksi yang dicatat.</span></div>' +
+    '<div><b>Akun tampungan</b><span class="sm">E-wallet, Belanja Online, titipan: tanpa koran, saldo dari semua transaksi yang dicatat.</span></div>' +
     '<div><b>Masuk · Keluar · Pindah bersih</b><span class="sm">Jumlah per bulan rekon pada periode terpilih. Pindah bersih = uang pindah masuk − pindah keluar antar akun sendiri. Saldo awal periode + masuk − keluar + pindah bersih = saldo akhir (kecuali baris "belum cocok" yang tidak dihitung pada akun ber-koran).</span></div>' +
     '<div><b>Bisa dipakai</b><span class="sm">Saldo akhir dikurangi saldo minimum (kolom Saldo Minimum di sheet Akun) yang ditahan bank. Ini yang terlihat di m-banking.</span></div>' +
     '<div><b>Koran</b><span class="sm">Saldo akhir menurut dokumen koran bulan itu. ✓ = sama dengan hitungan aplikasi; angka merah = selisih yang perlu dicek.</span></div>' +
@@ -6616,7 +6618,7 @@ const A = {
         R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek Titipan', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: '', Kelompok: a.kel } }); }
       id[pos] = a; });
     O.ern.forEach((t) => { const a = id[t.pos]; [['Anggaran Id', t.angId, a.id], ['Kategori', t.kat, a.kat], ['Subkategori', t.sub, a.sub], ['Subjek', t.subj, a.subj], ['Kelompok', t.kel, a.kel]].forEach((x) => { if (String(x[1] || '') !== String(x[2])) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: x[0], lama: x[1], baru: x[2] }); }); });
-    await tulis(R, 'ERN 6390 jadi Titipan');
+    await tulis(R, 'Pindah akun titipan jadi Titipan');
   },
   catatBuka(el) { bukaCatat(el && el.dataset.v ? { akun: el.dataset.v } : null); },
   catatTutup() { buangBuktiCatat(); S.catat = null; },

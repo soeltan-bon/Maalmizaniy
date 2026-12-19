@@ -3787,7 +3787,7 @@ const pilihSuara = (r, akhir) => { const vs = Object.keys(r).filter((v) => v !==
 IMPOR.suara = function (H, x) {
   const k = IMPOR.kunciCb(x.cb), rp = k && H.persis[x.pos + '|' + k];
   if (rp) { const s = pilihSuara(rp, true); s.persis = true; s.kuat = !s.baru && ((s.n >= 2 && s.n / s.tot >= 0.8) || s.n === s.tot); return s; }
-  // mirip: bigram yang sama (mis. nama orang) — ambil bigram paling konsisten
+  // mirip: bigram yang sama (mis. nama penerima) — ambil bigram paling konsisten
   let best = null;
   [...new Set(IMPOR.bigram(x.cb))].forEach((b) => { const r = H.bi[x.pos + '|' + b]; if (!r) return; const s = pilihSuara(r); s.kata = b; s.kuat = !s.baru && s.n >= 2 && s.n / s.tot >= 0.9; if (!best || (s.kuat && !best.kuat) || (s.kuat === best.kuat && s.n > best.n)) best = s; });
   return best;
