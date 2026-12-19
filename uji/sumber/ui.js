@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:cari-20261220q';
+const BUILD = 'MZUJI:kunci-20261220r';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -519,11 +519,18 @@ const A = {
   async kunciAkun(el) {
     const T = tahunAktif(), a = el.dataset.v, kunci = el.dataset.k === '1';
     const ids = X.docs.filter((d) => d.akun === a && d.rekon.slice(0, 4) === T.thn && (kunci ? d.status !== 'dikunci' : d.status === 'dikunci')).map((d) => d.id);
-    const K = KV.rencanaKunciBanyak(S.D, ids, kunci, waktuKini());
+    const K = KV.rencanaKunciBanyak(S.D, ids, kunci, waktuKini()), M = KVL.rencanaKunciManual(S.D, a, KVL.bulanManual(S.D, a, T.thn).filter((x) => x.kunci !== kunci).map((x) => x.ym), kunci, waktuKini());
+    K.R.ubah = K.R.ubah || []; K.R.tambah = (K.R.tambah || []).concat(M.R.tambah); K.R.hapusBaris = (K.R.hapusBaris || []).concat(M.R.hapusBaris); K.kena = K.kena.concat(M.kena);
     if (!K.kena.length) return pesan('Tidak ada bulan yang bisa ' + (kunci ? 'dikunci' : 'dibuka') + '.', true);
-    const bl = (L) => L.map((id) => BULAN[+id.slice(-2) - 1]).join(', ');
+    const bl = (L) => L.map((id) => BULAN[+String(id).slice(-2) - 1]).join(', ');
     if (!await tanya((kunci ? 'Kunci ' : 'Buka kunci ') + a + ' ' + T.thn, (kunci ? 'Dikunci: ' : 'Dibuka: ') + bl(K.kena) + (K.lewat.length ? '\nDilewati (saldo belum cocok): ' + bl(K.lewat) : '') + (kunci ? '\n\nKoran yang dikunci tidak bisa ditimpa atau dihapus. Akun lain tidak terpengaruh.' : ''), kunci ? 'Kunci' : 'Buka kunci')) return;
     await tulis(K.R, (kunci ? 'Kunci ' : 'Buka kunci ') + a + ' ' + T.thn + ' (' + K.kena.length + ' bulan)');
+  },
+  async kunciManual(el) {
+    const a = el.dataset.v, [ym, k] = el.dataset.k.split('|'), kunci = k === '1', M = KVL.rencanaKunciManual(S.D, a, [ym], kunci, waktuKini());
+    if (!M.kena.length) return pesan(M.lewat.length ? 'Bulan ini punya koran — pakai kunci koran.' : 'Tidak ada yang berubah.', true);
+    if (!await tanya((kunci ? 'Kunci ' : 'Buka kunci ') + a + ' ' + MZ.ymLabel(ym), kunci ? 'Transaksi ' + a + ' di bulan rekon ini (walau sementara, tanpa koran) tidak bisa diubah, dihapus, atau ditambah sampai kuncinya dibuka.' : 'Transaksi bulan ini bisa diubah lagi.', kunci ? 'Kunci' : 'Buka kunci')) return;
+    await tulis(M.R, (kunci ? 'Kunci ' : 'Buka kunci ') + a + ' ' + MZ.ymLabel(ym));
   },
   async kunciDok(el) {
     const d = X.docs.find((x) => x.id === el.dataset.v); if (!d) return;

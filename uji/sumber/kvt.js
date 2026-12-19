@@ -343,12 +343,19 @@ KVT.rencanaMassal = function (D, L, aksi, v) {
     else {
       if (t.pindah) { LW.pindah.add(it(t)); return; }
       if (aksi === 'merch') Object.assign(V, { Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, t.angId) });
+      else if (aksi === 'pinj') {   // tautkan ke pinjaman: subjek ikut jadi subjek pinjaman (Terima/Bayar sesuai arah); '' = lepas tautan
+        if (typeof KVL !== 'undefined' && t.akun === KVL.TLG) { LW.subjek.add(it(t)); return; }   // biaya talangan diatur dari laci Terima/pinjaman
+        if (!v.pinj) V['Id Pinjaman'] = '';
+        else { const p = D.pinj.find((q) => q.id === v.pinj); if (!p) return; const a = D.angBy[t.angId];
+          V['Id Pinjaman'] = p.id; if (!(a && MZ.subjPinjaman(a) && MZ.jenisPinjaman(a) === p.jenis)) Object.assign(V, KVT.isiAng(KVL.angPinj(D, p.jenis, t.pos))); } }
       else { const b = aksi === 'subjek' ? D.angBy[v.angId] : D.angBy[t.angId]; if (!b) { LW.subjek.add(it(t)); return; } if (b.pos !== t.pos) { LW.arah.add(it(t)); return; }
-        Object.assign(V, KVT.isiAng(aksi === 'subjek' ? (v.obj == null ? b : KVT.varianObj(D, b, v.obj)) : KVT.varianObj(D, b, v.obj))); }
+        Object.assign(V, KVT.isiAng(aksi === 'subjek' ? (v.obj == null ? b : KVT.varianObj(D, b, v.obj)) : KVT.varianObj(D, b, v.obj)));
+        if (aksi === 'subjek' && !(typeof KVL !== 'undefined' && t.akun === KVL.TLG)) V['Id Pinjaman'] = MZ.subjPinjaman(b) ? (v.pinj === '' || (v.pinj && (D.pinj.find((q) => q.id === v.pinj) || {}).jenis === MZ.jenisPinjaman(b)) ? v.pinj : (t.idPinjaman && (D.pinj.find((q) => q.id === t.idPinjaman) || {}).jenis === MZ.jenisPinjaman(b) ? t.idPinjaman : MZ.tebakPinjaman(D, b.id, t.merch, t.cb) || '')) : ''; }
     }
     const n0 = R.ubah.length; KVT.set(R, t, V, 'massal'); if (R.ubah.length > n0) kena.add(it(t));
   });
   const lewat = {}; Object.keys(LW).forEach((k) => { lewat[k] = LW[k].size; });
+  if (aksi === 'pinj' && typeof kvlAngTulis === 'function') kvlAngTulis(D, R);
   return { R: KVT.angBaru(D, R), n: kena.size, lewat };
 };
 

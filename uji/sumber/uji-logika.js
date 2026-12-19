@@ -841,6 +841,22 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
         const F0=(o)=>KVT.saring(dG,Object.assign(KVT.F0(),o)), x=KVT.baris(dG,{tgl:'2026-11-03',akun:'BCA 5142',pos:'Keluar',jml:5000000,angId:'A03',ket:'Gopay top up 082223344'}), dS=MZ.bangun(MZ.terapkanLokal(rG,{ubah:[],hapusBaris:[],tambah:[x]})), F1=(q)=>KVT.saring(dS,Object.assign(KVT.F0(),{q})).length;
         cek('E3i cari: tiap kata urutan bebas, nomor panjang = teks ATAU nominal, nama pinjaman, saringan Pinjaman',F1('gopay top up 0822233')===1&&F1('top up gopay')===1&&F1('gopay 50000')===1&&F1('gopay 0899')===0&&F0({q:'hutang kerabat'}).length>=4&&F0({pinjs:['PJ001']}).length>=4&&F0({pinjs:['PJ001']}).every(o=>o.cocok.every(t=>t.idPinjaman==='PJ001'))&&KVT.nilaiDim(dG,KVT.F0(),'pinjs').some(v=>v.v==='PJ001'&&v.l[0]==='Hutang kerabat'),JSON.stringify([F1('gopay top up 0822233'),F1('gopay 50000'),F0({q:'hutang kerabat'}).length]));
       }
+      // E3j kunci manual bulan tanpa koran: Ditalangi Nov 2026 dikunci → ubah/hapus/tambah ditolak; buka → bisa lagi; bulan berkoran dilewati
+      { const BM=KVL.bulanManual(dG,'Ditalangi','2026'), RK=KVL.rencanaKunciManual(dG,'Ditalangi',['202611'],true,'2026-12-20 00:20'), rK=MZ.terapkanLokal(rG,RK.R), dK=MZ.bangun(rK), kx=dK.trx.find(t=>t.akun==='Ditalangi'&&t.pos==='Keluar'&&t.rekon==='202611');
+        const tolak=(f)=>{try{f();return false;}catch(e){return /dikunci/.test(e.message);}};
+        const bank=dG.konv[0], RB=bank?KVL.rencanaKunciManual(dG,bank.akun,[bank.rekon],true,'x'):{kena:[],lewat:['-']};
+        const RU=KVL.rencanaKunciManual(dK,'Ditalangi',['202611'],false,''), dU=MZ.bangun(MZ.terapkanLokal(rK,RU.R));
+        cek('E3j kunci manual: bulan Ditalangi tanpa koran terdaftar, dikunci → ubah/hapus/talangan baru ditolak, Terima tidak disusun ulang; buka → bisa; bulan berkoran dilewati',BM.some(x=>x.ym==='202611'&&x.n>0&&!x.kunci)&&RK.kena.length===1&&KV.terkunci(dK,'Ditalangi','202611')&&KVL.bulanManual(dK,'Ditalangi','2026').find(x=>x.ym==='202611').kunci&&KVT.rencanaHapus(dK,[kx]).lewat.kunci===1&&tolak(()=>KVL.rencanaTalangan(dK,{tgl:'2026-11-22',pinj:'PJ001',baris:[{angId:'A05',jml:100}]}))&&tolak(()=>KVL.rencanaKelompok(dK,[kx],KVL.kelompokK(kx.id)==='B'?'H':'B'))&&KVL.susunTalangan(dK,{ubah:[],tambah:[],hapusBaris:[]}).ubah.length===0&&RU.R.hapusBaris.length===1&&!KV.terkunci(dU,'Ditalangi','202611')&&RB.kena.length===0&&RB.lewat.length===1,JSON.stringify([BM,RK.kena,RB]));
+      }
+      // E3k ubah massal Pinjaman & kategori pinjaman
+      { const t0=dG.trx.find(t=>t.pos==='Keluar'&&!t.pindah&&!t.idPinjaman&&t.akun!=='Ditalangi'&&!KV.terkunci(dG,t.akun,t.rekon)&&!MZ.subjPinjaman(dG.angBy[t.angId]||{})), tl=dG.trx.find(t=>t.akun==='Ditalangi'&&t.pos==='Keluar');
+        const H=KVT.rencanaMassal(dG,[t0,tl],'pinj',{pinj:'PJ001'}), dM=MZ.bangun(MZ.terapkanLokal(rG,H.R)), t1=dM.trx.find(t=>t._r===t0._r), a1=dM.angBy[t1.angId];
+        const s0=KVL.hitung(dG,dG.pinj[0],'2026-12-31'), s1=KVL.hitung(dM,dM.pinj[0],'2026-12-31');
+        const H2=KVT.rencanaMassal(dM,[t1],'pinj',{pinj:''}), t2=MZ.bangun(MZ.terapkanLokal(MZ.terapkanLokal(rG,H.R),H2.R)).trx.find(t=>t._r===t0._r);
+        const aB=dM.ang.find(a=>MZ.subjPinjaman(a)&&MZ.jenisPinjaman(a)==='Hutang'&&a.pos==='Keluar'), H3=KVT.rencanaMassal(dG,[t0],'subjek',{angId:aB.id,pinj:'PJ001'}), H4=KVT.rencanaMassal(dM,[t1],'subjek',{angId:t0.angId});
+        const v3=(H3.R.ubah.find(u=>u.kolom==='Id Pinjaman')||{}).baru, v4=(H4.R.ubah.find(u=>u.kolom==='Id Pinjaman')||{}).baru;
+        cek('E3k massal Pinjaman: subjek ikut jadi Bayar hutang, sisa berkurang; Ditalangi dilewati; lepas = tanpa tautan; ganti kategori ke subjek pinjaman → tertaut, ke kategori biasa → lepas',H.n===1&&H.lewat.subjek===1&&t1.idPinjaman==='PJ001'&&MZ.subjPinjaman(a1)&&a1.pos==='Keluar'&&s1.sisa===s0.sisa-t0.bersih&&!t2.idPinjaman&&v3==='PJ001'&&v4==='',JSON.stringify([H.n,H.lewat,t1.idPinjaman,a1&&a1.subj,s1.sisa-s0.sisa,v3,v4]));
+      }
     }
     const csvM='Tanggal;Akun;Arah;Kategori;Jumlah;Merchant;Keterangan\n2026-12-03;TTP 4321;Keluar;Makan online;45.000;Warung;makan siang\n2026-10-05;BCA 5142;Keluar;Listrik;1.550.000;;\n2026-12-04;BCA 5142;Bayar;Air;1;;\n';
     H=KVX.periksa(dE,'manual',KVX.baca(dE,'manual',csvM));

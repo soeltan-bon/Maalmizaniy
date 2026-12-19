@@ -362,9 +362,11 @@ KVL.susunTalangan = function (D, R) {
     const g = K[id] = K[id] || { id, pinj: t.pinj, kel, bln, rk, jml: 0, n: 0, tgl: '' }; g.jml += t.jml; g.n++; if (t.tgl > g.tgl) g.tgl = t.tgl; });
   const ada = tl.filter((t) => t.pos === 'Masuk' && /^TL[GM]-/.test(t.id || ''));
   const aM = Object.keys(K).length ? KVL.angPinj(D, 'Hutang', 'Masuk') : null;
-  ada.forEach((t) => { if (K[t.id]) return; if (t._r != null) { R.hapusBaris.push({ sheet: 'Transaksi', row: t._r, alasan: 'talangan: baris terima disusun ulang' }); hapus.add(t._r); } else R.tambah.splice(R.tambah.indexOf(t.baru), 1); });
+  const beku = (rk) => KV.terkunci(D, KVL.TLG, rk);   // bulan rekon Ditalangi yang dikunci tidak disentuh
+  ada.forEach((t) => { if (K[t.id] || (t._r != null && beku(t.rekon))) return; if (t._r != null) { R.hapusBaris.push({ sheet: 'Transaksi', row: t._r, alasan: 'talangan: baris terima disusun ulang' }); hapus.add(t._r); } else R.tambah.splice(R.tambah.indexOf(t.baru), 1); });
   Object.values(K).forEach((g) => {
     const pj = D.pinj.find((q) => q.id === g.pinj), ket = KVL.KEL[g.kel] + ' · ' + g.n + ' biaya ditalangi', t = ada.find((x) => x.id === g.id);
+    if ((t && t._r != null) || !t ? beku(g.rk) : false) return;
     if (!t) { const r = KVT.baris(D, { tgl: g.tgl, akun: KVL.TLG, pos: 'Masuk', jml: g.jml, angId: aM.id, merch: pj.nama, ket, pinj: pj.id, bln: g.bln, alasan: 'talangan' }); r.values.Id = g.id; r.values['Id Pinjaman'] = pj.id; r.values['Bulan Rekon'] = g.rk; r.values['Bulan Transaksi'] = g.bln; R.tambah.push(r); return; }
     if (t.baru) { Object.assign(t.baru.values, { Jumlah: g.jml / 100, 'Jumlah Bersih': g.jml / 100, Tanggal: g.tgl, Keterangan: ket }); return; }
     const x = D.trx.find((y) => y._r === t._r), set = (kolom, lama, baru) => { if (String(lama) !== String(baru) && !R.ubah.some((u) => u.sheet === 'Transaksi' && u.row === t._r && u.kolom === kolom && String(u.baru) === String(baru))) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom, lama, baru, alasan: 'talangan: total terima' }); };
@@ -376,4 +378,24 @@ KVL.susunTalangan = function (D, R) {
   R.ubah = (R.ubah || []).filter((u) => !(u.sheet === 'Transaksi' && hapus.has(u.row)));
   if (aM && aM._baru) kvlAngTulis(D, R);
   return R;
+};
+
+/* ---------- kunci manual: bulan akun TANPA koran (Ditalangi, Tunai, bulan sementara) ----------
+   Disimpan sebagai satu baris Dokumen berpola 'Kunci manual' (tanpa baris Konversi, tanpa Tgl Mulai/Akhir) → KV.terkunci & cekKunci
+   langsung berlaku: transaksinya tidak bisa diubah, dihapus, atau ditambah di bulan itu sampai kuncinya dibuka. */
+KVL.POLA_KUNCI = 'Kunci manual';
+KVL.adaKoran = (D, akun, ym) => D.konv.some((k) => k.akun === akun && k.rekon === ym);
+KVL.kunciManual = (D, akun, ym) => D.dok.find((d) => d.akun === akun && d.rekon === ym && d.pola === KVL.POLA_KUNCI) || null;
+KVL.bulanManual = function (D, akun, thn) {
+  const n = {}; D.trx.forEach((t) => { if (t.akun === akun && String(t.rekon).slice(0, 4) === thn) n[t.rekon] = (n[t.rekon] || 0) + 1; });
+  D.dok.forEach((d) => { if (d.akun === akun && d.pola === KVL.POLA_KUNCI && String(d.rekon).slice(0, 4) === thn && !n[d.rekon]) n[d.rekon] = 0; });
+  return Object.keys(n).sort().filter((ym) => !KVL.adaKoran(D, akun, ym)).map((ym) => ({ ym, n: n[ym], kunci: !!KVL.kunciManual(D, akun, ym) }));
+};
+KVL.rencanaKunciManual = function (D, akun, yms, kunci, waktu) {
+  const R = kvlR(), kena = [], lewat = [];
+  yms.forEach((ym) => { const d = KVL.kunciManual(D, akun, ym);
+    if (KVL.adaKoran(D, akun, ym)) { lewat.push(ym); return; }   // bulan berkoran: pakai kunci koran
+    if (kunci && !d) { R.tambah.push({ sheet: 'Dokumen', alasan: 'kunci manual', values: { 'Id Dokumen': 'KUNCI-' + akun.replace(/\s+/g, '_') + '-' + ym, Akun: akun, 'Pola Konversi': KVL.POLA_KUNCI, 'Bulan Rekon': ym, Status: 'Dikunci', 'Dikunci Pada': waktu } }); kena.push(ym); }
+    else if (!kunci && d) { R.hapusBaris.push({ sheet: 'Dokumen', row: d._r, alasan: 'buka kunci manual' }); kena.push(ym); } });
+  return { R, kena, lewat };
 };
