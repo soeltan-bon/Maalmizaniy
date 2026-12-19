@@ -786,6 +786,16 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
     const Ra=KVT.rencanaPecah(d,t,[{angId:'A03',jml:30000000},{angId:aK.id,jml:120000000}]).R, da=MZ.bangun(MZ.terapkanLokal(rr,Ra)), ga=da.trx.filter(x=>x.kvId===t.kvId);
     const Rb=KVT.rencanaPecah(d,t,[{angId:'A03',jml:30000000},{angId:aK.id,jml:120000000,pinj:''}]).R, db=MZ.bangun(MZ.terapkanLokal(rr,Rb)), gb=db.trx.filter(x=>x.kvId===t.kvId);
     cek('L17 pecah di laci transaksi: bagian hutang tertaut PJ001 (tebakan), bisa dilepas, subjek biasa tanpa tanda',ga.length===2&&ga.find(x=>x.angId===aK.id).idPinjaman==='PJ001'&&ga.find(x=>x.angId==='A03').idPinjaman===''&&gb.find(x=>x.angId===aK.id).idPinjaman==='',JSON.stringify(ga.map(x=>[x.angId,x.idPinjaman]))); }
+  // L18 talangan: biaya dibayar dulu oleh pemberi pinjaman → akun Ditalangi (saldo 0), hutang naik, biaya tetap di anggaran
+  { const h0=KVL.hitung(d,d.pinj[0],'2026-12-01').sisa, R18=KVL.rencanaTalangan(d,{tgl:'2026-11-20',jml:150000000,angId:'A05',pinj:'PJ001',merch:'',ket:'SPP Nov'}).R;
+    let r18=MZ.terapkanLokal(rr,R18), d18=MZ.bangun(r18); const T=d18.trx.filter(t=>t.akun==='Ditalangi'), m=T.find(t=>t.pos==='Masuk'), k=T.find(t=>t.pos==='Keluar');
+    const real=MZ.realisasi(d18).A05||{}, s18=MZ.saldo(d18,MZ.rekonList(d18).slice().sort())['Ditalangi'];
+    cek('L18 talangan: akun Ditalangi dibuat, 2 baris berpasangan, hutang +1,5jt, biaya masuk realisasi, saldo Ditalangi 0',R18.tambah.filter(t=>t.sheet==='Akun').length===1&&T.length===2&&m.idPinjaman==='PJ001'&&!k.idPinjaman&&KVL.pasangan(d18,k)===m&&KVL.hitung(d18,d18.pinj[0],'2026-12-01').sisa===h0+150000000&&Object.values(real).reduce((x,v)=>x+v,0)>=150000000&&Object.values((s18||{}).per||{0:0}).every(v=>v===0),JSON.stringify([T.map(t=>[t.id,t.pos,t.jml,t.idPinjaman]),s18&&s18.per]));
+    cek('L18b talangan kedua tidak membuat akun lagi; piutang & subjek pinjaman ditolak',KVL.rencanaTalangan(d18,{tgl:'2026-11-21',jml:1000,angId:'A05',pinj:'PJ001'}).R.tambah.filter(t=>t.sheet==='Akun').length===0&&(()=>{try{KVL.rencanaTalangan(d18,{tgl:'2026-11-21',jml:1000,angId:aK.id,pinj:'PJ001'});return false;}catch(e){return /pengeluaran/.test(e.message);}})());
+    const Ru=KVL.sinkronTalangan(d18,KVT.rencanaUbah(d18,k,{v:'A:A05',merch:'',ket:'SPP Nov',tgl:'2026-11-22',akun:'Ditalangi',jml:160000000,biaya:0}).R), d18b=MZ.bangun(MZ.terapkanLokal(r18,Ru)), mb=d18b.trx.find(t=>t.id===m.id);
+    cek('L18c ubah tanggal & jumlah satu sisi → pasangannya ikut',mb.jml===160000000&&mb.tgl==='2026-11-22',JSON.stringify([mb.jml,mb.tgl]));
+    const Rh=KVL.sinkronTalangan(d18,KVT.rencanaHapus(d18,[k]).R||KVT.rencanaHapus(d18,[k])), d18c=MZ.bangun(MZ.terapkanLokal(r18,Rh));
+    cek('L18d hapus satu sisi → pasangannya ikut terhapus',!d18c.trx.some(t=>t.akun==='Ditalangi')); }
   // L10 hapus pinjaman: tanda dilepas di transaksi & penerima
   const Hh=KVL.rencanaHapusPinjaman(d,'PJ001'); const rH=MZ.terapkanLokal(rr,Hh.R), dH=MZ.bangun(rH);
   cek('L10 hapus pinjaman: transaksi tetap, tanda & Id Pinjaman penerima dilepas',!dH.pinj.length&&!dH.trx.some(t=>t.idPinjaman)&&dH.trx.length===d.trx.length&&KVL.penerima(dH).every(x=>!x.pinj));

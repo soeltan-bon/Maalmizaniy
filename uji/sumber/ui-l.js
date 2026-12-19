@@ -7,7 +7,7 @@ const pilL = (at) => { const x = ATL[at]; return x ? badge(x[0], x[1], x[2], '',
 const cariL = (...L) => { const q = MZ.norm(lG().q); return !q || MZ.norm(L.join(' ')).indexOf(q) >= 0; };
 const pjNama = (id) => (S.D.pinj.find((p) => p.id === id) || {}).nama || id || '';
 /* akun titipan orang: tampungan yang bukan e-wallet, belanja online, atau tunai */
-const akunTitip = () => S.D.akun.filter((a) => a.jenis === 'tampungan' && !/go-?pay|\bgpy\b|\bewa\b|ovo|\bdana\b|shopee|\bshp\b|linkaja|belanja|online|tunai|cash|wallet|e-?money|flazz/i.test(a.nama + ' ' + (a.tipe || '')));
+const akunTitip = () => S.D.akun.filter((a) => a.jenis === 'tampungan' && a.nama !== KVL.TLG && !/go-?pay|\bgpy\b|\bewa\b|ovo|\bdana\b|shopee|\bshp\b|linkaja|belanja|online|tunai|cash|wallet|e-?money|flazz/i.test(a.nama + ' ' + (a.tipe || '')));
 function chipL() { const g = lG(), L = []; if (g.tab !== 'penerima' && g.st !== 'aktif') L.push(chipN('Status', g.st === 'lunas' ? 'Lunas' : 'Semua', '', 'data-a="lSt" data-v="aktif"')); if (g.q) L.push(chipN('Cari', g.q, '', 'data-a="lCariX"')); return L; }
 function bilahL(hp) {
   const g = lG(), D = S.D, nH = D.pinj.filter((p) => p.jenis !== 'Piutang').length, nP = D.pinj.length - nH, nN = KVL.penerima(D).length;
@@ -98,7 +98,7 @@ function vLaciL() {
     else isi = kartuL('', form, 'kvl-rapat');
     if (!p && TT.length) { const tt = N.titip || TT[0].nama, s = KVL.dariTitipan(D, X.saldo, tt, N.tgl || MZ.hariIni());
       isi += kartuL('Dari akun titipan', '<div class="kvl-form">' + '<label class="kv4-f"><span>Akun</span>' + sL('titip', tt, TT.map((a) => [a.nama, a.nama])) + '</label><div class="kv4-f"><span>Saldo ' + (s.ym ? 'akhir ' + esc(MZ.ymLabel(s.ym, 1)) : 'awal') + '</span><b class="num ' + (s.saldo < 0 ? 't-err' : '') + '" style="line-height:34px">' + rp(s.saldo) + '</b></div></div><div class="sm t-muted kvl-ket">' + (s.saldo < 0 ? 'Negatif = kita berhutang ' + rp(s.pokok) + '.' : s.saldo > 0 ? 'Positif = uang kita yang dipegang (piutang) ' + rp(s.pokok) + '.' : 'Saldonya nol.') + ' Dihitung sebelum tanggal mulai.</div>' + (s.pokok ? '<button class="btn" data-a="lPakaiTitip" data-v="' + esc(tt) + '">Pakai: ' + s.jenis.toLowerCase() + ' ' + rp(s.pokok) + '</button>' : ''), 'kvl-rapat'); }
-    if (p) ki = '<button class="btn kvt-bahaya" data-a="lPjHapus">Hapus</button>';
+    if (p) ki = '<button class="btn kvt-bahaya" data-a="lPjHapus">Hapus</button>' + (p.jenis !== 'Piutang' ? '<button class="btn" data-a="lTalang" data-v="' + esc(p.id) + '" title="Catat biaya yang dibayar dulu oleh ' + esc(p.nama) + ' (hutang bertambah)">+ Talangan</button>' : '');
   } else if (L.j === 'pn') {
     const p = L.id ? KVL.penerima(D).find((x) => x.id === L.id) : null, ada = KVL.token(N.kenali).map((o) => o.n || ''), TT = akunTitip().filter((a) => (a.nomor || []).some((n) => !ada.some((x) => x && x.slice(-8) === n.slice(-8)))), pjOpt = [['', '— tidak ada —']].concat(D.pinj.map((q) => [q.id, q.nama + ' · ' + q.jenis.toLowerCase()]));
     judul = p ? esc(p.nama) : 'Penerima baru'; sub = p ? 'aturan penerima · sheet Penerima' : 'baris baru di sheet Penerima';
@@ -193,6 +193,7 @@ Object.assign(A, {
   lBuka(el) { const b = lG().buka; b[el.dataset.v] = !b[el.dataset.v]; },
   lBln(el) { const [id, ym] = el.dataset.v.split('|'), r = KVL.hitung(S.D, S.D.pinj.find((p) => p.id === id)), L = r.T.filter((t) => (t.bln || MZ.ymOfTgl(t.tgl)) === ym); bukaIntip(el, r.p.nama, MZ.ymLabel(ym), L, { ym: '', f: { ids: L.map((t) => t.id) } }); },
   lTrx(el) { tMulai(el.dataset.v); },
+  lTalang(el) { cMulai({ pos: 'Ditalangi', pinj: el.dataset.v }); },
   lThn(el) { if (el.dataset.v) S.lL.thn = el.dataset.v; },
   lKeTrx(el) { const [id, ym] = el.dataset.v.split('|'), ids = S.D.trx.filter((t) => t.idPinjaman === id && (!ym || (t.bln || MZ.ymOfTgl(t.tgl)) === ym)).map((t) => t.id); return lPindah(() => { if (ym) { S.thn = ym.slice(0, 4); S.bln = ym.slice(4); S.perPilih = true; } else S.bln = ''; keTrx({ ids }); }); },
   lPjBaru(el) { return lPindah(() => lLaci('pinj', { id: '' }, { nama: '', jenis: el.dataset.v === 'Piutang' || lG().tab === 'piutang' ? 'Piutang' : 'Hutang', pokok: null, tgl: '', akun: '', ket: '', titip: '' })); },
@@ -234,6 +235,7 @@ function inputL(el, ketik) {
   if (ketik) cariNanti(); else gambarNanti();
   return true;
 }
+{ const tulis0 = tulis; tulis = function (R, ...x) { try { KVL.sinkronTalangan(S.D, R); } catch (e) { console.error(e); } return tulis0(R, ...x); }; }   // talangan: kedua sisi selalu ikut
 /* lonceng: penerima yang transaksinya belum mengikuti aturan · usulan pinjaman */
 function notifL() {
   const D = S.D, out = []; if (!D) return out;

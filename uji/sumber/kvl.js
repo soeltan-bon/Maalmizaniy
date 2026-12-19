@@ -291,3 +291,41 @@ KVL.belum = (D) => KVL.penerima(D).filter((p) => p.aktif).map((p) => { const L =
 KVL.ringkas = (D) => { const P = KVL.penerima(D), S1 = KVL.semua(D), B = KVL.belum(D);
   return 'pinjaman: hutang ' + S1.filter((r) => r.hut).length + ' · piutang ' + S1.filter((r) => !r.hut).length + ' · lunas ' + S1.filter((r) => r.st === 'lunas').length + ' · transaksi bertanda ' + D.trx.filter((t) => t.idPinjaman).length + ' · usulan belum ditautkan ' + KVL.usulan(D).reduce((s, u) => s + u.L.length, 0) +
     ' · penerima ' + P.length + ' (' + Object.keys(KVL.ATURAN).map((k) => k + ' ' + P.filter((p) => p.aturan === k).length).join(', ') + ') · belum mengikuti aturan ' + B.reduce((s, x) => s + x.n, 0); };
+
+/* ---------- talangan: biaya yang dibayar dulu oleh pemberi pinjaman (tanpa uang lewat bank) ----------
+   Dua baris berpasangan di akun "Ditalangi" (tampungan tanpa koran, saldo 0, dibuat saat talangan pertama):
+     Id TLG-…-M  Masuk  · subjek Terima pinjaman · Id Pinjaman → hutang bertambah
+     Id TLG-…-K  Keluar · subjek biaya (mis. Pendidikan › SPP) → tetap masuk realisasi anggaran
+   Saldo akun Ditalangi selalu 0. Mengubah tanggal/jumlah/bulan atau menghapus satu baris ikut ke pasangannya (KVL.sinkronTalangan). */
+KVL.TLG = 'Ditalangi';
+KVL.reTlg = /^(TLG-.+)-([MK])$/;
+KVL.pasangan = (D, t) => { const m = t && KVL.reTlg.exec(t.id || ''); return m ? D.trx.find((x) => x.id === m[1] + (m[2] === 'M' ? '-K' : '-M')) || null : null; };
+KVL.talangan = (t) => !!(t && KVL.reTlg.test(t.id || ''));
+/* C = { tgl, jml, angId, pinj, merch, ket, bukti, bln } */
+KVL.rencanaTalangan = function (D, C) {
+  const R = kvlR(), pj = D.pinj.find((q) => q.id === C.pinj), a = D.angBy[C.angId], ket = String(C.ket || '').trim(), merch = KVT.namaMerch(D, C.merch);
+  if (!pj) throw new Error('Pilih siapa yang menalangi (pinjaman hutangnya).');
+  if (pj.jenis === 'Piutang') throw new Error(pj.nama + ' adalah piutang. Talangan dari orang lain dicatat ke hutang.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(C.tgl || '')) throw new Error('Isi tanggalnya.');
+  if (!(C.jml > 0)) throw new Error('Isi jumlah lebih dari 0.');
+  if (!a || a.pos !== 'Keluar' || MZ.isPindahKat(a.kat) || MZ.subjPinjaman(a)) throw new Error('Pilih kategori pengeluarannya (mis. Pendidikan › SPP).');
+  if (!D.akunBy[KVL.TLG]) R.tambah.push({ sheet: 'Akun', alasan: 'akun talangan', values: { Akun: KVL.TLG, Tipe: 'Tampungan', 'Saldo Awal': 0, 'Tanggal Saldo Awal': '2020-01-01', Urutan: D.akun.reduce((m, x) => Math.max(m, x.urutan || 0), 0) + 1 } });
+  else { if (D.akunBy[KVL.TLG].jenis !== 'tampungan') throw new Error('Akun "' + KVL.TLG + '" sudah ada tetapi bukan tampungan.'); KVT.cekKunci(D, [{ akun: KVL.TLG, rekon: MZ.ymOfTgl(C.tgl) }]); }
+  const id = MZ.uid('TLG'), aM = KVL.angPinj(D, 'Hutang', 'Masuk'), bln = C.bln || KV.ymAng(C.tgl);
+  const m = KVT.baris(D, { tgl: C.tgl, akun: KVL.TLG, pos: 'Masuk', jml: C.jml, angId: aM.id, merch: pj.nama, ket: ['ditalangi ' + pj.nama + ': ' + (a.subj || KVA.nama(a)), ket].filter(Boolean).join(' · '), pinj: pj.id, bln, alasan: 'talangan' });
+  const k = KVT.baris(D, { tgl: C.tgl, akun: KVL.TLG, pos: 'Keluar', jml: C.jml, angId: a.id, merch, ket: ket || 'ditalangi ' + pj.nama, bukti: C.bukti, bln, alasan: 'talangan' });
+  m.values.Id = id + '-M'; k.values.Id = id + '-K'; m.values['Id Pinjaman'] = pj.id; k.values['Id Pinjaman'] = '';
+  R.tambah.push(m, k);
+  return { R: kvlAngTulis(D, KVT.angBaru ? KVT.angBaru(D, R) : R), info: [] };
+};
+/* rencana apa pun: perubahan tanggal/jumlah/bulan dan penghapusan satu sisi talangan ikut ke pasangannya */
+KVL.SINKRON = ['Tanggal', 'Bulan Rekon', 'Bulan Transaksi', 'Jumlah', 'Biaya Transfer', 'Jumlah Bersih'];
+KVL.sinkronTalangan = function (D, R) {
+  if (!R || !D || !D.trx.some((t) => KVL.talangan(t))) return R;
+  const byR = {}; D.trx.forEach((t) => { byR[t._r] = t; });
+  const hapus = new Set((R.hapusBaris || []).filter((h) => h.sheet === 'Transaksi').map((h) => h.row));
+  (R.hapusBaris || []).filter((h) => h.sheet === 'Transaksi').forEach((h) => { const p = KVL.pasangan(D, byR[h.row]); if (p && !hapus.has(p._r)) { R.hapusBaris.push({ sheet: 'Transaksi', row: p._r, alasan: 'pasangan talangan ikut dihapus' }); hapus.add(p._r); } });
+  (R.ubah || []).filter((u) => u.sheet === 'Transaksi' && KVL.SINKRON.includes(u.kolom)).forEach((u) => { const p = KVL.pasangan(D, byR[u.row]); if (!p || hapus.has(p._r) || R.ubah.some((x) => x.sheet === 'Transaksi' && x.row === p._r && x.kolom === u.kolom)) return; R.ubah.push({ sheet: 'Transaksi', row: p._r, kolom: u.kolom, lama: '', baru: u.baru, alasan: 'pasangan talangan' }); });
+  R.ubah = (R.ubah || []).filter((u) => !(u.sheet === 'Transaksi' && hapus.has(u.row)));
+  return R;
+};
