@@ -494,3 +494,7 @@ button.kvl-br2{all:unset;box-sizing:border-box;display:grid;grid-template-column
 .tb.kvx-tb td.kvx-kat{overflow:visible}.kvx-kat .pkb{min-height:30px;font-size:12px;padding:3px 8px}.kvx-tgl{height:30px;width:100%;font-size:12px;box-sizing:border-box;padding:0 4px}
 @media (min-width:700px){.drawer.kvt-laci.kvx-laci{width:min(1140px,96vw)!important}}
 .kvl-pkr td{font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--color-border)}
+.kvl-pkr td{white-space:normal;line-height:1.35}.kvl-pkr .kvl-pkc{display:block;font-size:11px}
+.kvl-rt td{white-space:normal}.kvl-rt .kvl-rl{display:block;font-weight:600;overflow-wrap:anywhere}.kvl-rt small{display:block;font-size:11px}.kvl-rt tr.kvl-rtot td{border-bottom:2px solid var(--color-border)}.kvl-rt tr.kvl-rg td{background:var(--color-surface-2)}.kvl-rt tr.kvl-rg.ini td:first-child{box-shadow:inset 3px 0 0 var(--brand-primary)}.kvl-rt tr.kvl-rg small{display:inline}.kvl-rt .kvl-kel{width:30px;height:30px;font-size:14px}.kvl-rt tr.click:hover td{background:var(--color-surface-2)}
+.kvl-rbt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.kv5-id small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv5-r1>.kv5-sal{flex:none}

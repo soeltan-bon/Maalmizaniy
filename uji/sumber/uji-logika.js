@@ -818,6 +818,22 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
     let rE=MZ.terapkanLokal(rr,KVX.rencana(d,'talangan',H.filter(o=>o.ok)).R), dE=MZ.bangun(rE);
     const kT=dE.trx.filter(t=>t.akun==='Ditalangi'&&t.pos==='Keluar');
     cek('E3b talangan diimpor: 2 biaya + 1 Terima, merchant & ket per baris, hutang +500rb; impor ulang = sudah ada',dE.trx.filter(t=>t.akun==='Ditalangi').length===3&&kT.find(t=>t.angId==='A03').merch==='PLN'&&kT.find(t=>t.angId==='A03').ket==='token'&&KVL.hitung(dE,dE.pinj[0],'2026-12-01').sisa===h0+50000000&&KVX.periksa(dE,'talangan',KVX.baca(dE,'talangan',csvT)).filter(o=>o.sudah).length===2,JSON.stringify(kT.map(t=>[t.angId,t.merch,t.ket])));
+    // E3c–E3e rincian Terima, pindah kelompok, CSV unduh → impor ulang dikenali; Grup kosong ikut baris di atasnya
+    { const csvG='Tanggal;Ditalangi oleh;Kategori;Jumlah;Merchant;Keterangan;Grup\n2026-11-20;Hutang kerabat;Listrik;100.000;;Bulanan rumah;Bulanan\n2026-11-20;Hutang kerabat;Air;50.000;;Opah;\n2026-11-21;Hutang kerabat;Listrik;30.000;;Denda;Hutang Baru\n2026-11-21;Hutang kerabat;Air;20.000;;Lain;\n';
+      const HG=KVX.periksa(dE,'talangan',KVX.baca(dE,'talangan',csvG)); const rG=MZ.terapkanLokal(rE,KVX.rencana(dE,'talangan',HG.filter(o=>o.ok)).R), dG=MZ.bangun(rG);
+      const MG=dG.trx.filter(t=>/^TLM-/.test(t.id)&&t.bln==='202611'), mB=MG.find(t=>/-B$/.test(t.id)), X=mB&&KVL.rincianTerima(dG,mB);
+      cek('E3c Grup kosong = sama dengan baris di atasnya; rincian Terima: Total, Bulanan 150rb (2), Hutang baru ikut',HG.map(o=>o.kel).join('')==='BBHH'&&X&&X.G[0].jml===15000000&&X.G[0].L.length===2&&X.jml===X.G[0].jml+X.G[1].jml&&X.G[1].L.some(t=>KVT.polos(t.ket)==='Denda'),JSON.stringify([HG.map(o=>o.kel),X&&X.G.map(g=>[g.k,g.jml,g.L.length])]));
+      const opah=X.G[0].L.find(t=>KVT.polos(t.ket)==='Opah'), dP=MZ.bangun(MZ.terapkanLokal(rG,KVL.rencanaKelompok(dG,[opah],'H'))), XP=KVL.rincianTerima(dP,dP.trx.find(t=>t.id===mB.id));
+      cek('E3d ⇅ pindah biaya Bulanan → Hutang baru: Terima Bulanan 100rb, total sama, sisa hutang sama',XP&&XP.G[0].jml===10000000&&XP.jml===X.jml&&KVL.hitung(dP,dP.pinj[0],'2026-12-31').sisa===KVL.hitung(dG,dG.pinj[0],'2026-12-31').sisa&&KVL.hitung(dP,dP.pinj[0],'2026-12-31').bulanan===KVL.hitung(dG,dG.pinj[0],'2026-12-31').bulanan-5000000,JSON.stringify(XP&&XP.G.map(g=>[g.k,g.jml])));
+      const csvU=KVX.tulisCsv(KVX.csvTalangan(dG,X.L)), HU=KVX.periksa(dG,'talangan',KVX.baca(dG,'talangan',csvU));
+      cek('E3e Data CSV: format template Talangan, kelompok ikut, diimpor ulang = semua sudah ada',/Kelompok/.test(csvU.split('\r\n')[0])&&HU.length===X.L.length&&HU.every(o=>o.sudah)&&HU.filter(o=>o.kel==='B').length===2,JSON.stringify(HU.map(o=>[o.kel,o.sudah,o.e])));
+      // E3f data lama tanpa kelompok (semua Hutang baru) → impor ulang file yang sama dengan kolom Grup: kelompoknya dibetulkan, tidak ada baris baru
+      { const tanpa=csvG.replace(/;Grup\n/,'\n').replace(/;(Bulanan|Hutang Baru)?\n/g,'\n'), rL=MZ.terapkanLokal(rE,KVX.rencana(dE,'talangan',KVX.periksa(dE,'talangan',KVX.baca(dE,'talangan',tanpa)).filter(o=>o.ok)).R), dL=MZ.bangun(rL);
+        const HL=KVX.periksa(dL,'talangan',KVX.baca(dL,'talangan',csvG)), dL2=MZ.bangun(MZ.terapkanLokal(rL,KVX.rencana(dL,'talangan',HL.filter(o=>o.ok)).R)), hb=KVL.hitung(dL2,dL2.pinj[0],'2026-12-31'), hg=KVL.hitung(dG,dG.pinj[0],'2026-12-31');
+        const HL2=KVX.periksa(dL2,'talangan',KVX.baca(dL2,'talangan',csvG));
+        cek('E3f impor ulang dengan Grup: 2 biaya dipindah ke Bulanan, jumlah baris tetap, hasil = impor langsung; impor ketiga = semua sudah ada',KVL.hitung(dL,dL.pinj[0],'2026-12-31').bulanan===KVL.hitung(dE,dE.pinj[0],'2026-12-31').bulanan&&HL.filter(o=>o.ganti).length===2&&dL2.trx.length===dL.trx.length+1&&hb.bulanan===hg.bulanan&&hb.baru===hg.baru&&hb.sisa===hg.sisa&&HL2.every(o=>o.sudah),JSON.stringify([HL.map(o=>[o.kel,!!o.ganti,o.sudah]),hb.bulanan,hg.bulanan,dL2.trx.length-dL.trx.length]));
+      }
+    }
     const csvM='Tanggal;Akun;Arah;Kategori;Jumlah;Merchant;Keterangan\n2026-12-03;TTP 4321;Keluar;Makan online;45.000;Warung;makan siang\n2026-10-05;BCA 5142;Keluar;Listrik;1.550.000;;\n2026-12-04;BCA 5142;Bayar;Air;1;;\n';
     H=KVX.periksa(dE,'manual',KVX.baca(dE,'manual',csvM));
     cek('E4 catatan manual: baris tampungan siap, baris yang mirip koran diberi peringatan, arah salah ditolak',H[0].ok&&!H[0].awas&&H[1].ok&&/koran/.test(H[1].awas)&&/arah/.test(H[2].e.join()),JSON.stringify(H.map(o=>[o.ok,o.awas,o.e])));

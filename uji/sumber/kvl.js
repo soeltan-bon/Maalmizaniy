@@ -330,6 +330,19 @@ KVL.rencanaTalangan = function (D, C) {
   KVL.susunTalangan(D, R);
   return { R: kvlAngTulis(D, KVT.angBaru ? KVT.angBaru(D, R) : R), info: [] };
 };
+/* rincian satu baris Terima (TLM-…): biaya pinjaman yang sama di bulan anggaran & rekon yang sama, kedua kelompok */
+KVL.terima = (t) => !!(t && /^TLM-/.test(t.id || ''));
+KVL.rincianTerima = function (D, m) {
+  const x = /^TLM-(.+)-(\d{6})-(\d{6})-([BH])$/.exec(m.id || ''); if (!x) return null;
+  const L = D.trx.filter((t) => t.akun === KVL.TLG && t.pos === 'Keluar' && t.idPinjaman === x[1] && (t.bln || KV.ymAng(t.tgl)) === x[2] && (t.rekon || MZ.ymOfTgl(t.tgl)) === x[3]).sort((a, b) => a.tgl.localeCompare(b.tgl) || a._r - b._r);
+  const G = ['B', 'H'].map((k) => { const I = L.filter((t) => KVL.kelompokK(t.id) === k); return { k, nama: KVL.KEL[k], L: I, jml: I.reduce((s, t) => s + t.jml, 0) }; });
+  return { pinj: x[1], bln: x[2], rekon: x[3], kel: x[4], L, G, jml: L.reduce((s, t) => s + t.jml, 0) };
+};
+/* pindahkan biaya talangan ke kelompok lain (ganti awalan Id TLG ↔ TLB); Terima disusun ulang oleh susunTalangan */
+KVL.rencanaKelompok = function (D, L, kel) {
+  const R = kvlR(); L.forEach((t) => { const m = KVL.reK.exec(t.id || ''); if (!m || KVL.kelompokK(t.id) === kel) return; KVT.cekKunci(D, [t]); R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Id', lama: t.id, baru: (kel === 'B' ? 'TLB' : 'TLG') + t.id.slice(3), alasan: 'talangan: kelompok ' + KVL.KEL[kel] }); });
+  return KVL.susunTalangan(D, R);
+};
 /* susun baris Terima talangan dari keadaan SESUDAH rencana R (disimulasikan di memori), lalu tambahkan selisihnya ke R. Idempoten.
    Juga merapikan data model lama: Terima per biaya (TLG-x-M) dihapus, biaya lamanya diberi Id Pinjaman. */
 KVL.susunTalangan = function (D, R) {
