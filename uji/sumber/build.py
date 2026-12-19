@@ -86,6 +86,6 @@ assert head.rstrip().endswith('<script>'), head[-200:]
 
 js = lambda n: (work / n).read_text(encoding='utf-8')
 # urutan: inti v8.6 · logika Konversi-A (kv) · logika Konversi-B (kvb) | tampilan A (ui) + tampilan B (ui-b), lalu boot()
-out = head + '\n' + core + '\n</script>\n<script>\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n' + js('kvp.js') + '\n' + js('kvs.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\n' + js('ui-p.js') + '\nboot();\n</script>\n</body>\n</html>\n'
+out = head + '\n' + core + '\n</script>\n<script>\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n' + js('kvp.js') + '\n' + js('kvs.js') + '\n' + js('kvo.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\n' + js('ui-p.js') + '\n' + js('ui-o.js') + '\nboot();\n</script>\n</body>\n</html>\n'
 (repo / 'uji/index.html').write_text(out, encoding='utf-8')
 print('uji/index.html', len(out), 'byte')

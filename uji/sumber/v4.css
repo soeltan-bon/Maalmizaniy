@@ -390,3 +390,26 @@ button.kvg-kpi:disabled{cursor:default}button.kvg-kpi:disabled:hover{border-colo
 /* saldo koran selisih: sebab + aksi */
 .kvs-sel{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:10px 0}.kvs-sel>span:first-child{flex:1 1 320px;min-width:0}.kvs-selb{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:699px){.kvs-selb{flex:1 1 100%}.kvs-selb .btn{flex:1;min-height:44px}}
+
+/* ===== Pengaturan (kvo-) ===== */
+.kvo{display:flex;flex-direction:column;gap:var(--space-card-gap,14px);max-width:980px}
+.kvo-kartu{padding:0;overflow:hidden}
+.kvo-kep{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:14px 16px 10px;border-bottom:1px solid var(--color-border)}.kvo-kep b{font-size:var(--fs-card-title)}
+.kvo-p{margin:12px 16px 4px;line-height:1.5}
+.kvo-judul{font-size:var(--fs-card-title);font-weight:700}
+.kvo-br{display:grid;grid-template-columns:240px minmax(0,1fr);gap:6px 20px;align-items:center;padding:12px 16px;border-top:1px solid var(--color-surface-2)}.kvo-kep+.kvo-br{border-top:0}
+.kvo-lab{color:var(--color-text-secondary);font-weight:600}.kvo-lab small{display:block;font-weight:400;color:var(--color-text-muted);font-size:var(--fs-small);margin-top:2px}
+.kvo-isi{min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.kvo-seg button{padding:6px 14px}
+.kvo-in{display:flex;gap:8px;width:100%;max-width:520px}.kvo-in input{flex:1;min-width:0;height:34px;box-sizing:border-box}
+.kvo-chips{display:flex;flex-wrap:wrap;gap:6px}
+.kvo-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 12px;border:1px solid var(--color-border);border-radius:999px;background:var(--color-surface-2);font-size:var(--fs-small)}.kvo-chip .ib{width:24px;height:24px}
+.kvo-cad{display:flex;flex-direction:column;margin:8px 0 0}
+.kvo-cr{display:flex;align-items:center;gap:16px;padding:10px 16px;border-top:1px solid var(--color-surface-2)}
+.kvo-cw{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.kvo-cw small{font-size:var(--fs-small)}.kvo-cw .pill{height:20px;padding:0 8px;font-size:11px;align-self:flex-start}
+.kvo-cw>b{display:flex;align-items:center;gap:8px}
+.kvo-ca{display:flex;gap:8px;flex:none}
+.kvo-kaki{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--color-border);background:var(--color-surface-2)}
+.kv3-ib.on{color:var(--brand-primary);background:var(--brand-primary-tint)}
+@media (max-width:700px){.kvo-br{grid-template-columns:1fr;gap:8px}.kvo-cr{flex-wrap:wrap}.kvo-ca{width:100%}.kvo-ca .btn{flex:1;justify-content:center;height:44px}.kvo-seg{display:flex;width:100%}.kvo-seg button{flex:1;text-align:center;padding:10px 6px}.kvo-in input{height:44px}}
+.kvo-link{color:var(--brand-primary);font-weight:600;text-decoration:none;margin-left:6px}.kvo-link:hover{text-decoration:underline}

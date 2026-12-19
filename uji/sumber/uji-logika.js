@@ -2,8 +2,8 @@ const fs=require('fs'),vm=require('vm');
 const html=fs.readFileSync(process.argv[2],'utf8');
 const sc=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 const ctx={console,crypto:require('crypto').webcrypto,TextEncoder,TextDecoder,module:undefined};vm.createContext(ctx);
-vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;',ctx);
-const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,IMPB}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
+vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;this.KVO=KVO;',ctx);
+const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,KVO,IMPB}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
 const H=(n)=>MZ.SCHEMA[n];
 const raw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>raw.values[n]=[H(n).slice()]);
 const row=(n,o)=>H(n).map(h=>o[h]!=null?o[h]:'');
@@ -705,5 +705,17 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
     const o0=IMPOR.dokumen(f,c,'BCA 5142',null,{}); o0.saldoAwal=80000000; const f2=MZ.bangun(MZ.terapkanLokal(r1,IMPOR.rencana(f,[Object.assign(o0,{status:'ok',masalah:[]})],[],{},[],'t')));
     cek('X6 yang terlanjur tersimpan terdeteksi kembar',KV.kembar(f2).n===2,JSON.stringify(KV.kembar(f2).dok)); }
   cek('X4 baris yang ada di koran sesudahnya ditolak (blok)',KV.saringKembar(e,sep2,'BCA 5142').info.nBlok===1); }
+// O1–O3 pulihkan cadangan: kembali persis ke keadaan cadangan; baris tanpa Id dibiarkan; sudah sama = kosong
+{ const r0=JSON.parse(JSON.stringify(raw2)); let r=JSON.parse(JSON.stringify(raw2)); const T=r.values.Transaksi, h=T[0];
+  T.push(row('Transaksi',{Id:'T-baru1',Tanggal:'2026-10-09',Akun:'BCA 5142',Pos:'Keluar',Jumlah:5000,'Jumlah Bersih':5000,'Bulan Rekon':'202610','Bulan Transaksi':'202610','Anggaran Id':'A02'}));
+  const iK=h.indexOf('Keterangan'); if(T.length>2) T[1][iK]='diubah';
+  r.values.Akun.find(x=>x[0]==='BCA 5142')[H('Akun').indexOf('Saldo Minimum')]=0;
+  const dihapus=r.values.Konversi.splice(1,1)[0];
+  const P=KVO.rencanaPulih(r,r0); const r1=MZ.terapkanLokal(r,P.R);
+  const norm=(x)=>JSON.stringify(Object.fromEntries(KVO.SHEET.filter(n=>x.values[n]).map(n=>[n,x.values[n].slice(1).map(q=>q.map(v=>v==null?'':String(v)).join('|')).sort()])));
+  cek('O1 pulihkan: semua sheet sama dengan cadangan',norm(r1)===norm(r0),JSON.stringify(P.info));
+  cek('O2 info: Transaksi diubah/hapus, Konversi dikembalikan',P.info.Transaksi.hapus===1&&P.info.Konversi.tambah===1&&!!dihapus);
+  cek('O3 cadangan = sekarang → kosong',KVO.rencanaPulih(r0,r0).kosong);
+  const r2=JSON.parse(JSON.stringify(r)); r2.values.Transaksi.push(row('Transaksi',{Keterangan:'tanpa id'})); cek('O3 baris tanpa Id dibiarkan & dilaporkan',KVO.rencanaPulih(r2,r0).info.Transaksi.tanpaId===1); }
 cek('W1 jarak hari kerja: Kamis 24 Des → Senin 28 Des = 1 (libur & akhir pekan dilewati)',KV.jarak('2026-12-24','2026-12-28')===1&&KV.jarak('2026-12-28','2026-12-24')===1&&KV.jarak('2026-09-10','2026-09-10')===0&&KV.jarak('2026-09-07','2026-09-10')===3&&KV.jarak('2026-09-11','2026-09-14')===1);
 console.log('lulus',ok,'gagal',fail);
