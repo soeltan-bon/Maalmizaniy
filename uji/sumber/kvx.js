@@ -8,7 +8,7 @@
    Impor hanya menambah/melengkapi; baris yang sudah ada dilewati. */
 const KVX = {};
 KVX.T = {
-  talangan: { nama: 'Talangan', kol: ['Tanggal', 'Ditalangi oleh', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Ditalangi oleh', 'Kategori', 'Jumlah'], ket: 'biaya yang dibayar dulu oleh pemberi pinjaman → hutang bertambah, biaya tetap di kategorinya' },
+  talangan: { nama: 'Talangan', kol: ['Tanggal', 'Ditalangi oleh', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan', 'Kelompok'], alias: { Kelompok: ['Grup'] }, wajib: ['Tanggal', 'Ditalangi oleh', 'Kategori', 'Jumlah'], ket: 'biaya yang dibayar dulu oleh pemberi pinjaman → hutang bertambah, biaya tetap di kategorinya' },
   manual: { nama: 'Catatan manual', kol: ['Tanggal', 'Akun', 'Arah', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Akun', 'Kategori', 'Jumlah'], ket: 'transaksi yang belum ada di koran (mis. kartu kredit sementara) → ditautkan otomatis saat korannya diimpor' },
   rincian: { nama: 'Rincian transaksi koran', kol: ['Grup', 'Tanggal', 'Akun', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Akun', 'Kategori', 'Jumlah'], ket: 'melengkapi transaksi koran yang sudah ada: kategori, merchant, keterangan; Grup sama = dipecah' }
 };
@@ -101,7 +101,7 @@ KVX.pinjaman = function (D, teks) {
 /* ---------- baca file → baris siap periksa ---------- */
 KVX.baca = function (D, jenis, teks) {
   const T = KVX.T[jenis], L = KVX.csv(teks); if (!L.length) throw new Error('File kosong.');
-  const h = L[0].sel.map((x) => MZ.norm(x)), idx = {}; T.kol.forEach((k) => { idx[k] = h.indexOf(MZ.norm(k)); });
+  const h = L[0].sel.map((x) => MZ.norm(x)), idx = {}; T.kol.forEach((k) => { idx[k] = h.indexOf(MZ.norm(k)); ((T.alias || {})[k] || []).forEach((x) => { if (idx[k] < 0) idx[k] = h.indexOf(MZ.norm(x)); }); });
   const kurang = T.wajib.filter((k) => idx[k] < 0); if (kurang.length) throw new Error('Kolom ' + kurang.join(', ') + ' tidak ada di baris judul. Pakai template ' + T.nama + '.');
   const ambil = (r, k) => (idx[k] >= 0 ? String(r.sel[idx[k]] == null ? '' : r.sel[idx[k]]).trim() : '');
   return L.slice(1).map((r) => { const o = { no: r.no }; T.kol.forEach((k) => { o[k] = ambil(r, k); }); return o; });
@@ -117,7 +117,7 @@ KVX.periksa = function (D, jenis, B, U) {
     const kat = (pos, posT) => { if (u.angId && D.angBy[u.angId]) { o.a = D.angBy[u.angId]; return; } const k = KVX.kategori(D, r.Kategori, pos);
       if (k.kosong && (pos || posT)) { const t = KVX.tebak(D, o.merch, o.ket, pos || posT); if (t) { o.a = t; o.cat.push('kategori ditebak: ' + KVX.jalur(t)); return; } }
       o.a = k.a; if (k.catatan) o.cat.push(k.catatan); if (k.e) { err(k.e); o.perluKat = true; } };
-    if (jenis === 'talangan') { const p = KVX.pinjaman(D, u.pinj || r['Ditalangi oleh']); o.pj = p.p; err(p.e); kat('Keluar'); if (o.a && MZ.subjPinjaman(o.a)) { err('kategori talangan harus biaya, bukan subjek pinjaman'); o.perluKat = true; } }
+    if (jenis === 'talangan') { o.kel = KVL.kelompokTeks(r.Kelompok); const p = KVX.pinjaman(D, u.pinj || r['Ditalangi oleh']); o.pj = p.p; err(p.e); kat('Keluar'); if (o.a && MZ.subjPinjaman(o.a)) { err('kategori talangan harus biaya, bukan subjek pinjaman'); o.perluKat = true; } }
     else {
       const ak = KVX.akun(D, r.Akun); o.akun = ak.a; err(ak.e);
       o.pos = jenis === 'manual' ? (/^m/i.test(r.Arah || '') ? 'Masuk' : /^k/i.test(r.Arah || '') || !r.Arah ? 'Keluar' : '') : '';
@@ -160,7 +160,7 @@ KVX.cocokRincian = function (D, H) {
 };
 /* rencana tulis untuk baris yang dipilih (o.ok, dan untuk rincian: seluruh grupnya dipilih) */
 KVX.rencana = function (D, jenis, H) {
-  if (jenis === 'talangan') return KVL.rencanaTalangan(D, { baris: H.map((o) => ({ tgl: o.tgl, pinj: o.pj.id, angId: o.a.id, jml: o.jml, merch: o.merch, ket: o.ket })) });
+  if (jenis === 'talangan') return KVL.rencanaTalangan(D, { baris: H.map((o) => ({ tgl: o.tgl, pinj: o.pj.id, kel: o.kel, angId: o.a.id, jml: o.jml, merch: o.merch, ket: o.ket })) });
   const R = kvlR(), info = [];
   if (jenis === 'manual') { H.forEach((o) => { const x = KVT.rencanaCatat(D, { pos: o.pos, tgl: o.tgl, akun: o.akun.nama, jml: o.jml, angId: o.a.id, merch: o.merch, ket: o.ket }); kvlGab(R, x.R); info.push(...x.info); }); return { R: KVT.angBaru(D, R), info }; }
   const G = {}; H.forEach((o) => { (G[o.koran.kv] = G[o.koran.kv] || []).push(o); });
@@ -174,8 +174,9 @@ KVX.template = function (D, jenis) {
   const T = KVX.T[jenis], kel = D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a)), k1 = kel[0] ? KVX.jalur(kel[0]) : 'Kategori › Subkategori › Subjek', k2 = kel[1] ? KVX.jalur(kel[1]) : k1;
   const akun = (D.akun.find((a) => a.jenis === 'kartu') || D.akun.find((a) => a.jenis !== 'aset') || { nama: 'BCA 1234' }).nama, h = D.pinj.find((p) => p.jenis !== 'Piutang'), kini = MZ.hariIni();
   const catatan = ['# ' + T.nama + ': ' + T.ket + '.', '# Baris berawalan # diabaikan — boleh dihapus. Tanggal: 2026-12-05 atau 05/12/2026. Jumlah: 1.500.000 atau 1500000.', '# Kategori: Kategori › Subkategori › Subjek (lihat file daftar), cukup bagian belakangnya bila tidak ambigu, atau Anggaran Id.'];
+  if (jenis === 'talangan') catatan.push('# Kelompok: Hutang baru (kosong) atau Bulanan — jadi kolom terpisah di tabel pinjaman. Baris Terima dijumlahkan otomatis per bulan & kelompok.');
   if (jenis === 'rincian') catatan.push('# Grup: baris dengan Grup sama = pecahan satu transaksi koran (totalnya harus sama dengan nominal koran). Kosong = satu baris satu transaksi.');
-  const ex = jenis === 'talangan' ? [[kini, h ? h.nama : 'Nama hutang', k1, '1.500.000', '', 'contoh: SPP Desember'], [kini, h ? h.nama : 'Nama hutang', k2, '250.000', '', '']]
+  const ex = jenis === 'talangan' ? [[kini, h ? h.nama : 'Nama hutang', k1, '1.500.000', '', 'contoh: SPP Desember', 'Hutang baru'], [kini, h ? h.nama : 'Nama hutang', k2, '250.000', '', '', 'Bulanan']]
     : jenis === 'manual' ? [[kini, akun, 'Keluar', k1, '125.000', 'Toko contoh', 'contoh'], [kini, akun, 'Keluar', k2, '80.000', '', '']]
     : [['1', kini, akun, k1, '300.000', 'Toko A', 'barang 1'], ['1', kini, akun, k2, '200.000', 'Toko A', 'barang 2'], ['', kini, akun, k1, '75.000', '', '']];
   return catatan.map((c) => [c]).concat([T.kol]).concat(ex);
