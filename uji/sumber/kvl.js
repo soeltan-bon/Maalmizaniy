@@ -262,10 +262,10 @@ KVL.pecahDari = function (D, R, rows, bagian, o) {
   P.forEach((x) => { if (x.pindah) KVT.lepasLawan(D, R, KVT.lawan(D, x), info); });
   const merch = (o && o.merch) || t0.merch || '', ket0 = KVT.polos(t0.ket);
   bagian.forEach((b, i) => {
-    const ket = [ket0, n > 1 ? '(pecahan ' + (i + 1) + '/' + n + ')' : ''].filter(Boolean).join(' '), x = P[i];
-    const V = Object.assign({ Jumlah: b.jml / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': b.jml / 100, Keterangan: ket, Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, b.angId), 'Akun Pindah': '', 'Id Pindah': '', 'Id Pinjaman': b.pinj || '' }, KVT.isiAng(D.angBy[b.angId]));
+    const mB = b.merch != null && b.merch !== '' ? KVT.namaMerch(D, b.merch) : merch, ket = [b.ket != null && b.ket !== '' ? String(b.ket).trim() : ket0, n > 1 ? '(pecahan ' + (i + 1) + '/' + n + ')' : ''].filter(Boolean).join(' '), x = P[i];
+    const V = Object.assign({ Jumlah: b.jml / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': b.jml / 100, Keterangan: ket, Merchant: mB, 'Merchant Id': KVT.idMerch(D, mB, b.angId), 'Akun Pindah': '', 'Id Pindah': '', 'Id Pinjaman': b.pinj || '' }, KVT.isiAng(D.angBy[b.angId]));
     if (x) KVT.set(R, x, V, (o && o.alasan) || 'aturan penerima');
-    else { const r = KVT.baris(D, { tgl: t0.tgl, rekon: t0.rekon, akun: t0.akun, pos: t0.pos, jml: b.jml, angId: b.angId, merch, ket, cb: t0.cb, kvId: t0.kvId, pinj: b.pinj || '', alasan: (o && o.alasan) || 'aturan penerima' }); r.values['Bulan Transaksi'] = t0.bln; r.values['Id Pinjaman'] = b.pinj || ''; R.tambah.push(r); }
+    else { const r = KVT.baris(D, { tgl: t0.tgl, rekon: t0.rekon, akun: t0.akun, pos: t0.pos, jml: b.jml, angId: b.angId, merch: mB, ket, cb: t0.cb, kvId: t0.kvId, pinj: b.pinj || '', alasan: (o && o.alasan) || 'aturan penerima' }); r.values['Bulan Transaksi'] = t0.bln; r.values['Id Pinjaman'] = b.pinj || ''; R.tambah.push(r); }
   });
   P.slice(n).forEach((x) => R.hapusBaris.push({ sheet: 'Transaksi', row: x._r, alasan: 'pecahan digabung' }));
   return info;
@@ -301,21 +301,26 @@ KVL.TLG = 'Ditalangi';
 KVL.reTlg = /^(TLG-.+)-([MK])$/;
 KVL.pasangan = (D, t) => { const m = t && KVL.reTlg.exec(t.id || ''); return m ? D.trx.find((x) => x.id === m[1] + (m[2] === 'M' ? '-K' : '-M')) || null : null; };
 KVL.talangan = (t) => !!(t && KVL.reTlg.test(t.id || ''));
-/* C = { tgl, jml, angId, pinj, merch, ket, bukti, bln } */
+/* C = { tgl, pinj, bukti, bln, baris: [{ angId, jml, merch, ket, tgl?, pinj? }] }  (tanpa baris: satu baris dari angId/jml/merch/ket)
+   tiap baris = satu pasangan Masuk (hutang) + Keluar (biaya); tanggal & pemberi talangan baris menimpa yang di atas */
 KVL.rencanaTalangan = function (D, C) {
-  const R = kvlR(), pj = D.pinj.find((q) => q.id === C.pinj), a = D.angBy[C.angId], ket = String(C.ket || '').trim(), merch = KVT.namaMerch(D, C.merch);
-  if (!pj) throw new Error('Pilih siapa yang menalangi (pinjaman hutangnya).');
-  if (pj.jenis === 'Piutang') throw new Error(pj.nama + ' adalah piutang. Talangan dari orang lain dicatat ke hutang.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(C.tgl || '')) throw new Error('Isi tanggalnya.');
-  if (!(C.jml > 0)) throw new Error('Isi jumlah lebih dari 0.');
-  if (!a || a.pos !== 'Keluar' || MZ.isPindahKat(a.kat) || MZ.subjPinjaman(a)) throw new Error('Pilih kategori pengeluarannya (mis. Pendidikan › SPP).');
-  if (!D.akunBy[KVL.TLG]) R.tambah.push({ sheet: 'Akun', alasan: 'akun talangan', values: { Akun: KVL.TLG, Tipe: 'Tampungan', 'Saldo Awal': 0, 'Tanggal Saldo Awal': '2020-01-01', Urutan: D.akun.reduce((m, x) => Math.max(m, x.urutan || 0), 0) + 1 } });
-  else { if (D.akunBy[KVL.TLG].jenis !== 'tampungan') throw new Error('Akun "' + KVL.TLG + '" sudah ada tetapi bukan tampungan.'); KVT.cekKunci(D, [{ akun: KVL.TLG, rekon: MZ.ymOfTgl(C.tgl) }]); }
-  const id = MZ.uid('TLG'), aM = KVL.angPinj(D, 'Hutang', 'Masuk'), bln = C.bln || KV.ymAng(C.tgl);
-  const m = KVT.baris(D, { tgl: C.tgl, akun: KVL.TLG, pos: 'Masuk', jml: C.jml, angId: aM.id, merch: pj.nama, ket: ['ditalangi ' + pj.nama + ': ' + (a.subj || KVA.nama(a)), ket].filter(Boolean).join(' · '), pinj: pj.id, bln, alasan: 'talangan' });
-  const k = KVT.baris(D, { tgl: C.tgl, akun: KVL.TLG, pos: 'Keluar', jml: C.jml, angId: a.id, merch, ket: ket || 'ditalangi ' + pj.nama, bukti: C.bukti, bln, alasan: 'talangan' });
-  m.values.Id = id + '-M'; k.values.Id = id + '-K'; m.values['Id Pinjaman'] = pj.id; k.values['Id Pinjaman'] = '';
-  R.tambah.push(m, k);
+  const R = kvlR(), B = (C.baris && C.baris.length ? C.baris : [{ angId: C.angId, jml: C.jml, merch: C.merch, ket: C.ket }]), banyak = B.length > 1, aM = KVL.angPinj(D, 'Hutang', 'Masuk');
+  B.forEach((x, i) => {
+    const no = banyak ? 'Baris ' + (i + 1) + ': ' : '', tgl = x.tgl || C.tgl, pj = D.pinj.find((q) => q.id === (x.pinj || C.pinj)), a = D.angBy[x.angId], ket = String(x.ket || '').trim(), merch = KVT.namaMerch(D, x.merch);
+    if (!pj) throw new Error(no + 'pilih siapa yang menalangi (pinjaman hutangnya).');
+    if (pj.jenis === 'Piutang') throw new Error(no + pj.nama + ' adalah piutang. Talangan dari orang lain dicatat ke hutang.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl || '')) throw new Error(no + 'isi tanggalnya.');
+    if (!(x.jml > 0)) throw new Error(no + 'isi jumlah lebih dari 0.');
+    if (!a || a.pos !== 'Keluar' || MZ.isPindahKat(a.kat) || MZ.subjPinjaman(a)) throw new Error(no + 'pilih kategori pengeluarannya (mis. Pendidikan › SPP).');
+    if (D.akunBy[KVL.TLG]) KVT.cekKunci(D, [{ akun: KVL.TLG, rekon: MZ.ymOfTgl(tgl) }]);
+    const id = MZ.uid('TLG'), bln = (x.tgl ? '' : C.bln) || KV.ymAng(tgl);
+    const m = KVT.baris(D, { tgl, akun: KVL.TLG, pos: 'Masuk', jml: x.jml, angId: aM.id, merch: pj.nama, ket: ['ditalangi ' + pj.nama + ': ' + (a.subj || KVA.nama(a)), ket].filter(Boolean).join(' · '), pinj: pj.id, bln, alasan: 'talangan' });
+    const k = KVT.baris(D, { tgl, akun: KVL.TLG, pos: 'Keluar', jml: x.jml, angId: a.id, merch, ket: ket || 'ditalangi ' + pj.nama, bukti: C.bukti, bln, alasan: 'talangan' });
+    m.values.Id = id + '-M'; k.values.Id = id + '-K'; m.values['Id Pinjaman'] = pj.id; k.values['Id Pinjaman'] = '';
+    R.tambah.push(m, k);
+  });
+  if (!D.akunBy[KVL.TLG]) R.tambah.unshift({ sheet: 'Akun', alasan: 'akun talangan', values: { Akun: KVL.TLG, Tipe: 'Tampungan', 'Saldo Awal': 0, 'Tanggal Saldo Awal': '2020-01-01', Urutan: D.akun.reduce((m, x) => Math.max(m, x.urutan || 0), 0) + 1 } });
+  else if (D.akunBy[KVL.TLG].jenis !== 'tampungan') throw new Error('Akun "' + KVL.TLG + '" sudah ada tetapi bukan tampungan.');
   return { R: kvlAngTulis(D, KVT.angBaru ? KVT.angBaru(D, R) : R), info: [] };
 };
 /* rencana apa pun: perubahan tanggal/jumlah/bulan dan penghapusan satu sisi talangan ikut ke pasangannya */

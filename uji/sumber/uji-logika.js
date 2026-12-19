@@ -2,8 +2,8 @@ const fs=require('fs'),vm=require('vm');
 const html=fs.readFileSync(process.argv[2],'utf8');
 const sc=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 const ctx={console,crypto:require('crypto').webcrypto,TextEncoder,TextDecoder,module:undefined};vm.createContext(ctx);
-vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;this.KVO=KVO;this.KVL=KVL;',ctx);
-const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,KVO,IMPB,KVL}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
+vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;this.KVO=KVO;this.KVL=KVL;this.KVX=KVX;',ctx);
+const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,KVO,IMPB,KVL,KVX}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
 const H=(n)=>MZ.SCHEMA[n];
 const raw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>raw.values[n]=[H(n).slice()]);
 const row=(n,o)=>H(n).map(h=>o[h]!=null?o[h]:'');
@@ -796,6 +796,29 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
     cek('L18c ubah tanggal & jumlah satu sisi → pasangannya ikut',mb.jml===160000000&&mb.tgl==='2026-11-22',JSON.stringify([mb.jml,mb.tgl]));
     const Rh=KVL.sinkronTalangan(d18,KVT.rencanaHapus(d18,[k]).R||KVT.rencanaHapus(d18,[k])), d18c=MZ.bangun(MZ.terapkanLokal(r18,Rh));
     cek('L18d hapus satu sisi → pasangannya ikut terhapus',!d18c.trx.some(t=>t.akun==='Ditalangi')); }
+  // E1–E7 catatan dari Excel (CSV)
+  { const c=KVX.csv('\uFEFF# catatan\r\nTanggal;Jumlah;Keterangan\r\n05/12/2026;1.500.000;"a;b ""x"""\r\n\r\n2026-12-06;1500000,5;\r\n');
+    cek('E1 CSV: BOM, #, pemisah ;, kutip; angka & tanggal Indonesia',c.length===3&&c[1].sel[2]==='a;b "x"'&&KVX.angka('1.500.000')===150000000&&KVX.angka('Rp 1,500,000')===150000000&&KVX.angka('1500000,5')===150000050&&KVX.angka('-25.000')===-2500000&&KVX.tgl('05/12/2026')==='2026-12-05'&&KVX.tgl('5-Des-26')==='2026-12-05'&&KVX.tgl('2026-12-5')==='2026-12-05'&&KVX.tgl('31/02/2026')===''&&KVX.tgl('46361')==='2026-12-05',JSON.stringify([c,KVX.tgl('46361')]));
+    const k=(x,p)=>{const r=KVX.kategori(d,x,p);return r.a?r.a.id:'E:'+r.e;};
+    cek('E2 kategori: jalur lengkap, cukup subjek, Anggaran Id, arah salah ditolak',k('Rumah › Utilitas › Listrik','Keluar')==='A03'&&k('rumah > utilitas > air','Keluar')==='A04'&&k('Listrik','Keluar')==='A03'&&k('A05','Keluar')==='A05'&&/tidak ditemukan/.test(k('Gaji','Keluar'))&&/tidak ditemukan/.test(k('Pulsa','Keluar')),JSON.stringify([k('Listrik','Keluar'),k('Gaji','Keluar')]));
+    const csvT='Tanggal;Ditalangi oleh;Kategori;Jumlah;Merchant;Keterangan\n2026-11-25;Hutang kerabat;Rumah › Utilitas › Listrik;300.000;PLN;token\n26/11/2026;hutang kerabat;Air;200000;PDAM;\n27/11/2026;Orang lain;Air;1000;;\n';
+    let H=KVX.periksa(d,'talangan',KVX.baca(d,'talangan',csvT)); const h0=KVL.hitung(d,d.pinj[0],'2026-12-01').sisa;
+    cek('E3 talangan: 2 siap, 1 bermasalah (hutang tidak ada)',H.filter(o=>o.ok).length===2&&/tidak ditemukan/.test(H[2].e[0]),JSON.stringify(H.map(o=>o.e)));
+    let rE=MZ.terapkanLokal(rr,KVX.rencana(d,'talangan',H.filter(o=>o.ok)).R), dE=MZ.bangun(rE);
+    const kT=dE.trx.filter(t=>t.akun==='Ditalangi'&&t.pos==='Keluar');
+    cek('E3b talangan diimpor: 4 baris, merchant & ket per baris, hutang +500rb; impor ulang = sudah ada',dE.trx.filter(t=>t.akun==='Ditalangi').length===4&&kT.find(t=>t.angId==='A03').merch==='PLN'&&kT.find(t=>t.angId==='A03').ket==='token'&&KVL.hitung(dE,dE.pinj[0],'2026-12-01').sisa===h0+50000000&&KVX.periksa(dE,'talangan',KVX.baca(dE,'talangan',csvT)).filter(o=>o.sudah).length===2,JSON.stringify(kT.map(t=>[t.angId,t.merch,t.ket])));
+    const csvM='Tanggal;Akun;Arah;Kategori;Jumlah;Merchant;Keterangan\n2026-12-03;TTP 4321;Keluar;Makan online;45.000;Warung;makan siang\n2026-10-05;BCA 5142;Keluar;Listrik;1.550.000;;\n2026-12-04;BCA 5142;Bayar;Air;1;;\n';
+    H=KVX.periksa(dE,'manual',KVX.baca(dE,'manual',csvM));
+    cek('E4 catatan manual: baris tampungan siap, baris yang mirip koran diberi peringatan, arah salah ditolak',H[0].ok&&!H[0].awas&&H[1].ok&&/koran/.test(H[1].awas)&&/arah/.test(H[2].e.join()),JSON.stringify(H.map(o=>[o.ok,o.awas,o.e])));
+    const rM=MZ.terapkanLokal(rE,KVX.rencana(dE,'manual',[H[0]]).R), dM=MZ.bangun(rM);
+    cek('E4b catatan manual tersimpan dengan merchant & keterangan; impor ulang = sudah tercatat',dM.trx.some(t=>t.akun==='TTP 4321'&&t.jml===4500000&&t.merch==='Warung'&&t.ket==='makan siang')&&KVX.periksa(dM,'manual',KVX.baca(dM,'manual',csvM))[0].sudah==='sudah tercatat');
+    const csvR='Grup;Tanggal;Akun;Kategori;Jumlah;Merchant;Keterangan\nA;2026-10-05;BCA 5142;Listrik;1.000.000;PLN;token Okt\nA;2026-10-05;BCA 5142;Air;550.000;PDAM;\n;2026-10-06;BCA 5142;Air;777.000;;\n';
+    H=KVX.periksa(dM,'rincian',KVX.baca(dM,'rincian',csvR)); const kvOkt=H[0].koran&&H[0].koran.kv;
+    cek('E5 rincian: grup A ketemu transaksi koran 5 Okt 1.550.000; baris tanpa pasangan ditolak',H[0].ok&&H[1].ok&&kvOkt&&H[0].koran.jml===155000000&&/tidak ada transaksi koran/.test(H[2].e.join()),JSON.stringify(H.map(o=>[o.ok,o.e])));
+    const rR=MZ.terapkanLokal(rM,KVX.rencana(dM,'rincian',H.slice(0,2)).R), dR=MZ.bangun(rR), gR=dR.trx.filter(t=>t.kvId===kvOkt).sort((a,b)=>a._r-b._r);
+    cek('E5b rincian diterapkan: 2 pecahan dengan merchant & keterangan sendiri, total tetap = koran; impor ulang = sudah sesuai',gR.length===2&&gR[0].angId==='A03'&&gR[0].merch==='PLN'&&/token Okt/.test(gR[0].ket)&&gR[1].merch==='PDAM'&&gR.reduce((x,t)=>x+t.jml,0)===155000000&&KVX.periksa(dR,'rincian',KVX.baca(dR,'rincian',csvR))[0].sudah==='sudah sesuai'&&KVB.cek(dR).find(c=>c.id==='nominal').ok,JSON.stringify(gR.map(t=>[t.angId,t.jml,t.merch,t.ket])));
+    cek('E6 template & daftar: judul sesuai, contoh terbaca ulang',['talangan','manual','rincian'].every(j=>{const B=KVX.baca(d,j,KVX.tulisCsv(KVX.template(d,j)));return B.length>=2&&KVX.periksa(d,j,B).every(o=>!o.e.some(e=>/kategori|tanggal|jumlah/.test(e)));})&&KVX.daftar(d).some(r=>r[0]==='Kategori'&&r[1]==='Rumah › Utilitas › Listrik'));
+    cek('E7 kolom wajib hilang → pesan jelas',(()=>{try{KVX.baca(d,'manual','Tanggal;Jumlah\n2026-01-01;5');return false;}catch(e){return /Kolom Akun, Kategori/.test(e.message);}})()); }
   // L10 hapus pinjaman: tanda dilepas di transaksi & penerima
   const Hh=KVL.rencanaHapusPinjaman(d,'PJ001'); const rH=MZ.terapkanLokal(rr,Hh.R), dH=MZ.bangun(rH);
   cek('L10 hapus pinjaman: transaksi tetap, tanda & Id Pinjaman penerima dilepas',!dH.pinj.length&&!dH.trx.some(t=>t.idPinjaman)&&dH.trx.length===d.trx.length&&KVL.penerima(dH).every(x=>!x.pinj));

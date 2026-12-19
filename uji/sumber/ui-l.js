@@ -14,7 +14,7 @@ function bilahL(hp) {
   return '<span class="kv-seg kvg-tab">' + [['hutang', 'Hutang', nH], ['piutang', 'Piutang', nP], ['penerima', 'Penerima', nN]].map(([v, l, n]) => '<button class="' + (g.tab === v ? 'on' : '') + '" data-a="lTab" data-v="' + v + '">' + l + (n ? ' · ' + n : '') + '</button>').join('') + '</span>' +
     '<label class="kv-cari kvn-cari">' + IKCARI + '<input type="search" data-i="lCari" value="' + esc(g.q) + '" placeholder="' + (g.tab === 'penerima' ? 'Cari penerima…' : 'Cari pinjaman…') + '" aria-label="Cari" enterkeyhint="search"></label>';
 }
-const kanL = () => (lG().tab === 'penerima' ? '<button class="btn pri" data-a="lPnBaru">+ Penerima</button>' : '<button class="btn pri" data-a="lPjBaru">+ Pinjaman</button>');
+const kanL = () => (lG().tab === 'penerima' ? '<button class="btn pri" data-a="lPnBaru">+ Penerima</button>' : (lG().tab === 'hutang' && S.D.pinj.some((p) => p.jenis !== 'Piutang') && !diHP2() ? '<button class="btn" data-a="xBuka" data-v="talangan" title="Impor talangan dari Excel (CSV)">⇪ Talangan CSV</button>' : '') + '<button class="btn pri" data-a="lPjBaru">+ Pinjaman</button>');
 
 function vPinjamanL() {
   const D = S.D, g = lG(), hp = diHP2(), R = KVL.semua(D), H = R.filter((r) => r.hut), P = R.filter((r) => !r.hut), PN = KVL.penerima(D), nB = KVL.belum(D).reduce((s, x) => s + x.n, 0), y = MZ.hariIni().slice(0, 4);
@@ -193,7 +193,7 @@ Object.assign(A, {
   lBuka(el) { const b = lG().buka; b[el.dataset.v] = !b[el.dataset.v]; },
   lBln(el) { const [id, ym] = el.dataset.v.split('|'), r = KVL.hitung(S.D, S.D.pinj.find((p) => p.id === id)), L = r.T.filter((t) => (t.bln || MZ.ymOfTgl(t.tgl)) === ym); bukaIntip(el, r.p.nama, MZ.ymLabel(ym), L, { ym: '', f: { ids: L.map((t) => t.id) } }); },
   lTrx(el) { tMulai(el.dataset.v); },
-  lTalang(el) { cMulai({ pos: 'Ditalangi', pinj: el.dataset.v }); },
+  lTalang(el) { cMulai({ pos: 'Ditalangi', pinj: el.dataset.v, baris: [tlBaris()] }); },
   lThn(el) { if (el.dataset.v) S.lL.thn = el.dataset.v; },
   lKeTrx(el) { const [id, ym] = el.dataset.v.split('|'), ids = S.D.trx.filter((t) => t.idPinjaman === id && (!ym || (t.bln || MZ.ymOfTgl(t.tgl)) === ym)).map((t) => t.id); return lPindah(() => { if (ym) { S.thn = ym.slice(0, 4); S.bln = ym.slice(4); S.perPilih = true; } else S.bln = ''; keTrx({ ids }); }); },
   lPjBaru(el) { return lPindah(() => lLaci('pinj', { id: '' }, { nama: '', jenis: el.dataset.v === 'Piutang' || lG().tab === 'piutang' ? 'Piutang' : 'Hutang', pokok: null, tgl: '', akun: '', ket: '', titip: '' })); },
