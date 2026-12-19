@@ -773,6 +773,11 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   // L12 ubah paket jadi 2 bagian → baris ketiga dihapus, bukan ditambah
   R=KVL.rencanaPenerima(d,p.id,{nama:'Kerabat A',kenali:'9988776655',aturan:'paket',komp:[{angId:'A03',jml:30000000},{angId:aK.id,jml:100000000}],pinj:'PJ001',mulai:'',aktif:true});
   cek('L12 ubah penerima: 1 baris dihapus, Jumlah bagian 2 diganti, tanpa baris baru',R.hapusBaris.length===1&&!R.tambah.length&&R.ubah.some(u=>u.kolom==='Anggaran Id'&&u.baru===aK.id),JSON.stringify(R));
+  // L15 tabel setahun di laci + kolom Keterangan
+  { const r15=KVL.hitung(d,d.pinj[0],'2026-12-01'), B=KVL.setahun(r15,'2026'), sep=B[8], okt=B[9], agu=B[7];
+    cek('L15 setahun: Agu kosong (sebelum mulai), Sep diterima 2jt · dibayar 1jt · sisa 6jt · 2 transaksi, Okt sisa 5jt',agu.sisa==null&&sep.cair===200000000&&sep.bayar===100000000&&sep.sisa===600000000&&sep.n===2&&okt.sisa===500000000&&KVL.tahun(r15).join()==='2026',JSON.stringify(B.slice(7,11)));
+    const R15=KVL.rencanaPinjaman(d,'PJ001',{nama:'Hutang kerabat',jenis:'Hutang',pokok:500000000,tgl:'2026-09-01',akun:'BCA 5142',ket:'tanpa bunga'}), d15=MZ.bangun(MZ.terapkanLokal(rr,R15));
+    cek('L15b keterangan pinjaman tersimpan di kolom Keterangan',R15.ubah.length===1&&R15.ubah[0].kolom==='Keterangan'&&d15.pinj[0].ket==='tanpa bunga',JSON.stringify(R15.ubah)); }
   // L10 hapus pinjaman: tanda dilepas di transaksi & penerima
   const Hh=KVL.rencanaHapusPinjaman(d,'PJ001'); const rH=MZ.terapkanLokal(rr,Hh.R), dH=MZ.bangun(rH);
   cek('L10 hapus pinjaman: transaksi tetap, tanda & Id Pinjaman penerima dilepas',!dH.pinj.length&&!dH.trx.some(t=>t.idPinjaman)&&dH.trx.length===d.trx.length&&KVL.penerima(dH).every(x=>!x.pinj));

@@ -462,3 +462,9 @@ button.kvl-br2{all:unset;box-sizing:border-box;display:grid;grid-template-column
 .kvl-pr .kvt-tip0,.kvg-pr .kvt-tip0,.kvl-br .kvt-tip0,.kv-pbar .kvt-tip0,td .kvt-tip0,.kvt-bb .kvt-tip0,.kvt-nomf .kvt-tip0,.kvg-ur .kvt-tip0,.kvg-pop .kvt-tip0{display:none}
 .kvl-pr .kvt-tip,.kvl-br .kvt-tip{grid-column:1/-1}
 @media (max-width:699px){.kvl-bh,.kvl-br2,button.kvl-br2{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr);}.kvl-bh>span:nth-child(2),.kvl-br2>:nth-child(2){display:none}.kvl-form{grid-template-columns:1fr 1fr}}
+/* laci pinjaman: form + tabel Jan–Des dalam satu kartu */
+.kvl-thn{display:flex;align-items:center;gap:10px;margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--color-border)}.kvl-thn>b{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted)}.kvl-thn .kv2-nav .ib{width:28px;height:28px}.kvl-thn>.t-muted{margin-left:auto}
+.tb.kvl-tbl{table-layout:fixed;width:100%}.tb.kvl-tbl td,.tb.kvl-tbl th{padding:6px 8px;vertical-align:middle;font-size:13px}.tb.kvl-tbl th{font-size:11px}.tb.kvl-tbl .kv3-kecil{font-size:11px}.tb.kvl-tbl tr.click:hover td{background:var(--color-surface-2)}
+@media (max-width:699px){.kvl-thn>.t-muted{display:none}.tb.kvl-tbl td,.tb.kvl-tbl th{padding:6px 4px;font-size:12px}}
+.kvl-cb{width:24%}@media (max-width:699px){.kvl-cb{width:19%}}
+.kvl-laci .dr-s>*{flex-shrink:0}
