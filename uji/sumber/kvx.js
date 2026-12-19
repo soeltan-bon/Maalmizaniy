@@ -4,7 +4,7 @@
      manual   : Tanggal · Akun · Arah · Kategori · Jumlah · Merchant · Keterangan     → catatan manual (ditautkan saat korannya diimpor)
      rincian  : Grup · Tanggal · Akun · Kategori · Jumlah · Merchant · Keterangan      → melengkapi transaksi koran yang sudah ada
                 (Grup sama = pecahan satu transaksi; totalnya = nominal koran; dicari di akun itu, ±3 hari)
-   Kategori ditulis "Kategori › Subkategori › Subjek" (› > / | juga boleh), cukup bagian belakangnya bila tidak ambigu, atau Anggaran Id.
+   Kategori ditulis "Kategori › Subkategori › Subjek" (> | · juga boleh; / bagian dari nama), cukup bagian belakangnya bila tidak ambigu, atau Anggaran Id.
    Impor hanya menambah/melengkapi; baris yang sudah ada dilewati. */
 const KVX = {};
 KVX.T = {
@@ -38,28 +38,53 @@ KVX.angka = function (v) {
   else if (dot >= 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   const n = Number(s); return isFinite(n) ? Math.round((neg ? -n : n) * 100) : NaN;
 };
-KVX.BLN = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, agt: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
-KVX.tgl = function (v) {
-  const s = String(v == null ? '' : v).trim(); let m;
-  const ok = (y, mo, d) => { y = +y; if (y < 100) y += 2000; const dt = new Date(Date.UTC(y, mo - 1, d)); return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === +d ? y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0') : ''; };
-  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return ok(m[1], +m[2], +m[3]);
-  if ((m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/.exec(s))) return ok(m[3], +m[2], +m[1]);
-  if ((m = /^(\d{1,2})[\s\-]+([A-Za-z]{3})[a-z]*[\s\-]+(\d{2,4})$/.exec(s)) && KVX.BLN[m[2].toLowerCase()]) return ok(m[3], KVX.BLN[m[2].toLowerCase()], +m[1]);
-  if (/^\d{5}$/.test(s)) { const dt = new Date(Date.UTC(1899, 11, 30) + +s * 864e5); return dt.toISOString().slice(0, 10); }   // nomor seri tanggal Excel
-  return '';
+KVX.BLN = { jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mar: 3, maret: 3, march: 3, apr: 4, april: 4, mei: 5, may: 5, jun: 6, juni: 6, june: 6, jul: 7, juli: 7, july: 7,
+  agu: 8, agt: 8, agustus: 8, aug: 8, august: 8, sep: 9, sept: 9, september: 9, okt: 10, oktober: 10, oct: 10, october: 10, nov: 11, nopember: 11, november: 11, des: 12, desember: 12, dec: 12, december: 12 };
+KVX.bln = (w) => KVX.BLN[String(w || '').toLowerCase().replace(/\.$/, '')] || 0;
+/* tanggal lengkap → 'yyyy-mm-dd'; KVX.tglInfo juga mengenali bulan saja ("Jan 2026", "2026-01") → tanggal 1, ditandai kira */
+KVX.tgl = (v) => KVX.tglInfo(v).tgl && !KVX.tglInfo(v).kira ? KVX.tglInfo(v).tgl : '';
+KVX.tglInfo = function (v) {
+  let s = String(v == null ? '' : v).trim().replace(/^[A-Za-z]+,\s*/, '').replace(/\s+/g, ' '), m;   // "Saturday, 24 January 2026" / "Sabtu, 24 Januari 2026"
+  const ok = (y, mo, d) => { y = +y; if (y < 100) y += 2000; const dt = new Date(Date.UTC(y, mo - 1, d)); return mo >= 1 && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === +d ? y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0') : ''; };
+  const r = (t, kira) => ({ tgl: t || '', kira: !!(t && kira) });
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return r(ok(m[1], +m[2], +m[3]));
+  if ((m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/.exec(s))) return r(ok(m[3], +m[2], +m[1]));
+  if ((m = /^(\d{1,2})[\s\-]+([A-Za-z]+)\.?[\s\-,]+(\d{2,4})$/.exec(s)) && KVX.bln(m[2])) return r(ok(m[3], KVX.bln(m[2]), +m[1]));
+  if ((m = /^([A-Za-z]+)\.? (\d{1,2}),? (\d{4})$/.exec(s)) && KVX.bln(m[1])) return r(ok(m[3], KVX.bln(m[1]), +m[2]));   // January 24, 2026
+  if (/^\d{5}(\.\d+)?$/.test(s)) { const dt = new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5); return r(dt.toISOString().slice(0, 10)); }   // nomor seri Excel
+  if ((m = /^([A-Za-z]+)\.?[\s\-]+(\d{2,4})$/.exec(s)) && KVX.bln(m[1])) return r(ok(m[2], KVX.bln(m[1]), 1), true);   // bulan saja
+  if ((m = /^(\d{4})-(\d{1,2})$/.exec(s)) || (m = /^(\d{1,2})[/\-](\d{4})$/.exec(s))) { const y = m[1].length === 4 ? m[1] : m[2], mo = m[1].length === 4 ? m[2] : m[1]; return r(ok(y, +mo, 1), true); }
+  return r('');
 };
 /* ---------- nama → data ---------- */
 KVX.jalur = (a) => [a.kat, a.sub, a.subj, a.obj].filter(Boolean).join(' › ');
+KVX.lev = function (x, y) { if (x === y) return 0; const m = x.length, n = y.length; if (Math.abs(m - n) > 3) return 9; let p = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); p = c; } return p[n]; };
+KVX.mirip = (x, y) => x === y || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x))) || KVX.lev(x, y) <= Math.max(1, Math.floor(Math.max(x.length, y.length) / 7));
 KVX.kategori = function (D, teks, pos) {
-  const s = String(teks || '').trim(); if (!s) return { e: 'kategori kosong' };
+  const s = String(teks || '').trim(); if (!s) return { e: 'kategori kosong', kosong: true };
   if (D.angBy[s]) { const a = D.angBy[s]; return pos && a.pos !== pos ? { e: s + ' adalah kategori uang ' + a.pos.toLowerCase() } : { a }; }
-  const p = s.split(/\s*(?:›|>|\/|\|)\s*/).map(MZ.norm).filter(Boolean), n = p.length;
-  const C = D.ang.filter((a) => (!pos || a.pos === pos) && !MZ.isPindahKat(a.kat)).filter((a) => { const A = [a.kat, a.sub, a.subj].concat(a.obj ? [a.obj] : []).map(MZ.norm), B = A.slice(0, 3);
-    const akhir = (X) => X.length >= n && X.slice(-n).every((x, i) => x === p[i]); return akhir(A) || (a.obj && akhir(B)); });
-  if (C.length === 1) return { a: C[0] };
-  if (!C.length) return { e: 'kategori "' + s + '" tidak ditemukan' + (pos ? ' (uang ' + pos.toLowerCase() + ')' : '') };
-  const pas = C.filter((a) => !a.obj || MZ.norm(a.obj) === p[n - 1]); if (pas.length === 1) return { a: pas[0] };
-  return { e: 'kategori "' + s + '" ambigu: ' + C.slice(0, 3).map(KVX.jalur).join(' / ') + (C.length > 3 ? ' …' : '') };
+  const p = s.split(/\s*(?:›|>|\||·)\s*/).map(MZ.norm).filter(Boolean);
+  const L = D.ang.filter((a) => (!pos || a.pos === pos) && !MZ.isPindahKat(a.kat)), A = (a) => [a.kat, a.sub, a.subj].concat(a.obj ? [a.obj] : []).map(MZ.norm);
+  const cari = (q, sama) => { const n = q.length; return L.filter((a) => { const X = A(a), B = X.slice(0, 3), akhir = (Y) => Y.length >= n && Y.slice(-n).every((x, i) => sama(x, q[i])); return akhir(X) || (a.obj && akhir(B)); }); };
+  const pilih = (C, q) => { if (C.length === 1) return C[0]; const pas = C.filter((a) => !a.obj || MZ.norm(a.obj) === q[q.length - 1]); return pas.length === 1 ? pas[0] : (C.filter((a) => !a.obj).length === 1 ? C.find((a) => !a.obj) : null); };
+  let C = cari(p, (x, y) => x === y), a = pilih(C, p); if (a) return { a };
+  if (C.length > 1) return { e: 'kategori "' + s + '" ambigu: ' + C.slice(0, 3).map(KVX.jalur).join(' / ') + (C.length > 3 ? ' …' : '') };
+  // objek yang belum ada → subjeknya
+  if (p.length >= 2) { const q = p.slice(0, -1), C2 = cari(q, (x, y) => x === y).filter((x) => !x.obj); if (C2.length === 1) return { a: C2[0], catatan: 'objek "' + s.split(/\s*(?:›|>|\||·)\s*/).pop() + '" belum ada — dicatat ke subjeknya' }; }
+  // salah ketik kecil / terpotong
+  C = cari(p, KVX.mirip); a = pilih(C, p); if (!a && p.length >= 2) { const C3 = cari(p.slice(0, -1), KVX.mirip).filter((x) => !x.obj); if (C3.length === 1) a = C3[0]; }
+  if (a) return { a, catatan: 'dibaca sebagai ' + KVX.jalur(a) };
+  return { e: 'kategori "' + s + '" tidak ditemukan' + (pos ? ' (uang ' + pos.toLowerCase() + ')' : '') };
+};
+/* kategori kosong: ditebak dari merchant / keterangan (aturan Merchant, lalu riwayat transaksi) */
+KVX.tebak = function (D, merch, ket, pos) {
+  const ok = (a) => a && a.pos === pos && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a), m = MZ.norm(merch), k = MZ.norm(ket);
+  if (m) { const r = D.merch.find((x) => MZ.norm(x.nama) === m && ok(D.angBy[x.angId])); if (r) return D.angBy[r.angId];
+    const n = {}; D.trx.forEach((t) => { if (MZ.norm(t.merch) === m && ok(D.angBy[t.angId])) n[t.angId] = (n[t.angId] || 0) + 1; }); const b = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; if (b) return D.angBy[b[0]]; }
+  const teks = [merch, ket].filter(Boolean).join(' '); if (teks) { const h = D.merch.filter((x) => x.kata && x.kata.length >= 3 && ok(D.angBy[x.angId]) && IMPOR.cocokKata(x.kata, teks)).sort((x, y) => y.kata.length - x.kata.length)[0]; if (h) return D.angBy[h.angId]; }
+  if (k) { const n = {}; D.trx.forEach((t) => { if (t.ket && MZ.norm(KVT.polos(t.ket)) === k && ok(D.angBy[t.angId])) n[t.angId] = (n[t.angId] || 0) + 1; }); const b = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; if (b) return D.angBy[b[0]]; }
+  return null;
 };
 KVX.akun = function (D, teks) {
   const s = MZ.norm(teks); if (!s) return { e: 'akun kosong' };
@@ -82,18 +107,22 @@ KVX.baca = function (D, jenis, teks) {
   return L.slice(1).map((r) => { const o = { no: r.no }; T.kol.forEach((k) => { o[k] = ambil(r, k); }); return o; });
 };
 /* periksa: tiap baris → { no, ok, e, ...nilai terbaca, sudah } */
-KVX.periksa = function (D, jenis, B) {
+KVX.periksa = function (D, jenis, B, U) {
+  U = U || {};
   const H = B.map((r) => {
-    const o = { no: r.no, r, e: [] }, err = (x) => { if (x) o.e.push(x); };
-    o.tgl = KVX.tgl(r.Tanggal); if (!o.tgl) err('tanggal "' + r.Tanggal + '" tidak terbaca');
+    const o = { no: r.no, r, e: [], cat: [], merch: r.Merchant || '', ket: r.Keterangan || '' }, err = (x) => { if (x) o.e.push(x); }, u = U[r.no] || {};
+    if (u.tgl) o.tgl = u.tgl; else { const ti = KVX.tglInfo(r.Tanggal); o.tgl = ti.tgl; if (ti.kira) o.cat.push('hanya bulan — dipakai tanggal ' + MZ.tglLabel(ti.tgl)); }
+    if (!o.tgl) { err('tanggal "' + r.Tanggal + '" tidak terbaca'); o.perluTgl = true; }
     o.jml = KVX.angka(r.Jumlah); if (!(o.jml > 0)) err('jumlah "' + r.Jumlah + '" tidak valid');
-    o.merch = r.Merchant || ''; o.ket = r.Keterangan || '';
-    if (jenis === 'talangan') { const p = KVX.pinjaman(D, r['Ditalangi oleh']); o.pj = p.p; err(p.e); const k = KVX.kategori(D, r.Kategori, 'Keluar'); o.a = k.a; err(k.e); if (o.a && MZ.subjPinjaman(o.a)) err('kategori talangan harus biaya, bukan subjek pinjaman'); }
+    const kat = (pos, posT) => { if (u.angId && D.angBy[u.angId]) { o.a = D.angBy[u.angId]; return; } const k = KVX.kategori(D, r.Kategori, pos);
+      if (k.kosong && (pos || posT)) { const t = KVX.tebak(D, o.merch, o.ket, pos || posT); if (t) { o.a = t; o.cat.push('kategori ditebak: ' + KVX.jalur(t)); return; } }
+      o.a = k.a; if (k.catatan) o.cat.push(k.catatan); if (k.e) { err(k.e); o.perluKat = true; } };
+    if (jenis === 'talangan') { const p = KVX.pinjaman(D, u.pinj || r['Ditalangi oleh']); o.pj = p.p; err(p.e); kat('Keluar'); if (o.a && MZ.subjPinjaman(o.a)) { err('kategori talangan harus biaya, bukan subjek pinjaman'); o.perluKat = true; } }
     else {
       const ak = KVX.akun(D, r.Akun); o.akun = ak.a; err(ak.e);
       o.pos = jenis === 'manual' ? (/^m/i.test(r.Arah || '') ? 'Masuk' : /^k/i.test(r.Arah || '') || !r.Arah ? 'Keluar' : '') : '';
       if (jenis === 'manual' && !o.pos) err('arah "' + r.Arah + '" harus Keluar atau Masuk');
-      const k = KVX.kategori(D, r.Kategori, o.pos || null); o.a = k.a; err(k.e);
+      kat(o.pos || null, 'Keluar');
       if (o.akun && o.tgl && KV.terkunci(D, o.akun.nama, MZ.ymOfTgl(o.tgl))) err('bulan ' + MZ.ymLabel(MZ.ymOfTgl(o.tgl)) + ' ' + o.akun.nama + ' terkunci');
       if (jenis === 'rincian') o.grup = r.Grup ? r.Grup : '#' + r.no;
     }

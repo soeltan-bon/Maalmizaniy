@@ -160,6 +160,7 @@ function terapkanPilih(key, n, v) {
   if (key === 'kvcSemua') { if (v && v.startsWith('A:')) kvcM().forEach((o) => { if (kvcStatus(o) === 'pilih') S.kvc.pil[o.r.id] = v.slice(2); }); return; }
   if (tPilihKat(key, n, v)) return;
   if (lPilihKat(key, n, v)) return;
+  if (xPilihKat(key, n, v)) return;
   if (brPilih(key, n, v)) return;
   const I = S.trx; if (!I) return;
   if (key === 'pecahSub') { const [rn, i] = String(n).split('_'), b = I.K[rn].bagian[+i], a = v && v.startsWith('A:') ? v.slice(2) : ''; if (b.angId !== a) delete b.pinj; b.angId = a; return; }
