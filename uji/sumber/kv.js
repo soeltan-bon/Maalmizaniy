@@ -74,6 +74,37 @@ KV.kembar = function (D) {
   const dok = Object.values(pr).map((o) => Object.assign(o, { nA: nDok[o.a], nB: nDok[o.b] }));
   return (D._kembar = { by, dok, n: Object.keys(by).length / 2 });
 };
+/* impor: file koran yang periodenya tumpang tindih dengan koran lain akun itu (mis. unduhan CSV sebagian yang ikut memuat
+   baris bulan sebelumnya). Baris yang persis sama (tanggal, nominal, catatan bank) dengan baris koran yang tersimpan:
+   - di koran bulan SEBELUMNYA → dilewati; saldo awal file digeser sebesar baris yang dilewati, jadi rantai saldo tetap menyambung
+   - di koran bulan SESUDAHNYA (koran resmi datang setelah CSV sebagian tersimpan) → ditolak: hapus impor yang sesudahnya dulu
+   Baris kembar di dokumen yang sama (impor ulang / timpa) bukan urusan fungsi ini. */
+KV.kunciBaris = (tgl, debet, kredit, cb) => [tgl, debet, kredit, String(cb || '').replace(/\s+/g, ' ').trim().toUpperCase()].join('|');
+KV.saringKembar = function (D, doc, akun) {
+  const rekon = String(doc.bulan || ''), id = 'KV-' + String(akun || '').replace(/\s+/g, '') + '-' + rekon, info = { lewat: 0, dari: {}, blok: {}, nBlok: 0 };
+  if (!akun || !/^\d{6}$/.test(rekon) || !doc.rows) return { doc, info };
+  const sisa = {}; D.konv.forEach((k) => { if (k.akun !== akun || k.doc === id) return; const key = KV.kunciBaris(k.tgl, k.debet, k.kredit, k.cb); (sisa[key] = sisa[key] || []).push(k); });
+  if (!Object.keys(sisa).length) return { doc, info };
+  let geser = 0, tglMaks = '';
+  const rows = doc.rows.map((r) => {
+    if (r.lewati) return r;
+    const sen = Math.round(r.jml * 100), L = sisa[KV.kunciBaris(r.tgl, sen < 0 ? -sen : 0, sen > 0 ? sen : 0, r.cb)];
+    if (!L || !L.length) return r;
+    const k = L.shift();
+    if (k.rekon >= rekon) { info.blok[k.doc] = (info.blok[k.doc] || 0) + 1; info.nBlok++; return r; }
+    info.dari[k.doc] = (info.dari[k.doc] || 0) + 1; info.lewat++; geser += sen; if (r.tgl > tglMaks) tglMaks = r.tgl;
+    return Object.assign({}, r, { lewati: true, kembar: k.doc });
+  });
+  if (!info.lewat) return { doc, info };
+  const d2 = Object.assign({}, doc, { rows });
+  if (doc.saldoAwal != null) d2.saldoAwal = (Math.round(doc.saldoAwal * 100) + geser) / 100;
+  if (tglMaks && (!doc.dari || tglMaks > doc.dari)) d2.dari = tglMaks;
+  return { doc: d2, info };
+};
+/* label singkat dokumen: "DBS 7248 Okt 2026" */
+KV.namaDok = (D, id) => { const d = D.dok.find((x) => x.id === id) || D.konv.find((k) => k.doc === id) || {}; return (d.akun || '') + ' ' + MZ.ymLabel(d.rekon || String(id).slice(-6), 1); };
+/* dokumen ini punya baris kembar dengan file lain? (dipakai juga saat saldonya cocok: CSV tanpa saldo disambung otomatis) */
+KV.kembarDok = (D, id) => { const kb = KV.kembar(D).dok.find((x) => x.a === id || x.b === id); return kb ? { jenis: 'kembar', lain: kb.a === id ? kb.b : kb.a, n: kb.n, nIni: kb.a === id ? kb.nA : kb.nB, nLain: kb.a === id ? kb.nB : kb.nA } : null; };
 /* kenapa saldo koran beda dengan sheet Dokumen: dihitung berantai dari Saldo Awal akun → cari titik awal bedanya
    awal   : koran pertama akun — Saldo Awal di sheet Akun ≠ saldo awal di koran
    celah  : saldo awal koran ini ≠ saldo akhir koran sebelumnya (ada bulan yang terlewat / salah file)
@@ -84,8 +115,8 @@ KV.selisihSebab = function (D, docs) {
   Object.values(per).forEach((L) => { L.sort((a, b) => (a.rekon + (a.mulai || '')).localeCompare(b.rekon + (b.mulai || ''))); let asal = null;
     L.forEach((d, i) => { const s = d.simpan, p = L[i - 1], a = D.akunBy[d.akun] || {}; if (!s || d.status !== 'selisih') { if (d.status !== 'selisih') asal = null; return; }
       const isi = (s.baris || 0) !== d.baris || (s.saldoAwal != null && s.saldoAkhir != null && s.saldoAkhir - s.saldoAwal !== d.kredit - d.debet);
-      let o; const kb = KV.kembar(D).dok.find((x) => x.a === d.id || x.b === d.id);
-      if (kb) o = { jenis: 'kembar', lain: kb.a === d.id ? kb.b : kb.a, n: kb.n, nIni: kb.a === d.id ? kb.nA : kb.nB, nLain: kb.a === d.id ? kb.nB : kb.nA };
+      let o = KV.kembarDok(D, d.id);
+      if (o) ;
       else if (isi) o = { jenis: 'isi', beda: (s.saldoAkhir - s.saldoAwal) - (d.kredit - d.debet), baris: [s.baris || 0, d.baris] };
       else if (!p && s.saldoAwal != null && s.saldoAwal !== (a.saldoAwal || 0)) o = { jenis: 'awal', beda: s.saldoAwal - (a.saldoAwal || 0), koran: s.saldoAwal, akun: a.saldoAwal || 0, tgl: d.mulai };
       else if (p && p.simpan && p.simpan.saldoAkhir != null && s.saldoAwal != null && s.saldoAwal !== p.simpan.saldoAkhir) o = { jenis: 'celah', beda: s.saldoAwal - p.simpan.saldoAkhir, dari: p, };

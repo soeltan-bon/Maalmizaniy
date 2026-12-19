@@ -4418,6 +4418,37 @@ KV.kembar = function (D) {
   const dok = Object.values(pr).map((o) => Object.assign(o, { nA: nDok[o.a], nB: nDok[o.b] }));
   return (D._kembar = { by, dok, n: Object.keys(by).length / 2 });
 };
+/* impor: file koran yang periodenya tumpang tindih dengan koran lain akun itu (mis. unduhan CSV sebagian yang ikut memuat
+   baris bulan sebelumnya). Baris yang persis sama (tanggal, nominal, catatan bank) dengan baris koran yang tersimpan:
+   - di koran bulan SEBELUMNYA → dilewati; saldo awal file digeser sebesar baris yang dilewati, jadi rantai saldo tetap menyambung
+   - di koran bulan SESUDAHNYA (koran resmi datang setelah CSV sebagian tersimpan) → ditolak: hapus impor yang sesudahnya dulu
+   Baris kembar di dokumen yang sama (impor ulang / timpa) bukan urusan fungsi ini. */
+KV.kunciBaris = (tgl, debet, kredit, cb) => [tgl, debet, kredit, String(cb || '').replace(/\s+/g, ' ').trim().toUpperCase()].join('|');
+KV.saringKembar = function (D, doc, akun) {
+  const rekon = String(doc.bulan || ''), id = 'KV-' + String(akun || '').replace(/\s+/g, '') + '-' + rekon, info = { lewat: 0, dari: {}, blok: {}, nBlok: 0 };
+  if (!akun || !/^\d{6}$/.test(rekon) || !doc.rows) return { doc, info };
+  const sisa = {}; D.konv.forEach((k) => { if (k.akun !== akun || k.doc === id) return; const key = KV.kunciBaris(k.tgl, k.debet, k.kredit, k.cb); (sisa[key] = sisa[key] || []).push(k); });
+  if (!Object.keys(sisa).length) return { doc, info };
+  let geser = 0, tglMaks = '';
+  const rows = doc.rows.map((r) => {
+    if (r.lewati) return r;
+    const sen = Math.round(r.jml * 100), L = sisa[KV.kunciBaris(r.tgl, sen < 0 ? -sen : 0, sen > 0 ? sen : 0, r.cb)];
+    if (!L || !L.length) return r;
+    const k = L.shift();
+    if (k.rekon >= rekon) { info.blok[k.doc] = (info.blok[k.doc] || 0) + 1; info.nBlok++; return r; }
+    info.dari[k.doc] = (info.dari[k.doc] || 0) + 1; info.lewat++; geser += sen; if (r.tgl > tglMaks) tglMaks = r.tgl;
+    return Object.assign({}, r, { lewati: true, kembar: k.doc });
+  });
+  if (!info.lewat) return { doc, info };
+  const d2 = Object.assign({}, doc, { rows });
+  if (doc.saldoAwal != null) d2.saldoAwal = (Math.round(doc.saldoAwal * 100) + geser) / 100;
+  if (tglMaks && (!doc.dari || tglMaks > doc.dari)) d2.dari = tglMaks;
+  return { doc: d2, info };
+};
+/* label singkat dokumen: "DBS 7248 Okt 2026" */
+KV.namaDok = (D, id) => { const d = D.dok.find((x) => x.id === id) || D.konv.find((k) => k.doc === id) || {}; return (d.akun || '') + ' ' + MZ.ymLabel(d.rekon || String(id).slice(-6), 1); };
+/* dokumen ini punya baris kembar dengan file lain? (dipakai juga saat saldonya cocok: CSV tanpa saldo disambung otomatis) */
+KV.kembarDok = (D, id) => { const kb = KV.kembar(D).dok.find((x) => x.a === id || x.b === id); return kb ? { jenis: 'kembar', lain: kb.a === id ? kb.b : kb.a, n: kb.n, nIni: kb.a === id ? kb.nA : kb.nB, nLain: kb.a === id ? kb.nB : kb.nA } : null; };
 /* kenapa saldo koran beda dengan sheet Dokumen: dihitung berantai dari Saldo Awal akun → cari titik awal bedanya
    awal   : koran pertama akun — Saldo Awal di sheet Akun ≠ saldo awal di koran
    celah  : saldo awal koran ini ≠ saldo akhir koran sebelumnya (ada bulan yang terlewat / salah file)
@@ -4428,8 +4459,8 @@ KV.selisihSebab = function (D, docs) {
   Object.values(per).forEach((L) => { L.sort((a, b) => (a.rekon + (a.mulai || '')).localeCompare(b.rekon + (b.mulai || ''))); let asal = null;
     L.forEach((d, i) => { const s = d.simpan, p = L[i - 1], a = D.akunBy[d.akun] || {}; if (!s || d.status !== 'selisih') { if (d.status !== 'selisih') asal = null; return; }
       const isi = (s.baris || 0) !== d.baris || (s.saldoAwal != null && s.saldoAkhir != null && s.saldoAkhir - s.saldoAwal !== d.kredit - d.debet);
-      let o; const kb = KV.kembar(D).dok.find((x) => x.a === d.id || x.b === d.id);
-      if (kb) o = { jenis: 'kembar', lain: kb.a === d.id ? kb.b : kb.a, n: kb.n, nIni: kb.a === d.id ? kb.nA : kb.nB, nLain: kb.a === d.id ? kb.nB : kb.nA };
+      let o = KV.kembarDok(D, d.id);
+      if (o) ;
       else if (isi) o = { jenis: 'isi', beda: (s.saldoAkhir - s.saldoAwal) - (d.kredit - d.debet), baris: [s.baris || 0, d.baris] };
       else if (!p && s.saldoAwal != null && s.saldoAwal !== (a.saldoAwal || 0)) o = { jenis: 'awal', beda: s.saldoAwal - (a.saldoAwal || 0), koran: s.saldoAwal, akun: a.saldoAwal || 0, tgl: d.mulai };
       else if (p && p.simpan && p.simpan.saldoAkhir != null && s.saldoAwal != null && s.saldoAwal !== p.simpan.saldoAkhir) o = { jenis: 'celah', beda: s.saldoAwal - p.simpan.saldoAkhir, dari: p, };
@@ -6102,7 +6133,7 @@ if (typeof module !== 'undefined') module.exports = KVS;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:laci-20261219c';
+const BUILD = 'MZUJI:csv-20261219d';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -6333,7 +6364,10 @@ function susunImpor() {
   const akhirPer = {};
   I.dok = I.docs.map((d) => {
     const id = 'KV-' + String(d.akun || '').replace(/\s+/g, '') + '-' + String(d.bulan || '');
-    const o = Object.assign(IMPOR.dokumen(S.D, d, d.akun, akhirPer[d.akun], { timpa: !!I.timpa[id] }), { hash: d.hash });
+    const K = KV.saringKembar(S.D, d, d.akun), kb = K.info;   // baris yang sudah ada di koran lain akun ini dilewati / ditolak
+    const o = Object.assign(IMPOR.dokumen(S.D, K.doc, d.akun, akhirPer[d.akun], { timpa: !!I.timpa[id] }), { hash: d.hash, kembar: kb.lewat || kb.nBlok ? kb : null });
+    if (kb.lewat && !o.rows.length) { o.masalah = ['semua ' + kb.lewat + ' baris sudah ada di koran ' + Object.keys(kb.dari).map((x) => KV.namaDok(S.D, x)).join(', ') + ' — tidak ada yang perlu diimpor']; o.status = 'gagal'; }
+    if (kb.nBlok) { o.masalah.unshift(kb.nBlok + ' baris file ini sudah tersimpan di koran ' + Object.keys(kb.blok).map((x) => KV.namaDok(S.D, x)).join(', ') + ' (sesudahnya). Bila file ini koran resminya, hapus impor itu dulu, lalu unggah lagi'); o.status = 'gagal'; }
     if (d.akun) akhirPer[d.akun] = o; return o;
   });
   render();
@@ -6424,7 +6458,7 @@ function vGerbang() {
       return '<tr><td class="ell" style="max-width:240px;white-space:normal">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + (doc.kunci ? ' · no. …' + esc(String(doc.kunci).slice(-4)) : '') + '</span></td>' +
         '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.filter((a) => a.aktif !== false).map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + esc(MZ.ymLabel(d.rekon, 1) || '—') + '</td><td class="r num">' + d.rows.length + '</td>' +
         '<td class="r num">' + (doc.saldoAwal == null || doc._manual ? saldoIn('saldoAwal', d.saldoAwal) : rp(d.saldoAwal)) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num klr">' + rp(d.debet) + '</td><td class="r num"><b>' + (doc.saldoAkhir == null || doc._manual ? saldoIn('saldoAkhir', d.saldoAkhir) : rp(d.saldoAkhir)) + '</b></td>' +
-        '<td style="white-space:normal">' + hasil + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') +
+        '<td style="white-space:normal">' + hasil + (d.kembar && d.kembar.lewat && d.status !== 'gagal' ? '<div class="sm">⧉ ' + d.kembar.lewat + ' baris dilewati — sudah ada di koran ' + esc(Object.keys(d.kembar.dari).map((x) => KV.namaDok(D, x)).join(', ')) + '. Saldo awal digeser ke sesudah baris itu.</div>' : '') + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn" style="height:26px" data-a="docBaris" data-v="' + i + '">' + (I.lihat === d.file ? 'Tutup baris' : 'Lihat ' + d.rows.length + ' baris') + '</button>' +
         (d.bisaTimpa ? '<button class="btn" style="height:26px" data-a="impTimpa" data-v="' + esc(d.id) + '">Timpa yang tersimpan</button>' : '') + (d.timpa ? '<button class="btn" style="height:26px" data-a="impTimpa" data-v="' + esc(d.id) + '" data-off="1">Jangan timpa</button>' : '') + '</div></td>' +
         '<td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>' + (I.lihat === d.file ? vBarisImpor(d) : '');
@@ -7401,7 +7435,7 @@ function vReview(bag) {
     '<div class="kv5-sal"><div><span>Saldo awal</span><b class="num">' + rp(d.saldoAwal) + '</b></div><div><span>Kredit · ' + nK + '</span><b class="num kv4-plus">+' + rp(d.kredit) + '</b></div><div><span>Debet · ' + nD + '</span><b class="num kv4-min">−' + rp(d.debet) + '</b></div><div><span>Saldo akhir</span><b class="num">' + rp(d.saldoAkhir) + '</b>' + (s && !d.cocok ? '<small class="t-err" title="saldo akhir di sheet Dokumen">≠ ' + rp(s.saldoAkhir) + '</small>' : '') + '</div></div>' +
     (hp ? '' : '<span class="kv3-kopaksi"><button class="btn' + (!kunci && !st.belum && !isu && d.cocok ? ' pri' : '') + '" data-a="kunciDok" data-v="' + esc(d.id) + '"' + (!kunci && (st.belum || !d.cocok) ? ' disabled title="' + (st.belum ? 'kategorikan & simpan semua baris dulu' : 'saldo belum cocok dengan sheet Dokumen') + '"' : '') + '>' + (kunci ? IK.kunci + ' Buka kunci' : IK.buka + ' Kunci') + '</button>' +
       '<span class="kv2-lagiw"><button class="btn" data-a="dokLagi" aria-expanded="' + !!S.dokLagi + '" aria-label="Aksi lain">⋯</button>' + (S.dokLagi ? vLagi(d, kunci, st) : '') + '</span></span>') + '</div>';
-  if (d.status === 'selisih') h += vSelisih(d);
+  if (d.status === 'selisih' || KV.kembarDok(S.D, d.id)) h += vSelisih(d);
   const nRapi = KVT.belumRapi(D, X.pindah, d.id).length;
   // baris 2: status + saring + cari (satu baris)
   h += '<div class="kv5-r2">' + (ST_KORAN[d.status] && !['lengkap', 'dikunci'].includes(d.status) ? badge(ST_KORAN[d.status][0], 'Koran ' + ST_KORAN[d.status][1].toLowerCase(), ST_KORAN[d.status][2], '', '', 1) : '') +
@@ -7544,11 +7578,11 @@ async function rvSimpan() {
 
 /* saldo koran beda dengan sheet Dokumen: sebab + langkah perbaikan */
 function vSelisih(d) {
-  const o = KV.selisihSebab(S.D, X.docs)[d.id]; if (!o) return '';
+  const o = KV.selisihSebab(S.D, X.docs)[d.id] || KV.kembarDok(S.D, d.id); if (!o) return '';
   const bl = (x) => esc(MZ.ymLabel(x.rekon, 1)), btn = (a, v, t, pri) => '<button class="btn' + (pri ? ' pri' : '') + '" data-a="' + a + '" data-v="' + esc(v) + '">' + t + '</button>';
   const F = {
     kembar: () => { const dl = X.docs.find((x) => x.id === o.lain) || {}, semua = o.n === o.nIni;
-      return ['Baris koran ini juga ada di file lain', o.n + ' dari ' + o.nIni + ' baris koran ini persis sama dengan baris di koran ' + esc(dl.akun || '') + ' ' + esc(MZ.ymLabel(dl.rekon || '', 1)) + (dl.file ? ' (' + esc(dl.file) + ')' : '') + '. Periode dua file ini tumpang tindih, jadi saldo berantai & pasangan pindah ikut kacau.' + (semua ? ' Semua barisnya sudah ada di file itu, jadi impor yang ini bisa dihapus.' : ' Tidak semua barisnya ada di file itu — periksa dulu file mana yang benar sebelum menghapus.'), btn('rvBuka', o.lain, 'Buka koran ' + esc(MZ.ymLabel(dl.rekon || '', 1))) + (semua ? btn('hapusImpor', d.id, 'Hapus impor ini…') : '')]; },
+      return ['Baris koran ini juga ada di file lain', o.n + ' dari ' + o.nIni + ' baris koran ini persis sama dengan baris di koran ' + esc(dl.akun || '') + ' ' + esc(MZ.ymLabel(dl.rekon || '', 1)) + (dl.file ? ' (' + esc(dl.file) + ')' : '') + '. Periode dua file ini tumpang tindih, jadi baris itu terhitung dua kali dan pasangan pindahnya ikut kacau.' + (semua ? ' Semua barisnya sudah ada di file itu, jadi impor yang ini bisa dihapus.' : d.rekon > (dl.rekon || '') ? ' Unggah ulang file yang sama lewat tombol di samping: ' + o.n + ' baris yang sudah ada di koran ' + esc(MZ.ymLabel(dl.rekon || '', 1)) + ' dilewati (transaksinya ikut dihapus, pratinjau dulu), baris lainnya dan kategorinya tetap.' : ' Bereskan di koran ' + esc(MZ.ymLabel(dl.rekon || '', 1)) + ' (file yang sesudahnya).'), btn('rvBuka', o.lain, 'Buka koran ' + esc(MZ.ymLabel(dl.rekon || '', 1))) + (semua ? btn('hapusImpor', d.id, 'Hapus impor ini…') : d.rekon > (dl.rekon || '') ? btn('timpa', d.id, 'Unggah ulang file ini (lewati baris kembar)', 1) : '')]; },
     awal: () => ['Saldo awal akun belum sama dengan koran pertama', 'Saldo Awal ' + esc(d.akun) + ' di sheet Akun ' + rp(o.akun) + ', sedangkan koran ' + bl(d) + ' dimulai dari ' + rp(o.koran) + ' (beda ' + rp(Math.abs(o.beda)) + '). Semua koran sesudahnya ikut beda.', btn('selAwal', d.id, 'Samakan Saldo Awal akun', 1)],
     celah: () => ['Saldo tidak menyambung dari ' + bl(o.dari), 'Koran ini dimulai dari saldo yang berbeda ' + rp(Math.abs(o.beda)) + ' dengan saldo akhir koran ' + bl(o.dari) + '. Biasanya ada koran yang terlewat di antaranya, atau salah satunya file yang keliru.', btn('imKe', 'impor', 'Buka Impor') + btn('timpa', d.id, 'Ganti file koran ini')],
     isi: () => ['Baris koran ini di sheet Konversi tidak lengkap', 'Sheet Dokumen mencatat ' + o.baris[0] + ' baris, di sheet Konversi ada ' + o.baris[1] + (o.beda ? ' (total beda ' + rp(Math.abs(o.beda)) + ')' : '') + '. Impor ulang file yang sama untuk menimpanya — kategori yang sudah tersimpan tetap.', btn('timpa', d.id, 'Impor ulang koran ini', 1)],
@@ -8545,7 +8579,7 @@ function brSebab(s) {
     kartu: 'GoPay/Gojek dibayar langsung dari ' + esc(t.akun) + ', tidak lewat saldo GoPay. Ini pengeluaran, bukan pindah.',
     kartuDr: '',
     calon: 'Tidak ada baris ' + arah + ' yang pas di koran ' + L + ', tetapi ada yang mirip. Cocokkan bila memang itu.',
-    kembar: !s.kembar ? '' : 'Baris ini ada dua kali di koran ' + esc(t.akun) + ' — juga di file ' + esc(brDok(s.kembar.doc)) + ', dan salinan itulah yang sudah berpasangan. Dua file koran ' + esc(t.akun) + ' periodenya tumpang tindih; buka koran itu untuk membereskannya.',
+    kembar: !s.kembar ? '' : 'Baris ini ada dua kali di koran ' + esc(t.akun) + ' — juga di file ' + esc(brDok(s.kembar.doc)) + ', dan salinan itulah yang sudah berpasangan. Dua file koran ' + esc(t.akun) + ' periodenya tumpang tindih; buka file yang sesudahnya lalu unggah ulang — baris kembar dilewati.',
     habis: 'Koran ' + L + ' hanya punya ' + s.dip.length + ' baris ' + arah + ' ' + v + ' di sekitar tanggal ini, dan semuanya sudah berpasangan dengan pindah lain.',
     kosong: 'Koran ' + L + ' tidak punya baris ' + arah + ' ' + v + ' di sekitar tanggal ini.' }[s.sebab];
 }
@@ -8564,7 +8598,8 @@ function brCariP(s) {
     (L.length ? L.map((o) => { const on = pil.includes(o.m.id); return '<button class="kvp-co' + (on ? ' on' : '') + '" data-a="brCo" data-v="' + esc(o.m.id) + '"' + (o.pas ? ' disabled' : '') + '><i class="cbx' + (on ? ' on' : '') + '"></i><span class="t-muted">' + tglPendek(o.m.tgl) + '</span><span class="ell">' + brKet(o.m) + '<small>' + (o.pas ? 'sudah berpasangan dengan ' + esc(o.pas.akun) : 'sekarang ' + esc(brKini(o.m))) + '</small></span><b class="num">' + rp(o.m.jml) + '</b></button>'; }).join('') : '<div class="t-muted kvp-ck">Tidak ada baris yang mungkin di koran ' + esc(s.lawan || '') + ' sekitar tanggal ini.</div>') +
     '<div class="kvp-cf"><span>' + (dip.length ? 'Terpilih ' + dip.length + ' · ' + rp(tot) + (sel > 0 && keluar ? ' · selisih <b>' + rp(sel) + '</b> jadi biaya transfer' : sel === 0 ? ' · <b class="t-ok">pas</b>' : !keluar ? '' : ' · lebih besar dari yang keluar') : 'Belum ada yang dipilih') + '</span><span class="kvp-cb"><button class="btn" data-a="brCari" data-v="">Batal</button><button class="btn pri" data-a="brCariOk" data-v="' + esc(t.id) + '"' + (ok ? '' : ' disabled') + '>Pasangkan' + (dip.length > 1 ? ' ' + dip.length + ' baris' : '') + '</button></span></div></div>';
 }
-const brCariB = (s) => s.sebab === 'kembar' ? '<button class="kv4-link kvt-link kvp-cl" data-a="rvBuka" data-v="' + esc(s.kembar.doc) + '">Buka koran ' + esc(brDok(s.kembar.doc)) + '</button>' : s.kunci || ['kartu', 'nomor', 'akun'].includes(s.sebab) ? '' : S.brCari === s.t.id ? brCariP(s) : '<button class="kv4-link kvt-link kvp-cl" data-a="brCari" data-v="' + esc(s.t.id) + '">Cari pasangannya sendiri…</button>';
+const brKembarDok = (s) => [s.kembar.doc, String(s.t.kvId || '').replace(/-\d+$/, '')].sort().pop();   // file yang sesudahnya = yang perlu diunggah ulang
+const brCariB = (s) => s.sebab === 'kembar' ? '<button class="kv4-link kvt-link kvp-cl" data-a="rvBuka" data-v="' + esc(brKembarDok(s)) + '">Buka koran ' + esc(brDok(brKembarDok(s))) + '</button>' : s.kunci || ['kartu', 'nomor', 'akun'].includes(s.sebab) ? '' : S.brCari === s.t.id ? brCariP(s) : '<button class="kv4-link kvt-link kvp-cl" data-a="brCari" data-v="' + esc(s.t.id) + '">Cari pasangannya sendiri…</button>';
 const brCalon = (s) => s.kunci || s.sebab === 'kartu' || S.brCari === s.t.id ? '' : s.bebas.map((o) => '<button class="btn kvi-calon" data-a="brPasang" data-v="' + esc(s.t.kvId + '~' + o.k.id) + '"><b>Pasangkan</b> ' + tglPendek(o.k.tgl) + ' · ' + rp(o.k.kredit || o.k.debet) + (o.biaya ? ' · selisih ' + rp(o.biaya) : '') + '<small class="ell">' + esc(KV.rapi(o.k.cb || '')) + ' · sekarang ' + esc(brKini(o.t)) + '</small></button>').join('');
 function brDaftar(L, umum) {
   const pilih = (s) => s.kunci ? '<span class="t-muted">' + IK.kunci + ' Bulan dikunci</span>' : pemilih('brBukan', s.t.kvId, s.t.pos, '', s.t.akun, 'full', 'pecah', 'Bukan pindah? pilih kategori…'), thn = new Set(L.map((s) => s.t.tgl.slice(0, 4))).size > 1;

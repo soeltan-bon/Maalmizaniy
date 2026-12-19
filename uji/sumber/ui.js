@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:laci-20261219c';
+const BUILD = 'MZUJI:csv-20261219d';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -234,7 +234,10 @@ function susunImpor() {
   const akhirPer = {};
   I.dok = I.docs.map((d) => {
     const id = 'KV-' + String(d.akun || '').replace(/\s+/g, '') + '-' + String(d.bulan || '');
-    const o = Object.assign(IMPOR.dokumen(S.D, d, d.akun, akhirPer[d.akun], { timpa: !!I.timpa[id] }), { hash: d.hash });
+    const K = KV.saringKembar(S.D, d, d.akun), kb = K.info;   // baris yang sudah ada di koran lain akun ini dilewati / ditolak
+    const o = Object.assign(IMPOR.dokumen(S.D, K.doc, d.akun, akhirPer[d.akun], { timpa: !!I.timpa[id] }), { hash: d.hash, kembar: kb.lewat || kb.nBlok ? kb : null });
+    if (kb.lewat && !o.rows.length) { o.masalah = ['semua ' + kb.lewat + ' baris sudah ada di koran ' + Object.keys(kb.dari).map((x) => KV.namaDok(S.D, x)).join(', ') + ' — tidak ada yang perlu diimpor']; o.status = 'gagal'; }
+    if (kb.nBlok) { o.masalah.unshift(kb.nBlok + ' baris file ini sudah tersimpan di koran ' + Object.keys(kb.blok).map((x) => KV.namaDok(S.D, x)).join(', ') + ' (sesudahnya). Bila file ini koran resminya, hapus impor itu dulu, lalu unggah lagi'); o.status = 'gagal'; }
     if (d.akun) akhirPer[d.akun] = o; return o;
   });
   render();
@@ -325,7 +328,7 @@ function vGerbang() {
       return '<tr><td class="ell" style="max-width:240px;white-space:normal">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + (doc.kunci ? ' · no. …' + esc(String(doc.kunci).slice(-4)) : '') + '</span></td>' +
         '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.filter((a) => a.aktif !== false).map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + esc(MZ.ymLabel(d.rekon, 1) || '—') + '</td><td class="r num">' + d.rows.length + '</td>' +
         '<td class="r num">' + (doc.saldoAwal == null || doc._manual ? saldoIn('saldoAwal', d.saldoAwal) : rp(d.saldoAwal)) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num klr">' + rp(d.debet) + '</td><td class="r num"><b>' + (doc.saldoAkhir == null || doc._manual ? saldoIn('saldoAkhir', d.saldoAkhir) : rp(d.saldoAkhir)) + '</b></td>' +
-        '<td style="white-space:normal">' + hasil + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') +
+        '<td style="white-space:normal">' + hasil + (d.kembar && d.kembar.lewat && d.status !== 'gagal' ? '<div class="sm">⧉ ' + d.kembar.lewat + ' baris dilewati — sudah ada di koran ' + esc(Object.keys(d.kembar.dari).map((x) => KV.namaDok(D, x)).join(', ')) + '. Saldo awal digeser ke sesudah baris itu.</div>' : '') + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn" style="height:26px" data-a="docBaris" data-v="' + i + '">' + (I.lihat === d.file ? 'Tutup baris' : 'Lihat ' + d.rows.length + ' baris') + '</button>' +
         (d.bisaTimpa ? '<button class="btn" style="height:26px" data-a="impTimpa" data-v="' + esc(d.id) + '">Timpa yang tersimpan</button>' : '') + (d.timpa ? '<button class="btn" style="height:26px" data-a="impTimpa" data-v="' + esc(d.id) + '" data-off="1">Jangan timpa</button>' : '') + '</div></td>' +
         '<td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>' + (I.lihat === d.file ? vBarisImpor(d) : '');
