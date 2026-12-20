@@ -17,7 +17,7 @@
   cek('PB1 dibayar bersamaan: 2 pesanan Shopee hari sama = 1 baris koran 165.000 (otomatis)',rak.st==='cocok'&&kaos.st==='cocok'&&rak.k===kaos.k&&rak.gabung&&rak.gabung.n===2&&!rak.pilih&&rak.k.debet===16500000);
   cek('PB1 pesanan biasa tetap satu-satu',f(M,'Sapu').st==='cocok'&&!f(M,'Sapu').gabung);
   cek('PB2 dua susunan mungkin (30+60 dan 45+45 = 90) → tidak ada yang dipasangkan otomatis',['Pensil','Buku','Lampu','Kabel'].every(k=>f(M,k).st==='tak'));
-  cek('PB2 Gojek 50.000 dibayar dua baris koran: belum ketemu sebelum dipilih',f(M,'GoRide · Stasiun → Kantor').st==='tak');
+  cek('PB2 Gojek 50.000 dibayar dua baris kartu hari sama (30.000 + 20.000): ketemu otomatis',f(M,'GoRide · Stasiun → Kantor').st==='cocok'&&f(M,'GoRide · Stasiun → Kantor').ks.length===2&&!f(M,'GoRide · Stasiun → Kantor').pilih);
   // usulan per pesanan bila tebakannya berbeda (aturan merchant)
   r1.values.Merchant.push(row('Merchant',{'Merchant Id':'M1','Anggaran Id':'A14',Merchant:'Toko Rak','Kata Kunci':''})); r1.values.Merchant.push(row('Merchant',{'Merchant Id':'M2','Anggaran Id':'A10',Merchant:'Toko Kaos','Kata Kunci':''})); d=MZ.bangun(r1); M=KVC.cocok(d,S0.rows,{});
   cek('PB3 tebakan kategori berbeda → tiap pesanan diusulkan sendiri',KVC.usul(d,f(M,'Rak sepatu'),M)==='A14'&&KVC.usul(d,f(M,'Kaos anak'),M)==='A10');
@@ -64,4 +64,16 @@
   const q=KVB.antrean(d,{}), U=KVB.klasifikasi(d,q.L,[]), K={}; KVC.isiReview(d,q.L,M1,U,K); const x=q.L.find(z=>z.jml===7000000);
   cek('PB11 isian Kategorikan: satu kategori (tebakan sama), keterangan kedua pesanan',U[x.n].angId==='A14'&&/Gelas/.test(U[x.n].ket)&&/Piring/.test(U[x.n].ket)&&/2 pesanan/.test(U[x.n].why));
   cek('PB12 ketGabung memendekkan supaya muat',KVC.ketGabung([{ket:'x'.repeat(200)},{ket:'y'.repeat(200)},{ket:'z'.repeat(200)}]).length<=300);
+}
+// PB13 dibayar terpisah: satu pesanan saldo GoPay = 2 baris koran GoPay (belanja + tip driver), dicari otomatis; Cari menyertakan akun e-wallet ber-koran
+{ const r0={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>r0.values[n]=[H(n).slice()]);
+  r0.values.Akun.push(row('Akun',{Akun:'GPY 1770',Tipe:'E-Wallet','Saldo Awal':500000,'Tanggal Saldo Awal':'2026-01-01',Urutan:1}));
+  r0.values.Anggaran.push(row('Anggaran',{'Anggaran Id':'A1',Pos:'Keluar',Kategori:'Belanja',Subkategori:'Harian',Subjek:'Minimarket',Kelompok:'Biasa'}));
+  const L=[{tgl:'2026-01-12',cb:'GoMart',jml:-86500},{tgl:'2026-01-12',cb:'Tip ke driver',jml:-100000},{tgl:'2026-01-13',cb:'GoFood',jml:-40000}], g=Object.assign(doc('202601',500000,500000-226500,L,'2026-01-01','2026-01-31','1770','gopay.pdf'),{format:'GoPay (PDF)',bank:'GoPay'});
+  let d=MZ.bangun(r0); let r1=MZ.terapkanLokal(r0,IMPOR.rencana(d,[IMPOR.dokumen(d,g,'GPY 1770',null,{})],[],{},[],'t')); d=MZ.bangun(r1);
+  { const q=KVB.antrean(d,{}),K={}; q.L.forEach(x=>{ K[x.n]={jenis:'Keluar',angId:'A1',merch:'Gojek'}; }); r1=MZ.terapkanLokal(r1,KVB.rencana(d,q.L,K,KVB.klasifikasi(d,q.L,[]),[],'t')); d=MZ.bangun(r1); }
+  const S2={}; KVC.tambah(S2,KVC.dariGojek({rows:[{tgl:'2026-01-12',ref:'G1',layanan:'GoMart',dari:'Alfamart Siliwangi',tujuan:'Rumah',metode:'gopay',jml:-186500}]},'gojek.pdf'),'gojek.pdf');
+  const M=KVC.cocok(d,S2.rows,{}), o=M[0];
+  cek('PB13 pesanan saldo GoPay 186.500 = GoMart 86.500 + Tip 100.000 di koran GoPay (otomatis)',o.st==='cocok'&&o.ks&&o.ks.length===2&&o.ks.every(k=>k.akun==='GPY 1770'),[o.st,o.why]);
+  const C=KVC.cari(d,M,o.r.id); cek('PB13 Cari menyertakan baris koran e-wallet, akun bayarnya di atas',C.akunL.includes('GPY 1770')&&C.K.length===3&&C.akun==='GPY 1770');
 }

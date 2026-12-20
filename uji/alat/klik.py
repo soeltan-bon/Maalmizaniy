@@ -103,7 +103,10 @@ def main():
 
         # 8. Transaksi: Kelompok (akun) + centang per kelompok + ubah massal "Pindah ke akun"
         ev("ke('transaksi'); tF().jenis = 'Semua'; render();"); page.wait_for_timeout(200)
-        page.select_option('select[data-i="tGrup"]', 'akun'); page.wait_for_timeout(300)
+        page.click('[data-a="tGrupPop"]'); page.wait_for_timeout(150)
+        cek('Kelompok: popover berbentuk seperti Saring', page.locator('.kvt-grpop [data-a="tGrupPilih"]').count() == 6)
+        page.screenshot(path=str(out / 'klik-8a-kelompok-pop.png'))
+        page.click('.kvt-grpop [data-a="tGrupPilih"][data-v="akun"]'); page.wait_for_timeout(300)
         nk = page.locator('tr.kvt-mg').count()
         cek('Kelompok per akun: kepala kelompok tampil', nk >= 3 and ev("S.tGrup") == 'akun', nk)
         page.screenshot(path=str(out / 'klik-8-kelompok-akun.png'))
@@ -111,7 +114,9 @@ def main():
         cek('Centang kepala kelompok memilih semua transaksi kelompok itu', ev("tSel().size") > 1 and page.locator('.kvt-massal').count() == 1, ev("tSel().size"))
         ev("A.tBatalPilih(); render();")
         for g in ['merch', 'kat', 'subj', 'orang', '']:
-            page.select_option('select[data-i="tGrup"]', g); page.wait_for_timeout(150)
+            page.click('[data-a="tGrupPop"]'); page.wait_for_timeout(100); page.click('.kvt-grpop [data-a="tGrupPilih"][data-v="%s"]' % g); page.wait_for_timeout(150)
+        page.click('[data-a="tGrupPop"]'); page.wait_for_timeout(100); page.mouse.click(5, 300); page.wait_for_timeout(150)
+        cek('Kelompok: klik di luar menutup popover', ev("!S.tGrupPop"))
         cek('Semua pilihan kelompok bisa dipakai tanpa galat', not galat, galat[-1:] if galat else '')
         tid = ev("(() => { const t = S.D.trx.find((x) => x.kvId && x.akun === 'BCA 1001' && /ADM/.test(x.cb)); return t && t.id; })()")
         ev("(id) => { tSel().clear(); tSel().add(id); render(); }", tid); page.wait_for_timeout(200)
@@ -135,6 +140,8 @@ def main():
         ev("ke('pindah'); render();"); page.wait_for_timeout(300)
         page.screenshot(path=str(out / 'klik-9c-pindah.png'))
         cek('Halaman Pindah: daftar menunggu koran tampil', page.locator('.kvp-tunggu').count() == 1)
+        page.mouse.wheel(0, 400); page.wait_for_timeout(200)
+        cek('Menunggu koran: judul tabel tetap di atas barisnya (tidak menempel di tengah)', ev("(() => { const th = document.querySelector('.kvp-tunggu thead'), tr = document.querySelector('.kvp-tunggu tbody tr'); return !!th && !!tr && th.getBoundingClientRect().bottom <= tr.getBoundingClientRect().top + 1; })()"))
         ev("ke('beranda'); render();"); page.wait_for_timeout(200)
         cek('Beranda: catat cepat di bilah atas', page.locator('.kv-filter [data-i="hCepat"]').count() == 1)
         page.click('[data-i="hCepat"]'); page.keyboard.type('kopi 28rb tunai'); page.wait_for_timeout(400)

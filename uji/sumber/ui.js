@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapB-20261221f';
+const BUILD = 'MZUJI:tahapB-20261221g';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -741,6 +741,7 @@ const PENGATUR = {
     { buka: () => S.agE, di: '.kvg-pop,.kvg-s.bisa', tutup: () => { S.agE = null; } },
     { buka: () => S.perPop, di: '.kv4-perw', tutup: () => { S.perPop = false; } },
     { buka: () => S.xMenu, di: '.kvx-mw', tutup: () => { S.xMenu = false; } },
+    { buka: () => S.tGrupPop, di: '.kvt-grw', tutup: () => { S.tGrupPop = false; } },
     { buka: () => S.tDim, di: '.kvt-sw,.kvn-chip', tutup: () => { S.tDim = null; }, escRantai: true },
   ],
   luar(ev) { let n = 0; PENGATUR.LAPIS.forEach((l) => { if (l.buka() && !ev.target.closest(l.di)) { l.tutup(); n++; } }); if (n) render(); },

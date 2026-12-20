@@ -263,7 +263,7 @@ KVC.cocok = function (D, rows0, peta, pilK) {
   /* dibayar bersamaan: 2–3 pesanan yang belum ketemu = SATU baris koran (jumlahnya pas). Diterima hanya bila susunan itu satu-satunya
      untuk baris koran tersebut DAN tiap pesanannya tidak muncul di susunan lain; catatan banknya harus menyebut Gojek/GoPay atau toko online. */
   const bebas = rows.filter((r) => !sisih[r.id] && !dpt[r.id]), sol = [];
-  const akunOk = (r, k) => (AK[r.id] ? k.akun === AK[r.id] : pasti(r) ? k.akun === pasti(r) : nonE(k)), teksOk = (r, k) => (r.kartuGo ? goj(k) : KVC.TOKO_RE.test(k.cb));
+  const akunOk = (r, k) => (AK[r.id] ? k.akun === AK[r.id] : pasti(r) ? k.akun === pasti(r) : nonE(k)), teksOk = (r, k) => (AK[r.id] && !nonE(k) ? true : r.kartuGo ? goj(k) : KVC.TOKO_RE.test(k.cb));
   K.forEach((k) => { if (pakai[k.id]) return;
     const C = bebas.filter((r) => r.sen < k.debet && jarak(k.tgl, r.tgl) <= KVC.HARI && akunOk(r, k) && teksOk(r, k)).slice(0, 14); if (C.length < 2) return;
     const coba = (mulai, pilih, jml) => { if (pilih.length >= 2 && jml === k.debet) { const t = pilih.map((r) => r.tgl).sort(); if (jarak(t[0], t[t.length - 1]) <= ATURAN.HARI_GABUNG && pilih.every((r) => r.sumber === pilih[0].sumber)) sol.push({ k, L: pilih.slice() }); return; }
@@ -271,6 +271,16 @@ KVC.cocok = function (D, rows0, peta, pilK) {
     coba(0, [], 0); });
   const nK = {}, nR = {}; sol.forEach((s) => { nK[s.k.id] = (nK[s.k.id] || 0) + 1; s.L.forEach((r) => { nR[r.id] = (nR[r.id] || 0) + 1; }); });
   sol.forEach((s) => { if (nK[s.k.id] === 1 && s.L.every((r) => nR[r.id] === 1)) s.L.forEach((r) => ambil(r, s.k)); });
+  /* dibayar terpisah: SATU pesanan = 2–3 baris koran di akun yang sama, tanggalnya berdekatan (mis. koran GoPay: belanja + tip driver).
+     Sama ketatnya: susunan itu satu-satunya untuk pesanan tersebut dan baris korannya tidak dipakai susunan lain. */
+  const sol2 = [];
+  rows.filter((r) => !sisih[r.id] && !dpt[r.id]).forEach((r) => {
+    const C = K.filter((k) => !pakai[k.id] && k.debet < r.sen && jarak(k.tgl, r.tgl) <= KVC.HARI && akunOk(r, k) && teksOk(r, k)).slice(0, 14); if (C.length < 2) return;
+    const coba = (mulai, pilih, jml) => { if (pilih.length >= 2 && jml === r.sen) { const t = pilih.map((k) => k.tgl).sort(); if (jarak(t[0], t[t.length - 1]) <= ATURAN.HARI_GABUNG && pilih.every((k) => k.akun === pilih[0].akun)) sol2.push({ r, L: pilih.slice() }); return; }
+      if (pilih.length >= ATURAN.GABUNG_PESANAN) return; for (let i = mulai; i < C.length; i++) if (jml + C[i].debet <= r.sen) coba(i + 1, pilih.concat([C[i]]), jml + C[i].debet); };
+    coba(0, [], 0); });
+  const nP2 = {}, nK2 = {}; sol2.forEach((s) => { nP2[s.r.id] = (nP2[s.r.id] || 0) + 1; s.L.forEach((k) => { nK2[k.id] = (nK2[k.id] || 0) + 1; }); });
+  sol2.forEach((s) => { if (nP2[s.r.id] === 1 && s.L.every((k) => nK2[k.id] === 1 && !pakai[k.id])) { s.L.forEach((k) => { pakai[k.id] = 1; }); dpt[s.r.id] = s.L[0]; ganda[s.r.id] = s.L; } });
   // pesanan yang berbagi satu baris koran (otomatis atau dipilih sendiri)
   const grp = {}; rows.forEach((r) => { const k = dpt[r.id]; if (k && !ganda[r.id]) (grp[k.id] = grp[k.id] || []).push(r); });
   const dobelP = {}, manP = {};
@@ -326,11 +336,12 @@ KVC.cari = function (D, M, id, opsi) {
   opsi = opsi || {}; const o = M.find((x) => x.r.id === id); if (!o) return { K: [], P: [] };
   const r = o.r, hari = ATURAN.HARI_CARI, jarak = (a, b) => Math.abs(MZ.hariSelisih(a, b)), q = MZ.norm(opsi.teks || ''), oleh = {};
   M.forEach((x) => { if (x.r.id === id) return; (x.ks || (x.k ? [x.k] : [])).forEach((k) => { (oleh[k.id] = oleh[k.id] || []).push(x.r); }); });
-  const K = D.konv.filter((k) => k.debet > 0 && (D.akunBy[k.akun] || {}).jenis !== 'tampungan' && jarak(k.tgl, r.tgl) <= hari && !KV.TOPUP_GOPAY.test(k.cb) && (!opsi.akun || k.akun === opsi.akun) && (!q || MZ.norm(k.cb + ' ' + k.akun).indexOf(q) >= 0 || String(k.debet / 100).indexOf(q.replace(/\D/g, '') || '¤') >= 0))
+  const akunO = o.akun || '', bisa = (a) => (D.akunBy[a] || {}).jenis !== 'tampungan' || !!D.koranAkun[a];   // e-wallet ber-koran (mis. GoPay) ikut dicari
+  const K = D.konv.filter((k) => k.debet > 0 && bisa(k.akun) && jarak(k.tgl, r.tgl) <= hari && !KV.TOPUP_GOPAY.test(k.cb) && (!opsi.akun || k.akun === opsi.akun) && (!q || MZ.norm(k.cb + ' ' + k.akun).indexOf(q) >= 0 || String(k.debet / 100).indexOf(q.replace(/\D/g, '') || '¤') >= 0))
     .map((k) => ({ k, beda: k.debet - r.sen, oleh: oleh[k.id] || [], kunci: KV.terkunci(D, k.akun, String(k.doc).slice(-6)) }))
-    .sort((a, b) => (a.beda !== 0) - (b.beda !== 0) || Math.abs(a.beda) - Math.abs(b.beda) || jarak(a.k.tgl, r.tgl) - jarak(b.k.tgl, r.tgl)).slice(0, 40);
+    .sort((a, b) => (a.beda !== 0) - (b.beda !== 0) || (b.k.akun === akunO) - (a.k.akun === akunO) || Math.abs(a.beda) - Math.abs(b.beda) || jarak(a.k.tgl, r.tgl) - jarak(b.k.tgl, r.tgl)).slice(0, 40);
   const P = M.filter((x) => x.r.id !== id && ['tak', 'peta'].includes(x.st) && jarak(x.r.tgl, r.tgl) <= hari).map((x) => x.r).sort((a, b) => jarak(a.tgl, r.tgl) - jarak(b.tgl, r.tgl)).slice(0, 20);
-  return { r, K, P };
+  return { r, K, P, akun: akunO, akunL: [...new Set(D.konv.filter((k) => k.debet > 0 && bisa(k.akun)).map((k) => k.akun))] };
 };
 /* pilihan di Cari: satu baris koran untuk beberapa pesanan (jumlahnya harus pas), atau beberapa baris koran untuk satu pesanan (pas),
    atau satu-satu (boleh beda, mis. sebagian dibayar Coins/diskon) */

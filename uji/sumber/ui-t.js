@@ -57,7 +57,12 @@ function chipT() {
 const saringT = (hp) => { const f = tF(), n = DIM_T.filter(([k]) => (k === 'nominal' ? f.min || f.max : f[k].length)).length;
   return (hp ? '' : '<span class="kv-seg">' + ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => '<button class="' + (f.jenis === j ? 'on' : '') + '" data-a="tJenis" data-v="' + j + '">' + j + '</button>').join('') + '</span>') +
     '<span class="kvt-sw"><button class="btn kvt-tambah' + (n ? ' kvn-fon' : '') + '" data-a="tDim" data-v="" aria-haspopup="dialog" aria-expanded="' + !!S.tDim + '">' + IKT.saring + ' Saring ▾</button>' + (S.tDim ? vDimT() : '') + '</span>' +
-    '<label class="kvt-grupsel' + (S.tGrup ? ' on' : '') + '"><span>Kelompok</span><select data-i="tGrup" aria-label="Kelompokkan per">' + GRUP_T.map(([k, lab]) => '<option value="' + k + '"' + ((S.tGrup || '') === k ? ' selected' : '') + '>' + lab + '</option>').join('') + '</select></label>'; };
+    '<span class="kvt-sw kvt-grw"><button class="btn kvt-tambah' + (S.tGrup ? ' kvn-fon' : '') + '" data-a="tGrupPop" aria-haspopup="menu" aria-expanded="' + !!S.tGrupPop + '">' + SVG('<path d="M4 6h16M4 12h10M4 18h6"/>', 15) + ' Kelompok' + (S.tGrup ? ': ' + (GRUP_T.find((g) => g[0] === S.tGrup) || ['', ''])[1] : '') + ' ▾</button>' + (S.tGrupPop ? vGrupPop() : '') + '</span>'; }
+/* Kelompok: popover berbentuk sama dengan Saring */
+function vGrupPop() {
+  return '<div class="kvt-pop kvt-grpop" role="menu" aria-label="Kelompokkan per"><div class="kvt-poph"><b>Kelompokkan per</b><button class="btn pri" data-a="tGrupPop">Selesai</button></div><div class="kvt-dims">' +
+    GRUP_T.map(([k, lab]) => { const on = (S.tGrup || '') === k; return '<button role="menuitemradio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-a="tGrupPilih" data-v="' + k + '"><span>' + lab + '</span>' + (on ? '<b class="kvt-grok">✓</b>' : '') + '</button>'; }).join('') + '</div></div>';
+};
 
 /* ---------- halaman ---------- */
 function vTransaksi() {
@@ -352,8 +357,10 @@ const keTrx = (f) => { S.tf = Object.assign(KVT.F0(), f); S.tHal = 0; S.tSel = n
 Object.assign(A, {
   tJenis(el) { tF().jenis = el.dataset.v; S.tHal = 0; S.anim.data = true; },
   tReset() { S.tf = Object.assign(KVT.F0(), { urut: tF().urut }); S.tHal = 0; S.tDim = null; S.anim.data = true; },
-  tDim(el) { const d = el.dataset.v; S.tDim = !d && S.tDim && !el.dataset.b ? null : { dim: d, q: '' }; },
+  tDim(el) { S.tGrupPop = false; const d = el.dataset.v; S.tDim = !d && S.tDim && !el.dataset.b ? null : { dim: d, q: '' }; },
   tDimTutup() { S.tDim = null; },
+  tGrupPop() { S.tGrupPop = !S.tGrupPop; S.tDim = null; },
+  tGrupPilih(el) { S.tGrup = el.dataset.v; S.tHal = 0; S.tGrupPop = false; S.anim.data = true; },
   tNilai(el) { const L = tF()[S.tDim.dim], i = L.indexOf(el.dataset.v); if (i >= 0) L.splice(i, 1); else L.push(el.dataset.v); S.tHal = 0; },
   tLepas(el) { const k = el.dataset.v, f = tF(); if (k === 'nominal') { f.min = ''; f.max = ''; } else f[k] = k === 'q' ? '' : []; S.tHal = 0; S.tDim = null; S.anim.data = true; },
   tUrut(el) { const k = el.dataset.v, f = tF(), awal = k === 'tgl' || k === 'jml' ? '-' : '+'; f.urut = f.urut.startsWith(k) ? k + (/-$/.test(f.urut) ? '+' : '-') : k + awal; S.tHal = 0; },
