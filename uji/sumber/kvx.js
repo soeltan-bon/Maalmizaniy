@@ -15,7 +15,7 @@ KVX.T = {
   manual: { nama: 'Catatan manual', kol: ['Tanggal', 'Akun', 'Arah', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Akun', 'Kategori', 'Jumlah'], ket: 'transaksi yang belum ada di koran (mis. kartu kredit sementara) → ditautkan otomatis saat korannya diimpor' },
   rincian: { nama: 'Rincian transaksi koran', kol: ['Grup', 'Tanggal', 'Akun', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Akun', 'Kategori', 'Jumlah'], ket: 'melengkapi transaksi koran yang sudah ada: kategori, merchant, keterangan; Grup sama = dipecah' }
 };
-KVX.HARI = 3;
+KVX.HARI = ATURAN.HARI_COCOK;
 
 /* ---------- membaca CSV ---------- */
 KVX.csv = function (teks) {

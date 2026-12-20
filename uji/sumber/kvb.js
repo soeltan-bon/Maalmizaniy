@@ -10,7 +10,7 @@ const KVB = {};
 
 /* tautan SAH: Konversi Item Id ada di sheet Konversi UJI, akun & arah sama, tanggal selisih ≤ 3 hari.
    Transaksi yang disalin dari file lama (id dari impor lain) tidak dihitung tertaut walau kolomnya terisi. */
-KVB.sah = (D, t) => { const k = t.kvId && D.konvBy[t.kvId]; return !!k && k.akun === t.akun && t.pos === (k.kredit > 0 ? 'Masuk' : 'Keluar') && !!t.tgl && Math.abs(MZ.hariSelisih(k.tgl, t.tgl)) <= 3; };
+KVB.sah = (D, t) => { const k = t.kvId && D.konvBy[t.kvId]; return !!k && k.akun === t.akun && t.pos === (k.kredit > 0 ? 'Masuk' : 'Keluar') && !!t.tgl && Math.abs(MZ.hariSelisih(k.tgl, t.tgl)) <= ATURAN.HARI_COCOK; };
 /* transaksi per Konversi Item Id (hanya tautan sah) */
 KVB.tertaut = function (D) {
   if (D._kvbT) return D._kvbT;
@@ -74,7 +74,7 @@ KVB.petaPindah = function (D) {
 
 /* lokapasar: satu catatan bank ("SHOPEE …") dipakai untuk barang apa saja → keputusan lama TIDAK boleh menular ke belanja berikutnya.
    Aturan kata kunci di sheet Merchant (dibuat sadar oleh pengguna) tetap berlaku. */
-KVB.LOKAPASAR = /\b(shopee|tokopedia|lazada|blibli|bukalapak|tiktok ?shop|zalora)\b/i;
+KVB.LOKAPASAR = ATURAN.RE.LOKAPASAR;
 /* klasifikasi: keputusan pindah dari KV.pindah dipasang lebih dulu, sisanya oleh mesin v8.6 */
 KVB.klasifikasi = function (D, L, pemilik) {
   IMPOR.pemilik = pemilik || [];
@@ -85,7 +85,7 @@ KVB.klasifikasi = function (D, L, pemilik) {
   // sudah dicatat manual (menu Transaksi): akun, arah, nominal sama, ≤ 3 hari → ditautkan; kategori & keterangan pengguna tetap
   const manBy = {};
   L.forEach((x) => {
-    const m = P0.manual.filter((t) => !pakaiT[t.id] && t.akun === x.akun && t.pos === x.pos && t.jml === x.jml && Math.abs(MZ.hariSelisih(t.tgl, x.tgl)) <= 3).sort((a, b) => Math.abs(MZ.hariSelisih(a.tgl, x.tgl)) - Math.abs(MZ.hariSelisih(b.tgl, x.tgl)))[0];
+    const m = P0.manual.filter((t) => !pakaiT[t.id] && t.akun === x.akun && t.pos === x.pos && t.jml === x.jml && Math.abs(MZ.hariSelisih(t.tgl, x.tgl)) <= ATURAN.HARI_COCOK).sort((a, b) => Math.abs(MZ.hariSelisih(a.tgl, x.tgl)) - Math.abs(MZ.hariSelisih(b.tgl, x.tgl)))[0];
     if (!m) return; pakaiT[m.id] = 1; manBy[x.n] = m;
     pre[x.n] = { tier: 'tautkan', jenis: 'tautkan', trxId: m.id, r: m._r, angId: m.angId, akunPindah: m.akunPindah, merch: m.merch || '', jmlLama: null, why: 'sudah dicatat manual ' + MZ.tglLabel(m.tgl) + ': ' + (m.pindah ? 'pindah ' + (m.pos === 'Keluar' ? 'ke ' : 'dari ') + m.akunPindah : m.subj || 'transaksi') };
   });
@@ -252,7 +252,7 @@ KVB.rencanaTimpa = function (D, docId, rows) {
   const pas = {}, pakai = {};
   const tingkat = [
     (k, r) => r.sen === MZ.kvSen(k) && cb(r.cb) === cb(k.cb) && r.tgl === k.tgl,
-    (k, r) => r.sen === MZ.kvSen(k) && cb(r.cb) === cb(k.cb) && Math.abs(MZ.hariSelisih(k.tgl, r.tgl)) <= 3,
+    (k, r) => r.sen === MZ.kvSen(k) && cb(r.cb) === cb(k.cb) && Math.abs(MZ.hariSelisih(k.tgl, r.tgl)) <= ATURAN.HARI_COCOK,
     (k, r) => r.sen === MZ.kvSen(k) && r.tgl === k.tgl,
     (k, r) => cb(r.cb) === cb(k.cb) && r.tgl === k.tgl && Math.sign(r.sen) === Math.sign(MZ.kvSen(k)) && (T[k.id] || []).length <= 1
   ];

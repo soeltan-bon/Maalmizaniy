@@ -161,7 +161,7 @@ KVT.sisiAda = function (D, o) {
 KVT.calonPasangan = function (D, P, p) {
   const k = p.kKeluar || p.kMasuk, keluar = !!p.kKeluar, n = keluar ? k.debet : k.kredit, dip = new Set(); P.forEach((x) => { if (x.status === 'lengkap') [x.kKeluar, x.kMasuk].forEach((y) => y && dip.add(y.id)); });
   return D.konv.filter((x) => x.akun === p.lawan && !dip.has(x.id) && (keluar ? x.kredit : x.debet) > 0 && KV.jarak(x.tgl, k.tgl) <= KV.HARI_PINDAH)
-    .map((x) => ({ k: x, biaya: keluar ? n - x.kredit : x.debet - n, hari: Math.abs(MZ.hariSelisih(x.tgl, k.tgl)) })).filter((o) => o.biaya >= 0 && o.biaya <= Math.max(2500000, Math.round(n * 0.05)))
+    .map((x) => ({ k: x, biaya: keluar ? n - x.kredit : x.debet - n, hari: Math.abs(MZ.hariSelisih(x.tgl, k.tgl)) })).filter((o) => o.biaya >= 0 && o.biaya <= ATURAN.biayaCalon(n))
     .sort((a, b) => a.biaya - b.biaya || a.hari - b.hari).slice(0, 3);
 };
 /* rapikan: pasangan koran sudah lengkap dan kedua sisinya sudah tersimpan sebagai pindah, tetapi catatannya belum menyatu
@@ -263,7 +263,7 @@ KVT.rencanaCatat = function (D, C) {
 };
 /* catatan baru di akun yang korannya sudah mencakup tanggal itu: kemungkinan besar sudah ada → peringatkan dulu */
 KVT.sudahAda = function (D, C) {
-  const cek = (akun, pos, jml) => (KVT.tercakup(D, akun, C.tgl) ? { akun, L: D.trx.filter((t) => t.akun === akun && t.pos === pos && t.jml === jml && Math.abs(MZ.hariSelisih(t.tgl, C.tgl)) <= 3) } : null);
+  const cek = (akun, pos, jml) => (KVT.tercakup(D, akun, C.tgl) ? { akun, L: D.trx.filter((t) => t.akun === akun && t.pos === pos && t.jml === jml && Math.abs(MZ.hariSelisih(t.tgl, C.tgl)) <= ATURAN.HARI_COCOK) } : null);
   return C.pos === 'Pindah' ? null : cek(C.akun, C.pos, C.jml);
 };
 

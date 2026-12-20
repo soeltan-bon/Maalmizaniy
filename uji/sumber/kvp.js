@@ -5,9 +5,9 @@
    Pasangan yang sudah benar tidak pernah dilepas; paling jauh ditukar dengan baris bernominal sama supaya semua kebagian. */
 const KVP = {};
 /* dari v8.6 MZ.rencanaPindah: baris yang memang terlihat sebagai transfer, bukan belanja QR/debit yang kebetulan nominalnya sama */
-KVP.TF = /TRSF|TRANSFER|BI-?FAST|\bIF\b|CENAIDJA|SWITCHING|FTFVA|FTSCY|KARTU KREDIT|PEMBAYARAN|PAYMENT|TOP ?UP|GOPAY|E-BANKING|INCOMING/i;
-KVP.BELI = /QR\s*\d|TRANSAKSI DEBIT|DEBIT TGL|KARTU DEBIT|\bEDC\b/i;
-KVP.RE_MASUK = /\btop\s*-?\s*up\b|\bisi (?:ulang|saldo)\b/i;
+KVP.TF = ATURAN.RE.TRANSFER;
+KVP.BELI = ATURAN.RE.BELI;
+KVP.RE_MASUK = ATURAN.RE.ISI_SALDO;
 KVP.periksa = function (D, P) {
   if (D._kvpB && D._kvpB.P === P) return D._kvpB;
   const T = {}; D.trx.forEach((t) => { if (t.kvId && KVB.sah(D, t)) (T[t.kvId] = T[t.kvId] || []).push(t); });
@@ -52,7 +52,7 @@ KVP.periksa = function (D, P) {
      = beberapa baris di sisi lain bila jumlahnya persis sama. Minimal satu sisi sudah tercatat pindah ke akun lawannya.
      Yang dicoba: semua vs semua, lalu sebagian baris (≤ 6) yang jumlahnya pas. Tiap bagian jadi pasangan sendiri (baris dipecah seperlunya). */
   { const bebas = (t) => !pas[t.id] && !ambil.has(t.id) && !kena.has(t.id) && !kunci(t) && t.kvId && T[t.kvId] && T[t.kvId].length === 1 && !t.idPinjaman;
-    const layak = (t, lawan) => (t.pindah ? t.akunPindah === lawan : !KVP.BELI.test(t.cb || '') && (KVP.TF.test(t.cb || '') || KVP.RE_MASUK.test(t.cb || '') || KVC.GOJ_RE.test(t.cb || '') || /shopee|tokopedia|ovo|dana\b/i.test(t.cb || '')));
+    const layak = (t, lawan) => (t.pindah ? t.akunPindah === lawan : !KVP.BELI.test(t.cb || '') && (KVP.TF.test(t.cb || '') || KVP.RE_MASUK.test(t.cb || '') || KVC.GOJ_RE.test(t.cb || '') || ATURAN.RE.GABUNG_DOMPET.test(t.cb || '')));
     const K = {}; S1.forEach((t) => { if (!t.pindah || !t.akunPindah || !bebas(t)) return; const [a, b] = t.pos === 'Keluar' ? [t.akun, t.akunPindah] : [t.akunPindah, t.akun]; K[t.tgl + '|' + a + '|' + b] = 1; });
     Object.keys(K).sort().forEach((k) => { const [tg, a, b] = k.split('|');
       const XS = S1.filter((t) => t.akun === a && t.pos === 'Keluar' && t.tgl === tg && bebas(t) && layak(t, b)), MS = S1.filter((t) => t.akun === b && t.pos === 'Masuk' && t.tgl === tg && bebas(t) && layak(t, a));
@@ -78,7 +78,7 @@ KVP.periksa = function (D, P) {
       return;
     }
     const n = t.jml, dekat = !ada ? [] : D.konv.filter((k) => k.akun === A2 && (keluar ? k.kredit : k.debet) > 0 && KV.jarak(k.tgl, t.tgl) <= KV.HARI_PINDAH).map((k) => { const v = k.kredit || k.debet, b = keluar ? n - v : v - n, t2 = (T[k.id] || []).length === 1 ? T[k.id][0] : null; return { k, biaya: b, hari: Math.abs(MZ.hariSelisih(k.tgl, t.tgl)), t: t2, pas: t2 && pas[t2.id] || null }; })
-      .filter((o) => o.biaya >= 0 && o.biaya <= Math.max(2500000, Math.round(n * 0.05))).sort((a, b) => !!a.pas - !!b.pas || a.biaya - b.biaya || a.hari - b.hari);
+      .filter((o) => o.biaya >= 0 && o.biaya <= ATURAN.biayaCalon(n)).sort((a, b) => !!a.pas - !!b.pas || a.biaya - b.biaya || a.hari - b.hari);
     const bebas = dekat.filter((o) => !o.pas && o.t && !kunci(o.t)).slice(0, 3), dip = dekat.filter((o) => o.pas);
     const tu = KV.TOPUP_GOPAY.exec(t.cb || ''), nomorLain = keluar && A2 === G && tu && tu[1] && nomG && tu[1].slice(-8) !== nomG ? tu[1] : '';
     const kartu = keluar && A2 === G && KVC.GOJ_RE.test(t.cb || '') && !KV.TOPUP_GOPAY.test(t.cb || '') && !bebas.some((o) => !o.biaya);

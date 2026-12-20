@@ -17,11 +17,11 @@ if (typeof MZ !== 'undefined' && MZ.SCHEMA && !MZ.SCHEMA.Akun.includes('Kartu'))
    - Lengkapi = subjek (bila berbeda), Keterangan (diisi / ditambahkan), Merchant (Gojek: layanan; Shopee: nama toko);
    - pasangan: nominal sama, selisih tanggal ≤ 3 hari. Uang dalam sen. Murni (tanpa DOM/jaringan). */
 const KVC = {};
-KVC.HARI = 3;
-KVC.GOJ_RE = /go-?jek|gopay|gofood|goride|gocar|gomart|gosend/i;
+KVC.HARI = ATURAN.HARI_COCOK;
+KVC.GOJ_RE = ATURAN.RE.GOJEK;
 /* ---------- "Belum dirinci": belanja Gojek/GoPay & toko online yang dibayar kartu/bank, menunggu rincian dari Pelengkap ----------
    Tercatat sebagai pengeluaran (saldo & total benar, tanpa pindah, tanpa pasangan); Pelengkap menggantinya dengan kategori aslinya. */
-KVC.DR = { kat: 'Belum dirinci', sub: 'Menunggu pelengkap', subj: { gojek: 'Gojek / GoPay', toko: 'Belanja online' } };
+KVC.DR = ATURAN.BELUM_DIRINCI;
 KVC.isDr = (D, id) => ((D.angBy[id] || {}).kat === KVC.DR.kat);
 KVC.jenisDr = (cb) => (KVC.TOKO_RE.test(cb || '') ? 'toko' : 'gojek');
 KVC.angDr = function (D, j) {
@@ -40,13 +40,13 @@ KVC.rencanaDr = function (D, ts) {
 KVC.manualTampung = (D, ts) => { const ak = new Set(ts.map((t) => t.akunPindah)), bl = new Set(ts.map((t) => MZ.ymOfTgl(t.tgl))); return D.trx.filter((t) => !t.kvId && !t.pindah && t.pos === 'Keluar' && ak.has(t.akun) && bl.has(MZ.ymOfTgl(t.tgl))); };
 /* kartu yang dicatat di sheet Akun (kolom Kartu, 4 digit terakhir) */
 KVC.akunKartu = (D, d4) => (D.akun.find((a) => (a.kartu || []).includes(d4)) || {}).nama || '';
-KVC.TOKO_RE = /shopee|\bspay\b|tokopedia|\btkp\b|lazada|blibli|bukalapak|tiktok ?shop/i;
+KVC.TOKO_RE = ATURAN.RE.TOKO;
 /* baris kartu/bank yang masih tercatat pindah ke tampungan padahal membayar langsung → per akun tampungan: jumlah & bulan yang perlu dilengkapi */
 KVC.menggantung = function (D, sudah) {   // sudah = Set Konversi Item Id yang rinciannya sudah ada di Pelengkap
   const G = {}; D.trx.forEach((t) => { const k = t.kvId && t.pindah && D.konvBy[t.kvId]; if (!k || (sudah && sudah.has(k.id)) || !KVC.bukanPindah(D, t, k) || KV.terkunci(D, k.akun, t.rekon)) return; const o = G[t.akunPindah] = G[t.akunPindah] || { akun: t.akunPindah, n: 0, jml: 0, bln: {} }; o.n++; o.jml += t.jml; const m = MZ.ymOfTgl(t.tgl); o.bln[m] = (o.bln[m] || 0) + 1; });
   return Object.values(G);
 };
-KVC.EWALLET_RE = /saldo|shopee ?pay|spaylater|go-?pay|coins|\bovo\b|\bdana\b|linkaja/i;
+KVC.EWALLET_RE = ATURAN.RE.EWALLET;
 // merchant umum yang boleh diganti merchant asli dari rincian (v8.6 GOPAY_M + platform Shopee)
 KVC.UMUM_M = /^\s*(go-?pay|gopayid|go-?jek|gojek indonesia|pt gojek|shopee(pay)?|spay|shopee indonesia|pt shopee)\b/i;
 KVC.LAYANAN = [['ride', 'GoRide'], ['car', 'GoCar'], ['food', 'GoFood'], ['mart', 'GoMart'], ['send', 'GoSend'], ['box', 'GoBox'], ['shop', 'GoShop'], ['tix', 'GoTix'], ['pulsa', 'GoPulsa'], ['tagihan', 'GoTagihan'], ['bills', 'GoTagihan'], ['play', 'GoPlay']];

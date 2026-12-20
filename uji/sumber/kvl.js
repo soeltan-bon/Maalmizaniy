@@ -63,7 +63,7 @@ KVL.rencanaCair = function (D, t, id) {
   return R;
 };
 KVL.adaJadwal = (p) => !!(p && p.jenis !== 'Piutang' && p.cicilan > 0 && p.tenor > 0 && p.pokok > 0 && p.tgl);
-KVL.BIAYA = { kat: 'Keuangan', sub: 'Bunga & biaya', subj: 'Bunga & biaya kredit' };
+KVL.BIAYA = ATURAN.BIAYA_KREDIT;
 KVL.angBiaya = function (D, buat) {
   const a = D.ang.find((x) => x.pos === 'Keluar' && MZ.norm(x.subj) === MZ.norm(KVL.BIAYA.subj) && !x.obj) || D.ang.find((x) => x.pos === 'Keluar' && /bunga/i.test(x.subj) && !MZ.subjPinjaman(x) && !MZ.isPindahKat(x.kat));
   if (a || buat === false) return a || null;
@@ -373,7 +373,7 @@ KVL.ringkas = (D) => { const P = KVL.penerima(D), S1 = KVL.semua(D), B = KVL.bel
      Biaya: Keluar · subjek biaya · Id Pinjaman · Id TLG-…-K (Hutang baru) atau TLB-…-K (Bulanan) → tetap masuk anggaran, bukan pembayaran.
      Terima: SATU baris Masuk per pinjaman × kelompok × bulan anggaran × bulan rekon, Id TLM-<pinjaman>-<bln>-<rekon>-<B|H>,
              jumlah = total biayanya. Disusun otomatis (KVL.susunTalangan) setiap kali ada yang ditulis — ubah/hapus biaya ikut menyesuaikan. */
-KVL.TLG = 'Ditalangi';
+KVL.TLG = ATURAN.AKUN_TALANGAN;
 KVL.reK = /^(TL[GB])-(.+)-K\d*$/;
 KVL.talangan = (t) => !!(t && /^TL[GBM]-/.test(t.id || ''));
 KVL.KEL = { H: 'Hutang baru', B: 'Bulanan' };
@@ -452,7 +452,7 @@ KVL.susunTalangan = function (D, R) {
 /* ---------- kunci manual: bulan akun TANPA koran (Ditalangi, Tunai, bulan sementara) ----------
    Disimpan sebagai satu baris Dokumen berpola 'Kunci manual' (tanpa baris Konversi, tanpa Tgl Mulai/Akhir) → KV.terkunci & cekKunci
    langsung berlaku: transaksinya tidak bisa diubah, dihapus, atau ditambah di bulan itu sampai kuncinya dibuka. */
-KVL.POLA_KUNCI = 'Kunci manual';
+KVL.POLA_KUNCI = ATURAN.POLA_KUNCI_MANUAL;
 KVL.adaKoran = (D, akun, ym) => D.konv.some((k) => k.akun === akun && k.rekon === ym);
 KVL.kunciManual = (D, akun, ym) => D.dok.find((d) => d.akun === akun && d.rekon === ym && d.pola === KVL.POLA_KUNCI) || null;
 KVL.bulanManual = function (D, akun, thn) {

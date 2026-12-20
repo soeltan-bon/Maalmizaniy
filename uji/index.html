@@ -4584,22 +4584,72 @@ const G = (() => {
 
 </script>
 <script>
+/* ===== ATURAN · semua angka batas, nama bawaan, dan pola teks di satu tempat (uji) =====
+   Dimuat paling awal. Modul lain hanya MERUJUK ke sini (mis. KV.HARI_PINDAH = ATURAN.HARI_PINDAH), jadi mengubah perilaku
+   cukup mengubah nilai di berkas ini, lalu jalankan uji (node uji/sumber/uji-logika.js uji/index.html).
+   Uang dalam sen (Rp1 = 100). Hari = hari kalender, kecuali ditulis "hari kerja". */
+const ATURAN = {
+  /* ---------- bulan anggaran ---------- */
+  AWAL_BULAN: 25,                 // bulan anggaran mulai tanggal 25: Desember = 25 Nov – 24 Des (Transaksi, Anggaran, Tagihan)
+
+  /* ---------- pindah antar akun ---------- */
+  HARI_PINDAH: 2,                 // pasangan otomatis: tanggal sama atau selisih paling banyak 2 HARI KERJA (bank)
+  HARI_PINDAH_KARTU: 2,           //   … dan kartu kredit (sama, dipisah supaya bisa dibedakan)
+  LIBUR: ['01-01', '05-01', '06-01', '08-17', '12-25', '12-26'],   // libur bertanggal tetap (BB-HH) yang dilewati saat menghitung hari kerja. Lebaran dll. belum
+  HARI_CARI: 7,                   // "Cari pasangan" manual: calon sampai ±7 hari kalender
+  BIAYA_GOPAY: 100000,            // biaya top up GoPay Rp1.000 (sisi GoPay = nominal bersih)
+  BIAYA_OTOMATIS: { min: 250000, maks: 750000, persen: 0.02 },     // selisih yang boleh dianggap biaya transfer otomatis: maks(Rp2.500, min(Rp7.500, 2%)) — sama dengan v8.6
+  BIAYA_CALON: { min: 2500000, persen: 0.05 },                     // calon pasangan untuk diputuskan sendiri: selisih ≤ maks(Rp25.000, 5%)
+
+  /* ---------- mencocokkan catatan ---------- */
+  HARI_COCOK: 3,                  // catatan manual / pelengkap / CSV ↔ baris koran: nominal sama dan selisih ≤ 3 hari
+
+  /* ---------- tagihan, anggaran, beranda ---------- */
+  LUNAS: 0.95,                    // tagihan lunas bila terbayar ≥ 95% (semua layar)
+  TOLERANSI_TEMPO: 3,             // tagihan tanpa kolom Hari: jatuh tempo = tanggal biasa + 3 hari
+  HARI_SALAH_BULAN: 15,           // pengingat "tagihan salah bulan": pembayaran ≤ 15 hari dari batas periode
+  HARI_DEKAT: 7,                  // Beranda: tagihan jatuh tempo ≤ 7 hari lagi masuk pengingat
+  KORAN_TELAT: 45,                // Beranda: koran terakhir lebih dari 45 hari lalu = "perlu koran baru"
+
+  /* ---------- nama yang dibuat aplikasi bila belum ada ---------- */
+  AKUN_TALANGAN: 'Ditalangi',                                       // akun tampungan untuk biaya yang ditalangi pemberi pinjaman
+  POLA_KUNCI_MANUAL: 'Kunci manual',                                // baris Dokumen untuk kunci bulan akun tanpa koran
+  BELUM_DIRINCI: { kat: 'Belum dirinci', sub: 'Menunggu pelengkap', subj: { gojek: 'Gojek / GoPay', toko: 'Belanja online' } },
+  BIAYA_KREDIT: { kat: 'Keuangan', sub: 'Bunga & biaya', subj: 'Bunga & biaya kredit' },
+
+  /* ---------- pola teks catatan bank ---------- */
+  RE: {
+    TOPUP_GOPAY: /(?:(?:GOPAY|GPY)\s*TOP\s*-?UP|TOP\s*-?UP\s*(?:GOPAY|GPY))\s*(\d{6,})?/i,   // top up GoPay (+ nomor HP tujuan)
+    BAYAR_KARTU: /KARTU KREDIT|CREDIT CARD|\bKK\b|PEMBAYARAN KARTU|PEMB(?:AYARAN)?\.? ?CC|CC PAYMENT/i,
+    BUKAN_PINDAH: /\bcashline\b/i,                                  // "Cashline" = pinjaman, bukan pindah
+    GOJEK: /go-?jek|gopay|gofood|goride|gocar|gomart|gosend/i,
+    TOKO: /shopee|\bspay\b|tokopedia|\btkp\b|lazada|blibli|bukalapak|tiktok ?shop/i,   // toko online di catatan bank kartu (termasuk singkatan)
+    LOKAPASAR: /\b(shopee|tokopedia|lazada|blibli|bukalapak|tiktok ?shop|zalora)\b/i,  // nama merchant lokapasar (Kategorikan)
+    EWALLET: /saldo|shopee ?pay|spaylater|go-?pay|coins|\bovo\b|\bdana\b|linkaja/i,     // metode bayar e-wallet di file pelengkap
+    TRANSFER: /TRSF|TRANSFER|BI-?FAST|\bIF\b|CENAIDJA|SWITCHING|FTFVA|FTSCY|KARTU KREDIT|PEMBAYARAN|PAYMENT|TOP ?UP|GOPAY|E-BANKING|INCOMING/i,   // sisi lawan pindah boleh tercatat biasa bila teksnya transfer
+    BELI: /QR\s*\d|TRANSAKSI DEBIT|DEBIT TGL|KARTU DEBIT|\bEDC\b/i, // belanja (QR/debit/EDC) — bukan pindah
+    ISI_SALDO: /\btop\s*-?\s*up\b|\bisi (?:ulang|saldo)\b/i,
+    GABUNG_DOMPET: /shopee|tokopedia|ovo|dana\b/i,                  // pembayaran gabungan (tanggal sama): baris dompet/toko boleh ikut dipasangkan
+  },
+};
+ATURAN.biayaCalon = (n) => Math.max(ATURAN.BIAYA_CALON.min, Math.round(n * ATURAN.BIAYA_CALON.persen));
+
 /* ===== KV · Konversi-A (uji; dipakai juga oleh Konversi-B) — logika murni, tanpa DOM/jaringan; bisa diuji di Node =====
    - status koran per akun-bulan (lengkap / belum / dikunci) — kunci per akun-bulan, bukan per bulan
    - baris koran per dokumen + saldo berjalan (lihat ulang setelah simpan)
    - rencana hapus impor (hanya dokumen terakhir di rantai akun; yang lain lewat "timpa")
    - pindah antar-koran: tersimpan 2 baris, ditampilkan 1 baris; sisi yang belum ada korannya = "menunggu" */
 const KV = {};
-KV.HARI_PINDAH = 2; KV.HARI_PINDAH_KARTU = 2;   // pasangan pindah: tanggal sama atau selisih paling banyak 2 hari KERJA (bank & kartu)
+KV.HARI_PINDAH = ATURAN.HARI_PINDAH; KV.HARI_PINDAH_KARTU = ATURAN.HARI_PINDAH_KARTU;   // pasangan pindah: tanggal sama atau selisih paling banyak 2 hari KERJA (bank & kartu)
 /* jarak hari kerja antara dua tanggal: Sabtu, Minggu, dan libur nasional bertanggal tetap tidak dihitung
    (transfer Kamis 24 Des yang baru masuk kartu Senin 28 Des = 1 hari kerja). Libur yang tanggalnya berubah (Lebaran dll.) belum masuk. */
-KV.LIBUR = ['01-01', '05-01', '06-01', '08-17', '12-25', '12-26'];
+KV.LIBUR = ATURAN.LIBUR;
 KV.jarak = function (a, b) { if (!a || !b) return 99; if (a > b) [a, b] = [b, a]; if (a === b) return 0;
   let n = 0; const d = new Date(a + 'T00:00:00Z'), z = new Date(b + 'T00:00:00Z');
   for (let i = 0; i < 40 && d < z; i++) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(), md = d.toISOString().slice(5, 10); if (w !== 0 && w !== 6 && !KV.LIBUR.includes(md)) n++; }
   return d < z ? 99 : n; };
-KV.HARI_CARI = 7;   // cari pasangan sendiri (manual): sampai 7 hari kalender
-KV.bolehBiaya = (keluar, masuk) => keluar > masuk && keluar - masuk <= Math.max(250000, Math.min(750000, masuk * 0.02));   // sen; sama dengan fee() v8.6
+KV.HARI_CARI = ATURAN.HARI_CARI;   // cari pasangan sendiri (manual): sampai 7 hari kalender
+KV.bolehBiaya = (keluar, masuk) => keluar > masuk && keluar - masuk <= Math.max(ATURAN.BIAYA_OTOMATIS.min, Math.min(ATURAN.BIAYA_OTOMATIS.maks, masuk * ATURAN.BIAYA_OTOMATIS.persen));   // sen; sama dengan fee() v8.6
 
 /* catatan bank untuk DITAMPILKAN: Huruf Besar Di Awal Kata, seragam untuk semua bank. Data aslinya tidak diubah (pencocokan, kata kunci, dan sheet tetap memakai teks asli).
    Singkatan tetap kapital; kode berangka dan kata yang memang campuran (GoPay) dibiarkan */
@@ -4617,7 +4667,7 @@ KV.rapi = function (s) {
    "Desember 2026" = 25 Nov – 24 Des 2026. Disimpan di kolom "Bulan Transaksi" (dipakai Anggaran, Tagihan, Transaksi).
    Tanggal & Bulan Rekon tidak terpengaruh: saldo, koran, kunci, dan pencocokan tetap ikut kalender bank.
    Nilai yang berbeda dari aturan = pengecualian pengguna ("Untuk bulan"), tidak pernah ditimpa diam-diam. */
-KV.AWAL = 25;
+KV.AWAL = ATURAN.AWAL_BULAN;
 KV.ymAng = (tgl) => (tgl ? MZ.ymAdd(MZ.ymOfTgl(tgl), +tgl.slice(8, 10) >= KV.AWAL ? 1 : 0) : '');
 KV.rentang = (ym) => { const l = MZ.ymAdd(ym, -1), t = (m, h) => m.slice(0, 4) + '-' + m.slice(4) + '-' + String(h).padStart(2, '0'); return [t(l, KV.AWAL), t(ym, KV.AWAL - 1)]; };
 KV.rentangLabel = (ym) => KV.rentang(ym).map((t) => MZ.tglLabel(t).replace(/ \d{4}$/, '')).join('–');
@@ -4787,7 +4837,7 @@ KV.rencanaKunciBanyak = function (D, ids, kunci, waktu) {
    pasangan: 2 baris koran di akun berbeda, nominal sama, arah berlawanan, selisih ≤ 3 hari (≤ 7 bila ada kartu).
    menunggu: baris yang catatan banknya menyebut 4 digit akun sendiri lain, tetapi sisi lawannya belum ada. */
 /* catatan bank yang menyebut nomor akun sendiri tetapi BUKAN pindah antar akun (mis. pembayaran Cashline DBS ke rekening BCA) */
-KV.BUKAN_PINDAH = /\bcashline\b/i;
+KV.BUKAN_PINDAH = ATURAN.RE.BUKAN_PINDAH;
 KV.petunjukAkun = function (D, k) {
   if (KV.BUKAN_PINDAH.test(String(k.cb || ''))) return [];
   // hanya nomor yang berdiri sendiri (bukan bagian kode referensi huruf+angka seperti "307LIABICLPDGIDR…"),
@@ -4798,11 +4848,11 @@ KV.petunjukAkun = function (D, k) {
   const sama = (r, n) => (r.length <= 4 ? n.slice(-4) === r.slice(-4) : n.length >= 8 && n.slice(-8) === r.slice(-8));
   return D.akun.filter((a) => a.nama !== k.akun && a.jenis !== 'aset').filter((a) => { const d4 = a.nama.replace(/\D/g, '').slice(-4); return (d4.length === 4 && angka.some((n) => n.slice(-4) === d4)) || (a.kartu || []).concat(a.nomor || []).some((r) => angka.some((n) => sama(r, n))); }).map((a) => a.nama);
 };
-KV.BIAYA_GOPAY = 100000;   // sen = Rp1.000
+KV.BIAYA_GOPAY = ATURAN.BIAYA_GOPAY;   // sen = Rp1.000
 /* akun GoPay: akun bernama GoPay (bukan "GoPay Coins"), yang punya koran didahulukan */
 KV.akunGopay = (D) => { const L = D.akun.filter((a) => /go-?pay|\bgpy\b/i.test(a.nama) && !/coin/i.test(a.nama)); return ((L.find((a) => D.koranAkun[a.nama]) || L[0]) || {}).nama || ''; };
 /* nomor GoPay sendiri = nomor top up yang paling sering (sama dengan v8.6 rencanaEwa); top up ke nomor lain = bukan pindah */
-KV.TOPUP_GOPAY = /(?:(?:GOPAY|GPY)\s*TOP\s*-?UP|TOP\s*-?UP\s*(?:GOPAY|GPY))\s*(\d{6,})?/i;
+KV.TOPUP_GOPAY = ATURAN.RE.TOPUP_GOPAY;
 KV.nomorGopay = (K, akun) => { const n = {}; K.forEach((k) => { const m = KV.TOPUP_GOPAY.exec(k.cb || ''); if (m && m[1] && k.debet > 0) n[m[1].slice(-8)] = (n[m[1].slice(-8)] || 0) + 1; }); const d4 = String(akun || '').replace(/\D/g, '').slice(-4), cocok = (x) => d4.length === 4 && x.slice(-4) === d4; return Object.keys(n).sort((x, y) => cocok(y) - cocok(x) || n[y] - n[x])[0] || ''; };   // nomor yang berakhiran sama dengan nama akun didahulukan
 /* top up GoPay sendiri: "GOPAY/GPY TOP UP <nomor>" — tanpa nomor, atau nomornya nomor sendiri (yang paling sering) */
 KV.topupGopay = (cb, nomor) => { const m = KV.TOPUP_GOPAY.exec(String(cb || '')); return !!m && (!m[1] || !nomor || m[1].slice(-8) === nomor); };
@@ -4815,7 +4865,7 @@ KV.cariJumlah = function (C, target, nilai, maks, biaya) {
   jalan(0, [], 0, 0); return best;
 };
 /* catatan bank yang membayar kartu kredit */
-KV.RE_BAYAR_KARTU = /KARTU KREDIT|CREDIT CARD|\bKK\b|PEMBAYARAN KARTU|PEMB(?:AYARAN)?\.? ?CC|CC PAYMENT/i;
+KV.RE_BAYAR_KARTU = ATURAN.RE.BAYAR_KARTU;
 KV.pindah = function (D) {
   // keputusan yang sudah disimpan menang: baris koran yang transaksinya bukan pindah tidak ikut dipasangkan;
   // yang tersimpan sebagai pindah hanya boleh berpasangan dengan akun yang dipilih (mis. "ke SHP 1770", bukan BCA 6601)
@@ -4927,7 +4977,7 @@ const KVB = {};
 
 /* tautan SAH: Konversi Item Id ada di sheet Konversi UJI, akun & arah sama, tanggal selisih ≤ 3 hari.
    Transaksi yang disalin dari file lama (id dari impor lain) tidak dihitung tertaut walau kolomnya terisi. */
-KVB.sah = (D, t) => { const k = t.kvId && D.konvBy[t.kvId]; return !!k && k.akun === t.akun && t.pos === (k.kredit > 0 ? 'Masuk' : 'Keluar') && !!t.tgl && Math.abs(MZ.hariSelisih(k.tgl, t.tgl)) <= 3; };
+KVB.sah = (D, t) => { const k = t.kvId && D.konvBy[t.kvId]; return !!k && k.akun === t.akun && t.pos === (k.kredit > 0 ? 'Masuk' : 'Keluar') && !!t.tgl && Math.abs(MZ.hariSelisih(k.tgl, t.tgl)) <= ATURAN.HARI_COCOK; };
 /* transaksi per Konversi Item Id (hanya tautan sah) */
 KVB.tertaut = function (D) {
   if (D._kvbT) return D._kvbT;
@@ -4991,7 +5041,7 @@ KVB.petaPindah = function (D) {
 
 /* lokapasar: satu catatan bank ("SHOPEE …") dipakai untuk barang apa saja → keputusan lama TIDAK boleh menular ke belanja berikutnya.
    Aturan kata kunci di sheet Merchant (dibuat sadar oleh pengguna) tetap berlaku. */
-KVB.LOKAPASAR = /\b(shopee|tokopedia|lazada|blibli|bukalapak|tiktok ?shop|zalora)\b/i;
+KVB.LOKAPASAR = ATURAN.RE.LOKAPASAR;
 /* klasifikasi: keputusan pindah dari KV.pindah dipasang lebih dulu, sisanya oleh mesin v8.6 */
 KVB.klasifikasi = function (D, L, pemilik) {
   IMPOR.pemilik = pemilik || [];
@@ -5002,7 +5052,7 @@ KVB.klasifikasi = function (D, L, pemilik) {
   // sudah dicatat manual (menu Transaksi): akun, arah, nominal sama, ≤ 3 hari → ditautkan; kategori & keterangan pengguna tetap
   const manBy = {};
   L.forEach((x) => {
-    const m = P0.manual.filter((t) => !pakaiT[t.id] && t.akun === x.akun && t.pos === x.pos && t.jml === x.jml && Math.abs(MZ.hariSelisih(t.tgl, x.tgl)) <= 3).sort((a, b) => Math.abs(MZ.hariSelisih(a.tgl, x.tgl)) - Math.abs(MZ.hariSelisih(b.tgl, x.tgl)))[0];
+    const m = P0.manual.filter((t) => !pakaiT[t.id] && t.akun === x.akun && t.pos === x.pos && t.jml === x.jml && Math.abs(MZ.hariSelisih(t.tgl, x.tgl)) <= ATURAN.HARI_COCOK).sort((a, b) => Math.abs(MZ.hariSelisih(a.tgl, x.tgl)) - Math.abs(MZ.hariSelisih(b.tgl, x.tgl)))[0];
     if (!m) return; pakaiT[m.id] = 1; manBy[x.n] = m;
     pre[x.n] = { tier: 'tautkan', jenis: 'tautkan', trxId: m.id, r: m._r, angId: m.angId, akunPindah: m.akunPindah, merch: m.merch || '', jmlLama: null, why: 'sudah dicatat manual ' + MZ.tglLabel(m.tgl) + ': ' + (m.pindah ? 'pindah ' + (m.pos === 'Keluar' ? 'ke ' : 'dari ') + m.akunPindah : m.subj || 'transaksi') };
   });
@@ -5169,7 +5219,7 @@ KVB.rencanaTimpa = function (D, docId, rows) {
   const pas = {}, pakai = {};
   const tingkat = [
     (k, r) => r.sen === MZ.kvSen(k) && cb(r.cb) === cb(k.cb) && r.tgl === k.tgl,
-    (k, r) => r.sen === MZ.kvSen(k) && cb(r.cb) === cb(k.cb) && Math.abs(MZ.hariSelisih(k.tgl, r.tgl)) <= 3,
+    (k, r) => r.sen === MZ.kvSen(k) && cb(r.cb) === cb(k.cb) && Math.abs(MZ.hariSelisih(k.tgl, r.tgl)) <= ATURAN.HARI_COCOK,
     (k, r) => r.sen === MZ.kvSen(k) && r.tgl === k.tgl,
     (k, r) => cb(r.cb) === cb(k.cb) && r.tgl === k.tgl && Math.sign(r.sen) === Math.sign(MZ.kvSen(k)) && (T[k.id] || []).length <= 1
   ];
@@ -5301,11 +5351,11 @@ if (typeof MZ !== 'undefined' && MZ.SCHEMA && !MZ.SCHEMA.Akun.includes('Kartu'))
    - Lengkapi = subjek (bila berbeda), Keterangan (diisi / ditambahkan), Merchant (Gojek: layanan; Shopee: nama toko);
    - pasangan: nominal sama, selisih tanggal ≤ 3 hari. Uang dalam sen. Murni (tanpa DOM/jaringan). */
 const KVC = {};
-KVC.HARI = 3;
-KVC.GOJ_RE = /go-?jek|gopay|gofood|goride|gocar|gomart|gosend/i;
+KVC.HARI = ATURAN.HARI_COCOK;
+KVC.GOJ_RE = ATURAN.RE.GOJEK;
 /* ---------- "Belum dirinci": belanja Gojek/GoPay & toko online yang dibayar kartu/bank, menunggu rincian dari Pelengkap ----------
    Tercatat sebagai pengeluaran (saldo & total benar, tanpa pindah, tanpa pasangan); Pelengkap menggantinya dengan kategori aslinya. */
-KVC.DR = { kat: 'Belum dirinci', sub: 'Menunggu pelengkap', subj: { gojek: 'Gojek / GoPay', toko: 'Belanja online' } };
+KVC.DR = ATURAN.BELUM_DIRINCI;
 KVC.isDr = (D, id) => ((D.angBy[id] || {}).kat === KVC.DR.kat);
 KVC.jenisDr = (cb) => (KVC.TOKO_RE.test(cb || '') ? 'toko' : 'gojek');
 KVC.angDr = function (D, j) {
@@ -5324,13 +5374,13 @@ KVC.rencanaDr = function (D, ts) {
 KVC.manualTampung = (D, ts) => { const ak = new Set(ts.map((t) => t.akunPindah)), bl = new Set(ts.map((t) => MZ.ymOfTgl(t.tgl))); return D.trx.filter((t) => !t.kvId && !t.pindah && t.pos === 'Keluar' && ak.has(t.akun) && bl.has(MZ.ymOfTgl(t.tgl))); };
 /* kartu yang dicatat di sheet Akun (kolom Kartu, 4 digit terakhir) */
 KVC.akunKartu = (D, d4) => (D.akun.find((a) => (a.kartu || []).includes(d4)) || {}).nama || '';
-KVC.TOKO_RE = /shopee|\bspay\b|tokopedia|\btkp\b|lazada|blibli|bukalapak|tiktok ?shop/i;
+KVC.TOKO_RE = ATURAN.RE.TOKO;
 /* baris kartu/bank yang masih tercatat pindah ke tampungan padahal membayar langsung → per akun tampungan: jumlah & bulan yang perlu dilengkapi */
 KVC.menggantung = function (D, sudah) {   // sudah = Set Konversi Item Id yang rinciannya sudah ada di Pelengkap
   const G = {}; D.trx.forEach((t) => { const k = t.kvId && t.pindah && D.konvBy[t.kvId]; if (!k || (sudah && sudah.has(k.id)) || !KVC.bukanPindah(D, t, k) || KV.terkunci(D, k.akun, t.rekon)) return; const o = G[t.akunPindah] = G[t.akunPindah] || { akun: t.akunPindah, n: 0, jml: 0, bln: {} }; o.n++; o.jml += t.jml; const m = MZ.ymOfTgl(t.tgl); o.bln[m] = (o.bln[m] || 0) + 1; });
   return Object.values(G);
 };
-KVC.EWALLET_RE = /saldo|shopee ?pay|spaylater|go-?pay|coins|\bovo\b|\bdana\b|linkaja/i;
+KVC.EWALLET_RE = ATURAN.RE.EWALLET;
 // merchant umum yang boleh diganti merchant asli dari rincian (v8.6 GOPAY_M + platform Shopee)
 KVC.UMUM_M = /^\s*(go-?pay|gopayid|go-?jek|gojek indonesia|pt gojek|shopee(pay)?|spay|shopee indonesia|pt shopee)\b/i;
 KVC.LAYANAN = [['ride', 'GoRide'], ['car', 'GoCar'], ['food', 'GoFood'], ['mart', 'GoMart'], ['send', 'GoSend'], ['box', 'GoBox'], ['shop', 'GoShop'], ['tix', 'GoTix'], ['pulsa', 'GoPulsa'], ['tagihan', 'GoTagihan'], ['bills', 'GoTagihan'], ['play', 'GoPlay']];
@@ -5783,7 +5833,7 @@ KVT.sisiAda = function (D, o) {
 KVT.calonPasangan = function (D, P, p) {
   const k = p.kKeluar || p.kMasuk, keluar = !!p.kKeluar, n = keluar ? k.debet : k.kredit, dip = new Set(); P.forEach((x) => { if (x.status === 'lengkap') [x.kKeluar, x.kMasuk].forEach((y) => y && dip.add(y.id)); });
   return D.konv.filter((x) => x.akun === p.lawan && !dip.has(x.id) && (keluar ? x.kredit : x.debet) > 0 && KV.jarak(x.tgl, k.tgl) <= KV.HARI_PINDAH)
-    .map((x) => ({ k: x, biaya: keluar ? n - x.kredit : x.debet - n, hari: Math.abs(MZ.hariSelisih(x.tgl, k.tgl)) })).filter((o) => o.biaya >= 0 && o.biaya <= Math.max(2500000, Math.round(n * 0.05)))
+    .map((x) => ({ k: x, biaya: keluar ? n - x.kredit : x.debet - n, hari: Math.abs(MZ.hariSelisih(x.tgl, k.tgl)) })).filter((o) => o.biaya >= 0 && o.biaya <= ATURAN.biayaCalon(n))
     .sort((a, b) => a.biaya - b.biaya || a.hari - b.hari).slice(0, 3);
 };
 /* rapikan: pasangan koran sudah lengkap dan kedua sisinya sudah tersimpan sebagai pindah, tetapi catatannya belum menyatu
@@ -5885,7 +5935,7 @@ KVT.rencanaCatat = function (D, C) {
 };
 /* catatan baru di akun yang korannya sudah mencakup tanggal itu: kemungkinan besar sudah ada → peringatkan dulu */
 KVT.sudahAda = function (D, C) {
-  const cek = (akun, pos, jml) => (KVT.tercakup(D, akun, C.tgl) ? { akun, L: D.trx.filter((t) => t.akun === akun && t.pos === pos && t.jml === jml && Math.abs(MZ.hariSelisih(t.tgl, C.tgl)) <= 3) } : null);
+  const cek = (akun, pos, jml) => (KVT.tercakup(D, akun, C.tgl) ? { akun, L: D.trx.filter((t) => t.akun === akun && t.pos === pos && t.jml === jml && Math.abs(MZ.hariSelisih(t.tgl, C.tgl)) <= ATURAN.HARI_COCOK) } : null);
   return C.pos === 'Pindah' ? null : cek(C.akun, C.pos, C.jml);
 };
 
@@ -5978,7 +6028,7 @@ if (typeof module !== 'undefined') module.exports = KVT;
    - "tunggu": belum terlihat dibayar, tetapi koran akun yang biasa membayarnya belum mencakup tanggalnya → bukan "lewat".
    Uang dalam sen; bulan 0–11 = kolom Jan–Dec (tanpa tahun: satu set angka untuk semua tahun, sama dengan v8.6). */
 const KVA = {};
-KVA.LUNAS = 0.95; KVA.TOLERANSI = 3; KVA.KEL = ['Biasa', 'Tagihan', 'Tahunan', 'Di luar'];
+KVA.LUNAS = ATURAN.LUNAS; KVA.TOLERANSI = ATURAN.TOLERANSI_TEMPO; KVA.KEL = ['Biasa', 'Tagihan', 'Tahunan', 'Di luar'];
 KVA.kelDari = { biasa: 'Biasa', tagihan: 'Tagihan', tahunan: 'Tahunan', diluar: 'Di luar' };
 KVA.nama = (a) => (a ? a.subj + (a.obj ? ' · ' + a.obj : '') : '(subjek hilang)');
 const kvaR = () => ({ ubah: [], tambah: [], hapusBaris: [] });
@@ -6022,7 +6072,7 @@ KVA.salahBulan = function (D, kini, abai) {
     Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
       const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };
       const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentang(ym), zt = T[T.length - 1].tgl,
-        telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= 15 ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= 15 ? coba(T[T.length - 1], sd, 'cepat') : null;
+        telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= ATURAN.HARI_SALAH_BULAN ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= ATURAN.HARI_SALAH_BULAN ? coba(T[T.length - 1], sd, 'cepat') : null;
       // dua-duanya mungkin: pilih yang pembayarannya lebih dekat ke batas periodenya
       const u = telat && cepat ? (MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;
       if (u) { pakai[u.ke] = 1; out.push(u); } }); });
@@ -6183,9 +6233,9 @@ if (typeof module !== 'undefined') module.exports = KVA;
    Pasangan yang sudah benar tidak pernah dilepas; paling jauh ditukar dengan baris bernominal sama supaya semua kebagian. */
 const KVP = {};
 /* dari v8.6 MZ.rencanaPindah: baris yang memang terlihat sebagai transfer, bukan belanja QR/debit yang kebetulan nominalnya sama */
-KVP.TF = /TRSF|TRANSFER|BI-?FAST|\bIF\b|CENAIDJA|SWITCHING|FTFVA|FTSCY|KARTU KREDIT|PEMBAYARAN|PAYMENT|TOP ?UP|GOPAY|E-BANKING|INCOMING/i;
-KVP.BELI = /QR\s*\d|TRANSAKSI DEBIT|DEBIT TGL|KARTU DEBIT|\bEDC\b/i;
-KVP.RE_MASUK = /\btop\s*-?\s*up\b|\bisi (?:ulang|saldo)\b/i;
+KVP.TF = ATURAN.RE.TRANSFER;
+KVP.BELI = ATURAN.RE.BELI;
+KVP.RE_MASUK = ATURAN.RE.ISI_SALDO;
 KVP.periksa = function (D, P) {
   if (D._kvpB && D._kvpB.P === P) return D._kvpB;
   const T = {}; D.trx.forEach((t) => { if (t.kvId && KVB.sah(D, t)) (T[t.kvId] = T[t.kvId] || []).push(t); });
@@ -6230,7 +6280,7 @@ KVP.periksa = function (D, P) {
      = beberapa baris di sisi lain bila jumlahnya persis sama. Minimal satu sisi sudah tercatat pindah ke akun lawannya.
      Yang dicoba: semua vs semua, lalu sebagian baris (≤ 6) yang jumlahnya pas. Tiap bagian jadi pasangan sendiri (baris dipecah seperlunya). */
   { const bebas = (t) => !pas[t.id] && !ambil.has(t.id) && !kena.has(t.id) && !kunci(t) && t.kvId && T[t.kvId] && T[t.kvId].length === 1 && !t.idPinjaman;
-    const layak = (t, lawan) => (t.pindah ? t.akunPindah === lawan : !KVP.BELI.test(t.cb || '') && (KVP.TF.test(t.cb || '') || KVP.RE_MASUK.test(t.cb || '') || KVC.GOJ_RE.test(t.cb || '') || /shopee|tokopedia|ovo|dana\b/i.test(t.cb || '')));
+    const layak = (t, lawan) => (t.pindah ? t.akunPindah === lawan : !KVP.BELI.test(t.cb || '') && (KVP.TF.test(t.cb || '') || KVP.RE_MASUK.test(t.cb || '') || KVC.GOJ_RE.test(t.cb || '') || ATURAN.RE.GABUNG_DOMPET.test(t.cb || '')));
     const K = {}; S1.forEach((t) => { if (!t.pindah || !t.akunPindah || !bebas(t)) return; const [a, b] = t.pos === 'Keluar' ? [t.akun, t.akunPindah] : [t.akunPindah, t.akun]; K[t.tgl + '|' + a + '|' + b] = 1; });
     Object.keys(K).sort().forEach((k) => { const [tg, a, b] = k.split('|');
       const XS = S1.filter((t) => t.akun === a && t.pos === 'Keluar' && t.tgl === tg && bebas(t) && layak(t, b)), MS = S1.filter((t) => t.akun === b && t.pos === 'Masuk' && t.tgl === tg && bebas(t) && layak(t, a));
@@ -6256,7 +6306,7 @@ KVP.periksa = function (D, P) {
       return;
     }
     const n = t.jml, dekat = !ada ? [] : D.konv.filter((k) => k.akun === A2 && (keluar ? k.kredit : k.debet) > 0 && KV.jarak(k.tgl, t.tgl) <= KV.HARI_PINDAH).map((k) => { const v = k.kredit || k.debet, b = keluar ? n - v : v - n, t2 = (T[k.id] || []).length === 1 ? T[k.id][0] : null; return { k, biaya: b, hari: Math.abs(MZ.hariSelisih(k.tgl, t.tgl)), t: t2, pas: t2 && pas[t2.id] || null }; })
-      .filter((o) => o.biaya >= 0 && o.biaya <= Math.max(2500000, Math.round(n * 0.05))).sort((a, b) => !!a.pas - !!b.pas || a.biaya - b.biaya || a.hari - b.hari);
+      .filter((o) => o.biaya >= 0 && o.biaya <= ATURAN.biayaCalon(n)).sort((a, b) => !!a.pas - !!b.pas || a.biaya - b.biaya || a.hari - b.hari);
     const bebas = dekat.filter((o) => !o.pas && o.t && !kunci(o.t)).slice(0, 3), dip = dekat.filter((o) => o.pas);
     const tu = KV.TOPUP_GOPAY.exec(t.cb || ''), nomorLain = keluar && A2 === G && tu && tu[1] && nomG && tu[1].slice(-8) !== nomG ? tu[1] : '';
     const kartu = keluar && A2 === G && KVC.GOJ_RE.test(t.cb || '') && !KV.TOPUP_GOPAY.test(t.cb || '') && !bebas.some((o) => !o.biaya);
@@ -6629,7 +6679,7 @@ KVL.rencanaCair = function (D, t, id) {
   return R;
 };
 KVL.adaJadwal = (p) => !!(p && p.jenis !== 'Piutang' && p.cicilan > 0 && p.tenor > 0 && p.pokok > 0 && p.tgl);
-KVL.BIAYA = { kat: 'Keuangan', sub: 'Bunga & biaya', subj: 'Bunga & biaya kredit' };
+KVL.BIAYA = ATURAN.BIAYA_KREDIT;
 KVL.angBiaya = function (D, buat) {
   const a = D.ang.find((x) => x.pos === 'Keluar' && MZ.norm(x.subj) === MZ.norm(KVL.BIAYA.subj) && !x.obj) || D.ang.find((x) => x.pos === 'Keluar' && /bunga/i.test(x.subj) && !MZ.subjPinjaman(x) && !MZ.isPindahKat(x.kat));
   if (a || buat === false) return a || null;
@@ -6939,7 +6989,7 @@ KVL.ringkas = (D) => { const P = KVL.penerima(D), S1 = KVL.semua(D), B = KVL.bel
      Biaya: Keluar · subjek biaya · Id Pinjaman · Id TLG-…-K (Hutang baru) atau TLB-…-K (Bulanan) → tetap masuk anggaran, bukan pembayaran.
      Terima: SATU baris Masuk per pinjaman × kelompok × bulan anggaran × bulan rekon, Id TLM-<pinjaman>-<bln>-<rekon>-<B|H>,
              jumlah = total biayanya. Disusun otomatis (KVL.susunTalangan) setiap kali ada yang ditulis — ubah/hapus biaya ikut menyesuaikan. */
-KVL.TLG = 'Ditalangi';
+KVL.TLG = ATURAN.AKUN_TALANGAN;
 KVL.reK = /^(TL[GB])-(.+)-K\d*$/;
 KVL.talangan = (t) => !!(t && /^TL[GBM]-/.test(t.id || ''));
 KVL.KEL = { H: 'Hutang baru', B: 'Bulanan' };
@@ -7018,7 +7068,7 @@ KVL.susunTalangan = function (D, R) {
 /* ---------- kunci manual: bulan akun TANPA koran (Ditalangi, Tunai, bulan sementara) ----------
    Disimpan sebagai satu baris Dokumen berpola 'Kunci manual' (tanpa baris Konversi, tanpa Tgl Mulai/Akhir) → KV.terkunci & cekKunci
    langsung berlaku: transaksinya tidak bisa diubah, dihapus, atau ditambah di bulan itu sampai kuncinya dibuka. */
-KVL.POLA_KUNCI = 'Kunci manual';
+KVL.POLA_KUNCI = ATURAN.POLA_KUNCI_MANUAL;
 KVL.adaKoran = (D, akun, ym) => D.konv.some((k) => k.akun === akun && k.rekon === ym);
 KVL.kunciManual = (D, akun, ym) => D.dok.find((d) => d.akun === akun && d.rekon === ym && d.pola === KVL.POLA_KUNCI) || null;
 KVL.bulanManual = function (D, akun, thn) {
@@ -7052,7 +7102,7 @@ KVX.T = {
   manual: { nama: 'Catatan manual', kol: ['Tanggal', 'Akun', 'Arah', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Akun', 'Kategori', 'Jumlah'], ket: 'transaksi yang belum ada di koran (mis. kartu kredit sementara) → ditautkan otomatis saat korannya diimpor' },
   rincian: { nama: 'Rincian transaksi koran', kol: ['Grup', 'Tanggal', 'Akun', 'Kategori', 'Jumlah', 'Merchant', 'Keterangan'], wajib: ['Tanggal', 'Akun', 'Kategori', 'Jumlah'], ket: 'melengkapi transaksi koran yang sudah ada: kategori, merchant, keterangan; Grup sama = dipecah' }
 };
-KVX.HARI = 3;
+KVX.HARI = ATURAN.HARI_COCOK;
 
 /* ---------- membaca CSV ---------- */
 KVX.csv = function (teks) {
@@ -7291,8 +7341,8 @@ KVX.daftar = function (D) {
    Beranda ringkas: sisa anggaran, tagihan yang perlu dibayar, saldo, pinjaman, status koran per akun.
    Semua angka diambil dari mesin yang sudah ada (KVA.pos, KVA.tagihan, KVL.hitung, KV.dokumen); di sini hanya dirangkum. */
 const KVH = {};
-KVH.DEKAT = 7;          // tagihan yang jatuh tempo ≤ 7 hari lagi masuk pengingat
-KVH.KORAN_TELAT = 45;   // koran terakhir lebih dari 45 hari lalu = "koran belum diunggah"
+KVH.DEKAT = ATURAN.HARI_DEKAT;          // tagihan yang jatuh tempo ≤ 7 hari lagi masuk pengingat
+KVH.KORAN_TELAT = ATURAN.KORAN_TELAT;   // koran terakhir lebih dari 45 hari lalu = "koran belum diunggah"
 
 /* hari-hari bulan anggaran ym: sudah lewat berapa, sisa berapa (termasuk hari ini). null bila ym bukan bulan berjalan */
 KVH.hari = function (ym, kini) {

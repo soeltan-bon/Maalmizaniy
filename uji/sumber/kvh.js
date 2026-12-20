@@ -2,8 +2,8 @@
    Beranda ringkas: sisa anggaran, tagihan yang perlu dibayar, saldo, pinjaman, status koran per akun.
    Semua angka diambil dari mesin yang sudah ada (KVA.pos, KVA.tagihan, KVL.hitung, KV.dokumen); di sini hanya dirangkum. */
 const KVH = {};
-KVH.DEKAT = 7;          // tagihan yang jatuh tempo ≤ 7 hari lagi masuk pengingat
-KVH.KORAN_TELAT = 45;   // koran terakhir lebih dari 45 hari lalu = "koran belum diunggah"
+KVH.DEKAT = ATURAN.HARI_DEKAT;          // tagihan yang jatuh tempo ≤ 7 hari lagi masuk pengingat
+KVH.KORAN_TELAT = ATURAN.KORAN_TELAT;   // koran terakhir lebih dari 45 hari lalu = "koran belum diunggah"
 
 /* hari-hari bulan anggaran ym: sudah lewat berapa, sisa berapa (termasuk hari ini). null bila ym bukan bulan berjalan */
 KVH.hari = function (ym, kini) {

@@ -6,7 +6,7 @@
    - "tunggu": belum terlihat dibayar, tetapi koran akun yang biasa membayarnya belum mencakup tanggalnya → bukan "lewat".
    Uang dalam sen; bulan 0–11 = kolom Jan–Dec (tanpa tahun: satu set angka untuk semua tahun, sama dengan v8.6). */
 const KVA = {};
-KVA.LUNAS = 0.95; KVA.TOLERANSI = 3; KVA.KEL = ['Biasa', 'Tagihan', 'Tahunan', 'Di luar'];
+KVA.LUNAS = ATURAN.LUNAS; KVA.TOLERANSI = ATURAN.TOLERANSI_TEMPO; KVA.KEL = ['Biasa', 'Tagihan', 'Tahunan', 'Di luar'];
 KVA.kelDari = { biasa: 'Biasa', tagihan: 'Tagihan', tahunan: 'Tahunan', diluar: 'Di luar' };
 KVA.nama = (a) => (a ? a.subj + (a.obj ? ' · ' + a.obj : '') : '(subjek hilang)');
 const kvaR = () => ({ ubah: [], tambah: [], hapusBaris: [] });
@@ -50,7 +50,7 @@ KVA.salahBulan = function (D, kini, abai) {
     Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
       const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };
       const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentang(ym), zt = T[T.length - 1].tgl,
-        telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= 15 ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= 15 ? coba(T[T.length - 1], sd, 'cepat') : null;
+        telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= ATURAN.HARI_SALAH_BULAN ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= ATURAN.HARI_SALAH_BULAN ? coba(T[T.length - 1], sd, 'cepat') : null;
       // dua-duanya mungkin: pilih yang pembayarannya lebih dekat ke batas periodenya
       const u = telat && cepat ? (MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;
       if (u) { pakai[u.ke] = 1; out.push(u); } }); });
