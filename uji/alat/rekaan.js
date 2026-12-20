@@ -1,0 +1,70 @@
+/* ===== uji/alat/rekaan.js · data rekaan untuk potret & coba klik =====
+   Semua nama, nomor, dan nominal KARANGAN (bukan data pengguna). Dibangun lewat mesin aplikasi sendiri
+   (IMPOR.dokumen → IMPOR.rencana → KVB.klasifikasi → KVB.rencana → KVS.susun), jadi isinya konsisten seperti hasil impor sungguhan.
+   Dipakai di halaman uji (Playwright: add_script_tag lalu rekaanMZ()) atau di Node (konteks yang sudah memuat skrip logika).
+   rekaanMZ(kini?) → raw { values: {sheet: [[judul…], …]}, formulas: {} }. kini = 'YYYY-MM-DD' (bawaan: hari ini). */
+function rekaanMZ(kini) {
+  kini = kini || MZ.hariIni();
+  const H = (n) => MZ.SCHEMA[n], row = (n, o) => H(n).map((h) => (o[h] != null ? o[h] : ''));
+  const rw = { values: {}, formulas: {} }; Object.keys(MZ.SCHEMA).forEach((n) => { rw.values[n] = [H(n).slice()]; });
+  const ymK = kini.slice(0, 7).replace('-', ''), bln = [MZ.ymAdd(ymK, -2), MZ.ymAdd(ymK, -1), ymK];   // tiga bulan kalender sampai bulan ini
+  const awalTahun = bln[0].slice(0, 4) + '-' + bln[0].slice(4) + '-01';
+  [['BCA 1001', 'Bank', 12500000, 1, 500000], ['BCA 2002', 'Bank', 3000000, 2, 0], ['KK 3003', 'Kartu Kredit', -1250000, 3, 0], ['Tunai', 'Tunai', 400000, 4, 0], ['Dompet Rekaan', 'Tampungan', 0, 5, 0]]
+    .forEach(([a, t, s, u, min]) => rw.values.Akun.push(row('Akun', { Akun: a, Tipe: t, 'Saldo Awal': s, 'Tanggal Saldo Awal': awalTahun, Urutan: u, 'Saldo Minimum': min, Aktif: 'Ya' })));
+  const B = (v) => Array(12).fill(v);
+  const ANG = [
+    ['A01', 'Masuk', 'Pekerjaan', 'Gaji', 'Gaji', '', 'Biasa', B(15000000)],
+    ['A02', 'Keluar', 'Belanja', 'Harian', 'Belanja harian', '', 'Biasa', B(3000000)],
+    ['A03', 'Keluar', 'Belanja', 'Resto', 'Makan di luar', '', 'Biasa', B(1200000)],
+    ['A04', 'Keluar', 'Rumah', 'Utilitas', 'Listrik', '', 'Tagihan', B(650000)],
+    ['A05', 'Keluar', 'Rumah', 'Utilitas', 'Internet', '', 'Tagihan', B(400000)],
+    ['A06', 'Keluar', 'Pendidikan', 'Sekolah', 'SPP', 'Anak 1', 'Tagihan', B(1750000)],
+    ['A07', 'Keluar', 'Transportasi', 'Kendaraan', 'BBM', '', 'Biasa', B(900000)],
+    ['A08', 'Keluar', 'Kesehatan', 'Obat', 'Apotek', '', 'Biasa', B(300000)],
+    ['A09', 'Keluar', 'Keuangan', 'Bank', 'Biaya admin', '', 'Biasa', B(0)],
+    ['A10', 'Keluar', 'Pinjaman', 'Hutang', 'Bayar hutang', '', 'Di luar', B(0)],
+    ['A11', 'Masuk', 'Pinjaman', 'Hutang', 'Terima pinjaman', '', 'Di luar', B(0)],
+    ['K01', 'Keluar', 'Belanja', '', '', '', 'Pos', B(4500000)], ['K02', 'Keluar', 'Transportasi', '', '', '', 'Pos', B(1000000)], ['K03', 'Keluar', 'Kesehatan', '', '', '', 'Pos', B(400000)],   // baris pos = anggaran per kategori
+    ['P01', 'Keluar', 'Pindah Akun', 'Pindah', 'Bank ke Bank', '', 'Di luar', B(0)], ['P02', 'Masuk', 'Pindah Akun', 'Pindah', 'Bank ke Bank', '', 'Di luar', B(0)],
+    ['P03', 'Keluar', 'Pindah Akun', 'Pindah', 'Kartu Kredit', '', 'Di luar', B(0)], ['P04', 'Masuk', 'Pindah Akun', 'Pindah', 'Kartu Kredit', '', 'Di luar', B(0)],
+    ['P05', 'Keluar', 'Pindah Akun', 'Pindah', 'E-Wallet', '', 'Di luar', B(0)], ['P06', 'Masuk', 'Pindah Akun', 'Pindah', 'E-Wallet', '', 'Di luar', B(0)],
+  ];
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  ANG.forEach(([id, pos, kat, sub, subj, obj, kel, v]) => { const o = { 'Anggaran Id': id, Pos: pos, Kategori: kat, Subkategori: sub, Subjek: subj, Objek: obj, Kelompok: kel }; BL.forEach((b, i) => { if (v[i]) o[b] = v[i]; }); rw.values.Anggaran.push(row('Anggaran', o)); });
+  [['M1', 'A02', 'Toko Sayur Rekaan', 'toko sayur'], ['M2', 'A03', 'Warung Rekaan', 'warung rekaan'], ['M3', 'A04', 'Listrik Rekaan', 'listrik'], ['M4', 'A05', 'Internet Rekaan', 'internet'], ['M5', 'A07', 'SPBU Rekaan', 'spbu'], ['M6', 'A08', 'Apotek Rekaan', 'apotek'], ['M7', 'A06', 'Sekolah Rekaan', 'sekolah'], ['M8', 'A01', 'Kantor Rekaan', 'gaji']]
+    .forEach(([id, a, m, k]) => rw.values.Merchant.push(row('Merchant', { 'Merchant Id': id, 'Anggaran Id': a, Merchant: m, 'Kata Kunci': k })));
+  rw.values.Pinjaman.push(row('Pinjaman', { 'Id Pinjaman': 'PJ001', Nama: 'Hutang ke kerabat', Jenis: 'Hutang', 'Pokok Awal': 6000000, 'Tgl Mulai': awalTahun, Akun: 'BCA 1001' }));
+
+  // baris koran per bulan: [hari, catatan bank, jumlah (+ masuk / − keluar)]
+  const pola = {
+    'BCA 1001': [['01', 'GAJI KANTOR REKAAN', 15000000], ['03', 'TRSF E-BANKING DB 2002 TABUNGAN', -2000000], ['05', 'QR 0012 TOKO SAYUR', -385000], ['08', 'BAYAR LISTRIK PASCABAYAR', -612500],
+      ['10', 'PEMBAYARAN KARTU KREDIT 3003', -1250000], ['12', 'INTERNET RUMAH REKAAN', -400000], ['14', 'TRSF KE KERABAT CICILAN', -500000], ['16', 'QR 0044 WARUNG REKAAN', -142000], ['18', 'BIAYA ADM', -15000]],
+    'BCA 2002': [['03', 'TRSF E-BANKING CR 1001 TABUNGAN', 2000000], ['07', 'SEKOLAH REKAAN SPP', -1750000], ['15', 'QR 0091 APOTEK REKAAN', -96000]],
+    'KK 3003': [['04', 'SPBU REKAAN 31', -450000], ['09', 'WARUNG REKAAN ONLINE', -230000], ['10', 'PAYMENT THANK YOU', 1250000], ['17', 'SPBU REKAAN 31', -380000]],
+  };
+  const doc = (ym, akun, awal, L, sampai) => { const y = ym.slice(0, 4) + '-' + ym.slice(4), rows = L.map(([d, cb, j]) => ({ tgl: y + '-' + d, cb, jml: j }));
+    return { bulan: ym, saldoAwal: awal, saldoAkhir: awal + L.reduce((s, x) => s + x[2], 0), rows, dari: y + '-01', sampai: sampai || new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).toISOString().slice(0, 10), kunci: akun.slice(-4), bank: 'BCA', nama: akun.replace(/ /g, '') + '-' + ym + '.pdf', format: /^KK/.test(akun) ? 'BCA Kartu Kredit (PDF)' : 'BCA Tabungan (PDF)' }; };
+  let raw = rw; const saldo = {}; rw.values.Akun.slice(1).forEach((r) => { saldo[r[H('Akun').indexOf('Akun')]] = +r[H('Akun').indexOf('Saldo Awal')]; });
+  bln.forEach((ym, bi) => Object.keys(pola).forEach((akun) => {
+    const akhirBln = bi === 2 ? kini : null, L = pola[akun].filter((x) => !akhirBln || ym.slice(0, 4) + '-' + ym.slice(4) + '-' + x[0] <= kini).map(([d, cb, j]) => [d, cb, Math.round(j * (1 + ((bi + d.length) % 3) * 0.01))]);
+    if (!L.length) return; const D0 = MZ.bangun(raw), o = IMPOR.dokumen(D0, doc(ym, akun, saldo[akun], L, akhirBln), akun, null, {});
+    if (o.masalah.length) throw new Error('rekaan: ' + akun + ' ' + ym + ': ' + o.masalah.join('; '));
+    raw = MZ.terapkanLokal(raw, IMPOR.rencana(D0, [o], [], {}, [], kini + ' 08:00')); saldo[akun] += L.reduce((s, x) => s + x[2], 0); }));
+  // kategorikan semua baris koran (bulan terakhir dibiarkan 2 baris belum dikategorikan supaya lonceng & pill terlihat)
+  const pilih = (x) => { const cb = x.cb;
+    if (/GAJI/.test(cb)) return { jenis: 'Masuk', angId: 'A01', merch: 'Kantor Rekaan' };
+    if (/TRSF KE KERABAT/.test(cb)) return { jenis: 'Keluar', angId: 'A10', merch: 'Kerabat', pinj: 'PJ001' };
+    if (/BIAYA ADM/.test(cb)) return { jenis: 'Keluar', angId: 'A09', merch: '' };
+    return null; };
+  { const D = MZ.bangun(raw), L = KVB.antrean(D, {}).L, U = KVB.klasifikasi(D, L, []), K = {}, sisa = L.filter((x) => x.rekon === ymK).slice(-2).map((x) => x.n);
+    const pakai = L.filter((x) => !sisa.includes(x.n));
+    pakai.forEach((x) => { const u = U[x.n] || {}; K[x.n] = pilih(x) || (u.jenis && (u.angId || u.jenis === 'Pindah') ? Object.assign({}, u) : { jenis: x.pos, angId: x.pos === 'Masuk' ? 'A01' : 'A02', merch: '' }); });
+    raw = MZ.terapkanLokal(raw, KVB.rencana(D, pakai, K, U, [], kini + ' 08:05')); }
+  { const s = KVS.susun(raw); if (!s.kosong) raw = MZ.terapkanLokal(raw, s.R); }
+  // catatan manual tunai
+  { const D = MZ.bangun(raw); [[-1, 'Keluar', 45000, 'A03', 'Warung Rekaan', 'kopi'], [-3, 'Keluar', 120000, 'A02', 'Pasar', 'sayur'], [-6, 'Keluar', 60000, 'A07', 'Parkir', '']].forEach(([h, pos, j, a, m, k]) => {
+      const tgl = new Date(Date.parse(kini + 'T00:00:00Z') + h * 864e5).toISOString().slice(0, 10);
+      raw = MZ.terapkanLokal(raw, KVT.rencanaCatat(MZ.bangun(raw), { pos, tgl, akun: 'Tunai', jml: j * 100, angId: a, merch: m, ket: k }).R); }); }
+  return raw;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { rekaanMZ };

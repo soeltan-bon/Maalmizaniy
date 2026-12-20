@@ -1,0 +1,80 @@
+"""uji/alat/potret.py — potret halaman uji dengan data rekaan (tanpa login, tanpa data asli).
+
+Pakai (dari folder repo):
+    python3 uji/alat/potret.py OUT_DIR [view,view,...] [--perangkat laptop,ipad,hp] [--tema gelap,terang] [--klik]
+
+- Membuka uji/index.html di Chrome tanpa layar (Playwright), mengisi S.raw dengan rekaanMZ() (uji/alat/rekaan.js),
+  lalu hitung() + render(). Penyimpanan & Google dimatikan (SEC.taruh dsb. jadi no-op), jadi tidak ada yang terkirim.
+- Menyimpan OUT_DIR/<perangkat>-<tema>-<view>.png dan melaporkan galat konsol halaman.
+- --klik: menjalankan uji/alat/klik.py (cek klik dasar) sesudah potret.
+Chrome: /usr/bin/google-chrome bila ada; kalau tidak, chromium bawaan Playwright (playwright install chromium).
+"""
+import sys, os, pathlib, json
+from playwright.sync_api import sync_playwright
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+HAL = pathlib.Path(os.environ.get('MZ_HAL') or (REPO / 'uji/index.html')).resolve().as_uri()   # MZ_HAL = halaman lain (mis. build lama untuk dibandingkan)
+REKAAN = (REPO / 'uji/alat/rekaan.js').read_text(encoding='utf-8')
+PERANGKAT = {
+    'laptop': dict(viewport={'width': 1440, 'height': 900}, device_scale_factor=1),
+    'ipad': dict(viewport={'width': 1024, 'height': 1366}, device_scale_factor=1, has_touch=True, is_mobile=False),
+    'hp': dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, is_mobile=True),
+}
+VIEWS = ['beranda', 'akun', 'transaksi', 'anggaran', 'pinjaman', 'impor']
+
+SIAP = """(o) => {
+  const diam = async () => {};
+  if (typeof SEC !== 'undefined') { SEC.taruh = diam; SEC.simpanCfg = diam; SEC.hapus = diam; SEC.ambil = async () => null; }
+  window.cadangan = async () => true; if (typeof kirimAntri === 'function') window.kirimAntri = () => {};
+  S.cfg = { ssId: 'rekaan', email: 'rekaan@contoh.id', susun: 1, nama: 'Keluarga Rekaan' };
+  S.raw = rekaanMZ(o.kini); S.meta = { title: 'Maalmizaniy_Dbase_REKAAN', sheets: {} }; S.waktu = new Date().toISOString();
+  S.mask = false; S.scr = 'app'; hitung(); ke(o.view); render(); return true;
+}"""
+
+def tema(page, t):
+    page.evaluate("""(t) => { const g = t === 'gelap'; document.documentElement.classList.toggle('dark', g); document.documentElement.dataset.theme = g ? 'dark' : 'light'; try { localStorage.setItem('mzu.mode', t); } catch (e) {} }""", t)
+
+def buka(browser, perangkat, galat, kini):
+    ctx = browser.new_context(**PERANGKAT[perangkat])
+    page = ctx.new_page()
+    page.route('**/*', lambda r: r.abort() if not r.request.url.startswith('file:') and 'cdnjs' not in r.request.url else r.continue_())   # tanpa Google / jaringan
+    page.on('console', lambda m: galat.append(f'[{perangkat}] console.{m.type}: {m.text}') if m.type == 'error' else None)
+    page.on('pageerror', lambda e: galat.append(f'[{perangkat}] pageerror: {e}'))
+    page.goto(HAL)
+    page.wait_for_function("typeof S !== 'undefined' && typeof rekaanMZ === 'undefined'")
+    page.add_script_tag(content=REKAAN)
+    page.evaluate(SIAP, {'kini': kini, 'view': 'beranda'})
+    return ctx, page
+
+def main():
+    a = [x for x in sys.argv[1:] if not x.startswith('--')]
+    opsi = {x.split('=')[0]: (x.split('=') + [''])[1] for x in sys.argv[1:] if x.startswith('--')}
+    out = pathlib.Path(a[0] if a else 'potret'); out.mkdir(parents=True, exist_ok=True)
+    views = a[1].split(',') if len(a) > 1 else VIEWS
+    pr = (opsi.get('--perangkat') or 'laptop,ipad,hp').split(',')
+    tm = (opsi.get('--tema') or 'gelap,terang').split(',')
+    kini = opsi.get('--kini') or None
+    galat = []
+    with sync_playwright() as p:
+        exe = '/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None
+        browser = p.chromium.launch(executable_path=exe, args=['--allow-file-access-from-files'])
+        for d in pr:
+            ctx, page = buka(browser, d, galat, kini)
+            for t in tm:
+                tema(page, t)
+                for v in views:
+                    page.evaluate("(v) => { ke(v); render(); window.scrollTo(0, 0); }", v)
+                    page.wait_for_timeout(450)
+                    f = out / f'{d}-{t}-{v}.png'
+                    page.screenshot(path=str(f), full_page=False)
+                    print(f)
+            ctx.close()
+        browser.close()
+    if galat:
+        print('\nGALAT HALAMAN:'); [print(' ', g) for g in galat]
+    else:
+        print('\ntanpa galat halaman')
+    return 1 if galat else 0
+
+if __name__ == '__main__':
+    sys.exit(main())

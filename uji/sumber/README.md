@@ -20,7 +20,10 @@
 - **`ui-l.js`** → layar Pinjaman: Hutang · Piutang · Penerima, laci pinjaman (termasuk pokok awal dari saldo akun titipan), laci penerima, laci Terapkan, isi lonceng. CSS berawalan `kvl-`.
 - **`kvx.js`** / **`ui-x.js`** → catatan dari Excel (CSV) di halaman Pelengkap: template Talangan · Catatan manual · Rincian transaksi koran, daftar kategori & akun, pratinjau impor. CSS `kvx-`.
 - **`kvh.js`** / **`ui-h.js`** → Beranda (menu pertama, halaman awal): catat cepat (ketik → pratinjau → Enter membuka Catat terisi), sisa anggaran + jatah/hari, tagihan jatuh tempo ≤ 7 hari & lewat tempo, saldo bank & kas + kartu kredit, pinjaman (sisa, dibayar & ditalangi bulan ini), perlu dicek (dari lonceng), koran per akun (sampai tanggal, bulan belum dikunci, koran > 45 hari = perlu koran baru). Ikut bulan master 25–24. CSS `kvh-`.
-- **`ui.js`** → tampilan dan aksi halaman uji (Konversi-A).
+- **`aturan.js`** (dimuat paling awal) → SEMUA angka batas, nama bawaan, dan pola teks: hari pasangan pindah, libur tetap, biaya GoPay, batas biaya transfer, ±3 hari pencocokan, lunas 95%, 15/7/45 hari, akun "Ditalangi", "Belum dirinci", "Bunga & biaya kredit", regex toko/e-wallet/transfer. Modul lain hanya merujuk (`KV.HARI_PINDAH = ATURAN.HARI_PINDAH`).
+- **`jalur.js`** → SATU jalur simpan. `tulis(R)` di `ui.js` selalu: `JALUR.SEBELUM` (susun talangan → penjaga transaksi ganda) → terapkan + antrean → `JALUR.SESUDAH` berulang sampai tidak ada yang berubah (hapus transaksi ganda sesudah sinkron → Susun pindah). Langkah baru = satu baris di daftar itu; `tulis` tidak boleh dibungkus (uji Z2).
+- **Id Pindah** hanya ditulis di **`kvs.js`** (uji Z1): mesin (`KVS.susun` → `KVS.rencana`), aksi manual (`KVS.pasangkan`, `KVS.sisi`, `KVS.lepas`, `KVS.pindahKe`, `KVS.catatPindah`, `KVS.sisiImpor`). "Jadikan pindah ke X" pada baris koran tanpa pasangan yang persis cocok, bila X punya koran = keputusan saja (`KVS.tandai`), Susun menyambungkan; konfirmasi memakai `KVS.pratinjau` (mesin yang sama).
+- **`ui.js`** → tampilan dan aksi halaman uji (Konversi-A), `tulis`/`sesudahSimpan`, dan **`PENGATUR`**: satu tempat untuk isian (`data-i`), Enter (`PENGATUR.ENTER`), Esc dan klik di luar (`PENGATUR.LAPIS`). Fitur tidak memasang `document.addEventListener` sendiri.
 - **`ui-v3.js`** → tampilan v3/v4: tombol periode (tahun ‹ › + 12 bulan) + ikon (sinkron, lonceng notifikasi, tema, samarkan, kunci); sub-menu Kembali · Akun | Impor; tabel Akun ala v8.6 per jenis akun + pill "Lihat koran"; laci koran Jan–Des ringkas; halaman review berbentuk koran: baris dikelompokkan per merchant (dibekukan saat dibuka) lalu tanggal, baris kelompok mengisi semua barisnya (kategori + merchant + jadikan aturan · kata kunci), Jumlah ±, merchant dari daftar sheet Merchant atau baru (otomatis jadi aturan), pecah terbuka, Simpan/Update.
 - **`ui-b.js`** → komponen kategori: pemilih bertahap Kategori → Subkategori → Subjek → Objek (ubin tanpa gulir, ‹ kembali, objek baru membuat baris Anggaran), pecah, keputusan; diambil dari v8.6 lalu dirapikan.
 - **`build.py`** → merakit semuanya dan menambahkan CSS khusus uji (`CSS_UJI` + **`v4.css`**, kelas berawalan `kv-`).
@@ -29,8 +32,15 @@ Merakit ulang (dari folder repo):
 
     python3 uji/sumber/build.py . uji/sumber
 
-Uji logika (Node):
+Uji logika (Node) — berkas per modul di `uji/sumber/uji/NN-nama.js`, dijalankan berurutan dalam satu cakupan:
 
-    node uji/sumber/uji-logika.js uji/index.html
+    node uji/sumber/uji-logika.js uji/index.html            # semua
+    node uji/sumber/uji-logika.js uji/index.html pinjaman   # sampai berkas yang namanya memuat "pinjaman"
+
+Potret & coba klik (Playwright + Chrome, data rekaan dari `uji/alat/rekaan.js`, tanpa jaringan & tanpa data asli):
+
+    python3 uji/alat/potret.py OUT [beranda,transaksi,…] [--perangkat=laptop,ipad,hp] [--tema=gelap,terang]
+    python3 uji/alat/klik.py OUT
+    MZ_HAL=/jalur/build-lama.html python3 uji/alat/potret.py OUT_LAMA   # untuk dibandingkan piksel dengan build baru
 
 Header & bilah saringan (17 Des) mengikuti RTM DEU Report: menu di header, periode + saringan + cari di bilah kedua, keadaan FILTER AKTIF oranye (kelas `kvn-`).

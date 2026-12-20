@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:pinjaman2-20261221b';
+const BUILD = 'MZUJI:rapikan-20261221c';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -98,7 +98,8 @@ async function tulisSatu(rencana, label, paksaCad) {
    simpan lain yang datang saat putaran berjalan cukup menandai "lagi". */
 async function sesudahSimpan() {
   if (sesudahSimpan.p) { sesudahSimpan.lagi = true; return; }
-  sesudahSimpan.p = (async () => {
+  const p = (async () => {
+    await null;   // tanda "sedang berjalan" dipasang dulu; tanpa ini, putaran yang tidak menulis apa-apa selesai sebelum tandanya terpasang dan tanda itu tertinggal
     let n = 0, segar = false;
     try {
       do { sesudahSimpan.lagi = false; let L;
@@ -108,10 +109,11 @@ async function sesudahSimpan() {
         }
       } while (sesudahSimpan.lagi && n < JALUR.MAKS);
     } catch (e) { console.error(e); }
-    finally { sesudahSimpan.p = null; }
+    finally { if (sesudahSimpan.p === p) sesudahSimpan.p = null; }
     if (segar && typeof rvSegar === 'function') rvSegar();
   })();
-  return sesudahSimpan.p;
+  sesudahSimpan.p = p;
+  return p;
 }
 async function kirimAntri() {
   if (ANTRI.jalan || !ANTRI.L.length || !S.cfg || !S.cfg.ssId) { render(); return; }
