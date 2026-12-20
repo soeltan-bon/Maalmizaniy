@@ -3,9 +3,9 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:catat-20261220s';
+const BUILD = 'MZUJI:beranda-20261220t';
 const SHEETS = Object.keys(MZ.SCHEMA);
-const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
+const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -419,7 +419,7 @@ function render() {
     else if (S.scr === 'login') h = vMasuk();
     else if (S.scr === 'boot') h = '<div class="lock">Memuat…</div>';
     else if (!S.D) h = '<main><div class="card empty">Belum ada data UJI di perangkat ini. <button class="btn pri" data-a="sinkron">Masuk Google &amp; buka spreadsheet UJI</button></div></main>';
-    else h = vBar() + '<main class="pg' + (S.anim.view ? ' kv-masuk' : '') + (diHP2() ? ' kv2-hp' : '') + '">' + ({ akun: vAkun, impor: vImporHal, review: vReview, transaksi: vTransaksi, anggaran: vAnggaran, pinjaman: vPinjamanL, pindah: vPindah, atur: vAtur, pelengkap: () => (diHP2() ? '<section class="card pad">Pelengkap dibuka di laptop atau iPad.</section>' : vPelengkap()) }[S.view] || vAkun)() + '</main>';
+    else h = vBar() + '<main class="pg' + (S.anim.view ? ' kv-masuk' : '') + (diHP2() ? ' kv2-hp' : '') + '">' + ({ beranda: vBeranda, akun: vAkun, impor: vImporHal, review: vReview, transaksi: vTransaksi, anggaran: vAnggaran, pinjaman: vPinjamanL, pindah: vPindah, atur: vAtur, pelengkap: () => (diHP2() ? '<section class="card pad">Pelengkap dibuka di laptop atau iPad.</section>' : vPelengkap()) }[S.view] || vBeranda)() + '</main>';
     // laci: satu yang tampil (paling atas); menutupnya memperlihatkan yang di bawahnya → kembali ke tempat semula
     const kunciLaci = S.notif ? 'n' : S.catat ? 'c' : S.tU ? 'u' : S.agL ? 'a:' + S.agL.j + (S.agL.id || S.agL.kat || '') : S.lL ? 'l:' + S.lL.j + (S.lL.id || '') : S.xL ? 'x:' + S.xL.file : S.form ? 'f:' + S.form.nama : S.lKoran ? 'k:' + S.lKoran : '';
     S.drAnim = kunciLaci && kunciLaci !== S.drKey ? ' anim' : ''; S.drSama = !!kunciLaci && kunciLaci === S.drKey; S.drKey = kunciLaci;
@@ -515,7 +515,7 @@ const A = {
     const H = KV.rencanaHapus(S.D, el.dataset.v); if (H.alasan.length) return pesan(H.alasan.join(' '), true);
     const d = H.dok;
     if (!await tanya('Hapus impor ' + d.akun + ' ' + MZ.ymLabel(d.rekon, 1) + '?', 'Yang dihapus dari spreadsheet UJI:\n· ' + H.nKonv + ' baris di sheet Konversi (' + d.id + '-…)\n· ' + H.nDok + ' baris di sheet Dokumen' + (H.nTrx ? '\n· ' + H.nTrx + ' transaksi dari koran ini' + (H.nSem ? ' + ' + H.nSem + ' sisi lawan pindah yang masih sementara' : '') : '') + '\n\nSaldo akun kembali ke koran ' + (X.docs.filter((x) => x.akun === d.akun && x.rekon < d.rekon).map((x) => MZ.ymLabel(x.rekon, 1)).pop() || 'Saldo Awal akun') + '. Cadangan dibuat otomatis.', 'Hapus impor', true)) return;
-    if (await tulis(H.R, 'Hapus impor ' + d.id)) { S.dokLagi = false; if (S.trx && S.trx.ids.includes(d.id)) { const sisa = S.trx.ids.filter((x) => x !== d.id); if (!(sisa.length && rvMulai(sisa, S.trx))) { S.trx = null; if (S.view === 'review') { S.view = 'akun'; S.hist = []; } } } }
+    if (await tulis(H.R, 'Hapus impor ' + d.id)) { S.dokLagi = false; if (S.trx && S.trx.ids.includes(d.id)) { const sisa = S.trx.ids.filter((x) => x !== d.id); if (!(sisa.length && rvMulai(sisa, S.trx))) { S.trx = null; if (S.view === 'review') { S.view = 'beranda'; S.hist = []; } } } }
   },
   async kunciAkun(el) {
     const T = tahunAktif(), a = el.dataset.v, kunci = el.dataset.k === '1';
@@ -639,7 +639,7 @@ function kunci() {
   if (ANTRI.L.length && !ANTRI.jalan) { simpanAntri(); ANTRI.L = []; }
   if (S.sandiPdf) A.sandiPdfBatal(); if (S.tanya) { const t = S.tanya; S.tanya = null; t.res(false); }
   S.perluMasuk = false; SEC.kunci(); G.logout();
-  Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, imp: null, view: 'akun', hist: [], lKoran: null, notif: false, form: null, trx: null, kvc: null, rvD: null, susunCad: null, impTab: '', pk: null, statB: null, logo: {}, gbr: null, err: '', tU: null, catat: null, tf: null, tSel: null, tM: null, tDim: null, tNav: null, bkL: null, ag: null, intip: null, agL: null, agE: null }); lupaBukti();
+  Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, imp: null, view: 'beranda', hist: [], lKoran: null, notif: false, form: null, trx: null, kvc: null, rvD: null, susunCad: null, impTab: '', pk: null, statB: null, logo: {}, gbr: null, err: '', tU: null, catat: null, tf: null, tSel: null, tM: null, tDim: null, tNav: null, bkL: null, ag: null, intip: null, agL: null, agE: null }); lupaBukti();
 }
 function terapkanTema() {
   const m = lsAmbil('mzu.mode', 'gelap'), g = m === 'gelap' || (m === 'sistem' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);

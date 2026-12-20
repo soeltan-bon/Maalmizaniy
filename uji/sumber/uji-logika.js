@@ -2,8 +2,8 @@ const fs=require('fs'),vm=require('vm');
 const html=fs.readFileSync(process.argv[2],'utf8');
 const sc=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 const ctx={console,crypto:require('crypto').webcrypto,TextEncoder,TextDecoder,module:undefined};vm.createContext(ctx);
-vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;this.KVO=KVO;this.KVL=KVL;this.KVX=KVX;',ctx);
-const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,KVO,IMPB,KVL,KVX}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
+vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.KVB=KVB;this.IMPB=IMPB;this.KVC=KVC;this.KVT=KVT;this.KVA=KVA;this.KVP=KVP;this.KVS=KVS;this.KVO=KVO;this.KVL=KVL;this.KVX=KVX;this.KVH=KVH;',ctx);
+const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,KVO,IMPB,KVL,KVX,KVH}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
 const H=(n)=>MZ.SCHEMA[n];
 const raw={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>raw.values[n]=[H(n).slice()]);
 const row=(n,o)=>H(n).map(h=>o[h]!=null?o[h]:'');
@@ -890,4 +890,30 @@ let ks=KV.kisi(D6); cek('kisi 2 akun',ks.akun.length===2&&ks.sel['DBS KK 7702'][
   const s=MZ.saldo(d,MZ.rekonList(d).slice().sort()), dt=KVL.dariTitipan(d,s,'TTP 4321','2026-10-01');
   cek('L14 dari akun titipan: saldo awal −5jt + pindah Sep (tidak ada) → hutang 5jt',dt.jenis==='Hutang'&&dt.pokok===500000000,JSON.stringify(dt)); }
 cek('W1 jarak hari kerja: Kamis 24 Des → Senin 28 Des = 1 (libur & akhir pekan dilewati)',KV.jarak('2026-12-24','2026-12-28')===1&&KV.jarak('2026-12-28','2026-12-24')===1&&KV.jarak('2026-09-10','2026-09-10')===0&&KV.jarak('2026-09-07','2026-09-10')===3&&KV.jarak('2026-09-11','2026-09-14')===1);
+
+// H1–H5 Beranda: rangkuman dari mesin yang sudah ada (anggaran, tagihan, pinjaman, koran per akun)
+{ const r={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>r.values[n]=[H(n).slice()]); if(!r.values.Tagihan) r.values.Tagihan=[['Id Paket','Nama Paket','Cara','Akun Tujuan','Kata Kunci','Anggaran Id','Jumlah','Hari','Aktif']];
+  const rw=(n,o)=>r.values[n][0].map(h=>o[h]!=null?o[h]:'');
+  r.values.Akun.push(rw('Akun',{Akun:'BCA 8260',Tipe:'Bank','Saldo Awal':5000000,'Tanggal Saldo Awal':'2026-11-01',Urutan:1}));
+  r.values.Akun.push(rw('Akun',{Akun:'Ditalangi',Tipe:'Tampungan','Saldo Awal':0,Urutan:9}));
+  r.values.Anggaran.push(rw('Anggaran',{'Anggaran Id':'POS1',Pos:'Keluar',Kategori:'Belanja',Kelompok:'Pos',Dec:1000000}));
+  r.values.Anggaran.push(rw('Anggaran',{'Anggaran Id':'A1',Pos:'Keluar',Kategori:'Belanja',Subkategori:'Harian',Subjek:'Harian',Kelompok:'Biasa'}));
+  r.values.Anggaran.push(rw('Anggaran',{'Anggaran Id':'A2',Pos:'Keluar',Kategori:'Rumah',Subkategori:'Utilitas',Subjek:'Listrik',Kelompok:'Tagihan',Dec:500000}));
+  r.values.Anggaran.push(rw('Anggaran',{'Anggaran Id':'A3',Pos:'Keluar',Kategori:'Rumah',Subkategori:'Utilitas',Subjek:'Air',Kelompok:'Tagihan',Dec:100000}));
+  r.values.Anggaran.push(rw('Anggaran',{'Anggaran Id':'L1',Pos:'Keluar',Kategori:'Keuangan',Subkategori:'Pinjaman',Subjek:'Bayar hutang',Kelompok:'Di luar'}));
+  r.values.Tagihan.push(['PK1','Listrik','','','','A2',500000,10,'']); r.values.Tagihan.push(['PK2','Air','','','','A3',100000,22,'']);
+  r.values.Pinjaman.push(rw('Pinjaman',{'Id Pinjaman':'PJ1',Nama:'Hutang keluarga','Jenis (Hutang/Piutang)':'Hutang','Pokok Awal':1000000,'Tgl Mulai':'2026-11-25',Akun:'BCA 8260'}));
+  const tr=(o)=>r.values.Transaksi.push(rw('Transaksi',Object.assign({'Bulan Rekon':'202612','Bulan Transaksi':'202612',Akun:'BCA 8260',Pos:'Keluar'},o,{'Jumlah Bersih':o.Jumlah})));
+  tr({Id:'T1',Tanggal:'2026-12-01','Anggaran Id':'A1',Kategori:'Belanja',Subjek:'Harian',Jumlah:1200000});
+  tr({Id:'T2',Tanggal:'2026-12-02','Anggaran Id':'L1',Kategori:'Keuangan',Subjek:'Bayar hutang',Jumlah:200000,'Id Pinjaman':'PJ1'});
+  tr({Id:'T3',Tanggal:'2026-12-03','Anggaran Id':'A1',Kategori:'Belanja',Subjek:'Harian',Jumlah:100000,Akun:'Ditalangi','Id Pinjaman':'PJ1'});
+  const d=MZ.bangun(r), real=MZ.realisasi(d), kini='2026-12-20';
+  const h=KVH.hari('202612',kini); cek('H1 hari bulan anggaran Des (25 Nov–24 Des): hari ke-26 dari 30, 5 hari lagi; Jan bukan bulan berjalan',h&&h.total===30&&h.ke===26&&h.lagi===5&&KVH.hari('202701',kini)===null,JSON.stringify(h));
+  const ag=KVH.anggaran(d,real,'202612',kini); cek('H2 anggaran: Belanja lewat (1,2jt dari 1jt) di urutan pertama, tanpa jatah/hari karena sisa minus',ag.kat[0].kat==='Belanja'&&ag.kat[0].st==='lewat'&&ag.lewat.length===1&&ag.jatah===(ag.sisa>0?Math.floor(ag.sisa/5):0),JSON.stringify(ag.kat.map(k=>[k.kat,k.st,k.re,k.ang])));
+  const tg=KVH.tagihan(d,real,'202612',kini), lw=tg.ingat.find(o=>o.nama==='Listrik'), ai=tg.ingat.find(o=>o.nama==='Air');
+  cek('H3 tagihan: Listrik (tgl 10) lewat tempo di atas, Air (tgl 22) dua hari lagi masuk pengingat',tg.nBelum===2&&lw&&lw.st==='lewat'&&ai&&ai.hari===2&&tg.ingat[0].nama==='Listrik',JSON.stringify(tg.ingat.map(o=>[o.nama,o.st,o.tempo,o.hari])));
+  const tg2=KVH.tagihan(d,real,'202612','2026-12-05'); cek('H3b 5 Des: Listrik 5 hari lagi masuk, Air (17 hari lagi) belum',tg2.ingat.length===1&&tg2.ingat[0].nama==='Listrik'&&tg2.nanti===1,JSON.stringify(tg2.ingat.map(o=>[o.nama,o.hari])));
+  const pj=KVH.pinjaman(d,'202612',kini); cek('H4 pinjaman: sisa 800rb, dibayar Des 200rb, talangan Des 100rb (biaya Ditalangi bukan pembayaran)',pj.sisaHut===80000000&&pj.bayar===20000000&&pj.talangan===10000000&&pj.nTalangan===1&&pj.L.length===1,JSON.stringify(pj));
+  const docs=[{akun:'BCA 8260',rekon:'202610',akhir:'2026-10-31',status:'dikunci'},{akun:'BCA 8260',rekon:'202611',akhir:'2026-11-30',status:'lengkap'},{akun:'Ditalangi',rekon:'202609',akhir:'2026-09-30',status:'lengkap'}];
+  const kr=KVH.koran(d,docs,kini); cek('H5 koran per akun: BCA sampai 30 Nov, Nov belum dikunci, tidak telat; Ditalangi telat (81 hari)',kr.length===2&&kr[0].akun==='BCA 8260'&&kr[0].sampai==='2026-11-30'&&kr[0].buka.join()==='202611'&&!kr[0].telat&&kr[1].telat&&kr[1].hariLalu===81,JSON.stringify(kr)); }
 console.log('lulus',ok,'gagal',fail);
