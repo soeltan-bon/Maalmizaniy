@@ -613,3 +613,21 @@ html.dark .kvh-ok{background:color-mix(in srgb,var(--color-success) 13%,transpar
 .kvc-sal>button:hover:not([disabled]){background:var(--color-surface-2)}.kvc-sal>button.on{background:var(--brand-primary-tint);box-shadow:inset 0 0 0 1px var(--brand-primary)}
 .kvc-sal>button[disabled]{cursor:default;opacity:.55}.kvc-sal>button:focus-visible{outline:2px solid var(--brand-primary)}
 .kvc-kor{all:unset;display:block;cursor:pointer;max-width:100%;border-radius:6px}.kvc-kor:hover b{color:var(--brand-primary);text-decoration:underline}
+/* gerbang impor: rantai saldo akun saat saldo tidak menyambung (20 Des) */
+.kvi-rantai>td{background:var(--color-surface-2);padding:10px 14px!important}
+.kvi-rt{display:flex;flex-direction:column;gap:8px}.kvi-rt .tb{background:var(--color-surface);border-radius:8px}
+.kvi-rt tr.kvi-ini td{background:color-mix(in srgb,var(--brand-orange) 10%,transparent)}
+select.kvm-ubah{border-color:var(--brand-orange)}
+/* dialog tagihan terbayar dua kali: tabel pembayaran yang bisa diklik (20 Des) */
+.modal .kva-gtb{margin:10px 0 12px;white-space:normal;font-size:var(--fs-small);table-layout:fixed;width:100%}
+.modal .kva-gtb th:first-child,.modal .kva-gtb td:first-child{width:18px;padding-right:0}
+.modal .kva-gtb th:nth-child(2){width:72px}.modal .kva-gtb th:nth-child(3){width:96px}.modal .kva-gtb th:nth-child(4){width:84px}
+.modal .kva-gtb tr.kva-gini td{background:color-mix(in srgb,var(--brand-orange) 10%,transparent)}
+.modal:has(.kva-gtb){max-width:640px;width:calc(100vw - 32px)}
+@media (max-width:699px){.modal .kva-gtb th:nth-child(4),.modal .kva-gtb td:nth-child(4){display:none}}
+/* Transaksi: per merchant & tampilkan semua (20 Des) */
+.kvt-grup{display:inline-flex;align-items:center;gap:8px}.kvt-grup .cbx{pointer-events:none}
+.kvt-mg>td{background:var(--color-surface-2)!important;padding:8px 14px!important;position:sticky;top:var(--kvt-th-top,0)}
+.kvt-mgi{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.kvt-mgi .kvt-link{margin-left:auto}
+.kvt-mgi img{width:22px;height:22px;border-radius:6px}
+.kvt-pager{gap:8px}

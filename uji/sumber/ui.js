@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:pelengkap-20261220z';
+const BUILD = 'MZUJI:gerbang-20261221a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -326,13 +326,34 @@ function vGerbang() {
       const hasil = d.status === 'gagal' ? pill('✕ ' + d.masalah[0], 'merah') : d.status === 'verifikasi' ? pill('✓ Cocok · verifikasi ' + d.ada + ' baris tersimpan', 'hijau') : d.timpa ? pill('✓ Cocok · menimpa ' + d.timpa + ' baris lama dengan ' + d.rows.length + ' baris', 'biru') : pill('✓ Cocok · ' + (d.tambahan ? d.tambahan + ' baris tambahan' : d.rows.length + ' baris baru'), 'hijau');
       const saldoIn = (k, v) => '<input type="text" inputmode="decimal" class="kvt-nom" data-i="docSaldo" data-n="' + i + '" data-k="' + k + '" value="' + (v == null ? '' : (v / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })) + '" placeholder="isi dari koran" style="width:130px;text-align:right">';
       return '<tr><td class="ell" style="max-width:240px;white-space:normal">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + (doc.kunci ? ' · no. …' + esc(String(doc.kunci).slice(-4)) : '') + '</span></td>' +
-        '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.filter((a) => a.aktif !== false).map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + esc(MZ.ymLabel(d.rekon, 1) || '—') + '</td><td class="r num">' + d.rows.length + '</td>' +
+        '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.filter((a) => a.aktif !== false).map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + selBulanImp(i, d.rekon, doc) + '</td><td class="r num">' + d.rows.length + '</td>' +
         '<td class="r num">' + (doc.saldoAwal == null || doc._manual ? saldoIn('saldoAwal', d.saldoAwal) : rp(d.saldoAwal)) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num klr">' + rp(d.debet) + '</td><td class="r num"><b>' + (doc.saldoAkhir == null || doc._manual ? saldoIn('saldoAkhir', d.saldoAkhir) : rp(d.saldoAkhir)) + '</b></td>' +
         '<td style="white-space:normal">' + hasil + (d.kembar && d.kembar.lewat && d.status !== 'gagal' ? '<div class="sm">⧉ ' + d.kembar.lewat + ' baris dilewati — sudah ada di koran ' + esc(Object.keys(d.kembar.dari).map((x) => KV.namaDok(D, x)).join(', ')) + '. Saldo awal digeser ke sesudah baris itu.</div>' : '') + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn" style="height:26px" data-a="docBaris" data-v="' + i + '">' + (I.lihat === d.file ? 'Tutup baris' : 'Lihat ' + d.rows.length + ' baris') + '</button>' +
         (d.bisaTimpa ? '<button class="btn" style="height:26px" data-a="impTimpa" data-v="' + esc(d.id) + '">Timpa yang tersimpan</button>' : '') + (d.timpa ? '<button class="btn" style="height:26px" data-a="impTimpa" data-v="' + esc(d.id) + '" data-off="1">Jangan timpa</button>' : '') + '</div></td>' +
-        '<td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>' + (I.lihat === d.file ? vBarisImpor(d) : '');
+        '<td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>' + (d.status === 'gagal' && d.akun && d.masalah.some((m) => /saldo/.test(m)) ? vRantaiImpor(d) : '') + (I.lihat === d.file ? vBarisImpor(d) : '');
     }).join('') + '</tbody></table></div></section>';
+}
+/* bulan rekon bisa dibetulkan di gerbang (koran kartu kredit yang periodenya melewati akhir bulan, file tanpa tahun, dll.) */
+function selBulanImp(i, rekon, doc) {
+  const dasar = rekon || MZ.ymOfTgl(doc.dari || MZ.hariIni()), L = []; for (let k = -14; k <= 3; k++) L.push(MZ.ymAdd(dasar, k));
+  return '<select data-i="docBulan" data-n="' + i + '" aria-label="Bulan rekon"' + (doc._bulanManual ? ' class="kvm-ubah"' : '') + '>' + L.map((m) => '<option value="' + m + '"' + (m === rekon ? ' selected' : '') + '>' + esc(MZ.ymLabel(m, 1)) + '</option>').join('') + '</select>' +
+    (doc.dari ? '<span class="sm" style="display:block">' + esc(tglPendek(doc.dari) + (doc.sampai ? ' – ' + tglPendek(doc.sampai) : '')) + '</span>' : '') +
+    (doc.dari && rekon && ![MZ.ymOfTgl(doc.dari), MZ.ymOfTgl(doc.sampai || doc.dari)].includes(rekon) ? '<span class="sm t-warn" style="display:block">periode file bukan ' + esc(MZ.ymLabel(rekon, 1)) + '</span>' : '');
+}
+/* rantai saldo akun ini: koran tersimpan + file ini, supaya kelihatan sambungan mana yang putus dan koran mana yang dibandingkan */
+function vRantaiImpor(d) {
+  const D = S.D, L = D.dok.filter((x) => x.akun === d.akun && x.id !== d.id).map((x) => ({ rekon: x.rekon, file: x.file, mulai: x.mulai, akhir: x.akhir, awal: x.saldoAwal, akh: x.saldoAkhir, ini: false }))
+    .concat([{ rekon: d.rekon, file: d.file, mulai: d.mulai, akhir: d.akhir, awal: d.saldoAwal, akh: d.saldoAkhir, ini: true }]).sort((a, b) => a.rekon.localeCompare(b.rekon) || a.ini - b.ini);
+  const a = D.akunBy[d.akun] || {}, i0 = L.findIndex((x) => x.ini), dekat = L.slice(Math.max(0, i0 - 3), i0 + 4);
+  // belum ada koran sebelum file ini → pembandingnya Saldo Awal di Akun (bila tanggalnya ≤ awal periode file)
+  if (i0 === 0 && a.tglAwal && d.mulai && a.tglAwal <= d.mulai) dekat.unshift({ rekon: '', label: 'Saldo Awal di Akun', mulai: a.tglAwal, akhir: '', file: 'sheet Akun', awal: null, akh: a.saldoAwal, ini: false });
+  const rpN = (v) => (v == null ? '—' : rp(v));
+  return '<tr class="kvi-rantai"><td colspan="10"><div class="kvi-rt"><b>Rantai saldo ' + esc(d.akun) + '</b><span class="sm t-muted">File ini dibandingkan dengan koran tersimpan tepat sebelum dan sesudah bulan rekonnya. Saldo Awal di Akun (' + rpN(a.saldoAwal) + (a.tglAwal ? ' per ' + esc(MZ.tglLabel(a.tglAwal)) : '') + ') hanya dipakai bila belum ada koran sebelumnya — untuk koran pertama isi dengan saldo awal koran itu dan tanggal mulai periodenya.</span>' +
+    '<table class="tb"><thead><tr><th>Bulan</th><th>Periode</th><th>File</th><th class="r">Saldo awal</th><th class="r">Saldo akhir</th><th></th></tr></thead><tbody>' +
+    dekat.map((x, k) => { const prev = dekat[k - 1], putus = prev && prev.akh != null && x.awal != null && prev.akh !== x.awal;
+      return '<tr class="' + (x.ini ? 'kvi-ini' : '') + '"><td>' + esc(x.label || MZ.ymLabel(x.rekon, 1)) + (x.ini ? ' <b class="t-warn">· file ini</b>' : '') + '</td><td class="sm">' + esc(x.label ? 'per ' + tglPendek(x.mulai) : (x.mulai ? tglPendek(x.mulai) : '?') + ' – ' + (x.akhir ? tglPendek(x.akhir) : '?')) + '</td><td class="sm ell" style="max-width:220px">' + esc(x.file || '') + '</td><td class="r num' + (putus ? ' out' : '') + '">' + (putus ? '✕ ' : '') + rpN(x.awal) + '</td><td class="r num">' + rpN(x.akh) + '</td><td class="sm out">' + (putus ? 'tidak menyambung (' + rp(x.awal - prev.akh) + ')' : '') + '</td></tr>'; }).join('') + '</tbody></table>' +
+    '<div class="sm">Yang bisa dicek: <b>bulan rekon</b> file ini (bisa diganti di kolom Bulan rekon), <b>akun</b>-nya (kartu lain / rekening lain?), atau koran tersimpan yang keliru — buka lalu hapus/timpa impornya. ' + '<button class="btn" style="height:26px" data-a="lKoranBuka" data-v="' + esc(d.akun) + '">Buka koran ' + esc(d.akun) + '</button></div></div></td></tr>';
 }
 function vBarisImpor(d) {
   const sel = d.saldoAwal != null && d.saldoAkhir != null ? d.saldoAwal + d.kredit - d.debet - d.saldoAkhir : 0;
@@ -433,7 +454,7 @@ function render() {
   if (ANTRI.err && S.scr === 'app') h += '<div class="antri-err" role="alert"><b>' + ANTRI.L.length + ' perubahan belum terkirim</b><span>' + esc(ANTRI.err) + '</span><button class="btn" data-a="antriCoba">Coba lagi</button><button class="btn" data-a="antriBuang" style="color:var(--color-danger)">Buang &amp; muat ulang</button></div>';
   if (S.busy) h += '<div class="busy">' + esc(S.busy) + '</div>';
   if (S.sandiPdf) h += '<div class="modal-bg" style="z-index:95"><form class="modal" data-f="sandiPdf" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">Password PDF</b><div class="sm" style="margin:6px 0 10px">' + esc(S.sandiPdf.nama) + (S.sandiPdf.salah ? ' — <b class="out">password salah, coba lagi</b>' : ' terkunci password (biasanya dari bank).') + '</div><input type="password" name="pw" autocomplete="off" autofocus required style="width:100%;height:40px"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button type="button" class="btn" data-a="sandiPdfBatal">Lewati file ini</button><button class="btn pri">Buka</button></div></form></div>';
-  if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + esc(S.tanya.isi) + '</div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button>' + [].concat(S.tanya.lain || []).map((l, i) => '<button class="btn' + (Array.isArray(S.tanya.lain) ? '' : ' kvt-bahaya') + '" data-a="tanyaJawab" data-v="' + (2 + i) + '">' + esc(l) + '</button>').join('') + '<button class="btn pri" data-a="tanyaJawab" data-v="1"' + (S.tanya.bahaya ? ' style="background:var(--color-danger);border-color:var(--color-danger)"' : '') + '>' + esc(S.tanya.ok || 'OK') + '</button></div></div></div>';
+  if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + (S.tanya.isi && S.tanya.isi.html != null ? S.tanya.isi.html : esc(S.tanya.isi)) + '</div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button>' + [].concat(S.tanya.lain || []).map((l, i) => '<button class="btn' + (Array.isArray(S.tanya.lain) ? '' : ' kvt-bahaya') + '" data-a="tanyaJawab" data-v="' + (2 + i) + '">' + esc(l) + '</button>').join('') + '<button class="btn pri" data-a="tanyaJawab" data-v="1"' + (S.tanya.bahaya ? ' style="background:var(--color-danger);border-color:var(--color-danger)"' : '') + '>' + esc(S.tanya.ok || 'OK') + '</button></div></div></div>';
   if (S.toast) h += '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.t) + '</div>';
   if (POP_HP) h += '<div class="kvi-pkbg" data-a="pkTutup"></div>' + POP_HP;
   const ae = document.activeElement, halus = ae && ae.dataset && KOTAK_CARI.has(ae.dataset.i) && app.contains(ae), fo = ae && ae.dataset && ae.dataset.i ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') + (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : '') : null;
@@ -478,6 +499,7 @@ const A = {
   lanjutLokal() { S.scr = 'app'; },
   async antriCoba() { if (!G.aktif()) return perbaruiSesi(); ANTRI.err = ''; await kirimAntri(); },
   async antriBuang() { if (!await tanya('Buang perubahan yang belum terkirim', ANTRI.L.map((j) => j.label).join(', ') + ' dibuang, lalu data dibaca ulang dari spreadsheet UJI.', 'Buang & muat ulang', true)) return; ANTRI.L = []; ANTRI.err = ''; await simpanAntri(); await sinkron({}).catch(() => {}); },
+  tanyaBuka(el) { const t = S.tanya; S.tanya = null; if (t) t.res('T:' + el.dataset.v); },   // baris yang bisa diklik di dalam dialog → buka transaksinya
   tanyaJawab(el) { const t = S.tanya, v = +el.dataset.v; S.tanya = null; if (t) t.res(v >= 2 ? v : v === 1); },
   sandiPdfBatal() { const t = S.sandiPdf; S.sandiPdf = null; if (t) t.res(''); },
   async lupa() { if (await tanya('Lupa kata sandi UJI', 'Hapus kata sandi, salinan, dan antrean versi UJI di perangkat ini? Aplikasi harian (app/) dan spreadsheet tidak terpengaruh.', 'Hapus data UJI', true)) { await SEC.lupa(); S.scr = 'buatpin'; S.err = ''; } },
@@ -636,6 +658,7 @@ function inputImpor(el) {
   if (el.dataset.i === 'akunTipe' && S.form) { S.form.tipe = el.value; const r = document.querySelector('.kv-limit'); if (r) r.hidden = MZ.tipeAkun(el.value) !== 'kartu'; return; }
   const I = S.imp, k = el.dataset.i; if (!I) return;
   if (k === 'docAkun') { I.docs[+el.dataset.n].akun = el.value; susunImpor(); }
+  else if (k === 'docBulan') { const d = I.docs[+el.dataset.n]; d.bulan = el.value; d._bulanManual = true; susunImpor(); }
   else if (k === 'docSaldo') { const d = I.docs[+el.dataset.n], v = el.value.trim(); d[el.dataset.k] = v === '' ? null : NOM.sen(v) / 100; d._manual = true; susunImpor(); }
   else if (k === 'peta') { const t = I.tabel[+el.dataset.n]; t.map = t.map || { header: 0 }; t.map[el.dataset.k] = el.dataset.k === 'header' ? Math.max(0, +el.value - 1) : el.value === '' ? null : +el.value; render(); }
   else if (k === 'tabAkun') { I.tabel[+el.dataset.n].akun = el.value; render(); }

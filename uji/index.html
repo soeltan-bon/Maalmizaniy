@@ -2382,6 +2382,24 @@ html.dark .kvh-ok{background:color-mix(in srgb,var(--color-success) 13%,transpar
 .kvc-sal>button:hover:not([disabled]){background:var(--color-surface-2)}.kvc-sal>button.on{background:var(--brand-primary-tint);box-shadow:inset 0 0 0 1px var(--brand-primary)}
 .kvc-sal>button[disabled]{cursor:default;opacity:.55}.kvc-sal>button:focus-visible{outline:2px solid var(--brand-primary)}
 .kvc-kor{all:unset;display:block;cursor:pointer;max-width:100%;border-radius:6px}.kvc-kor:hover b{color:var(--brand-primary);text-decoration:underline}
+/* gerbang impor: rantai saldo akun saat saldo tidak menyambung (20 Des) */
+.kvi-rantai>td{background:var(--color-surface-2);padding:10px 14px!important}
+.kvi-rt{display:flex;flex-direction:column;gap:8px}.kvi-rt .tb{background:var(--color-surface);border-radius:8px}
+.kvi-rt tr.kvi-ini td{background:color-mix(in srgb,var(--brand-orange) 10%,transparent)}
+select.kvm-ubah{border-color:var(--brand-orange)}
+/* dialog tagihan terbayar dua kali: tabel pembayaran yang bisa diklik (20 Des) */
+.modal .kva-gtb{margin:10px 0 12px;white-space:normal;font-size:var(--fs-small);table-layout:fixed;width:100%}
+.modal .kva-gtb th:first-child,.modal .kva-gtb td:first-child{width:18px;padding-right:0}
+.modal .kva-gtb th:nth-child(2){width:72px}.modal .kva-gtb th:nth-child(3){width:96px}.modal .kva-gtb th:nth-child(4){width:84px}
+.modal .kva-gtb tr.kva-gini td{background:color-mix(in srgb,var(--brand-orange) 10%,transparent)}
+.modal:has(.kva-gtb){max-width:640px;width:calc(100vw - 32px)}
+@media (max-width:699px){.modal .kva-gtb th:nth-child(4),.modal .kva-gtb td:nth-child(4){display:none}}
+/* Transaksi: per merchant & tampilkan semua (20 Des) */
+.kvt-grup{display:inline-flex;align-items:center;gap:8px}.kvt-grup .cbx{pointer-events:none}
+.kvt-mg>td{background:var(--color-surface-2)!important;padding:8px 14px!important;position:sticky;top:var(--kvt-th-top,0)}
+.kvt-mgi{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.kvt-mgi .kvt-link{margin-left:auto}
+.kvt-mgi img{width:22px;height:22px;border-radius:6px}
+.kvt-pager{gap:8px}
 </style>
 </head>
 <body>
@@ -7279,7 +7297,7 @@ if (typeof module !== 'undefined') module.exports = KVH;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:pelengkap-20261220z';
+const BUILD = 'MZUJI:gerbang-20261221a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -7602,13 +7620,34 @@ function vGerbang() {
       const hasil = d.status === 'gagal' ? pill('✕ ' + d.masalah[0], 'merah') : d.status === 'verifikasi' ? pill('✓ Cocok · verifikasi ' + d.ada + ' baris tersimpan', 'hijau') : d.timpa ? pill('✓ Cocok · menimpa ' + d.timpa + ' baris lama dengan ' + d.rows.length + ' baris', 'biru') : pill('✓ Cocok · ' + (d.tambahan ? d.tambahan + ' baris tambahan' : d.rows.length + ' baris baru'), 'hijau');
       const saldoIn = (k, v) => '<input type="text" inputmode="decimal" class="kvt-nom" data-i="docSaldo" data-n="' + i + '" data-k="' + k + '" value="' + (v == null ? '' : (v / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })) + '" placeholder="isi dari koran" style="width:130px;text-align:right">';
       return '<tr><td class="ell" style="max-width:240px;white-space:normal">' + esc(d.file) + '<span class="sm" style="display:block">' + esc(d.pola) + (doc.kunci ? ' · no. …' + esc(String(doc.kunci).slice(-4)) : '') + '</span></td>' +
-        '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.filter((a) => a.aktif !== false).map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + esc(MZ.ymLabel(d.rekon, 1) || '—') + '</td><td class="r num">' + d.rows.length + '</td>' +
+        '<td><select data-i="docAkun" data-n="' + i + '" aria-label="Akun"><option value="">— pilih akun —</option>' + D.akun.filter((a) => a.aktif !== false).map((a) => '<option ' + (a.nama === d.akun ? 'selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '</select></td><td>' + selBulanImp(i, d.rekon, doc) + '</td><td class="r num">' + d.rows.length + '</td>' +
         '<td class="r num">' + (doc.saldoAwal == null || doc._manual ? saldoIn('saldoAwal', d.saldoAwal) : rp(d.saldoAwal)) + '</td><td class="r num in">' + rp(d.kredit) + '</td><td class="r num klr">' + rp(d.debet) + '</td><td class="r num"><b>' + (doc.saldoAkhir == null || doc._manual ? saldoIn('saldoAkhir', d.saldoAkhir) : rp(d.saldoAkhir)) + '</b></td>' +
         '<td style="white-space:normal">' + hasil + (d.kembar && d.kembar.lewat && d.status !== 'gagal' ? '<div class="sm">⧉ ' + d.kembar.lewat + ' baris dilewati — sudah ada di koran ' + esc(Object.keys(d.kembar.dari).map((x) => KV.namaDok(D, x)).join(', ')) + '. Saldo awal digeser ke sesudah baris itu.</div>' : '') + (d.masalah.length > 1 ? '<div class="sm out">' + esc(d.masalah.slice(1).join(' · ')) + '</div>' : '') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn" style="height:26px" data-a="docBaris" data-v="' + i + '">' + (I.lihat === d.file ? 'Tutup baris' : 'Lihat ' + d.rows.length + ' baris') + '</button>' +
         (d.bisaTimpa ? '<button class="btn" style="height:26px" data-a="impTimpa" data-v="' + esc(d.id) + '">Timpa yang tersimpan</button>' : '') + (d.timpa ? '<button class="btn" style="height:26px" data-a="impTimpa" data-v="' + esc(d.id) + '" data-off="1">Jangan timpa</button>' : '') + '</div></td>' +
-        '<td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>' + (I.lihat === d.file ? vBarisImpor(d) : '');
+        '<td><button class="ib" data-a="docHapus" data-v="' + i + '" aria-label="Hapus dari daftar" title="Hapus dari daftar">✕</button></td></tr>' + (d.status === 'gagal' && d.akun && d.masalah.some((m) => /saldo/.test(m)) ? vRantaiImpor(d) : '') + (I.lihat === d.file ? vBarisImpor(d) : '');
     }).join('') + '</tbody></table></div></section>';
+}
+/* bulan rekon bisa dibetulkan di gerbang (koran kartu kredit yang periodenya melewati akhir bulan, file tanpa tahun, dll.) */
+function selBulanImp(i, rekon, doc) {
+  const dasar = rekon || MZ.ymOfTgl(doc.dari || MZ.hariIni()), L = []; for (let k = -14; k <= 3; k++) L.push(MZ.ymAdd(dasar, k));
+  return '<select data-i="docBulan" data-n="' + i + '" aria-label="Bulan rekon"' + (doc._bulanManual ? ' class="kvm-ubah"' : '') + '>' + L.map((m) => '<option value="' + m + '"' + (m === rekon ? ' selected' : '') + '>' + esc(MZ.ymLabel(m, 1)) + '</option>').join('') + '</select>' +
+    (doc.dari ? '<span class="sm" style="display:block">' + esc(tglPendek(doc.dari) + (doc.sampai ? ' – ' + tglPendek(doc.sampai) : '')) + '</span>' : '') +
+    (doc.dari && rekon && ![MZ.ymOfTgl(doc.dari), MZ.ymOfTgl(doc.sampai || doc.dari)].includes(rekon) ? '<span class="sm t-warn" style="display:block">periode file bukan ' + esc(MZ.ymLabel(rekon, 1)) + '</span>' : '');
+}
+/* rantai saldo akun ini: koran tersimpan + file ini, supaya kelihatan sambungan mana yang putus dan koran mana yang dibandingkan */
+function vRantaiImpor(d) {
+  const D = S.D, L = D.dok.filter((x) => x.akun === d.akun && x.id !== d.id).map((x) => ({ rekon: x.rekon, file: x.file, mulai: x.mulai, akhir: x.akhir, awal: x.saldoAwal, akh: x.saldoAkhir, ini: false }))
+    .concat([{ rekon: d.rekon, file: d.file, mulai: d.mulai, akhir: d.akhir, awal: d.saldoAwal, akh: d.saldoAkhir, ini: true }]).sort((a, b) => a.rekon.localeCompare(b.rekon) || a.ini - b.ini);
+  const a = D.akunBy[d.akun] || {}, i0 = L.findIndex((x) => x.ini), dekat = L.slice(Math.max(0, i0 - 3), i0 + 4);
+  // belum ada koran sebelum file ini → pembandingnya Saldo Awal di Akun (bila tanggalnya ≤ awal periode file)
+  if (i0 === 0 && a.tglAwal && d.mulai && a.tglAwal <= d.mulai) dekat.unshift({ rekon: '', label: 'Saldo Awal di Akun', mulai: a.tglAwal, akhir: '', file: 'sheet Akun', awal: null, akh: a.saldoAwal, ini: false });
+  const rpN = (v) => (v == null ? '—' : rp(v));
+  return '<tr class="kvi-rantai"><td colspan="10"><div class="kvi-rt"><b>Rantai saldo ' + esc(d.akun) + '</b><span class="sm t-muted">File ini dibandingkan dengan koran tersimpan tepat sebelum dan sesudah bulan rekonnya. Saldo Awal di Akun (' + rpN(a.saldoAwal) + (a.tglAwal ? ' per ' + esc(MZ.tglLabel(a.tglAwal)) : '') + ') hanya dipakai bila belum ada koran sebelumnya — untuk koran pertama isi dengan saldo awal koran itu dan tanggal mulai periodenya.</span>' +
+    '<table class="tb"><thead><tr><th>Bulan</th><th>Periode</th><th>File</th><th class="r">Saldo awal</th><th class="r">Saldo akhir</th><th></th></tr></thead><tbody>' +
+    dekat.map((x, k) => { const prev = dekat[k - 1], putus = prev && prev.akh != null && x.awal != null && prev.akh !== x.awal;
+      return '<tr class="' + (x.ini ? 'kvi-ini' : '') + '"><td>' + esc(x.label || MZ.ymLabel(x.rekon, 1)) + (x.ini ? ' <b class="t-warn">· file ini</b>' : '') + '</td><td class="sm">' + esc(x.label ? 'per ' + tglPendek(x.mulai) : (x.mulai ? tglPendek(x.mulai) : '?') + ' – ' + (x.akhir ? tglPendek(x.akhir) : '?')) + '</td><td class="sm ell" style="max-width:220px">' + esc(x.file || '') + '</td><td class="r num' + (putus ? ' out' : '') + '">' + (putus ? '✕ ' : '') + rpN(x.awal) + '</td><td class="r num">' + rpN(x.akh) + '</td><td class="sm out">' + (putus ? 'tidak menyambung (' + rp(x.awal - prev.akh) + ')' : '') + '</td></tr>'; }).join('') + '</tbody></table>' +
+    '<div class="sm">Yang bisa dicek: <b>bulan rekon</b> file ini (bisa diganti di kolom Bulan rekon), <b>akun</b>-nya (kartu lain / rekening lain?), atau koran tersimpan yang keliru — buka lalu hapus/timpa impornya. ' + '<button class="btn" style="height:26px" data-a="lKoranBuka" data-v="' + esc(d.akun) + '">Buka koran ' + esc(d.akun) + '</button></div></div></td></tr>';
 }
 function vBarisImpor(d) {
   const sel = d.saldoAwal != null && d.saldoAkhir != null ? d.saldoAwal + d.kredit - d.debet - d.saldoAkhir : 0;
@@ -7709,7 +7748,7 @@ function render() {
   if (ANTRI.err && S.scr === 'app') h += '<div class="antri-err" role="alert"><b>' + ANTRI.L.length + ' perubahan belum terkirim</b><span>' + esc(ANTRI.err) + '</span><button class="btn" data-a="antriCoba">Coba lagi</button><button class="btn" data-a="antriBuang" style="color:var(--color-danger)">Buang &amp; muat ulang</button></div>';
   if (S.busy) h += '<div class="busy">' + esc(S.busy) + '</div>';
   if (S.sandiPdf) h += '<div class="modal-bg" style="z-index:95"><form class="modal" data-f="sandiPdf" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">Password PDF</b><div class="sm" style="margin:6px 0 10px">' + esc(S.sandiPdf.nama) + (S.sandiPdf.salah ? ' — <b class="out">password salah, coba lagi</b>' : ' terkunci password (biasanya dari bank).') + '</div><input type="password" name="pw" autocomplete="off" autofocus required style="width:100%;height:40px"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button type="button" class="btn" data-a="sandiPdfBatal">Lewati file ini</button><button class="btn pri">Buka</button></div></form></div>';
-  if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + esc(S.tanya.isi) + '</div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button>' + [].concat(S.tanya.lain || []).map((l, i) => '<button class="btn' + (Array.isArray(S.tanya.lain) ? '' : ' kvt-bahaya') + '" data-a="tanyaJawab" data-v="' + (2 + i) + '">' + esc(l) + '</button>').join('') + '<button class="btn pri" data-a="tanyaJawab" data-v="1"' + (S.tanya.bahaya ? ' style="background:var(--color-danger);border-color:var(--color-danger)"' : '') + '>' + esc(S.tanya.ok || 'OK') + '</button></div></div></div>';
+  if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + (S.tanya.isi && S.tanya.isi.html != null ? S.tanya.isi.html : esc(S.tanya.isi)) + '</div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button>' + [].concat(S.tanya.lain || []).map((l, i) => '<button class="btn' + (Array.isArray(S.tanya.lain) ? '' : ' kvt-bahaya') + '" data-a="tanyaJawab" data-v="' + (2 + i) + '">' + esc(l) + '</button>').join('') + '<button class="btn pri" data-a="tanyaJawab" data-v="1"' + (S.tanya.bahaya ? ' style="background:var(--color-danger);border-color:var(--color-danger)"' : '') + '>' + esc(S.tanya.ok || 'OK') + '</button></div></div></div>';
   if (S.toast) h += '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.t) + '</div>';
   if (POP_HP) h += '<div class="kvi-pkbg" data-a="pkTutup"></div>' + POP_HP;
   const ae = document.activeElement, halus = ae && ae.dataset && KOTAK_CARI.has(ae.dataset.i) && app.contains(ae), fo = ae && ae.dataset && ae.dataset.i ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') + (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : '') : null;
@@ -7754,6 +7793,7 @@ const A = {
   lanjutLokal() { S.scr = 'app'; },
   async antriCoba() { if (!G.aktif()) return perbaruiSesi(); ANTRI.err = ''; await kirimAntri(); },
   async antriBuang() { if (!await tanya('Buang perubahan yang belum terkirim', ANTRI.L.map((j) => j.label).join(', ') + ' dibuang, lalu data dibaca ulang dari spreadsheet UJI.', 'Buang & muat ulang', true)) return; ANTRI.L = []; ANTRI.err = ''; await simpanAntri(); await sinkron({}).catch(() => {}); },
+  tanyaBuka(el) { const t = S.tanya; S.tanya = null; if (t) t.res('T:' + el.dataset.v); },   // baris yang bisa diklik di dalam dialog → buka transaksinya
   tanyaJawab(el) { const t = S.tanya, v = +el.dataset.v; S.tanya = null; if (t) t.res(v >= 2 ? v : v === 1); },
   sandiPdfBatal() { const t = S.sandiPdf; S.sandiPdf = null; if (t) t.res(''); },
   async lupa() { if (await tanya('Lupa kata sandi UJI', 'Hapus kata sandi, salinan, dan antrean versi UJI di perangkat ini? Aplikasi harian (app/) dan spreadsheet tidak terpengaruh.', 'Hapus data UJI', true)) { await SEC.lupa(); S.scr = 'buatpin'; S.err = ''; } },
@@ -7912,6 +7952,7 @@ function inputImpor(el) {
   if (el.dataset.i === 'akunTipe' && S.form) { S.form.tipe = el.value; const r = document.querySelector('.kv-limit'); if (r) r.hidden = MZ.tipeAkun(el.value) !== 'kartu'; return; }
   const I = S.imp, k = el.dataset.i; if (!I) return;
   if (k === 'docAkun') { I.docs[+el.dataset.n].akun = el.value; susunImpor(); }
+  else if (k === 'docBulan') { const d = I.docs[+el.dataset.n]; d.bulan = el.value; d._bulanManual = true; susunImpor(); }
   else if (k === 'docSaldo') { const d = I.docs[+el.dataset.n], v = el.value.trim(); d[el.dataset.k] = v === '' ? null : NOM.sen(v) / 100; d._manual = true; susunImpor(); }
   else if (k === 'peta') { const t = I.tabel[+el.dataset.n]; t.map = t.map || { header: 0 }; t.map[el.dataset.k] = el.dataset.k === 'header' ? Math.max(0, +el.value - 1) : el.value === '' ? null : +el.value; render(); }
   else if (k === 'tabAkun') { I.tabel[+el.dataset.n].akun = el.value; render(); }
@@ -9073,18 +9114,21 @@ const saringT = (hp) => { const f = tF(), n = DIM_T.filter(([k]) => (k === 'nomi
 
 /* ---------- halaman ---------- */
 function vTransaksi() {
-  const D = S.D, f = tF(), hp = diHP2(), sp = lebarLayar() < 1180, L0 = tSaring({}, 'jenis'), L = f.jenis === 'Semua' ? L0 : L0.filter((o) => o.jenis === f.jenis), A0 = KVT.arus(D, L0), n = (j) => L0.filter((o) => o.jenis === j).length;
+  const D = S.D, f = tF(), hp = diHP2(), sp = lebarLayar() < 1180, L0 = tSaring({}, 'jenis'), L1 = f.jenis === 'Semua' ? L0 : L0.filter((o) => o.jenis === f.jenis), A0 = KVT.arus(D, L0), n = (j) => L0.filter((o) => o.jenis === j).length;
+  // per merchant (seperti Kategorikan): kelompok merchant A–Z, di dalamnya tetap urutan kolom yang dipilih
+  const L = S.tGrup ? L1.map((o, i) => ({ o, i, k: mKey(o.t) })).sort((a, b) => (a.k[0] === '~') - (b.k[0] === '~') || a.k.localeCompare(b.k, 'id', { sensitivity: 'base' }) || a.i - b.i).map((x) => x.o) : L1;
   const bul = S.bln ? MZ.ymLabel(yaAktif()) : 'semua bulan ' + tahunAktif().thn;
   const kpi = (j, lab, v, c) => '<button class="kvt-kpi' + (f.jenis === j ? ' on' : '') + '" data-a="tJenis" data-v="' + (f.jenis === j ? 'Semua' : j) + '" title="' + (f.jenis === j ? 'Tampilkan semua' : 'Saring: ' + lab.toLowerCase()) + '"><span>' + lab + ' · ' + n(j) + '</span><b class="num ' + c + '">' + rp(v) + '</b></button>';
   const aktif = chipT().length > 0;
   let h = izinGB() + '<section class="kv5-rvtop kvt-top"><div class="kv5-r1"><div class="kv5-id kvt-id"><b>Transaksi</b><small class="t-muted">' + esc(bul) + ' · ' + L.length + ' transaksi' + (aktif ? ' tersaring' : '') + '</small></div>' +
-    '<div class="kvt-kpis">' + kpi('Masuk', 'Masuk', A0.masuk, 'kv4-plus') + kpi('Keluar', 'Keluar', A0.keluar, 'kv4-min') + kpi('Pindah', 'Pindah', A0.pindah, '') + (hp ? '' : '<div class="kvt-kpi kvt-mati"><span>Masuk − keluar</span><b class="num">' + rp(A0.masuk - A0.keluar) + '</b></div><button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Rincian ' + (S.tRinci ? '▴' : '▾') + '</button>') + '</div></div></section>';
+    '<div class="kvt-kpis">' + kpi('Masuk', 'Masuk', A0.masuk, 'kv4-plus') + kpi('Keluar', 'Keluar', A0.keluar, 'kv4-min') + kpi('Pindah', 'Pindah', A0.pindah, '') + (hp ? '' : '<div class="kvt-kpi kvt-mati"><span>Masuk − keluar</span><b class="num">' + rp(A0.masuk - A0.keluar) + '</b></div><button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Rincian ' + (S.tRinci ? '▴' : '▾') + '</button>') + '<button class="btn kvt-grup' + (S.tGrup ? ' on' : '') + '" data-a="tGrup" aria-pressed="' + !!S.tGrup + '" title="Kelompokkan per merchant, seperti di Kategorikan"><span class="cbx' + (S.tGrup ? ' on' : '') + '"></span>Per merchant</button></div></div></section>';
   if (S.tRinci && !hp) h += vRinciT(L0);
-  const nH = Math.max(1, Math.ceil(L.length / HAL_T)); S.tHal = Math.min(S.tHal || 0, nH - 1); const tampil = L.slice(S.tHal * HAL_T, (S.tHal + 1) * HAL_T);
+  const nH = Math.max(1, Math.ceil(L.length / HAL_T)), semuaH = S.tHal === -1 && nH > 1; if (!semuaH) S.tHal = Math.min(Math.max(0, S.tHal || 0), nH - 1); const tampil = semuaH ? L : L.slice(S.tHal * HAL_T, (S.tHal + 1) * HAL_T);
   S.tNav = L.map((o) => o.t.id);
-  const pager = nH > 1 ? '<div class="kvt-pager"><span class="t-muted">' + (S.tHal * HAL_T + 1) + '–' + (S.tHal * HAL_T + tampil.length) + ' dari ' + L.length + '</span><button class="ib" data-a="tHal" data-v="-1"' + (S.tHal ? '' : ' disabled') + ' aria-label="Halaman sebelumnya">‹</button><button class="ib" data-a="tHal" data-v="1"' + (S.tHal < nH - 1 ? '' : ' disabled') + ' aria-label="Halaman berikutnya">›</button></div>' : '';
+  const pager = nH > 1 ? '<div class="kvt-pager">' + (semuaH ? '<span class="t-muted">Semua ' + L.length + ' transaksi</span><button class="btn" data-a="tSemua" data-v="0">Per ' + HAL_T + '</button>' : '<span class="t-muted">' + (S.tHal * HAL_T + 1) + '–' + (S.tHal * HAL_T + tampil.length) + ' dari ' + L.length + '</span><button class="ib" data-a="tHal" data-v="-1"' + (S.tHal ? '' : ' disabled') + ' aria-label="Halaman sebelumnya">‹</button><button class="ib" data-a="tHal" data-v="1"' + (S.tHal < nH - 1 ? '' : ' disabled') + ' aria-label="Halaman berikutnya">›</button><button class="btn" data-a="tSemua" data-v="1">Tampilkan semua ' + L.length + '</button>') + '</div>' : '';
   const kosong = '<div class="empty">' + (aktif ? 'Tidak ada transaksi yang cocok dengan saringan.' : 'Belum ada transaksi di ' + esc(bul) + '.') + (aktif ? ' <button class="btn" data-a="tReset">Hapus saringan</button>' : ' <button class="btn pri" data-a="cBuka">' + IKT.tambah + ' Catat transaksi</button>') + '</div>';
-  if (hp) return h + (L.length ? vTrxHP(tampil) : '<section class="card">' + kosong + '</section>') + pager;
+  const grup = S.tGrup ? mGrup(L) : null;
+  if (hp) return h + (L.length ? vTrxHP(tampil, grup) : '<section class="card">' + kosong + '</section>') + pager;
   const sel = tSel(), ada = new Set(D.trx.map((t) => t.id)); [...sel].forEach((id) => { if (!ada.has(id)) sel.delete(id); });
   const semua = tampil.length && tampil.every((o) => o.rows.every((t) => sel.has(t.id)));
   const th = (k, lab, c) => { const u = f.urut, on = u.startsWith(k); return '<th class="' + (c || '') + (on ? ' kvt-on' : '') + '" aria-sort="' + (on ? (/-$/.test(u) ? 'descending' : 'ascending') : 'none') + '"><button class="kvt-th" data-a="tUrut" data-v="' + k + '">' + lab + ' <i>' + (on ? (/-$/.test(u) ? '↓' : '↑') : '↕') + '</i></button></th>'; };
@@ -9103,14 +9147,22 @@ function vTransaksi() {
   };
   h += '<section class="card kv3-koran"><div class="tbsc"><table class="tb kv3-ktb kvt-tb"><colgroup><col style="width:40px"><col style="width:86px"><col style="width:' + (sp ? 36 : 30) + '%"><col>' + (sp ? '' : '<col style="width:150px">') + '<col style="width:' + (sp ? 130 : 142) + 'px"><col style="width:' + (sp ? 148 : 168) + 'px"><col style="width:42px"></colgroup>' +
     '<thead><tr><th><button class="cbx' + (semua ? ' on' : '') + '" data-a="tPilihHal" aria-label="Pilih semua di halaman ini"></button></th>' + th('tgl', 'Tgl') + th('kat', 'Transaksi') + '<th>Catatan bank · keterangan</th>' + (sp ? '' : th('akun', 'Akun')) + th('jml', 'Jumlah', 'r') + '<th>Status</th><th></th></tr></thead><tbody class="' + (S.anim.data ? 'kv-ganti' : '') + '">' +
-    tampil.map(baris).join('') + '</tbody></table>' + (L.length ? '' : kosong) + '</div>' + pager + '</section>';
+    tampil.map((o, i) => (grup && (i === 0 || mKey(tampil[i - 1].t) !== mKey(o.t)) ? mKepala(grup[mKey(o.t)], sp ? 7 : 8) : '') + baris(o)).join('') + '</tbody></table>' + (L.length ? '' : kosong) + '</div>' + pager + '</section>';
   if (sel.size) h += vMassalT();
   return h;
 }
-function vTrxHP(L) {
+/* kelompok merchant: kunci, ringkasan per kelompok (jumlah, masuk−keluar), baris kepala */
+const mKey = (t) => (t.pindah ? '~ Pindah antar akun' : t.merch ? t.merch.trim() : '~ (tanpa merchant)');
+function mGrup(L) { const G = {}; L.forEach((o) => { const k = mKey(o.t), g = G[k] = G[k] || { k, n: 0, masuk: 0, keluar: 0, merch: o.t.pindah ? '' : o.t.merch || '' }; g.n++; if (o.jenis === 'Masuk') g.masuk += o.t.jml; else if (o.jenis === 'Keluar') g.keluar += o.rows.reduce((s, x) => s + x.bersih, 0); }); return G; }
+function mKepala(g, kol) {
+  const nm = g.k.replace(/^~ /, ''), on = g.merch && tF().merchs.length === 1 && tF().merchs[0] === g.merch;
+  return '<tr class="kvt-mg"><td colspan="' + kol + '"><span class="kvt-mgi">' + (g.merch ? ikLogo({ merch: g.merch }, 22) : '') + '<b>' + esc(nm) + '</b><span class="t-muted">' + g.n + ' transaksi</span>' + (g.keluar ? '<b class="num kv4-min">−' + rp(g.keluar) + '</b>' : '') + (g.masuk ? '<b class="num kv4-plus">+' + rp(g.masuk) + '</b>' : '') +
+    (g.merch ? '<button class="kv4-link kvt-link" data-a="tMerchSaring" data-v="' + esc(g.merch) + '">' + (on ? 'semua merchant' : 'saring ini') + '</button>' : '') + '</span></td></tr>';
+}
+function vTrxHP(L, grup) {
   let h = '', tgl = '';
-  L.forEach((o) => { const t = o.t, J = judulT(o);
-    if (t.tgl !== tgl) { h += (tgl ? '</section>' : '') + '<div class="kvt-hh">' + hariT(t.tgl) + ', ' + esc(MZ.tglLabel(t.tgl)) + '</div><section class="card kv2-list">'; tgl = t.tgl; }
+  L.forEach((o) => { const t = o.t, J = judulT(o), kk = grup ? mKey(t) : t.tgl;
+    if (kk !== tgl) { const g = grup && grup[kk]; h += (tgl ? '</section>' : '') + '<div class="kvt-hh">' + (g ? esc(kk.replace(/^~ /, '')) + ' · ' + g.n + (g.keluar ? ' · −' + rp(g.keluar) : '') : hariT(t.tgl) + ', ' + esc(MZ.tglLabel(t.tgl))) + '</div><section class="card kv2-list">'; tgl = kk; }
     const w = KVT.STATUS[o.st][2], ket = KVT.polos(t.ket) || KV.rapi(t.cb);
     const foto = fotoT({ t, parts: null }, 22); h += '<button class="kvt-hr" data-a="tBuka" data-v="' + esc(t.id) + '"><span class="kvi-hp">' + J.ik + (foto ? '<span class="kvi-kanan">' + foto + '</span>' : '') + '</span><span class="kvt-jt"><b class="ell">' + J.j + '</b><small class="ell">' + [tagBln(t), t.merch && !t.pindah ? esc(t.merch) : '', t.pindah ? esc(J.s) : esc(t.akun), ket ? esc(ket) : ''].filter(Boolean).join(' · ') + '</small></span><span class="kvt-hj">' + jmlT(o) + '<small class="' + (w === 'merah' || o.tanda.some((x) => x !== 'bukti') ? 't-err' : w === 'kuning' ? 't-warn' : 't-muted') + '">' + (o.tanda.includes('bukti') ? IKT.bukti : '') + esc(o.tanda.filter((x) => x !== 'bukti').map((x) => KVT.TANDA[x])[0] || KVT.STATUS[o.st][1]) + '</small></span></button>'; });
   return h + (tgl ? '</section>' : '');
@@ -9343,6 +9395,9 @@ Object.assign(A, {
   tUrut(el) { const k = el.dataset.v, f = tF(), awal = k === 'tgl' || k === 'jml' ? '-' : '+'; f.urut = f.urut.startsWith(k) ? k + (/-$/.test(f.urut) ? '+' : '-') : k + awal; S.tHal = 0; },
   tRinci() { S.tRinci = !S.tRinci; },
   tRinciKlik(el) { const f = tF(), k = el.dataset.k, v = el.dataset.v, on = f[k].length === 1 && f[k][0] === v; f[k] = on ? [] : [v]; f.jenis = on ? 'Semua' : el.dataset.j; S.tHal = 0; S.anim.data = true; },
+  tGrup() { S.tGrup = !S.tGrup; S.tHal = 0; S.anim.data = true; },
+  tSemua(el) { S.tHal = +el.dataset.v ? -1 : 0; S.anim.data = true; },
+  tMerchSaring(el) { const f = tF(), on = f.merchs.length === 1 && f.merchs[0] === el.dataset.v; f.merchs = on ? [] : [el.dataset.v]; S.tHal = 0; S.anim.data = true; },
   tHal(el) { S.tHal = (S.tHal || 0) + +el.dataset.v; S.anim.data = true; window.scrollTo(0, 0); },
   tPx(el) { const o = S.tPx = S.tPx || {}; o[el.dataset.v] = !o[el.dataset.v]; },
   tPilih(el) { const s = tSel(), ids = el.dataset.v.split(','), on = ids.every((i) => s.has(i)); ids.forEach((i) => (on ? s.delete(i) : s.add(i))); if (!s.size) S.tM = null; },
@@ -9702,9 +9757,12 @@ Object.assign(A, {
   async aGeser(el) { const u = salahBln().find((x) => x.t.id === el.dataset.v); if (!u) return; const t = u.t, kc = KV.terkunci(S.D, t.akun, t.rekon), n = (ym) => MZ.ymLabel(ym);
     // semua pembayaran tagihan ini di bulan itu — supaya kelihatan kalau salah satunya sebenarnya tagihan lain (salah kategori)
     const L = S.D.trx.filter((x) => x.angId === u.a.id && x.bln === u.dari && !x.pindah && x.pos === 'Keluar').sort((a, b) => a.tgl.localeCompare(b.tgl));
-    const baris = L.map((x) => (x === t ? '→ ' : '· ') + MZ.tglLabel(x.tgl) + ' · ' + (S.mask ? '•••••' : KVB.angka(x.bersih)) + ' · ' + x.akun + ' · ' + (x.cb || x.ket || '').slice(0, 48)).join('\n');
-    const j = await tanya(KVA.nama(u.a) + ' terbayar ' + L.length + '× di ' + n(u.dari), 'Pembayaran yang dihitung untuk ' + n(u.dari) + ':\n' + baris + '\n\n' + n(u.ke) + ' masih kosong — yang bertanda → ' + (u.jenis === 'telat' ? 'kemungkinan pembayaran telat untuk ' : 'kemungkinan dibayar lebih awal untuk ') + n(u.ke) + '. Pindahkan hanya mengubah "Untuk bulan"; tanggal, nominal, dan saldo tetap.' + (kc ? ' Koran bulan ini terkunci; kuncinya tidak terpengaruh.' : '') + '\n\nKalau salah satunya ternyata tagihan lain, buka transaksinya dan ganti kategorinya.', 'Pindahkan ke ' + n(u.ke), false, ['Salah kategori? Buka', 'Memang dua kali']);
-    if (j === 2) { return tMulai(t.id); }
+    // tabel rapi; klik baris = buka transaksinya (ganti kategori bila ternyata tagihan lain)
+    const tb = '<table class="tb kva-gtb"><thead><tr><th></th><th>Tanggal</th><th class="r">Jumlah</th><th>Akun</th><th>Catatan bank</th></tr></thead><tbody>' + L.map((x) => '<tr class="click' + (x === t ? ' kva-gini' : '') + '" data-a="tanyaBuka" data-v="' + esc(x.id) + '" title="Buka transaksi ini"><td>' + (x === t ? '<b class="t-warn" title="kemungkinan untuk ' + esc(n(u.ke)) + '">→</b>' : '') + '</td><td>' + tglPendek(x.tgl) + '</td><td class="r num">' + rp(x.bersih) + '</td><td>' + esc(x.akun) + '</td><td class="ell" title="' + esc(x.cb || x.ket || '') + '">' + esc(KV.rapi(x.cb || x.ket || '')) + '</td></tr>').join('') + '</tbody></table>';
+    const j = await tanya(KVA.nama(u.a) + ' terbayar ' + L.length + '× di ' + n(u.dari), { html: '<span>Pembayaran yang dihitung untuk ' + esc(n(u.dari)) + ' — klik baris untuk membuka transaksinya:</span>' + tb + '<span>' + esc(n(u.ke)) + ' masih kosong — yang bertanda <b class="t-warn">→</b> ' + (u.jenis === 'telat' ? 'kemungkinan pembayaran telat untuk ' : 'kemungkinan dibayar lebih awal untuk ') + esc(n(u.ke)) + '. Pindahkan hanya mengubah "Untuk bulan"; tanggal, nominal, dan saldo tetap.' + (kc ? ' Koran bulan ini terkunci; kuncinya tidak terpengaruh.' : '') + '</span>' },
+      'Pindahkan ke ' + n(u.ke), false, ['Lihat di Transaksi', 'Memang dua kali']);
+    if (typeof j === 'string' && j.startsWith('T:')) return tMulai(j.slice(2));
+    if (j === 2) { S.thn = u.dari.slice(0, 4); S.bln = u.dari.slice(4); S.perPilih = true; return keTrx({ ids: L.map((x) => x.id) }); }
     if (j === 3) { S.cfg = Object.assign({}, S.cfg, { abaiGeser: Object.assign({}, S.cfg.abaiGeser, { [t.id]: 1 }) }); await SEC.simpanCfg(S.cfg).catch(() => {}); return pesan('Tidak akan ditanyakan lagi di perangkat ini.'); }
     if (j) await tulis(KVA.rencanaGeser(u), KVA.nama(u.a) + ' dipindah ke ' + n(u.ke)); },
   aNotif(el) { const [ym, tab, f] = el.dataset.v.split('|'); S.thn = ym.slice(0, 4); S.bln = ym.slice(4); S.perPilih = true; Object.assign(aG(), { tab, tagF: tab === 'tagihan' ? f : '', posF: tab === 'pos' ? f : '', q: '' }); ke('anggaran'); }
