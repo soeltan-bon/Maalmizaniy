@@ -18,6 +18,7 @@ const ATURAN = {
   /* ---------- mencocokkan catatan ---------- */
   HARI_COCOK: 3,                  // catatan manual / pelengkap / CSV ↔ baris koran: nominal sama dan selisih ≤ 3 hari
   GABUNG_PESANAN: 3,              // pelengkap: 2 s.d. 3 pesanan yang dibayar bersamaan dengan SATU baris koran dicari otomatis
+  SELISIH_GOJEK: { tipMaks: 1500000, maks: 5000000, persen: 0.4 },   // pesanan Gojek vs baris koran: kurang ≤ Rp15.000 = kemungkinan tip dibayar terpisah; ≤ Rp50.000 & ≤ 40% = tol/parkir/biaya lain (hanya calon, tidak otomatis)
   HARI_GABUNG: 1,                 //   … pesanan dalam satu pembayaran bersamaan berselisih paling banyak 1 hari (koran tetap ±HARI_COCOK)
 
   /* ---------- tagihan, anggaran, beranda ---------- */

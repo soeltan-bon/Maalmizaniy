@@ -81,7 +81,9 @@ function vTransaksi() {
   const pager = nH > 1 ? '<div class="kvt-pager">' + (semuaH ? '<span class="t-muted">Semua ' + L.length + ' transaksi</span><button class="btn" data-a="tSemua" data-v="0">Per ' + HAL_T + '</button>' : '<span class="t-muted">' + (S.tHal * HAL_T + 1) + '–' + (S.tHal * HAL_T + tampil.length) + ' dari ' + L.length + '</span><button class="ib" data-a="tHal" data-v="-1"' + (S.tHal ? '' : ' disabled') + ' aria-label="Halaman sebelumnya">‹</button><button class="ib" data-a="tHal" data-v="1"' + (S.tHal < nH - 1 ? '' : ' disabled') + ' aria-label="Halaman berikutnya">›</button><button class="btn" data-a="tSemua" data-v="1">Tampilkan semua ' + L.length + '</button>') + '</div>' : '';
   const kosong = '<div class="empty">' + (aktif ? 'Tidak ada transaksi yang cocok dengan saringan.' : 'Belum ada transaksi di ' + esc(bul) + '.') + (aktif ? ' <button class="btn" data-a="tReset">Hapus saringan</button>' : ' <button class="btn pri" data-a="cBuka">' + IKT.tambah + ' Catat transaksi</button>') + '</div>';
   const grup = S.tGrup ? mGrup(L) : null;   // ringkasan & id per kelompok dihitung dari SEMUA baris (bukan hanya halaman ini)
-  if (hp) return h + (L.length ? vTrxHP(tampil, grup) : '<section class="card">' + kosong + '</section>') + pager;
+  // "Tampilkan semua": hanya baris di sekitar posisi gulir yang dibuat (jendela), sisanya ruang kosong setinggi barisnya
+  const W = semuaH ? tJendela(tampil.length) : { a: 0, b: tampil.length, H: 0 }, isi = tampil.slice(W.a, W.b), ruang = (n, tr) => (n > 0 ? (tr ? '<tr class="kvt-ruang" aria-hidden="true"><td colspan="' + (sp ? 7 : 8) + '" style="height:' + Math.round(n * W.H) + 'px"></td></tr>' : '<div class="kvt-ruang" aria-hidden="true" style="height:' + Math.round(n * W.H) + 'px"></div>') : '');
+  if (hp) return h + (L.length ? ruang(W.a) + vTrxHP(isi, grup) + ruang(tampil.length - W.b) : '<section class="card">' + kosong + '</section>') + pager;
   const sel = tSel(), ada = new Set(D.trx.map((t) => t.id)); [...sel].forEach((id) => { if (!ada.has(id)) sel.delete(id); });
   const semua = tampil.length && tampil.every((o) => o.rows.every((t) => sel.has(t.id)));
   const th = (k, lab, c) => { const u = f.urut, on = u.startsWith(k); return '<th class="' + (c || '') + (on ? ' kvt-on' : '') + '" aria-sort="' + (on ? (/-$/.test(u) ? 'descending' : 'ascending') : 'none') + '"><button class="kvt-th" data-a="tUrut" data-v="' + k + '">' + lab + ' <i>' + (on ? (/-$/.test(u) ? '↓' : '↑') : '↕') + '</i></button></th>'; };
@@ -100,7 +102,7 @@ function vTransaksi() {
   };
   h += '<section class="card kv3-koran"><div class="tbsc"><table class="tb kv3-ktb kvt-tb"><colgroup><col style="width:40px"><col style="width:86px"><col style="width:' + (sp ? 36 : 30) + '%"><col>' + (sp ? '' : '<col style="width:150px">') + '<col style="width:' + (sp ? 130 : 142) + 'px"><col style="width:' + (sp ? 148 : 168) + 'px"><col style="width:42px"></colgroup>' +
     '<thead><tr><th><button class="cbx' + (semua ? ' on' : '') + '" data-a="tPilihHal" aria-label="Pilih semua di halaman ini"></button></th>' + th('tgl', 'Tgl') + th('kat', 'Transaksi') + '<th>Catatan bank · keterangan</th>' + (sp ? '' : th('akun', 'Akun')) + th('jml', 'Jumlah', 'r') + '<th>Status</th><th></th></tr></thead><tbody class="' + (S.anim.data ? 'kv-ganti' : '') + '">' +
-    tampil.map((o, i) => (grup && (i === 0 || gKey(tampil[i - 1].t) !== gKey(o.t)) ? mKepala(grup[gKey(o.t)], sp ? 7 : 8, sel) : '') + baris(o)).join('') + '</tbody></table>' + (L.length ? '' : kosong) + '</div>' + pager + '</section>';
+    ruang(W.a, 1) + isi.map((o, j) => { const i = W.a + j; return (grup && (j === 0 || gKey(tampil[i - 1].t) !== gKey(o.t)) ? mKepala(grup[gKey(o.t)], sp ? 7 : 8, sel) : '') + baris(o); }).join('') + ruang(tampil.length - W.b, 1) + '</tbody></table>' + (L.length ? '' : kosong) + '</div>' + pager + '</section>';
   if (sel.size) h += vMassalT();
   return h;
 }
@@ -368,12 +370,12 @@ Object.assign(A, {
   tRinciKlik(el) { const f = tF(), k = el.dataset.k, v = el.dataset.v, on = f[k].length === 1 && f[k][0] === v; f[k] = on ? [] : [v]; f.jenis = on ? 'Semua' : el.dataset.j; S.tHal = 0; S.anim.data = true; },
   tGrupSaring(el) { const f = tF(), k = el.dataset.k, v = el.dataset.v, on = f[k].length === 1 && f[k][0] === v; f[k] = on ? [] : [v]; S.tHal = 0; S.anim.data = true; },
   tPilihGrup(el) { A.tPilih(el); },
-  tSemua(el) { S.tHal = +el.dataset.v ? -1 : 0; S.anim.data = true; },
+  tSemua(el) { S.tHal = +el.dataset.v ? -1 : 0; S.tWin = null; S.anim.data = true; },
   tMerchSaring(el) { const f = tF(), on = f.merchs.length === 1 && f.merchs[0] === el.dataset.v; f.merchs = on ? [] : [el.dataset.v]; S.tHal = 0; S.anim.data = true; },
   tHal(el) { S.tHal = (S.tHal || 0) + +el.dataset.v; S.anim.data = true; window.scrollTo(0, 0); },
   tPx(el) { const o = S.tPx = S.tPx || {}; o[el.dataset.v] = !o[el.dataset.v]; },
   tPilih(el) { const s = tSel(), ids = el.dataset.v.split(','), on = ids.every((i) => s.has(i)); ids.forEach((i) => (on ? s.delete(i) : s.add(i))); if (!s.size) S.tM = null; },
-  tPilihHal() { const s = tSel(), ids = tSaring({}).slice(S.tHal * HAL_T, (S.tHal + 1) * HAL_T).flatMap((o) => o.rows.map((t) => t.id)), on = ids.every((i) => s.has(i)); ids.forEach((i) => (on ? s.delete(i) : s.add(i))); },
+  tPilihHal() { const s = tSel(), ids = (S.tHal === -1 ? tSaring({}) : tSaring({}).slice(S.tHal * HAL_T, (S.tHal + 1) * HAL_T)).flatMap((o) => o.rows.map((t) => t.id)), on = ids.every((i) => s.has(i)); ids.forEach((i) => (on ? s.delete(i) : s.add(i))); },
   tPilihSemua() { const s = tSel(); tSaring({}).forEach((o) => o.rows.forEach((t) => s.add(t.id))); },
   tBatalPilih() { S.tSel = new Set(); S.tM = null; },
   tmAksi(el) { const M = S.tM = S.tM || {}; S.tM = { aksi: M.aksi === el.dataset.v ? '' : el.dataset.v }; },
@@ -456,3 +458,21 @@ function inputT(el, ketik) {
   return true;
 }
 /* gambarNanti, nominal (NOM), Enter, klik di luar: PENGATUR di ui.js */
+
+/* ===== jendela "Tampilkan semua" (masukan 20 Des: lag) =====
+   Hanya ±(layar + 120) baris di sekitar posisi gulir yang dibuat; tinggi rata-rata baris diukur dari yang tampil.
+   Digulir → jendela bergeser bila posisi sudah lewat 30 baris dari jendela terakhir (PENGATUR.GULIR). */
+const JENDELA = { lebih: 60, sisa: 120, geser: 30 };
+function tJendela(n) {
+  const H = S.tTinggi || (diHP2() ? 64 : 60), w = S.tWin || { a: 0 }, a = Math.max(0, Math.min(w.a, Math.max(0, n - 1))), b = Math.min(n, a + Math.ceil((window.innerHeight || 900) / H) + JENDELA.sisa);
+  return { a, b, H };
+}
+function tGulir() {
+  if (S.scr !== 'app' || S.view !== 'transaksi' || S.tHal !== -1) return;
+  const L = [...document.querySelectorAll('.kvt-tb tbody tr.kvt-r, .kv2-list .kvt-hr')]; if (L.length < 6) return;
+  const t0 = L[0].getBoundingClientRect().top, t1 = L[L.length - 1].getBoundingClientRect().bottom, H = (t1 - t0) / L.length; if (H > 20) S.tTinggi = H;
+  const w = S.tWin || { a: 0 }, awal = t0 + window.scrollY - w.a * (S.tTinggi || H);   // posisi baris pertama seluruh daftar
+  const a = Math.max(0, Math.floor((window.scrollY - awal) / (S.tTinggi || H)) - JENDELA.lebih);
+  if (Math.abs(a - w.a) >= JENDELA.geser || (a === 0 && w.a)) { S.tWin = { a }; if (!tGulir.r) tGulir.r = requestAnimationFrame(() => { tGulir.r = 0; render(); }); }
+}
+PENGATUR.GULIR.push(tGulir);

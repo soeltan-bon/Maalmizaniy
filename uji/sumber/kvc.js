@@ -320,10 +320,11 @@ KVC.cocok = function (D, rows0, peta, pilK) {
       if (man) { manP[man.id] = 1; return { r, st: 'catat', t: man, akun: man.akun, why: 'dicatat manual di ' + man.akun + ' (' + MZ.tglLabel(man.tgl) + ')' }; }
       const akun = AK[r.id] || (r.kartuGo ? akunKartu(r) : ''), ym = MZ.ymOfTgl(r.tgl), ada = akun && KVT.tercakup(D, akun, r.tgl);
       // calon untuk dipilih sendiri: nominal sama tanpa melihat catatan bank; atau lebih kecil bila sebagian dibayar Coins
-      const calon = !r.kartuGo ? [] : K.filter((x) => !pakai[x.id] && nonE(x) && (!pasti(r) || x.akun === pasti(r)) && ((x.debet === r.sen && jarak(x.tgl, r.tgl) <= 5 && !KV.TOPUP_GOPAY.test(x.cb)) || (r.coins && KVC.GOJ_RE.test(x.cb) && !KV.TOPUP_GOPAY.test(x.cb) && x.debet < r.sen && x.debet >= r.sen * 0.5 && jarak(x.tgl, r.tgl) <= KVC.HARI)))
-        .sort((x, y) => (y.debet === r.sen) - (x.debet === r.sen) || (y.akun === akun) - (x.akun === akun) || jarak(x.tgl, r.tgl) - jarak(y.tgl, r.tgl)).slice(0, 2);
+      const akunC = (x) => (AK[r.id] ? x.akun === AK[r.id] : nonE(x) && (!pasti(r) || x.akun === pasti(r))), sel = (x) => KVC.selisihGojek(r, x.debet);
+      const calon = !r.kartuGo && !AK[r.id] ? [] : K.filter((x) => !pakai[x.id] && akunC(x) && !KV.TOPUP_GOPAY.test(x.cb) && ((x.debet === r.sen && jarak(x.tgl, r.tgl) <= 5) || (r.coins && KVC.GOJ_RE.test(x.cb) && x.debet < r.sen && x.debet >= r.sen * 0.5 && jarak(x.tgl, r.tgl) <= KVC.HARI) || (sel(x) && jarak(x.tgl, r.tgl) <= 1 && (KVC.GOJ_RE.test(x.cb) || AK[r.id]))))
+        .sort((x, y) => KVC.GOJ_RE.test(y.cb) - KVC.GOJ_RE.test(x.cb) || (y.debet === r.sen) - (x.debet === r.sen) || (y.akun === akun) - (x.akun === akun) || jarak(x.tgl, r.tgl) - jarak(y.tgl, r.tgl)).slice(0, 2).map((x) => Object.assign(Object.create(Object.getPrototypeOf(x)), x, { alasan: x.debet === r.sen ? '' : KVC.alasanBeda(r, x.debet - r.sen) }));
       const kt = r.kartu ? 'kartu xx-' + r.kartu + (akun ? ' (' + akun + ')' : '') : akun;
-      return { r, st: 'tak', akun, calon, why: akun && !ada ? 'koran ' + akun + ' ' + MZ.ymLabel(ym, 1) + ' belum diimpor' : r.coins ? 'sebagian dibayar GoPay Coins, jadi nominal di ' + (kt || 'kartu') + ' lebih kecil' : r.kartuGo ? 'tidak ada baris Gojek/GoPay sebesar ini dalam ±' + KVC.HARI + ' hari di koran kartu/bank' + (r.kartu ? '; dibayar ' + kt + (akun ? '' : ', pilih akunnya di atas') : '') : 'tidak ada baris ' + akun + ' sebesar ini dalam ±' + KVC.HARI + ' hari' };
+      const cs = calon.find((x) => x.alasan); return { r, st: 'tak', akun, calon, why: (cs ? 'ada ' + KVB.angka(cs.debet) + ' di ' + cs.akun + ' ' + MZ.tglLabel(cs.tgl) + ' — ' + cs.alasan + '. ' : '') + (akun && !ada ? 'koran ' + akun + ' ' + MZ.ymLabel(ym, 1) + ' belum diimpor' : r.coins ? 'sebagian dibayar GoPay Coins, jadi nominal di ' + (kt || 'kartu') + ' lebih kecil' : r.kartuGo ? 'tidak ada baris Gojek/GoPay sebesar ini dalam ±' + KVC.HARI + ' hari di koran kartu/bank' + (r.kartu ? '; dibayar ' + kt + (akun ? '' : ', pilih akunnya di atas') : '') : 'tidak ada baris ' + akun + ' sebesar ini dalam ±' + KVC.HARI + ' hari') };
     }
     return nilai(r, k);
   });
@@ -337,14 +338,35 @@ KVC.cari = function (D, M, id, opsi) {
   const r = o.r, hari = ATURAN.HARI_CARI, jarak = (a, b) => Math.abs(MZ.hariSelisih(a, b)), q = MZ.norm(opsi.teks || ''), oleh = {};
   M.forEach((x) => { if (x.r.id === id) return; (x.ks || (x.k ? [x.k] : [])).forEach((k) => { (oleh[k.id] = oleh[k.id] || []).push(x.r); }); });
   const akunO = o.akun || '', bisa = (a) => (D.akunBy[a] || {}).jenis !== 'tampungan' || !!D.koranAkun[a];   // e-wallet ber-koran (mis. GoPay) ikut dicari
-  const K = D.konv.filter((k) => k.debet > 0 && bisa(k.akun) && jarak(k.tgl, r.tgl) <= hari && !KV.TOPUP_GOPAY.test(k.cb) && (!opsi.akun || k.akun === opsi.akun) && (!q || MZ.norm(k.cb + ' ' + k.akun).indexOf(q) >= 0 || String(k.debet / 100).indexOf(q.replace(/\D/g, '') || '¤') >= 0))
-    .map((k) => ({ k, beda: k.debet - r.sen, oleh: oleh[k.id] || [], kunci: KV.terkunci(D, k.akun, String(k.doc).slice(-6)) }))
-    .sort((a, b) => (a.beda !== 0) - (b.beda !== 0) || (b.k.akun === akunO) - (a.k.akun === akunO) || Math.abs(a.beda) - Math.abs(b.beda) || jarak(a.k.tgl, r.tgl) - jarak(b.k.tgl, r.tgl)).slice(0, 40);
+  const K0 = D.konv.filter((k) => k.debet > 0 && bisa(k.akun) && jarak(k.tgl, r.tgl) <= hari && !KV.TOPUP_GOPAY.test(k.cb) && (!opsi.akun || k.akun === opsi.akun) && (!q || MZ.norm(k.cb + ' ' + k.akun).indexOf(q) >= 0 || String(k.debet / 100).indexOf(q.replace(/\D/g, '') || '¤') >= 0))
+    .map((k) => ({ k, beda: k.debet - r.sen, oleh: oleh[k.id] || [], kunci: KV.terkunci(D, k.akun, String(k.doc).slice(-6)), terkait: KVC.terkait(r, k, akunO), alasan: k.debet === r.sen ? '' : KVC.alasanBeda(r, k.debet - r.sen) }));
+  const nTerkait = K0.filter((x) => x.terkait).length, U = opsi.urut || 'cocok', arah = /-$/.test(U) ? -1 : 1;
+  const K = K0.filter((x) => opsi.semua || x.terkait || !nTerkait).sort(U.startsWith('tgl') ? (a, b) => arah * a.k.tgl.localeCompare(b.k.tgl) || a.k.debet - b.k.debet : U.startsWith('jml') ? (a, b) => arah * (a.k.debet - b.k.debet) || a.k.tgl.localeCompare(b.k.tgl) : U.startsWith('beda') ? (a, b) => arah * (Math.abs(a.beda) - Math.abs(b.beda)) || a.k.tgl.localeCompare(b.k.tgl)
+    : (a, b) => (a.beda !== 0) - (b.beda !== 0) || (b.k.akun === akunO) - (a.k.akun === akunO) || (!!b.alasan) - (!!a.alasan) || Math.abs(a.beda) - Math.abs(b.beda) || jarak(a.k.tgl, r.tgl) - jarak(b.k.tgl, r.tgl)).slice(0, 60);
   const P = M.filter((x) => x.r.id !== id && ['tak', 'peta'].includes(x.st) && jarak(x.r.tgl, r.tgl) <= hari).map((x) => x.r).sort((a, b) => jarak(a.tgl, r.tgl) - jarak(b.tgl, r.tgl)).slice(0, 20);
-  return { r, K, P, akun: akunO, akunL: [...new Set(D.konv.filter((k) => k.debet > 0 && bisa(k.akun)).map((k) => k.akun))] };
+  return { r, K, P, nTerkait, nSemua: K0.length, akun: akunO, akunL: [...new Set(D.konv.filter((k) => k.debet > 0 && bisa(k.akun)).map((k) => k.akun))] };
 };
 /* pilihan di Cari: satu baris koran untuk beberapa pesanan (jumlahnya harus pas), atau beberapa baris koran untuk satu pesanan (pas),
    atau satu-satu (boleh beda, mis. sebagian dibayar Coins/diskon) */
+/* baris koran yang terkait dengan pesanan: akun bayarnya sendiri, catatan bank menyebut Gojek/GoPay (pesanan Gojek) atau toko online (Shopee),
+   atau memuat kata dari nama toko/merchant pesanan */
+KVC.terkait = function (r, k, akun) {
+  if (akun && k.akun === akun) return true;
+  if ((r.sumber === 'Gojek' || r.sumber === 'GoPay') && KVC.GOJ_RE.test(k.cb)) return true;
+  if (r.sumber === 'Shopee' && KVC.TOKO_RE.test(k.cb)) return true;
+  const cb = ' ' + MZ.norm(k.cb) + ' '; return KVC.kata([r.merch, r.dari].filter(Boolean).join(' ')).some((w) => cb.indexOf(' ' + w + ' ') >= 0);
+};
+/* kenapa nominal koran beda dari pesanan (beda = koran − pesanan, sen) */
+KVC.selisihGojek = (r, debet) => { const L = ATURAN.SELISIH_GOJEK, d = r.sen - debet; return (r.sumber === 'Gojek' || r.sumber === 'GoPay') && d > 0 && (d <= L.tipMaks || (d <= L.maks && d <= r.sen * L.persen)); };
+KVC.alasanBeda = function (r, beda) {
+  if (!beda) return ''; const d = Math.abs(beda), n = KVB.angka(d), L = ATURAN.SELISIH_GOJEK, gj = r.sumber === 'Gojek' || r.sumber === 'GoPay', antar = /ride|car|bluebird/i.test(r.layanan || r.ket || '');
+  if (beda < 0 && gj && r.coins) return 'kurang ' + n + ': sebagian dibayar GoPay Coins';
+  if (beda < 0 && gj && d <= L.tipMaks) return 'kurang ' + n + ': kemungkinan tip driver dibayar terpisah (GoPay / akun lain)';
+  if (beda < 0 && gj && antar && d <= L.maks) return 'kurang ' + n + ': kemungkinan tol/parkir dibayar dengan cara lain';
+  if (beda < 0 && gj && d <= L.maks && d <= r.sen * L.persen) return 'kurang ' + n + ': sebagian dibayar dengan cara lain (tip, tol, voucher)';
+  if (beda < 0) return 'kurang ' + n + ': mungkin dibayar dengan beberapa baris — pilih juga baris lainnya';
+  return 'lebih ' + n + ': mungkin ada pesanan lain yang dibayar bersamaan';
+};
 KVC.cekPilih = function (P, K) {
   const sp = P.reduce((s, r) => s + r.sen, 0), sk = K.reduce((s, k) => s + k.debet, 0);
   if (!P.length || !K.length) return { ok: false, why: 'pilih baris korannya' };

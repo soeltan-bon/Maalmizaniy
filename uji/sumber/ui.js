@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapB-20261221g';
+const BUILD = 'MZUJI:tahapB-20261221h';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -222,7 +222,7 @@ async function hashFile(buf) { const h = await crypto.subtle.digest('SHA-256', b
 /* ---------- impor: unggah → gerbang → simpan Konversi + Dokumen ---------- */
 function impBaru() { return { docs: [], tabel: [], dok: [], timpa: {}, lihat: '' }; }
 async function unggah(files, timpaId) {
-  S.imp = S.imp || impBaru(); if (S.view !== 'impor') ke('impor'); let nC = 0; const nDok0 = S.imp.docs.length;
+  const dari = S.view; S.imp = S.imp || impBaru(); if (S.view !== 'impor') ke('impor'); let nC = 0; const nDok0 = S.imp.docs.length, nTab0 = S.imp.tabel.length;
   for (const file of Array.from(files || [])) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     try {
@@ -250,7 +250,10 @@ async function unggah(files, timpaId) {
   }
   if (timpaId) S.imp.timpa[timpaId] = true;
   S.busy = ''; susunImpor();
-  if (nC) { if (S.imp.docs.length === nDok0 && !S.imp.tabel.length) ke('pelengkap'); else pesan(nC + ' pembayaran pelengkap siap. Simpan korannya, kategorinya ikut terisi.'); }
+  // hanya pelengkap (tanpa koran baru): kembali / langsung ke Pelengkap, juga bila file-nya sudah pernah diunggah
+  const korBaru = S.imp.docs.length > nDok0 || S.imp.tabel.length > nTab0;
+  if (!korBaru && (nC || dari === 'pelengkap')) { ke('pelengkap'); if (S.kvc) { const p = kvcPerhatian(); if (p) pesan((nC ? nC + ' pembayaran baru. ' : '') + p + ' perlu perhatian — lihat saringan Perlu perhatian.'); } }
+  else if (nC) pesan(nC + ' pembayaran pelengkap siap. Simpan korannya, kategorinya ikut terisi.');
 }
 function susunImpor() {
   const I = S.imp; if (!I) return;
@@ -707,6 +710,7 @@ function terapkanTema() {
    lalu mendaftarkannya di sini (urutan = siapa yang ditanya dulu), atau menambah baris di ENTER / LAPIS. */
 const PENGATUR = {
   tekan: false, tunda: false,
+  GULIR: [],   // dipanggil saat halaman digulir (pasif): mis. jendela "Tampilkan semua" di Transaksi
   // input (ketik = true) dan change (ketik = false) di #app
   isian(el, ketik) {
     const k = el.dataset && el.dataset.i;
@@ -772,6 +776,7 @@ function pasang() {
   document.addEventListener('focusout', (ev) => { const el = ev.target; if (el.classList && el.classList.contains('kvt-nom')) NOM.selesai(el); if (inputT.tgl && el.type === 'date' && el.isConnected) { inputT.tgl = false; gambarNanti(); } }, true);
   document.addEventListener('pointerdown', () => { PENGATUR.tekan = true; }, true);
   ['pointerup', 'pointercancel'].forEach((e) => document.addEventListener(e, () => setTimeout(() => { PENGATUR.tekan = false; if (PENGATUR.tunda) { PENGATUR.tunda = false; render(); } }, 40), true));
+  window.addEventListener('scroll', () => PENGATUR.GULIR.forEach((f) => f()), { passive: true });
   window.addEventListener('pagehide', () => { if (simpanSnap.t) { clearTimeout(simpanSnap.t); simpanSnapNow(); } });
 }
 function boot() { terapkanTema(); pasang(); S.scr = SEC.adaPin() ? 'pin' : 'buatpin'; render(); }

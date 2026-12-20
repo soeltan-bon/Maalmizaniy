@@ -77,3 +77,18 @@
   cek('PB13 pesanan saldo GoPay 186.500 = GoMart 86.500 + Tip 100.000 di koran GoPay (otomatis)',o.st==='cocok'&&o.ks&&o.ks.length===2&&o.ks.every(k=>k.akun==='GPY 1770'),[o.st,o.why]);
   const C=KVC.cari(d,M,o.r.id); cek('PB13 Cari menyertakan baris koran e-wallet, akun bayarnya di atas',C.akunL.includes('GPY 1770')&&C.K.length===3&&C.akun==='GPY 1770');
 }
+// PB14 Cari: hanya yang terkait (default), urutan tanggal/jumlah, keterangan selisih (tip/tol); calon "Pakai ini?" untuk selisih tip
+{ const r0={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>r0.values[n]=[H(n).slice()]);
+  r0.values.Akun.push(row('Akun',{Akun:'BCA 8260',Tipe:'Bank','Saldo Awal':5000000,'Tanggal Saldo Awal':'2026-01-01',Urutan:1}));
+  r0.values.Anggaran.push(row('Anggaran',{'Anggaran Id':'A1',Pos:'Keluar',Kategori:'Transport',Subkategori:'Harian',Subjek:'Ojek',Kelompok:'Biasa'}));
+  const L=[{tgl:'2026-01-10',cb:'GOPAYID JAKARTA',jml:-42000},{tgl:'2026-01-11',cb:'INDOMARET',jml:-50000},{tgl:'2026-01-12',cb:'GOPAYID JAKARTA',jml:-15000},{tgl:'2026-01-08',cb:'TRSF E-BANKING',jml:-49000}];
+  let d=MZ.bangun(r0); let r1=MZ.terapkanLokal(r0,IMPOR.rencana(d,[IMPOR.dokumen(d,doc('202601',5000000,5000000-156000,L,'2026-01-01','2026-01-31','8260','b.pdf'),'BCA 8260',null,{})],[],{},[],'t')); d=MZ.bangun(r1);
+  { const q=KVB.antrean(d,{}),K={}; q.L.forEach(x=>{ K[x.n]={jenis:'Keluar',angId:'A1',merch:''}; }); r1=MZ.terapkanLokal(r1,KVB.rencana(d,q.L,K,KVB.klasifikasi(d,q.L,[]),[],'t')); d=MZ.bangun(r1); }
+  const S3={}; KVC.tambah(S3,KVC.dariGojek({rows:[{tgl:'2026-01-10',ref:'R1',layanan:'GoCar',dari:'Rumah',tujuan:'Kantor',metode:'kartu',jml:-50000}]},'g.pdf'),'g.pdf');
+  const M=KVC.cocok(d,S3.rows,{}), o=M[0];
+  cek('PB14 GoCar 50.000 vs kartu 42.000: tidak otomatis, tapi diusulkan dengan alasan tip',o.st==='tak'&&o.calon.length&&o.calon[0].debet===4200000&&/tip/.test(o.calon[0].alasan)&&/tip/.test(o.why),[o.st,o.why]);
+  let C=KVC.cari(d,M,o.r.id); cek('PB14 Cari bawaan: hanya baris terkait (GOPAYID), bukan Indomaret/transfer',C.K.length===2&&C.K.every(x=>/GOPAY/.test(x.k.cb))&&C.nSemua===4&&C.nTerkait===2);
+  C=KVC.cari(d,M,o.r.id,{semua:true,urut:'tgl+'}); cek('PB14 Semua ±7 hari, urut tanggal naik',C.K.length===4&&C.K.map(x=>x.k.tgl).join()==='2026-01-08,2026-01-10,2026-01-11,2026-01-12');
+  C=KVC.cari(d,M,o.r.id,{semua:true,urut:'jml-'}); cek('PB14 urut jumlah turun',C.K.map(x=>x.k.debet/100).join()==='50000,49000,42000,15000');
+  cek('PB14 alasan selisih: tip, tol, pesanan lain',/tip/.test(KVC.alasanBeda({sumber:'Gojek',layanan:'GoFood',sen:5000000},-800000))&&/tol/.test(KVC.alasanBeda({sumber:'Gojek',layanan:'GoCar',sen:15000000},-3000000))&&/pesanan lain/.test(KVC.alasanBeda({sumber:'Shopee',sen:5000000},1000000)));
+}
