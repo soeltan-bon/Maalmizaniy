@@ -608,3 +608,8 @@ html.dark .kvh-ok{background:color-mix(in srgb,var(--color-success) 13%,transpar
 .kvg-trt td{vertical-align:middle}.kvg-trt small{font-size:11px}
 .kvg-trh .kvg-trb{margin-top:6px}.kvg-trh .kvt-hj{align-items:flex-end;text-align:right}.kvg-trh .kvt-hj small{font-size:11px;color:var(--color-text-muted)}
 .kvl-jw{table-layout:fixed}.kvl-jw th,.kvl-jw td{padding-left:6px;padding-right:6px}
+/* Pelengkap: angka kepala = saringan, baris koran = buka transaksinya (20 Des) */
+.kvc-sal>button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;padding:4px 10px;border-radius:10px}
+.kvc-sal>button:hover:not([disabled]){background:var(--color-surface-2)}.kvc-sal>button.on{background:var(--brand-primary-tint);box-shadow:inset 0 0 0 1px var(--brand-primary)}
+.kvc-sal>button[disabled]{cursor:default;opacity:.55}.kvc-sal>button:focus-visible{outline:2px solid var(--brand-primary)}
+.kvc-kor{all:unset;display:block;cursor:pointer;max-width:100%;border-radius:6px}.kvc-kor:hover b{color:var(--brand-primary);text-decoration:underline}

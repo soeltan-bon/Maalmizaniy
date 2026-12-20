@@ -2377,6 +2377,11 @@ html.dark .kvh-ok{background:color-mix(in srgb,var(--color-success) 13%,transpar
 .kvg-trt td{vertical-align:middle}.kvg-trt small{font-size:11px}
 .kvg-trh .kvg-trb{margin-top:6px}.kvg-trh .kvt-hj{align-items:flex-end;text-align:right}.kvg-trh .kvt-hj small{font-size:11px;color:var(--color-text-muted)}
 .kvl-jw{table-layout:fixed}.kvl-jw th,.kvl-jw td{padding-left:6px;padding-right:6px}
+/* Pelengkap: angka kepala = saringan, baris koran = buka transaksinya (20 Des) */
+.kvc-sal>button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;padding:4px 10px;border-radius:10px}
+.kvc-sal>button:hover:not([disabled]){background:var(--color-surface-2)}.kvc-sal>button.on{background:var(--brand-primary-tint);box-shadow:inset 0 0 0 1px var(--brand-primary)}
+.kvc-sal>button[disabled]{cursor:default;opacity:.55}.kvc-sal>button:focus-visible{outline:2px solid var(--brand-primary)}
+.kvc-kor{all:unset;display:block;cursor:pointer;max-width:100%;border-radius:6px}.kvc-kor:hover b{color:var(--brand-primary);text-decoration:underline}
 </style>
 </head>
 <body>
@@ -7274,7 +7279,7 @@ if (typeof module !== 'undefined') module.exports = KVH;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:gabung-20261220y';
+const BUILD = 'MZUJI:pelengkap-20261220z';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -8925,7 +8930,7 @@ function vPelengkap() {
   const segC = (v, lab, nn, w) => '<button class="' + (C.saring === v ? 'on' : '') + (nn && w ? ' kv6-' + w : '') + '" data-a="kvcSaring" data-v="' + v + '"' + (!nn && v && C.saring !== v ? ' disabled' : '') + '>' + lab + ' ' + nn + '</button>';
   // kepala (menempel, pola review)
   let h = '<section class="kv5-rvtop kvc-top"><div class="kv5-r1"><div class="kv5-id" style="flex:1 1 auto"><b>Pelengkap transaksi</b><small class="t-muted ell" title="' + esc(C.file.join(', ')) + '">' + esc(C.file.join(' · ')) + '</small></div>' +
-    '<div class="kv5-sal"><div><span>Siap dilengkapi</span><b class="num kv4-plus">' + siap + '</b></div><div><span>Sudah lengkap</span><b class="num">' + (n.lengkap || 0) + '</b></div><div><span>Perlu perhatian</span><b class="num' + (nPerlu ? ' t-warn' : '') + '">' + nPerlu + '</b></div><div><span>E-wallet diabaikan</span><b class="num t-muted">' + ((n.abaikan || 0) + C.abaikan.ewallet) + '</b></div></div>' +
+    '<div class="kv5-sal kvc-sal">' + [['siap', 'Siap dilengkapi', siap, 'kv4-plus'], ['lengkap', 'Sudah lengkap', n.lengkap || 0, ''], ['perlu', 'Perlu perhatian', nPerlu, nPerlu ? 't-warn' : ''], ['lain', 'Dilewati/diabaikan', nAbai + C.abaikan.ewallet, 't-muted']].map(([v, lab, nn, c]) => '<button type="button" data-a="kvcSaring" data-v="' + (C.saring === v ? '' : v) + '" class="' + (C.saring === v ? 'on' : '') + '"' + (nn ? '' : ' disabled') + ' title="' + (C.saring === v ? 'Tampilkan semua' : 'Tampilkan yang ' + lab.toLowerCase()) + '"><span>' + lab + '</span><b class="num ' + c + '">' + nn + '</b></button>').join('') + '</div>' +
     '<span class="kv3-kopaksi"><button class="btn" data-a="pilihFile">+ File lain</button><button class="btn" data-a="kvcBuang">Buang</button><button class="btn pri" data-a="kvcSimpan"' + (siap ? '' : ' disabled') + '>✓ Lengkapi ' + siap + '</button></span></div>' +
     '<div class="kv5-r2"><span class="kv-seg">' + segC('', 'Semua', M.length) + segC('siap', 'Siap', siap) + segC('perlu', 'Perlu perhatian', nPerlu, 'w') + segC('lengkap', 'Sudah lengkap', n.lengkap || 0) + (n['belum-trx'] ? segC('kat', 'Terisi di Kategorikan', n['belum-trx']) : '') + segC('lain', 'Dilewati/diabaikan', nAbai) + '</span>' +
     '<span class="sm t-muted">' + [C.abaikan.ewallet && C.abaikan.ewallet + ' pesanan Gojek dibayar GoPay tidak dibaca', nDua && nDua + ' pembayaran ada di Gojek dan GoPay, disatukan', C.abaikan.masuk && C.abaikan.masuk + ' baris uang masuk (refund) dilewati'].filter(Boolean).join(' · ') + '</span></div></section>';
@@ -8948,7 +8953,8 @@ function vPelengkap() {
   const nk = 6, rows = M.map((o, i) => ({ o, s: st[i] })).filter((x) => lolos(x.s));
   const body = rows.map(({ o, s }) => {
     const r = o.r, T = KVC_ST[s] || ['!', s, 'merah'], U = o.st === 'cocok' ? KVC.ubah(D, o, C.pil[r.id]) : null, lw = C.aksi[r.id] === 'lewati';
-    const koran = o.k ? '<b>' + esc(o.k.akun) + '</b> <span class="t-muted">· ' + esc(MZ.tglLabel(o.k.tgl).replace(/ \d{2}(\d{2})$/, ' $1')) + '</span><div class="sm t-muted ell" title="' + esc(o.k.cb) + '">' + esc(KV.rapi(o.k.cb)) + '</div>' : '';
+    const tk = o.k && D.trx.find((t) => t.kvId === o.k.id);   // klik = buka transaksi baris koran itu
+    const koran = o.k ? (tk ? '<button type="button" class="kvc-kor" data-a="tBuka" data-v="' + esc(tk.id) + '" title="Buka transaksi baris koran ini">' : '<span>') + '<b>' + esc(o.k.akun) + '</b> <span class="t-muted">· ' + esc(MZ.tglLabel(o.k.tgl).replace(/ \d{2}(\d{2})$/, ' $1')) + '</span><div class="sm t-muted ell" title="' + esc(o.k.cb) + '">' + esc(KV.rapi(o.k.cb)) + '</div>' + (tk ? '</button>' : '</span>') : '';
     const ubahL = U ? [U.subj && 'subjek', U.ket && 'keterangan', U.merch && 'merchant ' + U.merch].filter(Boolean) : [];
     const subjek = o.st === 'cocok' && !lw ? pemilih('kvcPilih', r.id, 'Keluar', C.pil[r.id] ? 'A:' + C.pil[r.id] : (o.t.angId && !o.dariPindah ? 'A:' + o.t.angId : ''), o.akun, 'full', '', o.dariPindah ? '— pilih kategori —' : 'subjek tetap') : o.t ? '<span class="t-muted ell">' + esc([o.t.subj, o.t.obj].filter(Boolean).join(' · ') || '—') + '</span>' : '';
     const aksi = o.st === 'cocok' ? '<span class="kv-seg kvc-aksi"><button class="' + (!lw ? 'on' : '') + '" data-a="kvcAksi" data-k="' + r.id + '" data-v="">Lengkapi</button><button class="' + (lw ? 'on' : '') + '" data-a="kvcAksi" data-k="' + r.id + '" data-v="lewati">Lewati</button></span>'
