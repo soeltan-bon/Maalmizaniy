@@ -82,7 +82,7 @@ async function kvcSimpan() {
   D.ang.filter((a) => a._baru && dipakai.has(a.id)).forEach((a) => R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } }));
   const nS = R.ubah.filter((u) => u.kolom === 'Anggaran Id').length, nK = R.ubah.filter((u) => u.kolom === 'Keterangan').length, nM = R.ubah.filter((u) => u.kolom === 'Merchant').length;
   if (!await tanya('Lengkapi ' + n + ' transaksi?', 'Subjek diganti: ' + nS + ' · Keterangan diisi: ' + nK + ' · Merchant diisi: ' + nM + (nPindah ? '\n' + nPindah + ' baris yang tercatat pindah menjadi pengeluaran' + (R.hapusBaris.length - nDobel ? '; ' + (R.hapusBaris.length - nDobel) + ' sisi lawannya dihapus.' : '.') + (nDobel ? '\n' + nDobel + ' belanja yang sudah dicatat manual di tampungan diganti, supaya tidak terhitung dua kali.' : '') : '') + '\nBaris koran dan saldonya tidak berubah.', 'Lengkapi')) return;
-  if (await tulis(R, 'Pelengkap ' + n + ' transaksi', nPindah > 3)) { await brDiam(); C.pil = {}; render(); }   // usulan dihitung ulang dari isi tersimpan
+  if (await tulis(R, 'Pelengkap ' + n + ' transaksi', nPindah > 3)) { C.pil = {}; render(); }   // usulan dihitung ulang dari isi tersimpan
 }
 
 Object.assign(A, {

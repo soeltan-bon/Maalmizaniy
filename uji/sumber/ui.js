@@ -47,7 +47,7 @@ async function sinkron(opsi) {
     S.raw = raw; S.waktu = new Date().toISOString();
     await SEC.taruh('snap', { raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets });
     hitung(); syncGB().catch(() => {});
-    if (typeof dobelDiam === 'function') setTimeout(() => dobelDiam().then((n) => { if (typeof brDiam === 'function') return brDiam(); }).catch(() => {}), 0);
+    setTimeout(() => sesudahSimpan().catch(() => {}), 0);   // jalur sesudah simpan juga dijalankan sesudah membaca ulang (transaksi ganda dari perangkat lain)
     if (!(opsi && opsi.diam)) pesan('Data terbaru dimuat · ' + S.D.konv.length + ' baris koran, ' + S.D.dok.length + ' dokumen');
   } catch (e) { pesan(e.message === 'SESI_HABIS' ? 'Sesi Google habis, klik Sinkron lagi.' : e.message, true); throw e; }
   finally { S.busy = ''; render(); }
@@ -71,25 +71,47 @@ function rebaseJob(job, kini) {
   return { ok: true };
 }
 async function simpanAntri() { try { await SEC.taruh('antri', ANTRI.L); } catch (e) {} }
+/* satu jalur simpan (jalur.js): SEBELUM → terapkan + antrean → SESUDAH. Semua aksi cukup memanggil tulis(). */
 async function tulis(rencana, label, paksaCad) {
-  if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) { pesan('Tidak ada yang perlu diubah.'); return false; }
+  const ok = await tulisSatu(rencana, label, paksaCad);
+  if (ok) await sesudahSimpan();
+  return ok;
+}
+async function tulisSatu(rencana, label, paksaCad) {
   try {
-    const nJaga = S.D && typeof KVB !== 'undefined' ? KVB.jagaDobel(S.D, rencana) : 0; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
-    if (!rencana.ubah.length && !rencana.tambah.length && !rencana.hapusBaris.length) { pesan('Sudah tersimpan sebelumnya.'); return false; }
+    const pra = JALUR.sebelum(S.D, rencana); if (pra.kosong) { pesan(pra.kosong); return false; }
+    const nJaga = pra.info.jagaDobel; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
     // cadangan = keadaan SEBELUM perubahan (dulu dibuat sesudahnya, jadi tidak bisa dipakai kembali)
     if (paksaCad || !cadangan.t || Date.now() - cadangan.t > 10 * 60000) { cadangan.t = Date.now(); const ok = await cadangan('sebelum ' + label, S.raw); if (paksaCad && !ok) throw new Error('Cadangan gagal dibuat, jadi perubahan dibatalkan.'); }
     S.raw = MZ.terapkanSheet(S.raw, rencana, null); S.waktu = new Date().toISOString(); hitung(); simpanSnap();
-    // sesudah simpan apa pun (termasuk dari laci transaksi): pasangan pindah langsung disusun ulang
-    if (typeof brDiam === 'function') setTimeout(() => brDiam().catch(() => {}), 0);
     ANTRI.L.push(job); await simpanAntri();
     pesan(label + ' · tersimpan');
     kirimAntri();
     return true;
   } catch (e) { pesan(e.message, true); return false; }
   finally { render(); }
+}
+/* langkah SESUDAH (JALUR.SESUDAH) dijalankan berurutan sampai tidak ada yang berubah. Satu putaran sekaligus;
+   simpan lain yang datang saat putaran berjalan cukup menandai "lagi". */
+async function sesudahSimpan() {
+  if (sesudahSimpan.p) { sesudahSimpan.lagi = true; return; }
+  sesudahSimpan.p = (async () => {
+    let n = 0, segar = false;
+    try {
+      do { sesudahSimpan.lagi = false; let L;
+        while (n < JALUR.MAKS && S.D && S.raw && (L = JALUR.berikut({ D: S.D, raw: S.raw, cfg: S.cfg || {}, antri: ANTRI.L.length > 0, susun: brs }))) {
+          n++; if (!await tulisSatu(L.R, L.label, L.cad)) break;
+          if (L.pesan) setTimeout(() => pesan(L.pesan), 300); if (L.segar) segar = true;
+        }
+      } while (sesudahSimpan.lagi && n < JALUR.MAKS);
+    } catch (e) { console.error(e); }
+    finally { sesudahSimpan.p = null; }
+    if (segar && typeof rvSegar === 'function') rvSegar();
+  })();
+  return sesudahSimpan.p;
 }
 async function kirimAntri() {
   if (ANTRI.jalan || !ANTRI.L.length || !S.cfg || !S.cfg.ssId) { render(); return; }

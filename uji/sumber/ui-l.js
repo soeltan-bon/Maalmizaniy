@@ -292,7 +292,6 @@ function inputL(el, ketik) {
   if (ketik) cariNanti(); else gambarNanti();
   return true;
 }
-{ const tulis0 = tulis; tulis = function (R, ...x) { try { KVL.susunTalangan(S.D, R); } catch (e) { console.error(e); } return tulis0(R, ...x); }; }   // talangan: kedua sisi selalu ikut
 /* lonceng: penerima yang transaksinya belum mengikuti aturan · usulan pinjaman */
 function notifL() {
   const D = S.D, out = []; if (!D) return out;

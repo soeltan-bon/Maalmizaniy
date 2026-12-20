@@ -202,21 +202,7 @@ KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
       if (lw && lw.bersih !== x.jml) kvbBiaya(R, lw, lw.jml, lw.jml - x.jml);
     }
     if (k.jenis !== 'Pindah' || k.pas != null || k.idPindah || k.tanpaSementara) return;
-    // sisi lawan "sementara" (tanpa Konversi Item Id) — dihitung di saldo akun lawan sampai korannya datang lalu ditautkan
-    const baris = T.find((t) => t.values['Konversi Item Id'] === x.kvId), id = baris && baris.values['Id Pindah'];
-    if (!id || sudah[id + '|' + k.akunPindah] || !D.akunBy[k.akunPindah]) return;
-    const posL = x.pos === 'Keluar' ? 'Masuk' : 'Keluar', rekonL = MZ.ymOfTgl(x.tgl);
-    if (KV.terkunci(D, k.akunPindah, rekonL)) throw new Error(k.akunPindah + ' ' + MZ.ymLabel(rekonL, 1) + ' dikunci — sisi lawan pindah tidak bisa dicatat.');
-    // sisi lawannya sudah jadi transaksi dari koran → satukan Id Pindah, jangan buat catatan sementara (dulu: tercatat dobel)
-    { const n = x.jml - (x.pos === 'Keluar' && k.biaya ? k.biaya : 0), s = D.trx.filter((t) => t.kvId && t.pindah && t.akun === k.akunPindah && t.akunPindah === x.akun && t.pos === posL && t.jml === n && !sudah['T|' + t.id] && Math.abs(MZ.hariSelisih(t.tgl, x.tgl)) <= KVT.hariPindah(D, x.akun, k.akunPindah) && !D.trx.some((l) => l !== t && l.kvId && l.kvId !== x.kvId && l.idPindah && l.idPindah === t.idPindah))
-      .sort((a, b) => Math.abs(MZ.hariSelisih(a.tgl, x.tgl)) - Math.abs(MZ.hariSelisih(b.tgl, x.tgl)))[0];
-      if (s) { sudah['T|' + s.id] = 1; if (s.idPindah) baris.values['Id Pindah'] = s.idPindah; else kvbUbah(R, s, 'Id Pindah', id, 'pasangan pindah'); return; } }
-    if (D.koranAkun[k.akunPindah]) return;   // akun lawan punya koran: menunggu korannya, tidak dibuat catatan sementara
-    const ang = D.angBy[KVB.angPindah(D, posL, x.akun, k.akunPindah)] || {}, jL = x.jml - (x.pos === 'Keluar' && k.biaya ? k.biaya : 0);   // sisi lawan = nominal bersih (biaya di sisi keluar)
-    R.tambah.push({ sheet: 'Transaksi', alasan: 'sementara ' + x.kvId, values: { Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': rekonL, 'Bulan Transaksi': KV.ymAng(x.tgl), Akun: k.akunPindah, 'Anggaran Id': ang.id || '',
-      Pos: posL, Kategori: ang.kat || '', Subkategori: ang.sub || '', Subjek: ang.subj || '', Objek: ang.obj || '', Kelompok: ang.kel || '', 'Merchant Id': '', Merchant: '',
-      Jumlah: jL / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': jL / 100, Keterangan: '', 'Catatan Bank': x.cb, 'Akun Pindah': x.akun, Bukti: '', 'Id Pindah': id, 'Id Pinjaman': '', 'Konversi Item Id': '' } });
-    sudah[id + '|' + k.akunPindah] = 1;
+    KVS.sisiImpor(D, R, T, x, k, sudah);   // pasangan/sisi lawan: kvs.js
   });
   // pinjaman yang dipilih sendiri di pecahan (Kategorikan) menang atas tebakan IMPOR.rencana
   L.forEach((x) => { const k = K2[x.n]; if (!k || k.jenis !== 'pecah' || !x.kvId) return; const pakai = new Set();

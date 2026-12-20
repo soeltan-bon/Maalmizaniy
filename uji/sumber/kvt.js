@@ -133,7 +133,7 @@ const KVT_KOL = (t) => ({ Tanggal: t.tgl, 'Bulan Rekon': t.rekon, 'Bulan Transak
   Jumlah: t.jml / 100, 'Biaya Transfer': (t.biaya || 0) / 100, 'Jumlah Bersih': t.bersih / 100, Keterangan: t.ket, 'Catatan Bank': t.cb, 'Akun Pindah': t.akunPindah, Bukti: t.bukti, 'Id Pindah': t.idPindah, 'Id Pinjaman': t.idPinjaman });
 KVT.set = function (R, t, V, alasan) { const l = KVT_KOL(t); Object.keys(V).forEach((k) => { if (String(l[k] == null ? '' : l[k]) !== String(V[k] == null ? '' : V[k])) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama: l[k], baru: V[k], alasan: alasan || 'transaksi' }); }); };
 KVT.isiAng = (a) => ({ 'Anggaran Id': a.id, Kategori: a.kat || '', Subkategori: a.sub || '', Subjek: a.subj || '', Objek: a.obj || '', Kelompok: a.kel || '' });
-KVT.cekKunci = function (D, L) { const t = L.find((x) => KV.terkunci(D, x.akun, x.rekon)); if (t) throw new Error(t.akun + ' ' + MZ.ymLabel(t.rekon, 1) + ' dikunci — buka kuncinya dulu di Akun → Lihat koran.'); };
+KVT.cekKunci = function (D, L) { const t = L.find((x) => KV.terkunci(D, x.akun, x.rekon)); if (t) throw new Error(t.akun + ' ' + MZ.ymLabel(t.rekon, 1) + ' dikunci — buka kuncinya dulu (tombol Buka kunci di laci transaksi, atau gembok di kolom Kunci tabel Akun).'); };
 KVT.idMerch = (D, nama, angId) => { const L = D.merch.filter((m) => nama && MZ.norm(m.nama) === MZ.norm(nama)); return (L.find((m) => m.angId === angId) || L.find((m) => !m.angId) || L[0] || {}).id || ''; };
 /* ejaan merchant disamakan dengan yang sudah ada */
 KVT.namaMerch = (D, v) => { const s = String(v || '').replace(/\s+/g, ' ').trim(), n = MZ.norm(s); return !s ? '' : (D.merch.find((m) => MZ.norm(m.nama) === n) || {}).nama || (D.trx.find((t) => t.merch && MZ.norm(t.merch) === n) || {}).merch || s; };
@@ -156,13 +156,6 @@ KVT.sisiAda = function (D, o) {
     (!t.pindah || (!KVT.lawan(D, t).filter((x) => x !== o.kecuali).length && (!t.akunPindah || t.akunPindah === o.lawan))))
     .sort((x, y) => (y.kvId ? 1 : 0) - (x.kvId ? 1 : 0) || (y.pindah ? 1 : 0) - (x.pindah ? 1 : 0) || Math.abs(MZ.hariSelisih(x.tgl, o.tgl)) - Math.abs(MZ.hariSelisih(y.tgl, o.tgl)))[0] || null;
 };
-/* jadikan baris yang ada satu sisi pindah */
-KVT.jadikanSisi = function (D, R, t, lawan, id) {
-  KVT.cekKunci(D, [t]); const V = { 'Akun Pindah': lawan, 'Id Pindah': id };
-  if (!t.pindah) Object.assign(V, KVT.isiAng(D.angBy[KVB.angPindah(D, t.pos, t.akun, lawan)] || {}), { 'Id Pinjaman': '' });
-  KVT.set(R, t, V, 'pasangan pindah');
-};
-
 /* isu pindah "pasangan tidak ketemu": baris koran akun lawan yang mungkin pasangannya (arah berlawanan, ≤ 10 hari,
    yang keluar ≥ yang masuk, selisih ≤ maks(25.000, 5%) = biaya transfer), belum dipakai pasangan lain. P = hasil KV.pindah */
 KVT.calonPasangan = function (D, P, p) {
@@ -171,18 +164,6 @@ KVT.calonPasangan = function (D, P, p) {
     .map((x) => ({ k: x, biaya: keluar ? n - x.kredit : x.debet - n, hari: Math.abs(MZ.hariSelisih(x.tgl, k.tgl)) })).filter((o) => o.biaya >= 0 && o.biaya <= Math.max(2500000, Math.round(n * 0.05)))
     .sort((a, b) => a.biaya - b.biaya || a.hari - b.hari).slice(0, 3);
 };
-/* pasangkan dua baris koran yang sudah bertransaksi jadi satu pindah; selisihnya = biaya transfer di sisi keluar */
-KVT.rencanaPasang = function (D, kv1, kv2) {
-  const R = kvtR(), info = [], satu = (id) => { const L = D.trx.filter((t) => t.kvId === id); if (!L.length) throw new Error('Simpan dulu kategori kedua baris koran itu, lalu pasangkan.'); if (L.length > 1) throw new Error('Baris yang dipecah tidak bisa dijadikan pindah. Gabungkan dulu pecahannya.'); return L[0]; };
-  const a = satu(kv1), b = satu(kv2), x = a.pos === 'Keluar' ? a : b, m = x === a ? b : a; if (x.pos === m.pos || x.akun === m.akun) throw new Error('Pindah harus satu keluar dan satu masuk, dari dua akun berbeda.');
-  const biaya = x.jml - m.jml; if (biaya < 0) throw new Error('Yang masuk lebih besar dari yang keluar.'); KVT.cekKunci(D, [x, m]);
-  KVT.lepasLawan(D, R, KVT.lawan(D, x).filter((s) => s !== m), info); KVT.lepasLawan(D, R, KVT.lawan(D, m).filter((s) => s !== x), info); const id = MZ.uid('P');
-  KVT.jadikanSisi(D, R, x, m.akun, id); KVT.jadikanSisi(D, R, m, x.akun, id); KVT.set(R, x, { 'Biaya Transfer': biaya / 100, 'Jumlah Bersih': m.jml / 100 }, 'biaya transfer'); if (m.biaya) KVT.set(R, m, { 'Biaya Transfer': 0, 'Jumlah Bersih': m.jml / 100 }, 'biaya transfer');
-  if (biaya) info.unshift('Selisih ' + KVB.angka(biaya) + ' dicatat sebagai biaya transfer.');
-  [x, m].forEach((t) => { if (!t.pindah) info.push(t.akun + ' ' + MZ.tglLabel(t.tgl) + ' yang sekarang "' + (t.subj || 'tanpa subjek') + '" ikut menjadi pindah.'); });
-  const dh = new Set(R.hapusBaris.map((h) => h.row)); R.ubah = R.ubah.filter((u) => !dh.has(u.row)); return { R: KVT.angBaru(D, R), info };
-};
-
 /* rapikan: pasangan koran sudah lengkap dan kedua sisinya sudah tersimpan sebagai pindah, tetapi catatannya belum menyatu
    (Id Pindah beda, biaya beda, atau catatan sementara lama masih tertinggal = dihitung dobel). doc = batasi ke satu koran */
 KVT.belumRapi = function (D, P, doc) {
@@ -192,12 +173,6 @@ KVT.belumRapi = function (D, P, doc) {
     const sisa = KVT.lawan(D, x).concat(KVT.lawan(D, m)).filter((t) => t !== x && t !== m); if (sisa.some((t) => KV.terkunci(D, t.akun, t.rekon))) return false;
     return x.idPindah !== m.idPindah || !x.idPindah || sisa.length > 0 || (x.biaya || 0) !== x.jml - m.jml; });
 };
-KVT.rencanaRapi = function (D, L) {
-  const R = kvtR(), u = {}, dh = {}; let dobel = 0;
-  L.forEach((p) => { const r = KVT.rencanaPasang(D, p.kKeluar.id, p.kMasuk.id).R; r.ubah.forEach((o) => { const k = o.row + '|' + o.kolom; if (!u[k] || o.baru !== '') u[k] = o; }); r.hapusBaris.forEach((h) => { if (!dh[h.row]) { dh[h.row] = h; dobel++; } }); });
-  R.hapusBaris = Object.values(dh); R.ubah = Object.values(u).filter((o) => !dh[o.row]); return { R, dobel };
-};
-
 /* ---------- ubah satu transaksi ----------
    N = { v: 'A:<id>' | 'P:<akun>' , merch, ket, pinj, tgl, akun, jml, biaya (sen), bagian: [{angId, jml}] | null }
    hasil { R, info[] } — info = akibat pada baris lain, untuk dikonfirmasi */
@@ -223,7 +198,7 @@ KVT.rencanaUbah = function (D, t, N) {
   const bersih = jml - biaya;   // nominal sisi lawan
   if (a) {
     Object.assign(V, KVT.isiAng(a), { 'Akun Pindah': '', 'Id Pindah': '', 'Id Pinjaman': N.pinj || '' });
-    if (t.pindah) KVT.lepasLawan(D, R, lw, info);
+    if (t.pindah) KVS.lepas(D, R, lw, info);
   } else if (t.pindah && t.akunPindah === m1 && lw.length) {
     // tetap pindah ke akun yang sama: sisi lawan ikut tanggal & nominal (kalau manual)
     V['Id Pinjaman'] = '';
@@ -235,21 +210,10 @@ KVT.rencanaUbah = function (D, t, N) {
       const n0 = R.ubah.length; KVT.set(R, s, W, 'sisi lawan pindah'); if (R.ubah.length > n0) info.push('Sisi ' + s.akun + ' ikut disesuaikan.');
     });
   } else {
-    if (t.pindah) KVT.lepasLawan(D, R, lw, info);
-    const s = KVT.sisiAda(D, { akun: m1, lawan: akun, pos: t.pos === 'Keluar' ? 'Masuk' : 'Keluar', jml: bersih, tgl, kecuali: t }), id = (s && s.idPindah) || MZ.uid('P');
-    Object.assign(V, KVT.isiAng(D.angBy[KVB.angPindah(D, t.pos, akun, m1)] || {}), { 'Akun Pindah': m1, 'Id Pindah': id, 'Id Pinjaman': '' });
-    if (s) { KVT.jadikanSisi(D, R, s, akun, id); info.push('Dipasangkan dengan ' + s.akun + ' ' + MZ.tglLabel(s.tgl) + (s.pindah ? '' : ' (sekarang "' + (s.subj || 'tanpa subjek') + '", ikut menjadi pindah)') + '.'); }
-    else { const b = KVT.baris(D, { tgl, akun: m1, pos: t.pos === 'Keluar' ? 'Masuk' : 'Keluar', jml: bersih, angId: KVB.angPindah(D, t.pos === 'Keluar' ? 'Masuk' : 'Keluar', akun, m1), akunPindah: akun, idPindah: id, cb: t.cb, alasan: 'sisi lawan pindah' });
-      KVT.cekKunci(D, [{ akun: m1, rekon: b.values['Bulan Rekon'] }]); R.tambah.push(b); info.push('Sisi ' + (t.pos === 'Keluar' ? 'masuk' : 'keluar') + ' di ' + m1 + ' dicatat' + (D.koranAkun[m1] ? ' sementara sampai korannya diimpor' : '') + '.'); }
+    const H = KVS.pindahKe(D, R, t, V, { akun, m1, tgl, bersih, lw }, info); if (H) return H;
   }
   KVT.set(R, t, V); const dh = new Set(R.hapusBaris.map((h) => h.row)); R.ubah = R.ubah.filter((u) => !dh.has(u.row));
   return { R: KVT.angBaru(D, R), info };
-};
-/* pindah dibatalkan / ganti tujuan: sisi lawan manual dihapus, sisi lawan dari koran tetap (perlu dikategorikan ulang) */
-KVT.lepasLawan = function (D, R, lw, info) {
-  lw.forEach((s) => { KVT.cekKunci(D, [s]);
-    if (s.kvId) { KVT.set(R, s, { 'Id Pindah': '' }, 'pasangan dilepas'); info.push('Sisi ' + s.akun + ' ' + MZ.tglLabel(s.tgl) + ' dari koran tetap tercatat pindah tanpa pasangan — ubah kategorinya juga.'); }
-    else { R.hapusBaris.push({ sheet: 'Transaksi', row: s._r, alasan: 'sisi lawan pindah' }); info.push('Sisi ' + s.akun + ' ' + MZ.tglLabel(s.tgl) + ' dihapus.'); } });
 };
 /* pecah / ubah pecahan / gabungkan lagi (satu bagian): total wajib sama; baris yang ada dipakai dulu, Id transaksi pertama tetap */
 /* Id Pinjaman satu pecahan: pilihan pengguna (b.pinj, '' = tidak ditautkan) menang; kalau tidak dipilih dan subjeknya subjek pinjaman,
@@ -295,15 +259,7 @@ KVT.rencanaCatat = function (D, C) {
   if (ke === C.akun) throw new Error('Akun tujuan harus berbeda dari akun asal.');
   if (biaya < 0 || biaya >= C.jml) throw new Error('Biaya transfer harus lebih kecil dari jumlah.');
   KVT.cekKunci(D, [{ akun: ke, rekon: ym }]);
-  // sisi yang sudah ada (mis. dari koran) dipasangkan, tidak dibuat dobel
-  const eK = KVT.sisiAda(D, { akun: C.akun, lawan: ke, pos: 'Keluar', jml: C.jml, tgl: C.tgl }), eM = KVT.sisiAda(D, { akun: ke, lawan: C.akun, pos: 'Masuk', jml: C.jml - biaya, tgl: C.tgl });
-  const id = (eK && eK.idPindah) || (eM && eM.idPindah) || MZ.uid('P');
-  if (eK) { KVT.jadikanSisi(D, R, eK, ke, id); KVT.set(R, eK, Object.assign({ 'Biaya Transfer': biaya / 100, 'Jumlah Bersih': (eK.jml - biaya) / 100 }, C.bukti ? { Bukti: [eK.bukti, C.bukti].filter(Boolean).join('\n') } : {}, ket && !eK.ket ? { Keterangan: ket } : {}), 'pasangan pindah'); }
-  else R.tambah.push(KVT.baris(D, { tgl: C.tgl, akun: C.akun, pos: 'Keluar', jml: C.jml, biaya, angId: KVB.angPindah(D, 'Keluar', C.akun, ke), akunPindah: ke, idPindah: id, ket, bukti: C.bukti }));
-  if (eM) KVT.jadikanSisi(D, R, eM, C.akun, id);
-  else R.tambah.push(KVT.baris(D, { tgl: C.tgl, akun: ke, pos: 'Masuk', jml: C.jml - biaya, angId: KVB.angPindah(D, 'Masuk', C.akun, ke), akunPindah: C.akun, idPindah: id, ket }));
-  if (eK || eM) info.push((eK && eM ? 'Kedua sisi sudah ada' : 'Sisi ' + (eK ? C.akun : ke) + ' sudah ada' + ((eK || eM).kvId ? ' dari koran' : '')) + ' — dipasangkan, tidak dibuat dobel.');
-  return { R: KVT.angBaru(D, R), info, ada: [eK, eM].filter(Boolean) };
+  return KVS.catatPindah(D, R, C, { ke, biaya, ket }, info);
 };
 /* catatan baru di akun yang korannya sudah mencakup tanggal itu: kemungkinan besar sudah ada → peringatkan dulu */
 KVT.sudahAda = function (D, C) {

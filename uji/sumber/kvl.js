@@ -332,7 +332,7 @@ KVL.pecahDari = function (D, R, rows, bagian, o) {
   if (!n || bagian.some((b) => !D.angBy[b.angId] || !(b.jml > 0))) throw new Error('Lengkapi subjek dan jumlah tiap bagian.');
   if (bagian.reduce((s, b) => s + b.jml, 0) !== tot) throw new Error('Total bagian ' + MZ.tglLabel(t0.tgl) + ' harus ' + KVB.angka(tot) + '.');
   if (bagian.some((b) => D.angBy[b.angId].pos !== t0.pos || MZ.isPindahKat(D.angBy[b.angId].kat))) throw new Error('Semua bagian harus ' + t0.pos.toLowerCase() + ', bukan pindah.');
-  P.forEach((x) => { if (x.pindah) KVT.lepasLawan(D, R, KVT.lawan(D, x), info); });
+  P.forEach((x) => { if (x.pindah) KVS.lepas(D, R, KVT.lawan(D, x), info); });
   const merch = (o && o.merch) || t0.merch || '', ket0 = KVT.polos(t0.ket);
   bagian.forEach((b, i) => {
     const mB = b.merch != null && b.merch !== '' ? KVT.namaMerch(D, b.merch) : merch, ket = [b.ket != null && b.ket !== '' ? String(b.ket).trim() : ket0, n > 1 ? '(pecahan ' + (i + 1) + '/' + n + ')' : ''].filter(Boolean).join(' '), x = P[i];
@@ -363,7 +363,10 @@ KVL.rencanaTerapkan = function (D, p, pilihan, hapus) {
 KVL.belum = (D) => KVL.penerima(D).filter((p) => p.aktif).map((p) => { const L = KVL.daftar(D, p).filter((o) => !o.ok && !o.kunci); return { p, n: L.length }; }).filter((x) => x.n);
 KVL.ringkas = (D) => { const P = KVL.penerima(D), S1 = KVL.semua(D), B = KVL.belum(D);
   return 'pinjaman: hutang ' + S1.filter((r) => r.hut).length + ' · piutang ' + S1.filter((r) => !r.hut).length + ' · lunas ' + S1.filter((r) => r.st === 'lunas').length + ' · transaksi bertanda ' + D.trx.filter((t) => t.idPinjaman).length + ' · usulan belum ditautkan ' + KVL.usulan(D).reduce((s, u) => s + u.L.length, 0) +
-    ' · penerima ' + P.length + ' (' + Object.keys(KVL.ATURAN).map((k) => k + ' ' + P.filter((p) => p.aturan === k).length).join(', ') + ') · belum mengikuti aturan ' + B.reduce((s, x) => s + x.n, 0); };
+    ' · penerima ' + P.length + ' (' + Object.keys(KVL.ATURAN).map((k) => k + ' ' + P.filter((p) => p.aturan === k).length).join(', ') + ') · belum mengikuti aturan ' + B.reduce((s, x) => s + x.n, 0) +
+    (() => { const J = S1.filter((r) => r.hut && KVL.sistem(r.p) === 'cicilan').map((r) => KVL.jadwal(D, r.p)).filter(Boolean); if (!J.length) return '';
+      const n = (k) => J.reduce((s, j) => s + j.L.filter((o) => o.st === k).length, 0);
+      return '\ncicilan berbunga: ' + J.length + ' pinjaman · ' + new Set(J.map((j) => KVL.namaPenyedia(j.p))).size + ' penyedia · cicilan dibayar ' + n('dibayar') + ' · lewat ' + n('lewat') + ' · belum ' + n('belum') + ' · utuh (belum dipecah) ' + J.reduce((s, j) => s + j.utuh.length, 0) + ' · lebih dari tenor ' + J.filter((j) => j.lebih).length; })(); };
 
 /* ---------- talangan: biaya yang dibayar dulu oleh pemberi pinjaman (tanpa uang lewat bank) ----------
    Akun "Ditalangi" (tampungan tanpa koran, saldo 0, dibuat saat talangan pertama).

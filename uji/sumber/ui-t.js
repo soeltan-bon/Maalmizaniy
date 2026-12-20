@@ -212,6 +212,8 @@ function vLaciT() {
   return h;
 }
 async function tJalankan(H, label, konfirmasi) {
+  // baris yang hanya ditandai pindah: konfirmasi menyebut apa yang akan dilakukan Susun (dihitung dengan mesinnya sendiri)
+  if (H.tandai && H.tandai.length && S.raw) { try { const pv = KVS.pratinjau(S.raw, H.R, H.tandai, S.cfg); if (pv.length) H.info = H.info.filter((x) => !/^Pasangannya di koran /.test(x)).concat(pv); } catch (e) { console.error(e); } }
   if (konfirmasi && H.info.length && !await tanya('Simpan perubahan?', H.info.join('\n'), 'Simpan')) return false;
   return tulis(H.R, label);
 }
@@ -398,7 +400,7 @@ Object.assign(A, {
     const C = S.catat, D = S.D, TL = C.pos === 'Ditalangi', H = TL ? KVL.rencanaTalangan(D, Object.assign({}, C, { bukti: teksBukti(C.bukti), baris: (C.baris || []).filter((b) => b.jml || b.angId || b.merch || b.ket) })) : KVT.rencanaCatat(D, Object.assign({}, C, { bukti: teksBukti(C.bukti) })), ada = TL ? null : KVT.sudahAda(D, C);
     if (ada && !await tanya(ada.L.length ? 'Mungkin sudah ada di koran' : 'Koran sudah mencakup tanggal ini', (ada.L.length ? ada.L.slice(0, 3).map((x) => MZ.tglLabel(x.tgl) + ' · ' + (x.cb || x.subj) + ' · ' + KVB.angka(x.jml)).join('\n') + '\n\n' : '') + 'Catatan baru di ' + C.akun + ' tidak akan punya baris koran: statusnya "Tidak di koran" dan tidak dihitung di saldo.', 'Tetap simpan', true)) return;
     if (!TL) { S.cfg = Object.assign({}, S.cfg, { akunCatat: C.akun }); SEC.simpanCfg(S.cfg).catch(() => {}); }
-    if (!await tulis(H.R, TL ? 'Talangan dicatat · hutang ' + ((D.pinj.find((p) => p.id === C.pinj) || {}).nama || '') + ' bertambah' : 'Transaksi dicatat')) return; { const ym = (C.pos !== 'Pindah' && C.bln) || KV.ymAng(C.tgl), luar = !periodeY().includes(ym) ? 'Dicatat di ' + MZ.ymLabel(ym) + ' — di luar bulan yang sedang tampil.' : ''; if (H.info.length || luar) pesan(H.info.concat(luar || []).join(' ')); }
+    if (!await tulis(H.R, TL ? 'Talangan dicatat · hutang ' + ((D.pinj.find((p) => p.id === C.pinj) || {}).nama || '') + ' bertambah' : 'Transaksi dicatat')) return; { const ym = (C.pos !== 'Pindah' && C.bln) || KV.ymAng(C.tgl), luar = !periodeY().includes(ym) ? 'Dicatat di ' + MZ.ymLabel(ym) + ' — di luar bulan yang sedang tampil.' : ''; const inf = H.tandai ? H.info.filter((x) => !/^Pasangannya di koran /.test(x)).concat(KVS.statusTandai(S.D, H.tandai)) : H.info; if (inf.length || luar) pesan(inf.concat(luar || []).join(' ')); }
     if (el && el.dataset.v === 'lagi') cMulai(TL ? { pos: 'Ditalangi', tgl: C.tgl, pinj: C.pinj, kel: C.kel, baris: [tlBaris()] } : { pos: C.pos, tgl: C.tgl, akun: C.akun, akunPindah: '' }); else S.catat = null; }); },
   // bukti
   async bkIzin() { try { await G.izinDrive(S.cfg && S.cfg.email); try { await SEC.taruh('tok', G.sesi()); } catch (e) {} pesan('Google Drive diizinkan. Sekarang bukti bisa ditambah dan dilihat.'); } catch (e) { pesan(e.message, true); } },
