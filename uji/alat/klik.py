@@ -6,7 +6,7 @@ simpan lewat jalur tulis() (catat tunai, jadikan pindah), dan galat konsol. Hasi
 """
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from potret import buka, tema, PERANGKAT  # noqa: E402
+from potret import buka, tema, tunggu, PERANGKAT  # noqa: E402
 from playwright.sync_api import sync_playwright
 import os
 
@@ -33,7 +33,7 @@ def main():
         cek('Beranda: Enter membuka laci Catat terisi 28.000 tunai', ev("!!S.catat && S.catat.jml === 2800000 && S.catat.akun === 'Tunai'"), ev("S.catat && [S.catat.jml, S.catat.akun]"))
         page.screenshot(path=str(out / 'klik-1-catat-terisi.png'))
         page.click('[data-a="cSimpan"]:not([data-v])')
-        try: page.wait_for_function("!S.catat && !sesudahSimpan.p", timeout=8000)
+        try: tunggu(page, "!S.catat && !sesudahSimpan.p")
         except Exception: print('   (menunggu habis)', ev("[!!S.catat, !!sesudahSimpan.p, S.tanya && S.tanya.judul, S.toast && S.toast.t]"))
         cek('Catat › Simpan: transaksi bertambah 1, laci tertutup', ev("S.D.trx.length") == n0 + 1 and ev("!S.catat"), [ev("S.D.trx.length"), n0])
         cek('jalur sesudah simpan selesai (tidak menggantung)', ev("!sesudahSimpan.p"))
@@ -100,6 +100,47 @@ def main():
         page.click('.kvc-massal [data-a="kvcMAksi"][data-v=""]'); page.click('.kvc-massal [data-a="kvcCekBatal"]'); page.wait_for_timeout(150)
         cek('Lengkapi massal mengembalikan, Batal pilih mengosongkan', not ev("Object.keys(S.kvc.aksi).length") and not ev("Object.keys(S.kvc.cek).length"))
         page.screenshot(path=str(out / 'klik-7b-pelengkap-sesudah.png'))
+
+        # 8. Transaksi: Kelompok (akun) + centang per kelompok + ubah massal "Pindah ke akun"
+        ev("ke('transaksi'); tF().jenis = 'Semua'; render();"); page.wait_for_timeout(200)
+        page.select_option('select[data-i="tGrup"]', 'akun'); page.wait_for_timeout(300)
+        nk = page.locator('tr.kvt-mg').count()
+        cek('Kelompok per akun: kepala kelompok tampil', nk >= 3 and ev("S.tGrup") == 'akun', nk)
+        page.screenshot(path=str(out / 'klik-8-kelompok-akun.png'))
+        page.locator('tr.kvt-mg [data-a="tPilihGrup"]').first.click(); page.wait_for_timeout(250)
+        cek('Centang kepala kelompok memilih semua transaksi kelompok itu', ev("tSel().size") > 1 and page.locator('.kvt-massal').count() == 1, ev("tSel().size"))
+        ev("A.tBatalPilih(); render();")
+        for g in ['merch', 'kat', 'subj', 'orang', '']:
+            page.select_option('select[data-i="tGrup"]', g); page.wait_for_timeout(150)
+        cek('Semua pilihan kelompok bisa dipakai tanpa galat', not galat, galat[-1:] if galat else '')
+        tid = ev("(() => { const t = S.D.trx.find((x) => x.kvId && x.akun === 'BCA 1001' && /ADM/.test(x.cb)); return t && t.id; })()")
+        ev("(id) => { tSel().clear(); tSel().add(id); render(); }", tid); page.wait_for_timeout(200)
+        page.click('.kvt-massal [data-a="tmAksi"][data-v="pindah"]'); page.wait_for_timeout(150)
+        page.select_option('select[data-i="tmAkun"]', 'BCA 2002'); page.wait_for_timeout(200)
+        page.click('.kvt-massal [data-a="tmJalan"]'); page.wait_for_timeout(500)
+        isi = ev("S.tanya ? String(S.tanya.isi) : ''")
+        cek('Massal Pindah: konfirmasi memakai pratinjau Susun', 'BCA 2002' in isi or 'pasangannya' in isi, isi)
+        page.screenshot(path=str(out / 'klik-8b-massal-pindah.png'))
+        page.click('[data-a="tanyaJawab"][data-v="1"]'); page.wait_for_timeout(800)
+        cek('Massal Pindah: baris jadi pindah ke BCA 2002', ev("(id) => { const t = S.D.trx.find((x) => x.id === id); return !!(t && t.pindah && t.akunPindah === 'BCA 2002'); }", tid))
+
+        # 9. Tagihan & grafik, halaman Pindah (potret)
+        ev("ke('anggaran'); Object.assign(aG(), { tab: 'tagihan', q: '' }); aG().buka = { 't:PK1': 1 }; render();"); page.wait_for_timeout(300)
+        page.screenshot(path=str(out / 'klik-9-tagihan.png'))
+        cek('Tagihan paket: bar bersegmen & pill berjumlah', page.locator('.kvg-seg').count() >= 1, page.locator('.kvg-seg').count())
+        ev("aBuka('A04'); render();"); page.wait_for_timeout(300)
+        page.screenshot(path=str(out / 'klik-9b-laci-listrik.png'))
+        cek('Laci subjek: grafik realisasi baru + legenda', page.locator('.kvg-graf2').count() == 1 and page.locator('.kvg-leg').count() == 1)
+        page.keyboard.press('Escape'); page.wait_for_timeout(200)
+        ev("ke('pindah'); render();"); page.wait_for_timeout(300)
+        page.screenshot(path=str(out / 'klik-9c-pindah.png'))
+        cek('Halaman Pindah: daftar menunggu koran tampil', page.locator('.kvp-tunggu').count() == 1)
+        ev("ke('beranda'); render();"); page.wait_for_timeout(200)
+        cek('Beranda: catat cepat di bilah atas', page.locator('.kv-filter [data-i="hCepat"]').count() == 1)
+        page.click('[data-i="hCepat"]'); page.keyboard.type('kopi 28rb tunai'); page.wait_for_timeout(400)
+        page.screenshot(path=str(out / 'klik-9d-beranda.png'))
+        cek('Beranda: pratinjau muncul di bawah bilah', page.locator('.kvh-prbar').count() == 1)
+        ev("hG().q = ''; render();")
 
         # 6. Esc tidak bentrok: buka laci transaksi lalu Esc
         ev("(() => { const t = S.D.trx[0]; tMulai(t.id); render(); })()"); page.wait_for_timeout(200)

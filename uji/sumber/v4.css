@@ -637,3 +637,52 @@ select.kvm-ubah{border-color:var(--brand-orange)}
 .kvc-tb col.kvc-c0{width:34px}.tb.kvc-tb .kvc-cek{padding-left:12px;padding-right:0}
 .tb.kvc-tb tr.kvc-dicek>td{background:color-mix(in srgb,var(--brand-primary) 9%,transparent)}
 .kvc-massal{top:calc(var(--kv-hh,64px) + var(--kv-fh,0px) + 8px);bottom:auto;margin-bottom:12px;gap:12px}.kvc-massal .kvc-mpil{flex:1 1 320px;max-width:460px;min-width:220px}
+
+/* Transaksi: pilihan Kelompok di samping Saring (21 Des) */
+.kvt-grupsel{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 12px;border:1px solid var(--color-border);border-radius:var(--radius-md,8px);background:var(--color-surface);font-size:13px;font-weight:600;color:var(--color-text-muted);white-space:nowrap}
+.kvt-grupsel select{border:0;background:transparent;font:inherit;font-weight:600;color:var(--color-text);padding:4px 6px;cursor:pointer}
+.kvt-grupsel.on{border-color:var(--brand-primary);color:var(--brand-primary)}
+#app .kvt-mg td:first-child{vertical-align:middle}
+
+/* Beranda: catat cepat di bilah atas (21 Des) */
+#app .kv-frow .kvh-cbar{flex:1 1 420px;max-width:none;margin:0}
+#app .kv-frow .kvh-cbtn{flex:0 0 auto}
+.kvh-prbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 2px 2px 330px;font-size:13px}.kvh-prbar .t-faint{margin-left:auto}
+@media (max-width:1100px){.kvh-prbar{padding-left:2px}}
+@media (min-width:700px){.kvh-sapa{grid-template-columns:1fr}}
+
+/* Tagihan: kepala vs sub-baris, bar bersegmen paket (21 Des) */
+#app .kvg-tb tr.kvg-tkep>td{font-weight:600}
+#app .kvg-tb tr.kvg-tkep.paket>td{background:color-mix(in srgb,var(--brand-primary) 5%,var(--color-surface))}
+#app .kvg-tb tr.kvg-tkep.sel>td{border-bottom-color:transparent}
+#app .kvg-tb tr.kvg-tsub>td{font-size:13px;font-weight:400;padding-top:7px;padding-bottom:7px;background:var(--color-surface);color:var(--color-text-muted)}
+#app .kvg-tb tr.kvg-tsub>td:first-child{padding-left:38px;position:relative;color:var(--color-text)}
+#app .kvg-tb tr.kvg-tsub>td:first-child::before{content:"";position:absolute;left:20px;top:0;bottom:0;border-left:2px solid color-mix(in srgb,var(--brand-primary) 30%,transparent)}
+#app .kvg-tb tr.kvg-tsub.akhir>td:first-child::before{bottom:50%}
+#app .kvg-tb tr.kvg-tsub.akhir>td{border-bottom:2px solid var(--color-border)}
+#app .kvg-tb tr.kvg-tsub .pill{transform:scale(.92);transform-origin:left center}
+.kvg-seg{display:inline-flex;gap:2px;width:120px;height:8px;vertical-align:middle;border-radius:4px;overflow:hidden}
+.kvg-seg i{display:block;min-width:4px;background:var(--color-border)}
+.kvg-seg .s-lunas{background:var(--color-success)}.kvg-seg .s-sebagian,.kvg-seg .s-kurang{background:var(--brand-orange)}
+.kvg-seg .s-lewat{background:var(--color-danger)}.kvg-seg .s-tunggu{background:repeating-linear-gradient(45deg,var(--brand-orange) 0 3px,transparent 3px 6px);opacity:.8}
+.kvg-segt{margin-left:8px;font-size:12px;color:var(--color-text-muted);vertical-align:middle}.kvg-segt b{color:var(--color-text)}
+
+/* grafik realisasi di laci subjek (21 Des) */
+.kvg-graf2{height:128px;padding-top:16px}
+.kvg-graf2 u{background:transparent!important;border:1.5px dashed color-mix(in srgb,var(--brand-primary) 55%,transparent);border-bottom:0;box-sizing:border-box}
+.kvg-graf2 i{opacity:.85}.kvg-graf2 .on i{opacity:1;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand-primary) 35%,transparent)}
+.kvg-graf2 i.g-ok{background:var(--color-success)}.kvg-graf2 i.g-part{background:var(--brand-orange)}.kvg-graf2 i.g-nanti{background:var(--color-border)}
+.kvg-graf2 i.g-lw{background:var(--color-danger)}
+.kvg-graf2 .g-x{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:12px;font-weight:800;color:var(--color-danger)}
+.kvg-graf2 var{position:absolute;left:-6px;right:-6px;text-align:center;font-style:normal;font-size:10px;font-weight:700;color:var(--color-text);opacity:0;transition:opacity .12s;white-space:nowrap;pointer-events:none}
+.kvg-graf2>div:hover var,.kvg-graf2>div.on var{opacity:1}
+.kvg-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--color-text-muted)}
+.kvg-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--color-border)}
+.kvg-leg .g-ok{background:var(--color-success)}.kvg-leg .g-part{background:var(--brand-orange)}.kvg-leg .g-miss{background:transparent;border:1.5px solid var(--color-danger);box-sizing:border-box}.kvg-leg .g-lw{background:var(--color-danger)}
+.kvg-leg .g-box{background:transparent;border:1.5px dashed color-mix(in srgb,var(--brand-primary) 55%,transparent);box-sizing:border-box}
+
+/* halaman Pindah selebar layar, teks utuh (21 Des) */
+.kvp{max-width:none}
+#app .kvp .ell{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#app .kvp-cbw{white-space:normal;overflow-wrap:anywhere;font-size:13px}
+.kvg-graf2 div:has(i.g-awal) u{opacity:.35}

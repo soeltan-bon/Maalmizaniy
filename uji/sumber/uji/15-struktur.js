@@ -6,3 +6,6 @@
   cek('Z1 Id Pindah pasangan hanya ditulis di kvs.js (aksi lain menyimpan keputusan atau memanggil KVS)',L.length>0&&!nakal.length,nakal.join(' '));
   const bungkus=[]; L.forEach(f=>{ if(/\btulis\s*=\s*function|const tulis0\s*=\s*tulis/.test(fs2.readFileSync(path.join(dir,f),'utf8'))) bungkus.push(f); });
   cek('Z2 tulis() tidak dibungkus di berkas mana pun (langkah tambahan masuk JALUR)',!bungkus.length,bungkus.join(' ')); }
+{ const path=require('path'), dir=path.join(path.dirname(process.argv[2]),'sumber'), fs2=require('fs'), salah=[];
+  fs2.readdirSync(dir).filter(f=>/\.js$/.test(f)&&f!=='uji-logika.js').forEach(f=>{ try { new Function(fs2.readFileSync(path.join(dir,f),'utf8')); } catch(e) { salah.push(f+': '+e.message); } });
+  cek('Z3 semua berkas sumber (termasuk tampilan ui-*.js) lolos cek sintaks',!salah.length,salah.join(' | ')); }

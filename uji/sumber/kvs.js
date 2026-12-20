@@ -230,6 +230,22 @@ KVS.sisiImpor = function (D, R, T, x, k, sudah) {
     Jumlah: jL / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': jL / 100, Keterangan: '', 'Catatan Bank': x.cb, 'Akun Pindah': x.akun, Bukti: '', 'Id Pindah': id, 'Id Pinjaman': '', 'Konversi Item Id': '' } });
   sudah[id + '|' + k.akunPindah] = 1;
 };
+/* ubah massal "Jadikan pindah ke <ke>": tiap baris koran ditandai (keputusan); Susun menyambungkan, menunggu, atau mencatat sisi akun tanpa koran.
+   Catatan manual, pecahan, bulan terkunci, dan akun yang sama dilewati. */
+KVS.massalPindah = function (D, L, ke) {
+  const R = kvtR(), ids = [], LW = { kunci: new Set(), manual: new Set(), pecahan: new Set(), sama: new Set(), sudah: new Set() }, it = (t) => KVT.item(D, t);
+  if (!D.akunBy[ke]) throw new Error('Akun tujuan tidak dikenal.');
+  L.forEach((t) => {
+    if (KV.terkunci(D, t.akun, t.rekon)) return LW.kunci.add(it(t));
+    if (t.akun === ke) return LW.sama.add(it(t));
+    if (t.pindah && t.akunPindah === ke) return LW.sudah.add(it(t));
+    if (!t.kvId) return LW.manual.add(it(t));
+    if (KVT.pecahan(D, t)) return LW.pecahan.add(it(t));
+    if (ids.includes(t.id)) return; KVS.tandai(D, R, t, ke); ids.push(t.id);
+  });
+  const lewat = {}; Object.keys(LW).forEach((x) => { lewat[x] = LW[x].size; });
+  return { R: KVT.angBaru(D, R), n: ids.length, tandai: ids, lewat };
+};
 /* pratinjau untuk konfirmasi: apa yang dilakukan Susun pada baris yang ditandai, sesudah R diterapkan */
 KVS.pratinjau = function (raw, R, ids, cfg) {
   const raw2 = MZ.terapkanLokal(raw, R), D2 = MZ.bangun(raw2), s = KVS.susun(raw2, D2), out = [], semua = (a) => [a.x, a.m].concat(a.ms || [], a.xs || []).filter(Boolean);

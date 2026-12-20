@@ -1,3 +1,4 @@
+const lewatT0=(w)=>Object.keys(w).filter(k=>w[k]).map(k=>w[k]+' '+({manual:'catatan manual'}[k]||k)).join(', ');
 /* uji-logika · menu Transaksi (kvt.js): status, ubah, pecah, jadi pindah, catat, cari, massal
    Dijalankan berurutan oleh uji-logika.js dalam satu cakupan: variabel dari berkas sebelumnya boleh dipakai. */
 // T. menu Transaksi (kvt.js)
@@ -36,6 +37,8 @@
   cek('T4 jadi pindah: dipasangkan ke baris koran akun lawan, tanpa baris baru (pilihan pengguna = konfirmasi); pratinjau menyebut pasangannya',!U.R.tambah.length&&pk.pindah&&pm2.pindah&&pk.idPindah===pm2.idPindah&&pm2.angId==='P2'&&U.info.length===1&&C(d3,'pindah').ok&&!U.tandai,JSON.stringify(pv4));
   { const U2=KVT.rencanaUbah(d,T('TOKO REKAAN'),N(T('TOKO REKAAN'),{v:'P:BCA 6601'})), r5=jalan(r,U2.R), d5=MZ.bangun(r5), tk=d5.trx.find(t=>t.cb==='TOKO REKAAN'), pv=KVS.pratinjau(r,U2.R,U2.tandai,{susun:1});
     cek('T4b jadi pindah ke akun berkoran tanpa baris cocok: hanya keputusan (tanpa catatan sementara, tanpa Id Pindah), Susun yang menyambungkan; pratinjau memberi tahu',!U2.R.tambah.length&&U2.tandai.length===1&&tk.pindah&&tk.akunPindah==='BCA 6601'&&!tk.idPindah&&d5.trx.length===d.trx.length&&pv.length===1&&/belum ketemu|menunggu/.test(pv[0]),JSON.stringify(pv)); }
+  { const L=[T('TOKO REKAAN'),T('TRSF KE ORANG')].concat(d.trx.filter(t=>!t.kvId).slice(0,1)), H=KVS.massalPindah(d,L,'BCA 6601'), d6=MZ.bangun(jalan(r,H.R));
+    cek('TM1 massal Pindah: baris koran ditandai pindah (tanpa baris baru), catatan manual dilewati dengan alasan',H.n===2&&!H.R.tambah.length&&H.tandai.every(id=>{ const t=d6.trx.find(x=>x.id===id); return t.pindah&&t.akunPindah==='BCA 6601'; })&&H.lewat.manual===(L.length-2)&&/catatan manual/.test(lewatT0(H.lewat)),JSON.stringify(H.lewat)); }
   // ke akun lain tanpa baris: sisi lawan dibuat; batal → dihapus lagi
   U=KVT.rencanaUbah(d,T('SHOPEE ID'),N(T('SHOPEE ID'),{v:'P:DBS KK 7702'})); r3=jalan(r,U.R); d3=MZ.bangun(r3); const sp=d3.trx.find(t=>t.cb==='SHOPEE ID'&&t.kvId);
   cek('T4 jadi pindah tanpa pasangan: sisi lawan dicatat',U.R.tambah.length===1&&C(d3,'pindah').ok&&sp.angId==='P3'); const bt=KVT.rencanaUbah(d3,sp,N(sp,{v:'A:A2'})); d3=MZ.bangun(jalan(r3,bt.R));

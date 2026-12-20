@@ -34,6 +34,18 @@ SIAP = """(o) => {
 def tema(page, t):
     page.evaluate("""(t) => { const g = t === 'gelap'; document.documentElement.classList.toggle('dark', g); document.documentElement.dataset.theme = g ? 'dark' : 'light'; try { localStorage.setItem('mzu.mode', t); } catch (e) {} }""", t)
 
+def tunggu(page, expr, timeout=8000):
+    """tunggu sampai expr (JS) benar — lewat evaluate berulang; wait_for_function memakai eval yang ditolak CSP halaman"""
+    import time
+    akhir = time.time() + timeout / 1000
+    while time.time() < akhir:
+        try:
+            if page.evaluate(expr): return True
+        except Exception:
+            pass
+        page.wait_for_timeout(100)
+    raise TimeoutError('menunggu: ' + expr)
+
 def buka(browser, perangkat, galat, kini):
     ctx = browser.new_context(**PERANGKAT[perangkat])
     page = ctx.new_page()
@@ -41,7 +53,7 @@ def buka(browser, perangkat, galat, kini):
     page.on('console', lambda m: galat.append(f'[{perangkat}] console.{m.type}: {m.text}') if m.type == 'error' else None)
     page.on('pageerror', lambda e: galat.append(f'[{perangkat}] pageerror: {e}'))
     page.goto(HAL)
-    page.wait_for_function("typeof S !== 'undefined' && typeof rekaanMZ === 'undefined'")
+    tunggu(page, "typeof S !== 'undefined' && typeof hitung === 'function'")
     page.add_script_tag(content=REKAAN)
     page.evaluate(SIAP, {'kini': kini, 'view': 'beranda'})
     return ctx, page

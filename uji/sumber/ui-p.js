@@ -60,7 +60,8 @@ function brDaftar(L, umum) {
 function vPindah() {
   const B = brs(), G = {};
   const susun = (S.cfg && S.cfg.susun) || !B.info.sem, cad = S.susunCad ? '<section class="card pad kvp-cad"><span class="t-muted">Disusun ulang ' + esc(S.susunCad.waktu) + '.</span><button class="kv4-link kvt-link" data-a="brBalik">Kembalikan ke sebelumnya…</button></section>' : '', salin = '<button class="kv4-link kvt-link kvp-salin" data-a="brSalin">Salin ringkasan untuk Claude</button>';
-  if (B.kosong && !B.sisa.length) { const n = X.pindah.filter((p) => p.status === 'menunggu').length; return '<div class="kvp">' + cad + '<section class="card empty kvp-ok"><b>✓ Semua pindah sudah tersusun</b><div class="t-muted">' + (n ? n + ' pindah menunggu koran akun lawannya. Begitu korannya diimpor, langsung tersambung.' : 'Tidak ada yang perlu dilakukan.') + '</div>' + salin + '</section></div>'; }
+  const tunggu = X.pindah.filter((p) => p.status === 'menunggu');
+  if (B.kosong && !B.sisa.length) return '<div class="kvp">' + cad + '<section class="card empty kvp-ok"><b>✓ Semua pindah sudah tersusun</b><div class="t-muted">' + (tunggu.length ? tunggu.length + ' pindah menunggu koran akun lawannya (daftar di bawah). Begitu korannya diimpor, langsung tersambung.' : 'Tidak ada yang perlu dilakukan.') + '</div>' + salin + '</section>' + vTungguP(tunggu) + '</div>';
   let h = '<div class="kvp">' + cad;
   if (!B.kosong) {
     const i = B.info, ps = B.auto.filter((a) => a.jenis === 'pasang'), L = S.brSemua ? B.auto : B.auto.slice(0, 5), dua = (a) => a.jenis === 'pasang' ? tglPendek(a.x.tgl) + ' ' + rp(a.x.jml) + ' ↔ ' + tglPendek(a.m.tgl) + ' ' + rp(a.m.jml) : a.jenis === 'gabung' ? tglPendek(a.tgl) + ' · ' + a.xs.length + ' baris ' + rp(a.xs.reduce((s, t) => s + t.jml, 0)) + ' ↔ ' + a.ms.length + ' baris' : a.jenis === 'pecah' ? tglPendek(a.x.tgl) + ' ' + rp(a.x.jml) + ' ↔ ' + a.ms.length + ' baris' : tglPendek(a.x.tgl) + ' ' + rp(a.x.jml);
@@ -75,7 +76,7 @@ function vPindah() {
     Object.entries(G).forEach(([k, L]) => { const t = L[0].t, bisa = L.filter((s) => !s.kunci), um = L.find((s) => brUmum(s)), umum = um ? um.sebab : '';
       h += '<section class="kvp-g"><div class="kvp-gh">' + logoAkun(t.akun, 28) + '<b>' + brArah(t) + '</b><span class="t-muted">' + L.length + ' baris' + (L[0].sebab === 'nomor' ? ' · ke ' + esc(S.mask ? '•••' : L[0].nomorLain) : L[0].sebab === 'kartu' ? ' · GoPay/Gojek dibayar langsung' : '') + '</span></div>' + (um ? '<p class="kvp-p t-muted">' + brUmum(um) + (umum === 'kartu' ? ' Kalau punya PDF riwayat Gojek, kategori dan keterangannya bisa diisi otomatis' + (diHP2() ? ' di Pelengkap (laptop/iPad).' : ': <button class="kv4-link kvt-link" data-a="ke" data-v="pelengkap">buka Pelengkap ›</button>') : '') + '</p>' : '') + (umum === 'kartu' && bisa.length ? '<div class="kvp-gp"><button class="btn pri" data-a="drSemua" data-v="' + esc(bisa.map((z) => z.t.kvId).join('|')) + '">Catat ' + bisa.length + ' sebagai Belum dirinci</button></div>' : '') + (bisa.length > 1 ? '<div class="kvp-gp">' + pemilih('brGrup', k, t.pos, '', t.akun, 'full', 'pecah', 'Satu kategori untuk semua ' + bisa.length + ' baris') + '</div>' : '') + brDaftar(L, umum) + '</section>'; });
   }
-  return h + '<div class="kvp-kaki">' + salin + '</div></div>';
+  return h + vTungguP(tunggu) + '<div class="kvp-kaki">' + salin + '</div></div>';
 }
 /* di laci transaksi: keadaan sambungan ke koran akun lawan, dengan jalan keluarnya */
 function brLaci(t, lw) {
@@ -118,3 +119,11 @@ Object.assign(A, {
   async brSatu() { if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran ini, baru sambungkan.', true); await tCoba(async () => { if (S.tU && !await tTinggalkan()) return; const id = S.tU && S.tU.id; await sesudahSimpan(); if (id) { if (KVT.cari(S.D, id)) tMulai(id); else S.tU = null; } }); },
   async brPasang(el) { if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran ini, baru pasangkan.', true); await tCoba(async () => { const [a, b] = el.dataset.v.split('~'), H = KVS.pasangkan(S.D, a, b); if (!await tanya('Pasangkan dua baris ini?', ['Keduanya menjadi satu pindah antar akun.'].concat(H.info).join('\n'), 'Pasangkan')) return; const id = S.tU && S.tU.id; if (await tulis(H.R, 'Pindah dipasangkan')) { rvSegar(); if (id) { if (KVT.cari(S.D, id)) tMulai(id); else S.tU = null; } } }); }
 });
+
+/* pindah yang menunggu koran akun lawan: daftar lengkap, catatan bank utuh, klik = buka transaksinya */
+function vTungguP(L) {
+  if (!L.length) return ''; const D = S.D;
+  const R = L.map((p) => { const k = p.kKeluar || p.kMasuk, t = k && D.trx.find((x) => x.kvId === k.id), lawan = p.kKeluar ? p.ke : p.dari; return { p, k, t, lawan }; }).sort((a, b) => (a.k ? a.k.tgl : '').localeCompare(b.k ? b.k.tgl : ''));
+  return '<section class="card kvp-tunggu"><div class="ch kv-ch"><b>Menunggu koran</b><span class="t-muted">' + L.length + ' pindah · tersambung sendiri saat koran akun lawannya diimpor</span></div><div class="tbsc"><table class="tb kv3-ktb"><colgroup><col style="width:96px"><col style="width:26%"><col style="width:150px"><col><col style="width:190px"></colgroup><thead><tr><th>Tgl</th><th>Dari → ke</th><th class="r">Jumlah</th><th>Catatan bank</th><th>Menunggu</th></tr></thead><tbody>' +
+    R.map(({ p, k, t, lawan }) => '<tr class="' + (t ? 'click ' : '') + 'kvt-r"' + (t ? ' data-a="tBuka" data-v="' + esc(t.id) + '"' : '') + '><td>' + (k ? tglPendek(k.tgl) : '—') + '</td><td><span class="kvt-ak">' + logoAkun(p.dari, 22) + '<span>' + esc(p.dari) + '</span><i>→</i>' + logoAkun(p.ke, 22) + '<span>' + esc(p.ke) + '</span></span></td><td class="r num">' + rp(p.jml) + '</td><td class="kvp-cbw">' + esc(k ? KV.rapi(k.cb) : '') + '</td><td>' + badge('◷', 'koran ' + lawan, 'kuning', '', '', 1) + '</td></tr>').join('') + '</tbody></table></div></section>';
+}

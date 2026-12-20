@@ -19,7 +19,20 @@ function vCepatH() {
   const pr = !o ? '<span class="t-muted">contoh: <b>kopi 28rb gopay kemarin</b> · <b>gaji 12jt bca 8260</b> · <b>topup gopay 200rb dari bca</b></span>'
     : [o.pos === 'Pindah' ? pill('Pindah', 'abu') : o.pos === 'Masuk' ? pill('Masuk', 'hijau') : pill('Keluar', 'merah'), o.jml ? '<b class="num">' + hRp(o.jml) + '</b>' : '<span class="t-warn">jumlah belum terbaca</span>',
       o.pos === 'Pindah' ? esc(o.akun + ' → ' + o.akunPindah) : o.akun ? esc(o.akun) : '<span class="t-muted">akun dipilih di laci</span>', o.pos === 'Pindah' ? '' : a ? esc(KVA.nama(a)) : '<span class="t-muted">kategori dipilih di laci</span>', tglPendek(o.tgl), o.ket ? '<span class="t-muted">' + esc(o.ket) + '</span>' : ''].filter(Boolean).join('<span class="kvh-tt">·</span>');
+  if (!diHP2()) return '';   // laptop/iPad: di bilah atas, sejajar bulan (vCepatBar)
   return '<div class="kvh-cepat"><label class="kv-cari kvh-cin">' + SVG('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) + '<input type="text" data-i="hCepat" value="' + esc(hG().q) + '" placeholder="Catat cepat: kopi 28rb gopay kemarin" autocomplete="off" enterkeyhint="done" aria-label="Catat cepat"></label><button class="btn pri" data-a="hCepat">' + (q ? 'Catat ›' : IKT.tambah + ' Catat') + '</button><div class="kvh-pr">' + pr + '</div></div>';
+}
+
+/* laptop/iPad: kotak catat cepat di bilah atas; pratinjau tampil di bawahnya hanya saat ada ketikan */
+function vCepatBar() {
+  const q = hG().q.trim();
+  return '<label class="kv-cari kvn-cari kvh-cin kvh-cbar">' + SVG('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) + '<input type="text" data-i="hCepat" value="' + esc(hG().q) + '" placeholder="Catat cepat: kopi 28rb gopay kemarin · gaji 12jt bca · topup gopay 200rb dari bca" autocomplete="off" enterkeyhint="done" aria-label="Catat cepat"></label>' +
+    '<button class="btn pri kvh-cbtn" data-a="hCepat"' + (q ? '' : ' title="Buka laci Catat"') + '>' + (q ? 'Catat ›' : IKT.tambah + ' Catat') + '</button>';
+}
+function vCepatPr() {
+  const q = hG().q.trim(); if (!q) return ''; const o = KVT.cepat(S.D, q, ''), a = o && S.D.angBy[o.angId];
+  return '<div class="kvh-prbar">' + (!o ? '<span class="t-muted">belum terbaca</span>' : [o.pos === 'Pindah' ? pill('Pindah', 'abu') : o.pos === 'Masuk' ? pill('Masuk', 'hijau') : pill('Keluar', 'merah'), o.jml ? '<b class="num">' + hRp(o.jml) + '</b>' : '<span class="t-warn">jumlah belum terbaca</span>',
+    o.pos === 'Pindah' ? esc(o.akun + ' → ' + o.akunPindah) : o.akun ? esc(o.akun) : '<span class="t-muted">akun dipilih di laci</span>', o.pos === 'Pindah' ? '' : a ? esc(KVA.nama(a)) : '<span class="t-muted">kategori dipilih di laci</span>', tglPendek(o.tgl), o.ket ? '<span class="t-muted">' + esc(o.ket) + '</span>' : ''].filter(Boolean).join('<span class="kvh-tt">·</span>')) + '<span class="t-faint sm">Enter = buka laci Catat</span></div>';
 }
 
 /* ---------- angka utama ---------- */
@@ -45,7 +58,7 @@ function vKatH(AG, ym) {
 }
 function vTagH(TG, ym) {
   const L = TG.ingat.slice(0, 4);
-  const isi = L.length ? '<div class="kvh-list">' + L.map((o) => '<button class="kvh-r" data-a="hTag" data-v="' + esc(o.k) + '"><span class="kvh-tg' + (o.st === 'lewat' ? ' lewat' : o.hari != null && o.hari <= 1 ? ' dekat' : '') + '"><b>' + (o.tempo ? esc(MZ.tglLabel(o.tempo).split(' ')[0]) : '—') + '</b><small>' + (o.tempo ? esc(MZ.tglLabel(o.tempo).split(' ')[1]) : '') + '</small></span><span class="kvh-rt"><b class="ell">' + esc(o.nama) + '</b><small class="' + (o.st === 'lewat' ? 't-err' : o.hari != null && o.hari <= 1 ? 't-warn' : 't-muted') + '">' + hHari(o.hari) + (o.K.length > 1 ? ' · ' + o.nL + '/' + o.K.length + ' lunas' : '') + '</small></span><span class="kvh-rj"><b class="num">' + hRp(o.sisa) + '</b>' + pilA(o.st, 0) + '</span></button>').join('') + '</div>'
+  const isi = L.length ? '<div class="kvh-list">' + L.map((o) => '<button class="kvh-r" data-a="hTag" data-v="' + esc(o.k) + '"><span class="kvh-tg' + (o.st === 'lewat' ? ' lewat' : o.hari != null && o.hari <= 1 ? ' dekat' : '') + '"><b>' + (o.tempo ? esc(MZ.tglLabel(o.tempo).split(' ')[0]) : '—') + '</b><small>' + (o.tempo ? esc(MZ.tglLabel(o.tempo).split(' ')[1]) : '') + '</small></span><span class="kvh-rt"><b class="ell">' + esc(o.nama) + '</b><small class="' + (o.st === 'lewat' ? 't-err' : o.hari != null && o.hari <= 1 ? 't-warn' : 't-muted') + '">' + hHari(o.hari) + (o.K.length > 1 ? ' · ' + o.nL + '/' + o.K.length + ' lunas' : '') + '</small></span><span class="kvh-rj"><b class="num">' + hRp(o.sisa) + '</b>' + pilPaket(o, 0) + '</span></button>').join('') + '</div>'
     : '<div class="kvh-ok"><b>✓</b><span>' + (TG.n ? (TG.nBelum ? 'Tidak ada yang jatuh tempo ' + KVH.DEKAT + ' hari ke depan.' : 'Semua tagihan ' + esc(MZ.ymLabel(ym)) + ' sudah lunas.') : 'Belum ada tagihan. Tambahkan SPP, listrik, langganan, atau cicilan supaya ada pengingatnya.') + '</span></div>';
   const kaki = [TG.nanti ? TG.nanti + ' lainnya belum jatuh tempo' : '', TG.tunggu ? TG.tunggu + ' menunggu koran' : '', TG.n ? TG.nLunas + '/' + TG.n + ' lunas' : ''].filter(Boolean).join(' · ');
   return hKartu('Tagihan', 'jatuh tempo ≤ ' + KVH.DEKAT + ' hari & lewat tempo', isi, (kaki ? '<span class="t-muted">' + kaki + '</span>' : '') + hLink('Semua tagihan', 'hKe', 'anggaran|tagihan'));

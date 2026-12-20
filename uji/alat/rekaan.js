@@ -9,7 +9,7 @@ function rekaanMZ(kini) {
   const rw = { values: {}, formulas: {} }; Object.keys(MZ.SCHEMA).forEach((n) => { rw.values[n] = [H(n).slice()]; });
   const ymK = kini.slice(0, 7).replace('-', ''), bln = [MZ.ymAdd(ymK, -2), MZ.ymAdd(ymK, -1), ymK];   // tiga bulan kalender sampai bulan ini
   const awalTahun = bln[0].slice(0, 4) + '-' + bln[0].slice(4) + '-01';
-  [['BCA 1001', 'Bank', 12500000, 1, 500000], ['BCA 2002', 'Bank', 3000000, 2, 0], ['KK 3003', 'Kartu Kredit', -1250000, 3, 0], ['Tunai', 'Tunai', 400000, 4, 0], ['Dompet Rekaan', 'Tampungan', 0, 5, 0]]
+  [['BCA 1001', 'Bank', 12500000, 1, 500000], ['BCA 2002', 'Bank', 3000000, 2, 0], ['KK 3003', 'Kartu Kredit', -1250000, 3, 0], ['Tunai', 'Tunai', 400000, 4, 0], ['BCA 5005', 'Bank', 2000000, 6, 0], ['Dompet Rekaan', 'Tampungan', 0, 5, 0]]
     .forEach(([a, t, s, u, min]) => rw.values.Akun.push(row('Akun', { Akun: a, Tipe: t, 'Saldo Awal': s, 'Tanggal Saldo Awal': awalTahun, Urutan: u, 'Saldo Minimum': min, Aktif: 'Ya' })));
   const B = (v) => Array(12).fill(v);
   const ANG = [
@@ -33,12 +33,16 @@ function rekaanMZ(kini) {
   ANG.forEach(([id, pos, kat, sub, subj, obj, kel, v]) => { const o = { 'Anggaran Id': id, Pos: pos, Kategori: kat, Subkategori: sub, Subjek: subj, Objek: obj, Kelompok: kel }; BL.forEach((b, i) => { if (v[i]) o[b] = v[i]; }); rw.values.Anggaran.push(row('Anggaran', o)); });
   [['M1', 'A02', 'Toko Sayur Rekaan', 'toko sayur'], ['M2', 'A03', 'Warung Rekaan', 'warung rekaan'], ['M3', 'A04', 'Listrik Rekaan', 'listrik'], ['M4', 'A05', 'Internet Rekaan', 'internet'], ['M5', 'A07', 'SPBU Rekaan', 'spbu'], ['M6', 'A08', 'Apotek Rekaan', 'apotek'], ['M7', 'A06', 'Sekolah Rekaan', 'sekolah'], ['M8', 'A01', 'Kantor Rekaan', 'gaji']]
     .forEach(([id, a, m, k]) => rw.values.Merchant.push(row('Merchant', { 'Merchant Id': id, 'Anggaran Id': a, Merchant: m, 'Kata Kunci': k })));
+  // paket tagihan "Rumah bulanan": listrik + internet + iuran (iuran sengaja belum dibayar → lewat tempo)
+  rw.values.Anggaran.push(row('Anggaran', { 'Anggaran Id': 'A12', Pos: 'Keluar', Kategori: 'Rumah', Subkategori: 'Iuran', Subjek: 'Iuran lingkungan', Kelompok: 'Tagihan', ...Object.fromEntries(BL.map((b) => [b, 150000])) }));
+  [['A04', 650000, 8], ['A05', 400000, 12], ['A12', 150000, 5]].forEach(([a, j, h]) => rw.values.Tagihan.push(row('Tagihan', { 'Id Paket': 'PK1', 'Nama Paket': 'Rumah bulanan', Cara: 'pecah', 'Anggaran Id': a, Jumlah: j, Hari: h, Aktif: 'Ya' })));
   rw.values.Pinjaman.push(row('Pinjaman', { 'Id Pinjaman': 'PJ001', Nama: 'Hutang ke kerabat', Jenis: 'Hutang', 'Pokok Awal': 6000000, 'Tgl Mulai': awalTahun, Akun: 'BCA 1001' }));
 
   // baris koran per bulan: [hari, catatan bank, jumlah (+ masuk / − keluar)]
   const pola = {
     'BCA 1001': [['01', 'GAJI KANTOR REKAAN', 15000000], ['03', 'TRSF E-BANKING DB 2002 TABUNGAN', -2000000], ['05', 'QR 0012 TOKO SAYUR', -385000], ['08', 'BAYAR LISTRIK PASCABAYAR', -612500],
-      ['10', 'PEMBAYARAN KARTU KREDIT 3003', -1250000], ['12', 'INTERNET RUMAH REKAAN', -400000], ['14', 'TRSF KE KERABAT CICILAN', -500000], ['16', 'QR 0044 WARUNG REKAAN', -142000], ['18', 'BIAYA ADM', -15000]],
+      ['10', 'PEMBAYARAN KARTU KREDIT 3003', -1250000], ['12', 'INTERNET RUMAH REKAAN', -400000], ['14', 'TRSF KE KERABAT CICILAN', -500000], ['16', 'QR 0044 WARUNG REKAAN', -142000], ['18', 'BIAYA ADM', -15000], ['19', 'TRSF E-BANKING DB 5005 TABUNGAN', -750000]],
+    'BCA 5005': [['02', 'SETORAN TUNAI', 500000], ['11', 'BIAYA ADM', -10000], ['19', 'TRSF E-BANKING CR 1001 TABUNGAN', 750000]],   // koran bulan ini belum ada → pindah bulan ini menunggu
     'BCA 2002': [['03', 'TRSF E-BANKING CR 1001 TABUNGAN', 2000000], ['07', 'SEKOLAH REKAAN SPP', -1750000], ['15', 'QR 0091 APOTEK REKAAN', -96000]],
     'KK 3003': [['04', 'SPBU REKAAN 31', -450000], ['09', 'WARUNG REKAAN ONLINE', -230000], ['10', 'PAYMENT THANK YOU', 1250000], ['17', 'SPBU REKAAN 31', -380000],
       ['05', 'GOPAY-GOJEK DKI JAKARTA ID', -68700], ['06', 'GOPAY-GOJEK DKI JAKARTA ID', -21500], ['07', 'GOPAY-GOJEK DKI JAKARTA ID', -29000], ['09', 'GOPAY-GOJEK DKI JAKARTA ID', -99900]],   // Gojek dibayar kartu → Belum dirinci (untuk Pelengkap)
@@ -46,7 +50,7 @@ function rekaanMZ(kini) {
   const doc = (ym, akun, awal, L, sampai) => { const y = ym.slice(0, 4) + '-' + ym.slice(4), rows = L.map(([d, cb, j]) => ({ tgl: y + '-' + d, cb, jml: j }));
     return { bulan: ym, saldoAwal: awal, saldoAkhir: awal + L.reduce((s, x) => s + x[2], 0), rows, dari: y + '-01', sampai: sampai || new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).toISOString().slice(0, 10), kunci: akun.slice(-4), bank: 'BCA', nama: akun.replace(/ /g, '') + '-' + ym + '.pdf', format: /^KK/.test(akun) ? 'BCA Kartu Kredit (PDF)' : 'BCA Tabungan (PDF)' }; };
   let raw = rw; const saldo = {}; rw.values.Akun.slice(1).forEach((r) => { saldo[r[H('Akun').indexOf('Akun')]] = +r[H('Akun').indexOf('Saldo Awal')]; });
-  bln.forEach((ym, bi) => Object.keys(pola).forEach((akun) => {
+  bln.forEach((ym, bi) => Object.keys(pola).forEach((akun) => { if (akun === 'BCA 5005' && bi === 2) return;
     const akhirBln = bi === 2 ? kini : null, L = pola[akun].filter((x) => !akhirBln || ym.slice(0, 4) + '-' + ym.slice(4) + '-' + x[0] <= kini).map(([d, cb, j]) => [d, cb, Math.round(j * (1 + ((bi + d.length) % 3) * 0.01))]);
     if (!L.length) return; const D0 = MZ.bangun(raw), o = IMPOR.dokumen(D0, doc(ym, akun, saldo[akun], L, akhirBln), akun, null, {});
     if (o.masalah.length) throw new Error('rekaan: ' + akun + ' ' + ym + ': ' + o.masalah.join('; '));
