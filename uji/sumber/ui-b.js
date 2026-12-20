@@ -253,13 +253,6 @@ function inputB(el, ketik) {
   return false;
 }
 /* popover: tutup bila klik di luar; Enter = pilih teratas; Esc = tutup; ikut bergulir */
-document.addEventListener('click', (ev) => { if (S.pk && !ev.target.closest('.pkpop,[data-a=pkBuka]')) { S.pk = null; render(); } });
-document.addEventListener('keydown', (ev) => {
-  if (!S.pk) return;
-  if (ev.key === 'Escape') { ev.stopPropagation(); S.pk = null; render(); }
-  else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkObjBaru') { ev.preventDefault(); A.pkObj({ dataset: {} }); render(); }
-  else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkBaru') { ev.preventDefault(); A.pkBaruSimpan(); render(); }
-  else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'pkCari' && (S.pk.q = ev.target.value, render(), S.pk.pertama)) { ev.preventDefault(); terapkanPilih(S.pk.key, S.pk.n, S.pk.pertama); S.pk = null; render(); }
-}, true);
+/* klik di luar, Esc, Enter: PENGATUR di ui.js */
 if (typeof window !== 'undefined' && window.visualViewport) ['resize', 'scroll'].forEach((e) => window.visualViewport.addEventListener(e, () => { if (S.pk && diHP2()) posPk(); }));
 document.addEventListener('scroll', () => { const p = document.querySelector('.pkpop'); if (p && p.style.position === 'fixed') posPk(); }, { capture: true, passive: true });

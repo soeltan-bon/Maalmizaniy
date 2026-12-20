@@ -282,8 +282,6 @@ function inputA(el, ketik) {
   if (ketik) { const b = document.querySelector('.kvt-laci [data-a="aSimpan"]'); if (b && L.j !== 'awal') b.disabled = !aKotor(); } else gambarNanti();
   return true;
 }
-document.addEventListener('click', (ev) => { if (S.agE && !ev.target.closest('.kvg-pop,.kvg-s.bisa')) { S.agE = null; render(); } });
-document.addEventListener('keydown', (ev) => { if (!S.agE) return; if (ev.key === 'Escape') { ev.stopPropagation(); S.agE = null; render(); } else if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.i === 'aE') { ev.preventDefault(); inputA(ev.target, true); A.aSelOk().then(render); } }, true);
 /* lonceng: hanya bulan terakhir yang korannya ada (bulan berjalan yang korannya belum diimpor tidak diributkan) */
 function notifA() {
   const D = S.D, ym = X.docs.map((d) => d.rekon).sort().pop(); if (!ym || !D.ang.length) return [];
@@ -294,4 +292,4 @@ function notifA() {
   return out;
 }
 
-document.addEventListener('change', (ev) => { const el = ev.target; if (!el.dataset || el.dataset.i !== 'aTrAksi') return; aG().trAksi = el.value; render(); }, true);
+

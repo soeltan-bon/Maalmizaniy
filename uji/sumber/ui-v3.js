@@ -663,8 +663,6 @@ Object.assign(A, {
   },
   async perGeser(el) { const g = perGeser(tahunAktif(), +el.dataset.v); if (!g) return; S.perPop = false; if (g.id) return A.rvGeser({ dataset: { v: g.id } }); S.thn = g.thn; S.bln = g.bln; S.perPilih = true; S.anim.data = true; }
 });
-document.addEventListener('click', (ev) => { if (S.perPop && !ev.target.closest('.kv4-perw')) { S.perPop = false; render(); } });
-document.addEventListener('keydown', (ev) => { if (S.perPop && ev.key === 'Escape') { ev.stopPropagation(); S.perPop = false; render(); } }, true);
 function inputRv(el, ketik) {
   const k = el.dataset.i, I = S.trx;
   if (!I) return false;

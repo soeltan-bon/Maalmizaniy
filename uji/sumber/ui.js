@@ -700,6 +700,57 @@ function terapkanTema() {
   const m = lsAmbil('mzu.mode', 'gelap'), g = m === 'gelap' || (m === 'sistem' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', g); document.documentElement.dataset.theme = g ? 'dark' : 'light';
 }
+/* ===== PENGATUR · satu tempat untuk isian, Enter, Esc, dan klik di luar (Rapikan 21 Des) =====
+   Isian memakai data-i. Fitur TIDAK memasang document.addEventListener sendiri: cukup menulis fungsi inputX(el, ketik)
+   lalu mendaftarkannya di sini (urutan = siapa yang ditanya dulu), atau menambah baris di ENTER / LAPIS. */
+const PENGATUR = {
+  tekan: false, tunda: false,
+  // input (ketik = true) dan change (ketik = false) di #app
+  isian(el, ketik) {
+    const k = el.dataset && el.dataset.i;
+    if (ketik && el.classList && el.classList.contains('kvt-nom')) NOM.ketik(el);   // titik ribuan & kalkulator dulu, baru nilainya dibaca
+    if (!k || (!ketik && (k === 'pkCari' || k === 'rvCari'))) return;
+    if (inputT(el, ketik) || inputA(el, ketik) || inputL(el, ketik)) return;
+    if (ketik) { if (k === 'hCepat') inputH(el); else if (k === 'fcari') inputFilter(el); else if (k === 'rvCari') inputRv(el, true); else if (k === 'pkCari' || k === 'pkBaru') inputB(el, true); return; }
+    if (k === 'aTrAksi') { aG().trAksi = el.value; render(); return; }
+    if (inputX(el)) return;
+    if (k === 'kvcPeta') { kvcPeta(el).then(render); return; }
+    if (!inputRv(el, false) && !inputB(el, false) && !inputFilter(el)) inputImpor(el);
+  },
+  // Enter pada isian tertentu (data-i → aksi). Hasil janji = digambar ulang sesudah selesai.
+  ENTER: {
+    cCepat: () => A.cCepat(),
+    hCepat: () => A.hCepat(),
+    aE: (el) => { if (!S.agE) return false; inputA(el, true); return A.aSelOk(); },
+    pkObjBaru: () => S.pk ? A.pkObj({ dataset: {} }) : false,
+    pkBaru: () => S.pk ? A.pkBaruSimpan() : false,
+    pkCari: (el) => { if (!S.pk) return false; S.pk.q = el.value; render(); if (!S.pk.pertama) return false; terapkanPilih(S.pk.key, S.pk.n, S.pk.pertama); S.pk = null; },
+  },
+  enter(ev) {
+    const el = ev.target; if (!el || !el.dataset) return;
+    if (el.classList.contains('kvt-nom')) NOM.selesai(el);
+    const f = PENGATUR.ENTER[el.dataset.i]; if (!f) return;
+    const r = f(el); if (r === false) return; ev.preventDefault();
+    if (r && typeof r.then === 'function') r.then(render); else render();
+  },
+  // lapisan kecil yang tertutup oleh klik di luar dan Esc (dari yang paling atas)
+  LAPIS: [
+    { buka: () => S.pk, di: '.pkpop,[data-a=pkBuka]', tutup: () => { S.pk = null; } },
+    { buka: () => S.agE, di: '.kvg-pop,.kvg-s.bisa', tutup: () => { S.agE = null; } },
+    { buka: () => S.perPop, di: '.kv4-perw', tutup: () => { S.perPop = false; } },
+    { buka: () => S.tDim, di: '.kvt-sw,.kvn-chip', tutup: () => { S.tDim = null; }, escRantai: true },
+  ],
+  luar(ev) { let n = 0; PENGATUR.LAPIS.forEach((l) => { if (l.buka() && !ev.target.closest(l.di)) { l.tutup(); n++; } }); if (n) render(); },
+  // Esc: lapisan kecil dulu, lalu laci/dialog dari yang paling atas
+  esc(ev) {
+    const l = PENGATUR.LAPIS.find((x) => !x.escRantai && x.buka()); if (l) { ev.stopPropagation(); l.tutup(); render(); return; }
+    if (S.tanya) return;
+    if (S.dokLagi) S.dokLagi = false; else if (S.intip && !S.notif && !S.catat && (!S.tU || S.intip.atas)) S.intip = null; else if (S.notif) A.notifTutup(); else if (S.bkL) S.bkL = null; else if (S.tDim) S.tDim = null; else if (S.catat) { A.cTutup().then(render); return; } else if (S.tU) { A.tTutup().then(render); return; } else if (S.agL) { A.aTutup().then(render); return; } else if (S.lL) { A.lTutup().then(render); return; } else if (S.xL) { S.xL = null; render(); return; } else if (S.form) S.form = null; else if (S.lKoran) S.lKoran = null; else return; render();
+  },
+};
+/* gambar ulang setelah isian selesai — ditunda sampai klik yang sedang berlangsung selesai, supaya tombol yang diklik tidak terganti di tengah klik;
+   tanggal: menunggu kotaknya ditinggalkan (tiap angka yang diketik sudah memicu "change") */
+function gambarNanti() { if (PENGATUR.tekan) { PENGATUR.tunda = true; return; } setTimeout(() => { if (S.scr === 'app') render(); }, 0); }
 function pasang() {
   const app = $('#app');
   app.addEventListener('click', async (ev) => {
@@ -709,10 +760,14 @@ function pasang() {
     await fn(el, ev); render();
   });
   app.addEventListener('submit', async (ev) => { ev.preventDefault(); const form = ev.target, fn = F[form.dataset.f]; if (!fn) return; await fn(new FormData(form), form); render(); });
-  app.addEventListener('change', (ev) => { const el = ev.target; if (!el.dataset.i || el.dataset.i === 'pkCari' || el.dataset.i === 'rvCari') return; if (inputT(el, false) || inputA(el, false) || inputL(el, false) || inputX(el)) return; if (el.dataset.i === 'kvcPeta') { kvcPeta(el).then(render); return; } if (!inputRv(el, false) && !inputB(el, false) && !inputFilter(el)) inputImpor(el); });
-  app.addEventListener('input', (ev) => { const k = ev.target.dataset.i; if (inputT(ev.target, true) || inputA(ev.target, true) || inputL(ev.target, true)) return; if (k === 'fcari') inputFilter(ev.target); else if (k === 'rvCari') inputRv(ev.target, true); else if (k === 'pkCari' || k === 'pkBaru') inputB(ev.target, true); });
-  ['click', 'keydown'].forEach((e) => document.addEventListener(e, () => { if (S.scr === 'app') mulaiTimer(); }, { passive: true }));
-  document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || S.tanya || S.pk) return; if (S.dokLagi) S.dokLagi = false; else if (S.intip && !S.notif && !S.catat && (!S.tU || S.intip.atas)) S.intip = null; else if (S.notif) A.notifTutup(); else if (S.bkL) S.bkL = null; else if (S.tDim) S.tDim = null; else if (S.catat) { A.cTutup().then(render); return; } else if (S.tU) { A.tTutup().then(render); return; } else if (S.agL) { A.aTutup().then(render); return; } else if (S.lL) { A.lTutup().then(render); return; } else if (S.xL) { S.xL = null; render(); return; } else if (S.form) S.form = null; else if (S.lKoran) S.lKoran = null; else return; render(); });
+  app.addEventListener('change', (ev) => PENGATUR.isian(ev.target, false));
+  app.addEventListener('input', (ev) => PENGATUR.isian(ev.target, true));
+  document.addEventListener('keydown', (ev) => { if (S.scr === 'app') mulaiTimer(); if (ev.key === 'Escape') PENGATUR.esc(ev); else if (ev.key === 'Enter') PENGATUR.enter(ev); }, true);
+  document.addEventListener('click', (ev) => { if (S.scr === 'app') mulaiTimer(); PENGATUR.luar(ev); });
+  document.addEventListener('focusin', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.tip(ev.target); }, true);
+  document.addEventListener('focusout', (ev) => { const el = ev.target; if (el.classList && el.classList.contains('kvt-nom')) NOM.selesai(el); if (inputT.tgl && el.type === 'date' && el.isConnected) { inputT.tgl = false; gambarNanti(); } }, true);
+  document.addEventListener('pointerdown', () => { PENGATUR.tekan = true; }, true);
+  ['pointerup', 'pointercancel'].forEach((e) => document.addEventListener(e, () => setTimeout(() => { PENGATUR.tekan = false; if (PENGATUR.tunda) { PENGATUR.tunda = false; render(); } }, 40), true));
   window.addEventListener('pagehide', () => { if (simpanSnap.t) { clearTimeout(simpanSnap.t); simpanSnapNow(); } });
 }
 function boot() { terapkanTema(); pasang(); S.scr = SEC.adaPin() ? 'pin' : 'buatpin'; render(); }

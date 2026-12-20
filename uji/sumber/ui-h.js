@@ -127,5 +127,4 @@ Object.assign(A, {
   }
 });
 KOTAK_CARI.add('hCepat');
-document.addEventListener('input', (ev) => { const el = ev.target; if (!el.dataset || el.dataset.i !== 'hCepat') return; hG().q = el.value; clearTimeout(hG.t); hG.t = setTimeout(render, diHP2() ? 280 : 160); }, true);
-document.addEventListener('keydown', (ev) => { const el = ev.target; if (ev.key !== 'Enter' || !el.dataset || el.dataset.i !== 'hCepat') return; ev.preventDefault(); A.hCepat(); render(); });
+function inputH(el) { hG().q = el.value; clearTimeout(hG.t); hG.t = setTimeout(render, diHP2() ? 280 : 160); return true; }   // dipanggil PENGATUR (ui.js)

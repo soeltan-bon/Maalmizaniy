@@ -427,16 +427,4 @@ function inputT(el, ketik) {
   if (ketik) { const b = document.querySelector('[data-a="tSimpan"]'); if (b && k !== 'cN') b.disabled = !tKotor(); } else if (el.type === 'date') { const b = document.querySelector('[data-a="tSimpan"]'); if (b && k === 'tN') b.disabled = !tKotor(); inputT.tgl = true; } else gambarNanti();
   return true;
 }
-/* gambar ulang setelah isian selesai — ditunda sampai klik yang sedang berlangsung selesai, supaya tombol yang diklik tidak terganti di tengah klik;
-   tanggal: menunggu kotaknya ditinggalkan (tiap angka yang diketik sudah memicu "change") */
-let tekan = false, tunda = false;
-function gambarNanti() { if (tekan) { tunda = true; return; } setTimeout(() => { if (S.scr === 'app') render(); }, 0); }
-document.addEventListener('pointerdown', () => { tekan = true; }, true);
-['pointerup', 'pointercancel'].forEach((e) => document.addEventListener(e, () => setTimeout(() => { tekan = false; if (tunda) { tunda = false; render(); } }, 40), true));
-document.addEventListener('focusout', (ev) => { if (inputT.tgl && ev.target.type === 'date' && ev.target.isConnected) { inputT.tgl = false; gambarNanti(); } }, true);
-document.addEventListener('input', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.ketik(ev.target); }, true);
-document.addEventListener('focusout', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.selesai(ev.target); }, true);
-document.addEventListener('focusin', (ev) => { if (ev.target.classList && ev.target.classList.contains('kvt-nom')) NOM.tip(ev.target); }, true);
-document.addEventListener('keydown', (ev) => { const el = ev.target; if (ev.key !== 'Enter' || !el.dataset) return;
-  if (el.classList.contains('kvt-nom')) NOM.selesai(el); if (el.dataset.i === 'cCepat') { ev.preventDefault(); A.cCepat(); render(); } });
-document.addEventListener('click', (ev) => { if (S.tDim && !ev.target.closest('.kvt-sw,.kvn-chip')) { S.tDim = null; render(); } });
+/* gambarNanti, nominal (NOM), Enter, klik di luar: PENGATUR di ui.js */
