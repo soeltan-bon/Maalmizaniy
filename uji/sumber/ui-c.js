@@ -54,7 +54,14 @@ function vPelengkap() {
   if (Object.keys(ptk).length) h += '<details class="card pad kvc-peta kvc-ptk"' + (C.petaBuka ? ' open' : '') + '><summary data-a="kvcPetaBuka"><b>Peta metode bayar</b> <span class="sm t-muted">' + Object.keys(ptk).map((l) => esc((l || '(kosong)') + ' → ' + peta[l])).join(' · ') + ' · klik untuk mengubah</span></summary>' +
     Object.keys(ptk).map((l) => '<div class="kvc-prow"><b>' + esc(l || '(kosong)') + '</b><span class="t-muted">' + ptk[l] + ' pembayaran</span><select data-i="kvcPeta" data-k="' + esc(l) + '" aria-label="Akun untuk ' + esc(l) + '">' + [...new Set(ak.map((a) => a.nama).concat(peta[l] !== 'abaikan' ? [peta[l]] : []))].map((a) => '<option value="' + esc(a) + '"' + (a === peta[l] ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '<option value="abaikan"' + (peta[l] === 'abaikan' ? ' selected' : '') + '>abaikan</option></select></div>').join('') + '</details>';
   // tabel pasangan
-  const nk = 6, rows = M.map((o, i) => ({ o, s: st[i] })).filter((x) => lolos(x.s));
+  const nk = 7, rows = M.map((o, i) => ({ o, s: st[i] })).filter((x) => lolos(x.s));
+  C.cek = C.cek || {}; const bisaCek = rows.filter((x) => x.o.st === 'cocok').map((x) => x.o.r.id); C.urut = bisaCek;
+  Object.keys(C.cek).forEach((id) => { if (!bisaCek.includes(id)) delete C.cek[id]; });   // yang tidak tampil (saringan) tidak ikut
+  const nCek = Object.keys(C.cek).length, semuaCek = bisaCek.length && nCek === bisaCek.length;
+  if (nCek) { const jm = M.filter((o) => C.cek[o.r.id]).reduce((a, o) => a + o.r.sen, 0);
+    h += '<section class="card pad kv-simpan kvt-massal kvc-massal"><span><b>' + nCek + ' dipilih</b> <span class="num kv4-min">−' + rp(jm) + '</span></span>' +
+      '<span class="kvc-mpil">' + pemilih('kvcMassal', '*', 'Keluar', '', '', 'full', '', 'Kategori untuk ' + nCek + ' baris…') + '</span>' +
+      '<button class="btn" data-a="kvcMAksi" data-v="">Lengkapi</button><button class="btn" data-a="kvcMAksi" data-v="lewati">Lewati</button><button class="btn" data-a="kvcCekBatal">Batal pilih</button></section>'; }
   const body = rows.map(({ o, s }) => {
     const r = o.r, T = KVC_ST[s] || ['!', s, 'merah'], U = o.st === 'cocok' ? KVC.ubah(D, o, C.pil[r.id]) : null, lw = C.aksi[r.id] === 'lewati';
     const tk = o.k && D.trx.find((t) => t.kvId === o.k.id);   // klik = buka transaksi baris koran itu
@@ -64,13 +71,14 @@ function vPelengkap() {
     const aksi = o.st === 'cocok' ? '<span class="kv-seg kvc-aksi"><button class="' + (!lw ? 'on' : '') + '" data-a="kvcAksi" data-k="' + r.id + '" data-v="">Lengkapi</button><button class="' + (lw ? 'on' : '') + '" data-a="kvcAksi" data-k="' + r.id + '" data-v="lewati">Lewati</button></span>'
       : o.st === 'belum-trx' ? '<button class="btn" data-a="rvBuka" data-v="' + esc(o.k.doc) + '">Kategorikan ›</button>' : '';
     const lebar = !subjek && !aksi;   // tanpa pilihan: keterangannya memakai sisa lebar baris
-    return '<tr class="kv3-r' + (lw || ['abaikan', 'lengkap', 'pecah', 'pindah', 'kunci'].includes(s) ? ' kvc-redup' : '') + '"><td class="t-muted">' + esc(MZ.tglLabel(r.tgl).replace(/ \d{2}(\d{2})$/, ' $1')) + '</td>' +
+    const cb = o.st === 'cocok' ? '<input type="checkbox" data-a="kvcCek" data-k="' + esc(r.id) + '"' + (C.cek[r.id] ? ' checked' : '') + ' aria-label="pilih baris ini" title="Shift+klik = pilih satu rentang">' : '';
+    return '<tr class="kv3-r' + (lw || ['abaikan', 'lengkap', 'pecah', 'pindah', 'kunci'].includes(s) ? ' kvc-redup' : '') + (C.cek[r.id] ? ' kvc-dicek' : '') + '"><td class="kvc-cek">' + cb + '</td><td class="t-muted">' + esc(MZ.tglLabel(r.tgl).replace(/ \d{2}(\d{2})$/, ' $1')) + '</td>' +
       '<td class="kv-cb"><span title="' + esc(r.barang || r.ket) + '">' + badge('', r.sumber, KVC_SUMBER[r.sumber] || 'abu', '', '', 0) + (r.dua ? ' ' + badge('', 'GoPay', 'biru', '', '', 0) : '') + ' ' + esc(r.ket) + '</span><span class="sm t-muted">' + esc([r.merch, r.kartu ? (M.kartu[r.kartu].akun && M.kartu[r.kartu].akun !== 'abaikan' ? M.kartu[r.kartu].akun + ' · ' : '') + 'kartu xx-' + r.kartu + (r.coins ? ' + Coins' : '') : r.bayar].filter(Boolean).join(' · ')) + '</span></td>' +
       '<td class="r num kv4-min">−' + rp(r.sen) + '</td><td' + (lebar ? ' colspan="3"' : '') + '>' + badge(T[0] || IK.kunci, T[1], T[2], '', '', 0) + (o.why && !['cocok', 'lengkap'].includes(s) ? '<div class="sm t-muted kvc-why">' + esc(o.why) + '</div>' : '') + '<div class="kvc-kor">' + koran + (o.lemah && o.st === 'cocok' ? '<div class="sm t-warn">catatan bank tidak menyebut Gojek, cek</div>' : '') + (o.pilih ? '<button class="kv4-link kvt-link" data-a="kvcKoran" data-k="' + r.id + '" data-v="">Lepas pilihan</button>' : '') + (o.calon || []).map((k) => '<button class="btn kvi-calon" data-a="kvcKoran" data-k="' + r.id + '" data-v="' + esc(k.id) + '"><b>Pakai ini?</b> ' + tglPendek(k.tgl) + ' · ' + esc(k.akun) + ' · ' + rp(k.debet) + '<small class="ell">' + esc(KV.rapi(k.cb)) + '</small></button>').join('') + '</div></td>' +
       (lebar ? '' : '<td>') + subjek + (o.st === 'cocok' && !lw && !o.dariPindah && !C.pil[r.id] && !KVC.termuat(o.t, r) ? '<div class="sm t-warn kvc-ubah" title="Subjek ini berasal dari transaksi yang sudah tersimpan; isi barangnya tidak dikenali.">? subjek dari koran — cek</div>' : U && U.subj && !lw && !o.dariPindah ? '<div class="sm t-muted kvc-ubah">sebelumnya ' + esc(o.t.subj || 'kosong') + '</div>' : '') + (U && !lw && s !== 'pilih' ? '<div class="sm ' + (ubahL.length ? 'kv4-plus' : 't-muted') + ' kvc-ubah">' + (ubahL.length ? '+ ' + esc(ubahL.join(', ')) : 'sudah lengkap') + '</div>' : '') + (o.dariPindah && !lw ? '<div class="sm t-warn kvc-ubah">⇄ pindah ke ' + esc(o.t.akunPindah) + ' → jadi pengeluaran' + (o.dobel ? '; catatan belanja yang sama di sana (' + tglPendek(o.dobel.tgl) + ') diganti' : '') + '</div>' : '') + (lebar ? '' : '</td><td class="r">' + aksi + '</td>') + '</tr>';
   }).join('');
-  h += '<section class="card kv3-koran"><div class="tbsc"><table class="tb kv3-ktb kvc-tb"><colgroup><col class="kvc-c1"><col class="kvc-c2"><col class="kvc-c3"><col><col class="kvc-c5"><col class="kvc-c6"></colgroup>' +
-    '<thead><tr><th>Tgl</th><th>Rincian</th><th class="r">Jumlah</th><th>Baris koran &amp; transaksi</th><th>Subjek</th><th class="r">Aksi</th></tr></thead><tbody>' + (body || '<tr><td colspan="' + nk + '" class="empty">Tidak ada baris yang cocok dengan saringan.</td></tr>') + '</tbody></table></div></section>';
+  h += '<section class="card kv3-koran"><div class="tbsc"><table class="tb kv3-ktb kvc-tb"><colgroup><col class="kvc-c0"><col class="kvc-c1"><col class="kvc-c2"><col class="kvc-c3"><col><col class="kvc-c5"><col class="kvc-c6"></colgroup>' +
+    '<thead><tr><th class="kvc-cek">' + (bisaCek.length ? '<input type="checkbox" data-a="kvcCekSemua"' + (semuaCek ? ' checked' : '') + ' aria-label="pilih semua yang tampil" title="Pilih semua baris yang tampil (ikut saringan)">' : '') + '</th><th>Tgl</th><th>Rincian</th><th class="r">Jumlah</th><th>Baris koran &amp; transaksi</th><th>Subjek</th><th class="r">Aksi</th></tr></thead><tbody>' + (body || '<tr><td colspan="' + nk + '" class="empty">Tidak ada baris yang cocok dengan saringan.</td></tr>') + '</tbody></table></div></section>';
   return h;
 }
 
@@ -87,6 +95,14 @@ async function kvcSimpan() {
 
 Object.assign(A, {
   kvcSaring(el) { S.kvc.saring = el.dataset.v; S.anim.data = true; },
+  // pilih banyak baris: centang, Shift+klik = rentang (urutan yang tampil), centang di kepala = semua yang tampil
+  kvcCek(el, ev) { const C = S.kvc, id = el.dataset.k, on = !C.cek[id], L = C.urut || [];
+    if (ev && ev.shiftKey && C.cekAkhir && L.includes(C.cekAkhir)) { const [a, b] = [L.indexOf(C.cekAkhir), L.indexOf(id)].sort((x, y) => x - y); L.slice(a, b + 1).forEach((x) => { if (on) C.cek[x] = 1; else delete C.cek[x]; }); }
+    else if (on) C.cek[id] = 1; else delete C.cek[id];
+    C.cekAkhir = id; },
+  kvcCekSemua() { const C = S.kvc, L = C.urut || []; if (L.length && L.every((x) => C.cek[x])) C.cek = {}; else L.forEach((x) => { C.cek[x] = 1; }); },
+  kvcCekBatal() { S.kvc.cek = {}; },
+  kvcMAksi(el) { const C = S.kvc; Object.keys(C.cek || {}).forEach((id) => { if (el.dataset.v) C.aksi[id] = el.dataset.v; else delete C.aksi[id]; }); },
   kvcAksi(el) { const id = el.dataset.k; if (el.dataset.v) S.kvc.aksi[id] = el.dataset.v; else delete S.kvc.aksi[id]; },
   kvcKoran(el) { const C = S.kvc, id = el.dataset.k; C.kor = C.kor || {}; if (el.dataset.v) C.kor[id] = el.dataset.v; else { delete C.kor[id]; delete C.pil[id]; } },
   kvcSimpan() { return kvcSimpan(); },

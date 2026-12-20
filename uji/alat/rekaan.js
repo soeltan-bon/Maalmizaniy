@@ -40,7 +40,8 @@ function rekaanMZ(kini) {
     'BCA 1001': [['01', 'GAJI KANTOR REKAAN', 15000000], ['03', 'TRSF E-BANKING DB 2002 TABUNGAN', -2000000], ['05', 'QR 0012 TOKO SAYUR', -385000], ['08', 'BAYAR LISTRIK PASCABAYAR', -612500],
       ['10', 'PEMBAYARAN KARTU KREDIT 3003', -1250000], ['12', 'INTERNET RUMAH REKAAN', -400000], ['14', 'TRSF KE KERABAT CICILAN', -500000], ['16', 'QR 0044 WARUNG REKAAN', -142000], ['18', 'BIAYA ADM', -15000]],
     'BCA 2002': [['03', 'TRSF E-BANKING CR 1001 TABUNGAN', 2000000], ['07', 'SEKOLAH REKAAN SPP', -1750000], ['15', 'QR 0091 APOTEK REKAAN', -96000]],
-    'KK 3003': [['04', 'SPBU REKAAN 31', -450000], ['09', 'WARUNG REKAAN ONLINE', -230000], ['10', 'PAYMENT THANK YOU', 1250000], ['17', 'SPBU REKAAN 31', -380000]],
+    'KK 3003': [['04', 'SPBU REKAAN 31', -450000], ['09', 'WARUNG REKAAN ONLINE', -230000], ['10', 'PAYMENT THANK YOU', 1250000], ['17', 'SPBU REKAAN 31', -380000],
+      ['05', 'GOPAY-GOJEK DKI JAKARTA ID', -68700], ['06', 'GOPAY-GOJEK DKI JAKARTA ID', -21500], ['07', 'GOPAY-GOJEK DKI JAKARTA ID', -29000], ['09', 'GOPAY-GOJEK DKI JAKARTA ID', -99900]],   // Gojek dibayar kartu → Belum dirinci (untuk Pelengkap)
   };
   const doc = (ym, akun, awal, L, sampai) => { const y = ym.slice(0, 4) + '-' + ym.slice(4), rows = L.map(([d, cb, j]) => ({ tgl: y + '-' + d, cb, jml: j }));
     return { bulan: ym, saldoAwal: awal, saldoAkhir: awal + L.reduce((s, x) => s + x[2], 0), rows, dari: y + '-01', sampai: sampai || new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).toISOString().slice(0, 10), kunci: akun.slice(-4), bank: 'BCA', nama: akun.replace(/ /g, '') + '-' + ym + '.pdf', format: /^KK/.test(akun) ? 'BCA Kartu Kredit (PDF)' : 'BCA Tabungan (PDF)' }; };
@@ -66,5 +67,11 @@ function rekaanMZ(kini) {
       const tgl = new Date(Date.parse(kini + 'T00:00:00Z') + h * 864e5).toISOString().slice(0, 10);
       raw = MZ.terapkanLokal(raw, KVT.rencanaCatat(MZ.bangun(raw), { pos, tgl, akun: 'Tunai', jml: j * 100, angId: a, merch: m, ket: k }).R); }); }
   return raw;
+}
+/* pelengkap rekaan: riwayat Gojek yang cocok dengan baris kartu Gojek bulan ini (dibaca seperti PDF Gojek) */
+function pelengkapRekaanMZ() {
+  const D = S.D, ym = D.konv.filter((k) => /GOJEK/.test(k.cb)).map((k) => k.rekon).sort().pop(), nama = ['Pisang Goreng Rekaan', 'Parkir Mal Rekaan', 'Kopi Rekaan', 'Martabak Rekaan'];
+  const rows = D.konv.filter((k) => /GOJEK/.test(k.cb) && k.rekon === ym).map((k, i) => ({ tgl: k.tgl, ref: 'F-' + i, layanan: i === 1 ? 'GoRide' : 'GoFood', dari: nama[i % 4], tujuan: 'Rumah', metode: 'kartu', jml: -k.debet / 100 }));
+  const C = kvcSesi(); KVC.tambah(C, KVC.dariGojek({ rows }, 'gojek-rekaan.pdf'), 'gojek-rekaan.pdf'); C.file = ['gojek-rekaan.pdf']; return rows.length;
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = { rekaanMZ };

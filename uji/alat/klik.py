@@ -82,6 +82,25 @@ def main():
             cek('Jadikan pindah: baris jadi pindah ke BCA 2002 tanpa catatan sementara baru', r and r[0] and r[1] == 'BCA 2002' and ev("S.D.trx.length") == n1, [r, ev("S.D.trx.length"), n1])
             cek('Halaman Pindah mencatatnya sebagai perlu diputuskan', ev("brs().sisa.some((z) => z.t.id === '%s')" % t))
 
+        # 7. Pelengkap: pilih banyak baris (centang, Shift+klik, kepala) → satu kategori → Lengkapi
+        ng = ev("(() => { const n = pelengkapRekaanMZ(); ke('pelengkap'); render(); return n; })()"); page.wait_for_timeout(300)
+        nc = ev("kvcM().filter((o) => o.st === 'cocok').length")
+        cek('Pelengkap rekaan: baris Gojek cocok ke baris kartu', ng >= 3 and nc == ng, [ng, nc])
+        cb = page.locator('input[data-a="kvcCek"]')
+        cb.nth(0).click(); cb.nth(2).click(modifiers=['Shift']); page.wait_for_timeout(200)
+        cek('Centang + Shift+klik memilih satu rentang (3 baris)', ev("Object.keys(S.kvc.cek).length") == 3, ev("S.kvc.cek"))
+        page.screenshot(path=str(out / 'klik-7-pelengkap-massal.png'))
+        page.locator('.kvc-massal [data-a="pkBuka"]').click(); page.wait_for_timeout(150)
+        page.click('[data-i="pkCari"]'); page.keyboard.type('belanja harian'); page.wait_for_timeout(450); page.keyboard.press('Enter'); page.wait_for_timeout(300)
+        cek('Kategori massal diterapkan ke 3 baris terpilih, pilihan dikosongkan', ev("Object.values(S.kvc.pil).filter((a) => a === 'A02').length") == 3 and ev("!Object.keys(S.kvc.cek).length"), ev("S.kvc.pil"))
+        page.locator('input[data-a="kvcCekSemua"]').click(); page.wait_for_timeout(150)
+        cek('Centang kepala memilih semua yang tampil', ev("Object.keys(S.kvc.cek).length") == nc)
+        page.click('.kvc-massal [data-a="kvcMAksi"][data-v="lewati"]'); page.wait_for_timeout(150)
+        cek('Lewati massal', ev("Object.values(S.kvc.aksi).filter((a) => a === 'lewati').length") == nc)
+        page.click('.kvc-massal [data-a="kvcMAksi"][data-v=""]'); page.click('.kvc-massal [data-a="kvcCekBatal"]'); page.wait_for_timeout(150)
+        cek('Lengkapi massal mengembalikan, Batal pilih mengosongkan', not ev("Object.keys(S.kvc.aksi).length") and not ev("Object.keys(S.kvc.cek).length"))
+        page.screenshot(path=str(out / 'klik-7b-pelengkap-sesudah.png'))
+
         # 6. Esc tidak bentrok: buka laci transaksi lalu Esc
         ev("(() => { const t = S.D.trx[0]; tMulai(t.id); render(); })()"); page.wait_for_timeout(200)
         page.keyboard.press('Escape'); page.wait_for_timeout(300)
