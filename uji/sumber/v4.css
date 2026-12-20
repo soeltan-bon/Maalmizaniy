@@ -686,3 +686,27 @@ select.kvm-ubah{border-color:var(--brand-orange)}
 #app .kvp .ell{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 #app .kvp-cbw{white-space:normal;overflow-wrap:anywhere;font-size:13px}
 .kvg-graf2 div:has(i.g-awal) u{opacity:.35}
+/* ===== Tahap B (21 Des): Pelengkap — aksi Perlu perhatian, dibayar bersamaan, laci Cari di koran ===== */
+.kvc-perlu{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+#app .kvc-perlu .btn{height:30px;padding:0 10px;font-size:12px;justify-content:flex-start;white-space:nowrap}
+#app .kvc-ab{color:var(--color-text-muted)}
+.kvc-gab{margin-top:5px;color:var(--brand-primary);line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.kvc-gab .ell{display:inline}
+.kvc-laci .dr-s{display:flex;flex-direction:column;gap:10px}
+.kvc-cinfo{line-height:1.45}
+.kvc-cbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.kvc-cbar select{max-width:220px}.kvc-cbar .kv-cari{flex:1 1 220px}
+.kvc-ch{margin:6px 0 0;font-size:var(--fs-small);font-weight:700;letter-spacing:.02em}.kvc-ch small{font-weight:400}
+.tb.kvc-ctb{table-layout:fixed}.tb.kvc-ctb td{vertical-align:middle}.tb.kvc-ctb .kv-cb{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tb.kvc-ctb tr.kvc-dicek>td{background:var(--brand-tint)}
+.kvc-csum{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+@media (min-width:700px) and (max-width:1100px){.kvc-tb .kvc-perlu .btn{padding:0 7px}}
+#app .kvc-ctb .kv-cb .pill{height:20px;padding:0 7px;font-size:11px;vertical-align:1px;gap:0}#app .kvc-ctb .kv-cb .pill>i:empty{display:none}.tb.kvc-ctb .kv-cb>span:first-child{display:block}
+@media (min-width:1101px){.kvc-tb col.kvc-c2{width:26%}.kvc-tb col.kvc-c5{width:24%}}
+.kvx-mw{position:relative;display:inline-flex}
+.kvx-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;width:360px;max-width:calc(100vw - 32px);background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;box-shadow:var(--shadow-overlay,0 20px 48px rgba(0,0,0,.28));padding:6px;display:flex;flex-direction:column;gap:2px}
+.kvx-menu>button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:none;border:0;border-radius:8px;padding:9px 10px;color:var(--color-text);cursor:pointer;font:inherit}
+.kvx-menu>button:hover,.kvx-menu>button:focus-visible{background:var(--brand-tint)}.kvx-menu>button b{font-size:13px}.kvx-menu>button small{color:var(--color-text-muted);font-size:12px;line-height:1.4}
+.kvx-mk{padding:6px 10px 4px;border-top:1px solid var(--color-border);margin-top:2px;line-height:1.4}
+.kvx-kosong{display:flex;gap:8px;flex-wrap:wrap}
+.kvx-tabw{padding:0 16px 6px}.kvx-tab small{opacity:.7;margin-left:2px}
+@media (min-width:700px) and (max-width:1100px){.kvc-tb col.kvc-c6{width:124px}#app .kvc-tb .kvc-perlu .btn{padding:0 8px;font-size:12px}}

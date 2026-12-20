@@ -31,6 +31,13 @@ SIAP = """(o) => {
   S.mask = false; S.scr = 'app'; hitung(); ke(o.view); render(); return true;
 }"""
 
+# tampilan khusus (bukan menu): data tambahan dulu, lalu buka halamannya
+SIAP_VIEW = {
+    'pelengkap': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); render(); window.scrollTo(0, 0); }",
+    'pelengkap-cari': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); const o = kvcM().find((x) => x.st === 'tak' && x.r.sen === rekB.gab); kvcCariBuka(o.r.id); render(); }",
+    'excel': "(v) => { if (S.kvc) S.kvc.cari = null; ke('pelengkap'); S.xMenu = true; render(); window.scrollTo(0, 0); }",
+}
+
 def tema(page, t):
     page.evaluate("""(t) => { const g = t === 'gelap'; document.documentElement.classList.toggle('dark', g); document.documentElement.dataset.theme = g ? 'dark' : 'light'; try { localStorage.setItem('mzu.mode', t); } catch (e) {} }""", t)
 
@@ -75,7 +82,7 @@ def main():
             for t in tm:
                 tema(page, t)
                 for v in views:
-                    page.evaluate("(v) => { ke(v); render(); window.scrollTo(0, 0); }", v)
+                    page.evaluate(SIAP_VIEW.get(v, "(v) => { ke(v); render(); window.scrollTo(0, 0); }"), v)
                     page.wait_for_timeout(450)
                     f = out / f'{d}-{t}-{v}.png'
                     page.screenshot(path=str(f), full_page=False)

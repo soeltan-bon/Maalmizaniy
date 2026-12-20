@@ -17,6 +17,8 @@ const ATURAN = {
 
   /* ---------- mencocokkan catatan ---------- */
   HARI_COCOK: 3,                  // catatan manual / pelengkap / CSV ↔ baris koran: nominal sama dan selisih ≤ 3 hari
+  GABUNG_PESANAN: 3,              // pelengkap: 2 s.d. 3 pesanan yang dibayar bersamaan dengan SATU baris koran dicari otomatis
+  HARI_GABUNG: 1,                 //   … pesanan dalam satu pembayaran bersamaan berselisih paling banyak 1 hari (koran tetap ±HARI_COCOK)
 
   /* ---------- tagihan, anggaran, beranda ---------- */
   LUNAS: 0.95,                    // tagihan lunas bila terbayar ≥ 95% (semua layar)

@@ -142,6 +142,96 @@ def main():
         cek('Beranda: pratinjau muncul di bawah bilah', page.locator('.kvh-prbar').count() == 1)
         ev("hG().q = ''; render();")
 
+        # 10. Tahap B · Pelengkap "Perlu perhatian": dibayar bersamaan, Cari di koran (multi), Catat manual, Abaikan
+        ev("(() => { pelengkapRekaanBMZ(); ke('pelengkap'); render(); })()"); page.wait_for_timeout(300)
+        cek('B1 dibayar bersamaan: 2 pesanan Gojek = 1 baris kartu (otomatis)', ev("kvcM().filter((o) => o.gabung && o.st === 'cocok').length") == 2 and page.locator('.kvc-gab').count() == 2)
+        cek('B1 tiga pesanan perlu perhatian dengan tombol aksi', ev("kvcM().filter((o) => o.st === 'tak').length") == 3 and page.locator('[data-a="kvcCari"]').count() == 3)
+        gid = ev("kvcM().find((o) => o.st === 'tak' && o.r.sen === rekB.gab).r.id")
+        page.click('[data-a="kvcCari"][data-k="%s"]' % gid); page.wait_for_timeout(250)
+        cek('B1 Cari: laci terbuka, Pakai mati sebelum memilih', ev("!!S.kvc.cari") and page.locator('[data-a="kvcCariPakai"][disabled]').count() == 1)
+        page.click('input[data-i="kvcCariK"][data-n="%s"]' % ev("rekB.k1")); page.wait_for_timeout(150)
+        page.click('input[data-i="kvcCariK"][data-n="%s"]' % ev("rekB.k2")); page.wait_for_timeout(250)
+        cek('B1 Cari: dua baris koran = pas, Pakai aktif', page.locator('[data-a="kvcCariPakai"]:not([disabled])').count() == 1 and 'pas' in page.locator('.kvc-csum').inner_text())
+        page.locator('.kvc-cbar input[data-i="kvcCariTeks"]').click(); page.keyboard.type('warung'); page.wait_for_timeout(450)
+        cek('B1 Cari: ketik menyaring baris koran, pilihan tetap', page.locator('input[data-i="kvcCariK"]').count() >= 1 and ev("Object.keys(S.kvc.cari.K).length") == 2 and ev("S.kvc.cari.teks") == 'warung')
+        page.screenshot(path=str(out / 'klik-10-cari.png'))
+        page.click('[data-a="kvcCariPakai"]'); page.wait_for_timeout(300)
+        cek('B1 Pakai: pesanan cocok dengan 2 baris koran', ev("(id) => { const o = kvcM().find((x) => x.r.id === id); return o.st === 'cocok' && o.ks.length === 2; }", gid) and not ev("S.kvc.cari"))
+        cid = ev("kvcM().find((o) => o.st === 'tak' && o.r.sen === 5500000).r.id")
+        page.click('[data-a="kvcCatat"][data-k="%s"]' % cid); page.wait_for_timeout(250)
+        cek('B1 Catat manual: laci Catat terisi jumlah & keterangan pesanan', ev("!!S.catat && S.catat.jml === 5500000 && /Sate Rekaan/.test(S.catat.ket)"))
+        ev("S.catat.akun = 'Tunai'; if (!S.catat.angId) S.catat.angId = 'A03'; render();"); page.wait_for_timeout(150)
+        page.click('[data-a="cSimpan"]:not([data-v])')
+        try: tunggu(page, "!S.catat && !sesudahSimpan.p")
+        except Exception: print('   (menunggu habis)', ev("[!!S.catat, S.tanya && S.tanya.judul]"))
+        if ev("!!S.tanya"): page.click('[data-a="tanyaJawab"][data-v="1"]'); tunggu(page, "!S.catat && !sesudahSimpan.p")
+        cek('B1 sesudah disimpan: pesanan berstatus Dicatat manual', ev("(id) => kvcM().find((x) => x.r.id === id).st === 'catat'", cid))
+        aid = ev("kvcM().find((o) => o.st === 'tak').r.id")
+        page.click('[data-a="kvcAbai"][data-k="%s"][data-v="1"]' % aid); page.wait_for_timeout(250)
+        cek('B1 Abaikan: diingat, tidak lagi perlu perhatian', ev("(id) => kvcStatus(kvcM().find((x) => x.r.id === id)) === 'abai'", aid) and ev("kvcPerlu()") == ev("kvcM().filter((o) => kvcStatus(o) === 'cocok').length"))
+        page.click('[data-a="kvcSaring"][data-v="lain"]'); page.wait_for_timeout(200)
+        page.click('[data-a="kvcAbai"][data-k="%s"][data-v=""]' % aid); page.wait_for_timeout(200)
+        cek('B1 Batal abaikan', ev("(id) => kvcStatus(kvcM().find((x) => x.r.id === id)) === 'tak'", aid))
+        ev("S.kvc.saring = ''; render();"); page.wait_for_timeout(150)
+        page.screenshot(path=str(out / 'klik-10b-pelengkap.png'))
+        n0 = ev("S.D.trx.length")
+        page.click('[data-a="kvcSimpan"]'); page.wait_for_timeout(400)
+        cek('B1 Lengkapi: konfirmasi muncul', ev("!!S.tanya"), ev("S.toast && S.toast.t"))
+        if ev("!!S.tanya"): page.click('[data-a="tanyaJawab"][data-v="1"]')
+        try: tunggu(page, "!S.tanya && !sesudahSimpan.p")
+        except Exception: pass
+        cek('B1 sesudah Lengkapi: pesanan bersamaan & dua baris koran sudah lengkap', ev("kvcM().filter((o) => kvcStatus(o) === 'cocok').length") == 0 and ev("kvcM().filter((o) => kvcStatus(o) === 'lengkap').length") >= 4, ev("kvcM().map((o) => kvcStatus(o))"))
+
+        # 11. Tahap B · Dari Excel: satu menu → unduh .xlsx → isi (openpyxl) → impor (pratinjau bertab) → unggah ulang = dilewati
+        sjs = os.environ.get('MZ_SHEETJS', '/tmp/sjs/package/dist/xlsx.full.min.js')
+        ev("S.kvc = null; ke('pelengkap'); render();"); page.wait_for_timeout(200)
+        cek('B3 Pelengkap kosong: kartu Dari Excel lama hilang, ada satu tombol menu', page.locator('.kvx-kartu').count() == 0 and page.locator('[data-a="xMenu"]').count() == 1)
+        page.click('[data-a="xMenu"]'); page.wait_for_timeout(150)
+        cek('B3 menu terbuka berisi Unduh & Impor', page.locator('.kvx-menu [data-a="xUnduh"]').count() == 1 and page.locator('.kvx-menu [data-a="xBukaFile"]').count() == 1)
+        page.screenshot(path=str(out / 'klik-11-menu-excel.png'))
+        page.mouse.click(700, 700); page.wait_for_timeout(150)
+        cek('B3 klik di luar menutup menu', ev("!S.xMenu"))
+        page.click('[data-a="xMenu"]'); page.wait_for_timeout(100)
+        with page.expect_download() as dl: page.click('[data-a="xUnduh"]')
+        f1 = out / 'unduh.xlsx'; dl.value.save_as(str(f1))
+        try:
+            import openpyxl, datetime
+            wb = openpyxl.load_workbook(str(f1)); ws = wb['Catatan manual']
+            cek('B2 unduhan: 5 lembar, Daftar tersembunyi, Id tersembunyi, pilihan bertingkat', wb.sheetnames == ['Petunjuk', 'Catatan manual', 'Talangan', 'Rincian koran', 'Daftar'] and wb['Daftar'].sheet_state == 'hidden' and ws.column_dimensions['A'].hidden and any('OFFSET' in (d.formula1 or '') for d in ws.data_validations.dataValidation))
+            ada = [r for r in ws.iter_rows(min_row=2) if r[1].value]
+            kos = next(r for r in ws.iter_rows(min_row=2) if r[0].value and not r[1].value)
+            for c, v in zip(kos[1:], [datetime.datetime(2026, 12, 3), 'Tunai', 'Keluar', 'Kesehatan', 'Obat', 'Apotek', 45000, 'Apotek X', 'vitamin dari excel']): c.value = v
+            idBaru = kos[0].value
+            if ada: ada[0][9].value = (ada[0][9].value or '') + ' (diubah di excel)'
+            f2 = out / 'isi.xlsx'; wb.save(str(f2))
+            if os.path.exists(sjs):
+                for pola in ['**/xlsx.full.min.js']: page.route(pola, lambda r: r.fulfill(path=sjs, content_type='application/javascript'))
+                page.click('[data-a="xMenu"]'); page.wait_for_timeout(100)
+                with page.expect_file_chooser() as fc: page.click('[data-a="xBukaFile"]')
+                fc.value.set_files(str(f2))
+                try: tunggu(page, "!!S.xL", 15000)
+                except Exception: print('   (xL belum ada)', ev("S.toast && S.toast.t"))
+                X = ev("S.xL && { buku: S.xL.buku, lembar: S.xL.lembar, baru: S.xL.H.filter((o) => o.baru && o.ok).length, ubah: S.xL.H.filter((o) => o.ubah && o.ok).length, sama: S.xL.H.filter((o) => o.sudah).length }")
+                cek('B2 impor .xlsx: pratinjau Catatan manual, 1 baru, %d diubah, sisanya sama' % (1 if ada else 0), X and X['buku'] and X['lembar'] == 'Catatan manual' and X['baru'] == 1 and X['ubah'] == (1 if ada else 0) and X['sama'] == len(ada) - (1 if ada else 0), X)
+                page.screenshot(path=str(out / 'klik-11b-impor-excel.png'))
+                cek('B2 impor .xlsx: tidak ada pesan galat lembar (Daftar/Petunjuk diabaikan)', not ev("S.toast && S.toast.err") and 'tidak ada' not in (ev("S.toast && S.toast.t") or ''), ev("S.toast"))
+                page.click('[data-a="xSimpan"]'); page.wait_for_timeout(400)
+                if ev("!!S.tanya"): page.click('[data-a="tanyaJawab"][data-v="1"]')
+                try: tunggu(page, "!S.xL && !sesudahSimpan.p")
+                except Exception: print('   (menunggu habis)', ev("[!!S.xL, S.toast && S.toast.t]"))
+                cek('B2 Terapkan: catatan baru memakai Id dari file, yang diubah diperbarui', ev("(id) => { const t = S.D.trx.find((x) => x.id === id); return !!(t && t.jml === 4500000 && t.angId === 'A08'); }", idBaru) and (not ada or ev("(id) => /diubah di excel/.test((S.D.trx.find((x) => x.id === id) || {}).ket || '')", ada[0][0].value)))
+                page.click('[data-a="xMenu"]'); page.wait_for_timeout(100)
+                with page.expect_file_chooser() as fc: page.click('[data-a="xBukaFile"]')
+                fc.value.set_files(str(f2))
+                try: tunggu(page, "!!S.xL", 15000)
+                except Exception: pass
+                cek('B2 unggah ulang file yang sama: semua dilewati, Terapkan mati', ev("!!S.xL && S.xL.H.every((o) => o.sudah)") and page.locator('[data-a="xSimpan"][disabled]').count() == 1)
+                ev("S.xL = null; render();")
+            else:
+                print('   (SheetJS tidak ada di', sjs, '— impor .xlsx dilewati)')
+        except ImportError:
+            print('   (openpyxl tidak ada — isi .xlsx dilewati)')
+
         # 6. Esc tidak bentrok: buka laci transaksi lalu Esc
         ev("(() => { const t = S.D.trx[0]; tMulai(t.id); render(); })()"); page.wait_for_timeout(200)
         page.keyboard.press('Escape'); page.wait_for_timeout(300)

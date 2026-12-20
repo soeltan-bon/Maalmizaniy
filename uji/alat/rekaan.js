@@ -78,4 +78,17 @@ function pelengkapRekaanMZ() {
   const rows = D.konv.filter((k) => /GOJEK/.test(k.cb) && k.rekon === ym).map((k, i) => ({ tgl: k.tgl, ref: 'F-' + i, layanan: i === 1 ? 'GoRide' : 'GoFood', dari: nama[i % 4], tujuan: 'Rumah', metode: 'kartu', jml: -k.debet / 100 }));
   const C = kvcSesi(); KVC.tambah(C, KVC.dariGojek({ rows }, 'gojek-rekaan.pdf'), 'gojek-rekaan.pdf'); C.file = ['gojek-rekaan.pdf']; return rows.length;
 }
+/* Tahap B: Pelengkap dengan pesanan yang perlu perhatian (semua karangan).
+   - 68.700 dibayar bersamaan untuk 2 pesanan (40.000 + 28.700) → dipasangkan otomatis;
+   - 21.500 dan 29.000 TIDAK punya pesanan sendiri; satu pesanan 50.500 dibayar dengan keduanya → dicari lewat "Cari di koran";
+   - pesanan 55.000 & 12.000 tanpa baris koran → "Catat manual" dan "Abaikan". */
+function pelengkapRekaanBMZ() {
+  const D = S.D, ym = D.konv.filter((k) => /GOJEK/.test(k.cb)).map((k) => k.rekon).sort().pop(), K = D.konv.filter((k) => /GOJEK/.test(k.cb) && k.rekon === ym).sort((a, b) => a.tgl.localeCompare(b.tgl));
+  const g = (tgl, ref, layanan, dari, jml) => ({ tgl, ref, layanan, dari, tujuan: 'Rumah', metode: 'kartu', jml: -jml }), y = ym.slice(0, 4) + '-' + ym.slice(4), rp = (k) => k.debet / 100;
+  const a1 = Math.round(rp(K[0]) * 0.58), a2 = rp(K[0]) - a1, gab = rp(K[1]) + rp(K[2]);
+  const rows = [g(K[0].tgl, 'B-1', 'GoFood', 'Nasi Rekaan', a1), g(K[0].tgl, 'B-2', 'GoFood', 'Es Teh Rekaan', a2), g(K[2].tgl, 'B-3', 'GoMart', 'Toko Rekaan', gab), g(K[3].tgl, 'B-4', 'GoFood', 'Martabak Rekaan', rp(K[3])),
+    g(y + '-13', 'B-5', 'GoFood', 'Sate Rekaan', 55000), g(y + '-14', 'B-6', 'GoRide', 'Parkir Rekaan', 12000)];
+  S.kvc = null; const C = kvcSesi(); KVC.tambah(C, KVC.dariGojek({ rows }, 'gojek-rekaan-b.pdf'), 'gojek-rekaan-b.pdf'); C.file = ['gojek-rekaan-b.pdf'];
+  return (window.rekB = { gab: Math.round(gab * 100), k1: K[1].id, k2: K[2].id });
+}
 if (typeof module !== 'undefined' && module.exports) module.exports = { rekaanMZ };
