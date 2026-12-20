@@ -252,7 +252,7 @@ function notifA() {
   const D = S.D, ym = X.docs.map((d) => d.rekon).sort().pop(); if (!ym || !D.ang.length) return [];
   const lw = KVA.tagihan(D, X.real, ym, hariA()).filter((o) => o.st === 'lewat'), P = KVA.pos(D, X.real, [ym]), out = [], lbl = MZ.ymLabel(ym, 1);
   if (lw.length) out.push({ w: 'merah', judul: 'Tagihan ' + lbl, c: [{ w: 'merah', ikon: '!', teks: lw.length + ' lewat tempo: ' + lw.slice(0, 3).map((o) => o.nama).join(', ') + (lw.length > 3 ? ', …' : '') }], a: 'aNotif', v: ym + '|tagihan|lewat', aksi: 'Lihat tagihan' });
-  salahBln().slice(0, 5).forEach((u) => out.push({ w: 'kuning', judul: KVA.nama(u.a) + ' terbayar 2× di ' + MZ.ymLabel(u.dari, 1), c: [{ w: 'kuning', ikon: '⇄', teks: MZ.ymLabel(u.ke, 1) + ' kosong · yang ' + MZ.tglLabel(u.t.tgl).replace(/ \d{4}$/, '') + ' mungkin untuk bulan itu' }], a: 'aGeser', v: u.t.id, aksi: 'Periksa' }));
+  salahBln().slice(0, 5).forEach((u) => out.push({ w: 'kuning', judul: KVA.nama(u.a) + ' terbayar 2× di ' + MZ.ymLabel(u.dari, 1), c: [{ w: 'kuning', ikon: '⇄', teks: MZ.ymLabel(u.ke, 1) + ' kosong · yang ' + MZ.tglLabel(u.t.tgl).replace(/ \d{2}(\d{2})$/, ' $1') + ' mungkin untuk bulan itu' }], a: 'aGeser', v: u.t.id, aksi: 'Periksa' }));
   if (P.lewat.length) out.push({ w: 'kuning', judul: 'Anggaran ' + lbl, c: [{ w: 'kuning', ikon: '↑', teks: P.lewat.length + ' kategori lewat: ' + P.lewat.slice(0, 3).map((k) => k.kat).join(', ') + (P.lewat.length > 3 ? ', …' : '') }], a: 'aNotif', v: ym + '|pos|lewat', aksi: 'Lihat anggaran' });
   return out;
 }

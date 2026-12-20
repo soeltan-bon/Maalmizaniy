@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:kunci-20261220r';
+const BUILD = 'MZUJI:catat-20261220s';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'akun', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -341,7 +341,7 @@ function vBarisImpor(d) {
   return '<tr><td colspan="10" style="background:var(--color-surface-2);padding:10px 16px">' +
     (sel ? '<div class="sm" style="margin-bottom:6px"><b class="out">Selisih ' + rp(sel) + '.</b> Biasanya ada baris yang tidak terbaca senilai ' + rp(Math.abs(sel)) + ', atau arah terbalik pada baris bertanda ⚠.</div>' : '') +
     '<div style="overflow-x:auto"><table class="tb" style="table-layout:fixed;"><thead><tr><th style="width:44px">#</th><th style="width:88px">Tanggal</th><th>Catatan bank</th><th class="r" style="width:130px">Jumlah (Rp)</th></tr></thead><tbody>' +
-    d.rows.map((r, k) => { run += r.sen; return '<tr' + (curiga(r) ? ' style="background:var(--color-warning-bg)"' : '') + '><td class="mute">' + (r.no || k + 1) + (curiga(r) ? ' ⚠' : '') + '</td><td class="mute">' + esc(MZ.tglLabel(r.tgl)) + '</td><td class="cb">' + esc(r.cb) + '</td><td class="r num ' + (r.sen > 0 ? 'in' : '') + '">' + (r.sen > 0 ? '+' + rp(r.sen) : '−' + rp(-r.sen)) + '</td></tr>'; }).join('') +
+    d.rows.map((r, k) => { run += r.sen; return '<tr' + (curiga(r) ? ' style="background:var(--color-warning-bg)"' : '') + '><td class="mute">' + (r.no || k + 1) + (curiga(r) ? ' ⚠' : '') + '</td><td class="mute">' + tglPendek(r.tgl) + '</td><td class="cb">' + esc(r.cb) + '</td><td class="r num ' + (r.sen > 0 ? 'in' : '') + '">' + (r.sen > 0 ? '+' + rp(r.sen) : '−' + rp(-r.sen)) + '</td></tr>'; }).join('') +
     '</tbody></table></div></td></tr>';
 }
 function vPeta(t, i) {
@@ -385,7 +385,7 @@ function vForm() {
         : a && a.sem != null && a.tglSem ? '<p class="t-muted sm kv4-span">Koran sudah mencakup ' + esc(MZ.tglLabel(a.tglSem)) + ' — saldo sementara tidak dipakai lagi.</p>' : ''));
   const logo = a ? '<button type="button" class="kv4-logo" data-a="gbPilih" data-j="logo" data-v="' + esc('akun ' + a.nama) + '" title="' + (adaLogo ? 'Ganti logo' : 'Pilih logo') + '">' + logoAkun(a.nama, 56) + '<span class="kv4-lg">' + (adaLogo ? 'Ganti' : '+ Logo') + '</span></button>' : '';
   return '<div class="drawer-bg kv-bg' + S.drAnim + '" data-a="formTutup"></div><aside class="drawer lebar kv-laci kv-laci-akun' + S.drAnim + '" role="dialog" aria-label="Akun"><div class="dr-h kv4-fh">' + logo + '<div style="flex:1;min-width:0"><b class="kv-judul">' + (a ? esc(a.nama) : 'Akun baru') + '</b><div class="t-muted ell">' + (a ? esc(JENIS[a.jenis] || a.tipe) + (sal && X.bulan.length ? ' · saldo ' + esc(MZ.ymLabel(X.bulan[X.bulan.length - 1], 1)) + ' ' + rp(sal.per[X.bulan[X.bulan.length - 1]]) : '') : 'baris baru di sheet Akun (spreadsheet UJI)') + '</div>' + '</div><button class="ib" data-a="formTutup" aria-label="Tutup">✕</button></div>' +
-    '<form data-f="akun" data-k="' + esc(S.form.nama || '') + '" class="kv-formlaci"><div class="dr-s kv4-fs">' + isi + '</div><div class="catft">' + (a ? '<button type="button" class="btn" data-a="keTrxAkun" data-v="' + esc(a.nama) + '">≡ Transaksi (' + nTrx + ')</button>' + (X.docs.some((x) => x.akun === a.nama) ? '<button type="button" class="btn" data-a="lKoranBuka" data-v="' + esc(a.nama) + '" style="margin-right:auto">≡ Koran ' + esc(tahunAktif().thn) + '</button>' : '<span style="margin-right:auto"></span>') : '<span style="margin-right:auto"></span>') + '<button type="button" class="btn" data-a="formTutup">Batal</button><button class="btn pri">Simpan ke sheet</button></div></form></aside>';
+    '<form data-f="akun" data-k="' + esc(S.form.nama || '') + '" class="kv-formlaci"><div class="dr-s kv4-fs">' + isi + '</div><div class="catft">' + (a ? '<button type="button" class="btn pri" data-a="cBuka" data-v="' + esc(a.nama) + '" title="Catat transaksi di ' + esc(a.nama) + '">' + IKT.tambah + ' Catat</button><button type="button" class="btn" data-a="keTrxAkun" data-v="' + esc(a.nama) + '">≡ Transaksi (' + nTrx + ')</button>' + (X.docs.some((x) => x.akun === a.nama) ? '<button type="button" class="btn" data-a="lKoranBuka" data-v="' + esc(a.nama) + '" style="margin-right:auto">≡ Koran ' + esc(tahunAktif().thn) + '</button>' : '<span style="margin-right:auto"></span>') : '<span style="margin-right:auto"></span>') + '<button type="button" class="btn" data-a="formTutup">Batal</button><button class="btn pri">Simpan ke sheet</button></div></form></aside>';
 }
 
 /* kotak cari: saat diketik layar diperbarui di sekelilingnya, kotaknya sendiri tidak pernah diganti.
@@ -427,6 +427,7 @@ function render() {
       if (S.notif) h += vNotif(); else if (S.xL) h += vLaciX(); else if (S.catat) h += vLaciCatat(); else if (S.tU) h += vLaciT(); else if (S.agL) h += vLaciA(); else if (S.lL) h += vLaciL(); else if (S.form) h += vForm(); else if (S.lKoran) h += vLaciKoran();
       if (S.intip && !S.notif && !S.catat && (!S.tU || S.intip.atas)) h += vIntip();
       if (S.bkL) h += vBuktiLihat();
+      if (diHP2() && !S.notif && !S.catat && !S.tU && !S.agL && !S.lL && !S.xL && !S.tDim && !(S.tSel && S.tSel.size) && S.view !== 'review') h += '<button class="kvt-fab" data-a="cBuka"' + (S.form && S.form.nama ? ' data-v="' + esc(S.form.nama) + '"' : S.lKoran ? ' data-v="' + esc(S.lKoran) + '"' : '') + ' aria-label="Catat transaksi">' + SVG('<path d="M12 5v14M5 12h14"/>', 24) + '</button>';
     }
  } catch (e) { console.error(e); S.notif = false; S.lKoran = null; S.form = null; S.tU = null; S.catat = null; S.agL = null; S.lL = null; S.xL = null; S.agE = null; S.pk = null; h = '<main><div class="card pad out">Gagal menampilkan: ' + esc(e.message) + '</div></main>'; }
   if (ANTRI.err && S.scr === 'app') h += '<div class="antri-err" role="alert"><b>' + ANTRI.L.length + ' perubahan belum terkirim</b><span>' + esc(ANTRI.err) + '</span><button class="btn" data-a="antriCoba">Coba lagi</button><button class="btn" data-a="antriBuang" style="color:var(--color-danger)">Buang &amp; muat ulang</button></div>';

@@ -501,3 +501,5 @@ button.kvl-br2{all:unset;box-sizing:border-box;display:grid;grid-template-column
 .kvl-lain{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:10px 12px;border:1px dashed var(--color-border);border-radius:10px;background:none;color:var(--color-text-secondary);font:inherit;cursor:pointer;text-align:left}.kvl-lain span:first-child{flex:1}.kvl-lain:hover{background:var(--color-surface-2)}
 .kvk-btn{padding:4px 10px;font-size:12px}
 .kvt-mpj{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-text-secondary)}.kvt-mket{font-size:12px}
+.kvl-tbl tr.kvl-ini td{background:color-mix(in srgb,var(--brand-primary) 8%,transparent)}.kvl-tbl tr.kvl-ini td:first-child{box-shadow:inset 3px 0 0 var(--brand-primary)}
+.kv3-catat{margin-right:6px;white-space:nowrap}

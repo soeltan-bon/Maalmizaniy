@@ -172,7 +172,7 @@ function terapkanPilih(key, n, v) {
 }
 
 /* ---------- tinjau ---------- */
-const tglPendek = (t) => esc(MZ.tglLabel(t).replace(/ \d{4}$/, ''));
+const tglPendek = (t) => esc(MZ.tglLabel(t).replace(/ \d{2}(\d{2})$/, ' $1'));   // 24 Jan 26: tahun 2 digit di semua baris
 const jmlSel = (x) => '<td class="r num ' + (x.pos === 'Masuk' ? 'in' : '') + '">' + (x.pos === 'Masuk' ? '+' : '−') + rp(x.jml) + '</td>';
 function vPecahB(x) {
   const I = S.trx, k = I.K[x.n], tot = k.bagian.reduce((s, b) => s + b.jml, 0), sisa = x.jml - tot;
