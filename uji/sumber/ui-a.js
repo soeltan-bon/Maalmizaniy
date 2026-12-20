@@ -13,7 +13,7 @@ function chipA() {
   if (g.q) L.push(chipN('Cari', g.q, '', 'data-a="aCariX"')); return L;
 }
 function bilahA(hp) {
-  const g = aG(), tabs = [['pos', 'Kategori'], ['tagihan', 'Tagihan'], ['bulan', 'Setahun']];
+  const g = aG(), tabs = [['pos', 'Kategori'], ['tagihan', 'Tagihan'], ['bulan', 'Setahun'], ['tren', 'Tren']];
   return '<span class="kv-seg kvg-tab">' + tabs.map(([v, l]) => '<button class="' + (g.tab === v ? 'on' : '') + '" data-a="aTab" data-v="' + v + '">' + l + '</button>').join('') + '</span>' +
     '<label class="kv-cari kvn-cari">' + IKCARI + '<input type="search" data-i="aCari" value="' + esc(g.q) + '" placeholder="' + (g.tab === 'tagihan' ? 'Cari tagihan…' : 'Cari kategori, subjek…') + '" aria-label="Cari" enterkeyhint="search"></label>';
 }
@@ -24,7 +24,7 @@ function vAnggaran() {
   const D = S.D, g = aG();
   if (!D.ang.length) return '<section class="card pad empty">Sheet Anggaran UJI masih kosong. Salin sheet Anggaran asli ke spreadsheet UJI, atau tambah subjek lewat <b>+ Subjek</b>.</section>';
   const awal = D.pos.length ? '' : '<section class="card pad kvg-awal"><div><b>Belum ada anggaran per kategori</b><div class="t-muted">Buat dari usulan: rata-rata 6 bulan per kategori, tagihan yang muncul rutin, dan pengeluaran tahunan. Semua angkanya bisa diubah dulu.</div></div><button class="btn pri" data-a="aAwal">Lihat usulan</button></section>';
-  return awal + (g.tab === 'pos' ? vPosA() : g.tab === 'bulan' ? vBulanA() : vTagihanA());
+  return awal + (g.tab === 'pos' ? vPosA() : g.tab === 'bulan' ? vBulanA() : g.tab === 'tren' ? vTrenA() : vTagihanA());
 }
 
 /* ---------- Tagihan ---------- */
@@ -85,6 +85,31 @@ function vPosA() {
   return h;
 }
 
+/* ---------- Tren: apakah perubahan kebiasaan berdampak? ----------
+   Pengeluaran per kategori / subjek / objek, 6 atau 12 bulan sampai bulan yang dipilih. "Mulai berubah" = bulan pembanding:
+   rata-rata sebelum vs sejak bulan itu, dampak = selisih × jumlah bulan sejak itu (hijau = hemat). */
+function trA() { const g = aG(), n = g.trN || (diHP2() ? 6 : 12), ya = yaAktif(), yms = Array.from({ length: n }, (_, i) => MZ.ymAdd(ya, i - n + 1)), aksi = g.trAksi && yms.includes(g.trAksi) && g.trAksi !== yms[0] ? g.trAksi : yms[Math.max(1, n - 3)]; return { n, yms, aksi }; }
+function vTrenA() {
+  const D = S.D, g = aG(), hp = diHP2(), P = trA(), dim = g.trDim || 'kategori', urut = g.trUrut || 'hemat', T = KVA.tren(D, X.real, P.yms, dim, P.aksi);
+  const L = T.L.filter((o) => cariA(o.nama, o.sub)).sort((a, b) => urut === 'hemat' ? (b.dampak || 0) - (a.dampak || 0) : urut === 'naik' ? (a.dampak || 0) - (b.dampak || 0) : b.tot - a.tot);
+  const seg = (v, cur, L1, a) => '<span class="kv-seg">' + L1.map(([x, l]) => '<button class="' + (cur === x ? 'on' : '') + '" data-a="' + a + '" data-v="' + x + '">' + l + '</button>').join('') + '</span>';
+  const bln = (m) => MZ.BLS[+m.slice(4) - 1] + ' ' + m.slice(2, 4);
+  const bars = (o, w) => { const mx = Math.max(1, ...P.yms.map((m) => o.v[m])), n = P.yms.length, bw = w / n, hh = 30, ia = P.yms.indexOf(P.aksi);
+    return '<svg class="kvg-trb" width="' + w + '" height="' + (hh + 2) + '" viewBox="0 0 ' + w + ' ' + (hh + 2) + '" aria-hidden="true">' + P.yms.map((m, i) => { const h = S.mask ? 2 : Math.max(o.v[m] ? 2 : 0, o.v[m] / mx * hh); return '<rect x="' + (i * bw + 1).toFixed(1) + '" y="' + (hh - h + 1).toFixed(1) + '" width="' + Math.max(2, bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.5" class="' + (i >= ia ? 'b1' : 'b0') + '"><title>' + MZ.ymLabel(m, 1) + ': ' + rp(o.v[m]) + '</title></rect>'; }).join('') + '<line x1="' + (ia * bw).toFixed(1) + '" x2="' + (ia * bw).toFixed(1) + '" y1="0" y2="' + (hh + 2) + '" class="ax"/></svg>'; };
+  const dlt = (o) => (o.d == null ? '<span class="t-faint">—</span>' : '<span class="' + (o.d < 0 ? 't-ok' : o.d > 0 ? 't-err' : 't-muted') + '">' + (o.d < 0 ? '−' : o.d > 0 ? '+' : '') + rpB(Math.abs(o.d)) + (o.pct != null && !S.mask ? ' <small>' + (o.pct > 0 ? '+' : '') + Math.round(o.pct * 100) + '%</small>' : '') + '</span>');
+  const dmp = (o) => (o.dampak == null || !o.dampak ? '<span class="t-faint">—</span>' : '<b class="' + (o.dampak > 0 ? 't-ok' : 't-err') + '">' + (o.dampak > 0 ? 'hemat ' : 'lebih ') + rpB(Math.abs(o.dampak)) + '</b>');
+  const tt = T.total, nA = T.A1.length;
+  let h = '<section class="kvg-kpis">' + kpiA('Rata-rata sebelum', tt.r0 == null ? '—' : rpB(tt.r0), T.A0.length + ' bulan s.d. ' + esc(MZ.ymLabel(MZ.ymAdd(P.aksi, -1), 1)), '', '', '') + kpiA('Rata-rata sejak ' + esc(MZ.ymLabel(P.aksi, 1)), tt.r1 == null ? '—' : rpB(tt.r1), nA + ' bulan', '', '', '') +
+    kpiA('Perubahan per bulan', tt.d == null ? '—' : (tt.d < 0 ? '−' : '+') + rpB(Math.abs(tt.d)), tt.d == null ? 'belum cukup data' : tt.d < 0 ? 'lebih hemat' : 'lebih boros', tt.d < 0 ? 'kv4-plus' : tt.d > 0 ? 't-err' : '', '', '') +
+    kpiA('Dampak ' + nA + ' bulan', tt.dampak == null ? '—' : rpB(Math.abs(tt.dampak)), tt.dampak == null ? '' : tt.dampak >= 0 ? 'uang yang tidak keluar' : 'pengeluaran tambahan', tt.dampak >= 0 ? 'kv4-plus' : 't-err', '', '') + '</section>';
+  h += '<section class="card kvg-trbar"><div class="kvg-trc">' + seg(0, dim, [['kategori', 'Kategori'], ['subjek', 'Subjek'], ['objek', 'Objek']], 'aTrDim') + seg(0, String(P.n), [['6', '6 bln'], ['12', '12 bln']], 'aTrN') +
+    '<label class="kvg-tra"><span>Mulai berubah</span><select data-i="aTrAksi">' + P.yms.slice(1).map((m) => '<option value="' + m + '"' + (m === P.aksi ? ' selected' : '') + '>' + esc(MZ.ymLabel(m)) + '</option>').join('') + '</select></label>' +
+    seg(0, urut, [['hemat', 'Hemat terbesar'], ['naik', 'Naik terbesar'], ['besar', 'Terbesar']], 'aTrUrut') + '</div><div class="sm t-muted">Pilih bulan saat Anda mulai mengubah kebiasaan (mis. mulai bawa bekal). Batang biru = sejak bulan itu; dibandingkan dengan rata-rata bulan sebelumnya.</div></section>';
+  const kosong = '<div class="empty">' + (dim === 'objek' ? 'Belum ada subjek yang memakai objek.' : 'Belum ada pengeluaran di rentang ini.') + '</div>';
+  if (hp) return h + '<section class="card kv2-list">' + (L.map((o) => '<button class="kvt-hr kvg-trh" data-a="aTrBuka" data-v="' + esc(o.k) + '"><span class="kvt-jt"><b class="ell">' + esc(o.nama) + '</b><small class="ell">' + esc(o.sub) + '</small>' + bars(o, 150) + '</span><span class="kvt-hj">' + dlt(o) + '<small>/bln</small>' + dmp(o) + '</span></button>').join('') || kosong) + '</section>';
+  return h + '<section class="card kv3-koran"><div class="tbsc"><table class="tb kvg-tb kvg-trt"><colgroup><col style="width:24%"><col><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:14%"></colgroup><thead><tr><th>' + { kategori: 'Kategori', subjek: 'Subjek', objek: 'Objek' }[dim] + '</th><th>' + esc(bln(P.yms[0])) + ' – ' + esc(bln(P.yms[P.n - 1])) + '</th><th class="r">Sebelum /bln</th><th class="r">Sejak /bln</th><th class="r">Perubahan /bln</th><th class="r">Dampak</th></tr></thead><tbody>' +
+    (L.map((o) => '<tr class="click kvt-r" data-a="aTrBuka" data-v="' + esc(o.k) + '" title="Lihat transaksinya"><td><span class="kvt-j">' + ico(o.kat) + '<span class="kvl-nm"><b class="ell">' + esc(o.nama) + '</b>' + (o.sub ? '<small class="t-muted ell">' + esc(o.sub) + '</small>' : '') + '</span></span></td><td>' + bars(o, 260) + '</td><td class="r num">' + (o.r0 == null ? '<span class="t-faint" title="belum ada pengeluaran sebelum bulan pembanding">baru</span>' : rpB(o.r0)) + '</td><td class="r num">' + (o.r1 == null ? '—' : rpB(o.r1)) + '</td><td class="r num">' + dlt(o) + '</td><td class="r num">' + dmp(o) + '</td></tr>').join('') || '<tr><td colspan="6">' + kosong + '</td></tr>') + '</tbody></table></div></section>';
+}
 /* ---------- Setahun: satu angka per kotak, pilih yang mau dilihat (realisasi / anggaran / sisa); dalam ribu ----------
    Uang masuk di atas, keluar di bawah, lalu selisihnya. Klik angka realisasi = kotak ringkas; klik angka anggaran = ubah.
    12 bulan di laptop, 6 di iPad, 3 di HP; digeser per blok supaya tidak ada kolom yang terpotong */
@@ -170,6 +195,9 @@ function vLaciA() {
       (U.tagihan.length ? kartu('2 · Tagihan bulanan', U.tagihan.map((o) => '<div class="kvg-ur"><label class="kv-cek"><input type="checkbox" data-i="aN" data-n="tag.' + o.a.id + '.on"' + (N.tag[o.a.id].on ? ' checked' : '') + '> <span>' + esc(KVA.nama(o.a)) + '<small class="t-muted">' + (o.hari ? 'tgl ' + o.hari + ' · ' : '') + (o.ada ? 'sudah tagihan' : o.n + ' dari 6 bulan') + '</small></span></label>' + nA('tag.' + o.a.id + '.v', N.tag[o.a.id].v) + '</div>').join('')) : '') +
       (U.tahunan.length ? kartu('3 · Tahunan', U.tahunan.map((o) => '<div class="kvg-ur"><label class="kv-cek"><input type="checkbox" data-i="aN" data-n="th.' + o.a.id + '.on"' + (N.th[o.a.id].on ? ' checked' : '') + '> <span>' + esc(KVA.nama(o.a)) + '<small class="t-muted">jatuh tempo ' + BLA(N.th[o.a.id].bln) + (o.ada ? ' · sudah tahunan' : '') + '</small></span></label>' + nA('th.' + o.a.id + '.v', N.th[o.a.id].v) + '</div>').join('')) : '');
   }
+  // tambah subjek langsung dari laci yang sedang dibuka (kategori & subkategorinya terisi)
+  { const kt = j === 'subjek' ? D.angBy[L.id] : j === 'pos' ? { kat: L.kat, pos: 'Keluar', sub: '' } : j === 'kat' ? { kat: L.kat, pos: L.pos, sub: '' } : null;
+    if (kt && kt.kat) ki += '<button class="btn" data-a="aBaruDi" data-v="' + esc(kt.kat) + '" data-k="' + esc(kt.pos) + '" data-s="' + esc(kt.sub || '') + '" title="Subjek baru di ' + esc(kt.kat + (kt.sub ? ' › ' + kt.sub : '')) + '">+ Subjek di ' + esc(kt.kat) + '</button>'; }
   return '<div class="drawer-bg kv-bg' + S.drAnim + '" data-a="aTutup"></div><aside class="drawer kv-laci kvt-laci' + S.drAnim + '" role="dialog" aria-label="' + judul + '"><div class="dr-h">' + (hp ? '<button class="ib" data-a="aTutup" aria-label="Kembali">‹</button>' : ikon) + '<div style="flex:1;min-width:0"><b class="kv-judul ell" style="display:block">' + judul + '</b><div class="t-muted ell">' + sub + '</div></div>' + (hp ? '' : '<button class="ib" data-a="aTutup" aria-label="Tutup">✕</button>') + '</div><div class="dr-s kv4-fs">' + isi + '</div><div class="catft">' + ki + '<span style="margin-right:auto"></span><button class="btn" data-a="aTutup">Batal</button><button class="btn pri" data-a="aSimpan"' + (j !== 'awal' && !aKotor() ? ' disabled' : '') + '>' + simpan + '</button></div></aside>';
 }
 
@@ -201,6 +229,11 @@ async function aPindah(f) { if (aKotor() && !await tanya('Tutup tanpa menyimpan?
 const salahBln = () => KVA.salahBulan(S.D, hariA(), (S.cfg && S.cfg.abaiGeser) || {});
 const lblA = () => { const Y = periodeY(); return Y.length === 1 ? MZ.ymLabel(Y[0]) : 'semua bulan ' + Y[0].slice(0, 4); };
 Object.assign(A, {
+  aTrDim(el) { aG().trDim = el.dataset.v; S.anim.data = true; },
+  aTrN(el) { aG().trN = +el.dataset.v; },
+  aTrUrut(el) { aG().trUrut = el.dataset.v; },
+  aTrBuka(el) { const P = trA(), T = KVA.tren(S.D, X.real, P.yms, aG().trDim || 'kategori', P.aksi), o = T.L.find((x) => x.k === el.dataset.v); if (!o) return; const ids = new Set(o.ids), L = S.D.trx.filter((t) => ids.has(t.angId) && P.yms.includes(t.bln) && !t.pindah);
+    bukaIntip(el, o.nama, MZ.ymLabel(P.yms[0], 1) + ' – ' + MZ.ymLabel(P.yms[P.n - 1], 1), L, { ym: '', f: { angIds: o.ids } }); },
   aTab(el) { Object.assign(aG(), { tab: el.dataset.v, q: '' }); S.agE = null; S.anim.data = true; },
   aMode(el) { aG().md = el.dataset.v; S.agE = null; }, aBlok(el) { const B = blokA(); aG().blok = { k: B.k, v: Math.max(0, Math.min(12 - B.n, B.b + B.n * +el.dataset.v)) }; S.agE = null; },
   // angka → kotak ringkas di tempat (bukan pindah halaman)
@@ -214,6 +247,7 @@ Object.assign(A, {
   aTrxSubjek(el) { const a = S.D.angBy[el.dataset.v]; bukaIntip(el, KVA.nama(a), 'semua waktu', S.D.trx.filter((t) => t.angId === a.id), { ym: '', f: { angIds: [a.id] } }, 1); },
   aSubjek(el) { return aPindah(() => aBuka(el.dataset.v)); },
   aPosForm(el) { return aPindah(() => { const p = S.D.pos.find((x) => x.pos === 'Keluar' && x.kat === el.dataset.v), m = blnA(); aLaci('pos', { kat: el.dataset.v }, { v: p && p.bulan[m] != null ? p.bulan[m] : null, bln: m, luar: !!(p && p.diLuar) }); }); },
+  aBaruDi(el) { return aPindah(() => { const m = blnA(); aLaci('baru', { asal: 'biasa' }, { pos: el.dataset.k || 'Keluar', kat: el.dataset.v, sub: el.dataset.s || '', subj: '', obj: '', jenis: 'biasa', v: 0, bln: m, hari: null }); }); },
   aBaru(el) { const m = blnA(); aLaci('baru', { asal: el.dataset.v }, { pos: 'Keluar', kat: '', sub: '', subj: '', obj: '', jenis: el.dataset.v, v: 0, bln: m, hari: null }); }, aPosN(el) { S.agL.N.pos = el.dataset.v; },
   aPaket(el) { const q = S.D.paket.find((x) => x.id === el.dataset.v), m = blnA(); aLaci('paket', { id: q ? q.id : '' }, { nama: q ? q.nama : '', komp: q ? q.komp.map((c) => { const a = S.D.angBy[c.angId]; return { angId: a ? c.angId : '', jml: a && a.bulan[m] != null ? a.bulan[m] : c.jml, hari: c.hari || null }; }) : [{ angId: '', jml: 0, hari: null }] }); },
   aKompT() { S.agL.N.komp.push({ angId: '', jml: 0, hari: null }); }, aKompX(el) { S.agL.N.komp.splice(+el.dataset.v, 1); },
@@ -256,3 +290,5 @@ function notifA() {
   if (P.lewat.length) out.push({ w: 'kuning', judul: 'Anggaran ' + lbl, c: [{ w: 'kuning', ikon: '↑', teks: P.lewat.length + ' kategori lewat: ' + P.lewat.slice(0, 3).map((k) => k.kat).join(', ') + (P.lewat.length > 3 ? ', …' : '') }], a: 'aNotif', v: ym + '|pos|lewat', aksi: 'Lihat anggaran' });
   return out;
 }
+
+document.addEventListener('change', (ev) => { const el = ev.target; if (!el.dataset || el.dataset.i !== 'aTrAksi') return; aG().trAksi = el.value; render(); }, true);

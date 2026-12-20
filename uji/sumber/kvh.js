@@ -24,8 +24,15 @@ KVH.anggaran = function (D, real, ym, kini) {
 };
 
 /* tagihan: yang harus diperhatikan = lewat tempo, atau belum lunas dan jatuh tempo ≤ DEKAT hari lagi */
+/* cicilan pinjaman yang jatuh tempo di bulan anggaran ym (atau sebelumnya dan belum dibayar) — ikut pengingat tagihan */
+KVH.cicilan = function (D, ym, kini) {
+  const [a, b] = KV.rentang(ym), out = [];
+  D.pinj.forEach((p) => { const jw = KVL.jadwal(D, p, kini); if (!jw) return;
+    jw.L.filter((o) => o.tempo <= b && (o.tempo >= a || !o.G)).forEach((o) => out.push({ k: 'cic:' + p.id + ':' + o.ke, cic: p.id, nama: 'Cicilan ' + p.nama + ' ' + o.ke + '/' + p.tenor, total: o.cicilan, bayar: o.G ? o.cicilan : 0, sisa: o.G ? 0 : o.cicilan, st: o.G ? 'lunas' : o.st === 'lewat' ? 'lewat' : 'belum', tempo: o.tempo, K: [o], nL: o.G ? 1 : 0 })); });
+  return out;
+};
 KVH.tagihan = function (D, real, ym, kini) {
-  const L = KVA.tagihan(D, real, ym, kini), belum = L.filter((o) => o.st !== 'lunas');
+  const L = KVA.tagihan(D, real, ym, kini).concat(KVH.cicilan(D, ym, kini)), belum = L.filter((o) => o.st !== 'lunas');
   const sisaHari = (o) => (o.tempo ? MZ.hariSelisih(kini, o.tempo) : null);
   const ingat = belum.filter((o) => o.st === 'lewat' || (o.st !== 'tunggu' && sisaHari(o) != null && sisaHari(o) <= KVH.DEKAT)).map((o) => Object.assign({ hari: sisaHari(o) }, o))
     .sort((x, y) => (x.st === 'lewat' ? 0 : 1) - (y.st === 'lewat' ? 0 : 1) || (x.tempo || '9').localeCompare(y.tempo || '9'));
@@ -59,6 +66,19 @@ KVH.koran = function (D, docs, kini) {
     const telat = sampai ? MZ.hariSelisih(sampai, kini) > KVH.KORAN_TELAT : true;
     return { akun: g.akun, jenis: a.jenis || '', urutan: a.urutan == null ? 99 : a.urutan, aktif: a.aktif !== false, sampai, rekon: akhir.rekon, buka, n: L.length, telat, hariLalu: sampai ? MZ.hariSelisih(sampai, kini) : null };
   }).filter((o) => o.aktif).sort((x, y) => x.urutan - y.urutan || x.akun.localeCompare(y.akun));
+};
+
+/* cukup sampai akhir bulan anggaran?
+   uang yang bisa dipakai sekarang − tagihan kartu kredit (belanja kartu = hutang bulan depan) − pengeluaran yang masih direncanakan bulan ini
+   (sisa anggaran per kategori, termasuk tagihan yang belum dibayar) − cicilan pinjaman yang belum dibayar + pemasukan yang masih ditunggu.
+   kas & kartu dari saldo akun (sen); AG = KVH.anggaran; TG = KVH.tagihan */
+KVH.cukup = function (D, real, ym, kas, kartu, AG, TG) {
+  const sisaKat = AG.kat.reduce((s, k) => s + (k.ang > 0 ? Math.max(0, k.sisa) : 0), 0);
+  const cic = (TG.L || []).filter((o) => o.cic && o.st !== 'lunas').reduce((s, o) => s + o.sisa, 0);
+  const m = +ym.slice(4) - 1, angM = D.ang.filter((a) => a.pos === 'Masuk' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a)).reduce((s, a) => s + (a.bulan[m] || 0), 0);
+  const reM = D.ang.filter((a) => a.pos === 'Masuk' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a)).reduce((s, a) => s + ((real[a.id] || {})[ym] || 0), 0), tunggu = Math.max(0, angM - reM);
+  const sisa = kas - kartu - sisaKat - cic + tunggu;
+  return { kas, kartu, sisaKat, cic, tunggu, angM, sisa, cukup: sisa >= 0 };
 };
 
 if (typeof module !== 'undefined') module.exports = KVH;

@@ -75,6 +75,24 @@ KVA.tahunan = function (D, real, ym) {
 /* rata-rata realisasi n bulan terakhir sampai ym — hanya bulan yang punya transaksi apa pun */
 KVA.rata = function (D, real, id, ym, n) { const ada = new Set(D.trx.map((t) => t.bln)), L = Array.from({ length: n }, (_, i) => MZ.ymAdd(ym, -i)).filter((m) => ada.has(m)); return { n: L.length, v: L.length ? Math.round(L.reduce((s, m) => s + ((real[id] || {})[m] || 0), 0) / L.length) : 0 }; };
 
+/* ---------- tren: pengeluaran per kategori / subjek / objek, bulan ke bulan ----------
+   yms = bulan anggaran berurutan; aksi = bulan mulai perubahan (mis. mulai hemat) → rata-rata sebelum vs sejak bulan itu.
+   Dampak = (rata-rata sebelum − sejak) × jumlah bulan sejak aksi; positif = hemat. Bulan sebelum ada data tidak ikut dirata-rata. */
+KVA.tren = function (D, real, yms, dim, aksi) {
+  const m0 = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), Y = yms.filter((m) => m >= m0), A0 = Y.filter((m) => m < aksi), A1 = Y.filter((m) => m >= aksi), G = {};
+  D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a) && MZ.jenisAng(a) !== 'diluar').forEach((a) => {
+    if (dim === 'objek' && !a.obj) return;
+    const k = dim === 'kategori' ? a.kat : dim === 'subjek' ? a.kat + '|' + (a.sub || '') + '|' + a.subj : a.kat + '|' + a.subj + '|' + a.obj;
+    const g = G[k] = G[k] || { k, kat: a.kat, nama: dim === 'kategori' ? a.kat : dim === 'subjek' ? a.subj : a.obj, sub: dim === 'kategori' ? '' : dim === 'subjek' ? [a.kat, a.sub].filter(Boolean).join(' › ') : a.kat + ' › ' + a.subj, ids: [], v: {} };
+    g.ids.push(a.id); yms.forEach((m) => { g.v[m] = (g.v[m] || 0) + ((real[a.id] || {})[m] || 0); }); });
+  const rata = (g, L) => (L.length ? Math.round(L.reduce((s, m) => s + g.v[m], 0) / L.length) : null);
+  const L = Object.values(G).filter((g) => yms.some((m) => g.v[m])).map((g) => { const r0 = A0.some((m) => g.v[m]) ? rata(g, A0) : null,   // belum pernah ada sebelum aksi = baru, tidak dibandingkan
+    r1 = rata(g, A1), d = r0 != null && r1 != null ? r1 - r0 : null;
+    return Object.assign(g, { r0, r1, d, pct: d != null && r0 ? d / r0 : null, dampak: d != null ? -d * A1.length : null, tot: yms.reduce((s, m) => s + g.v[m], 0) }); });
+  const T = { v: {}, ids: [] }; yms.forEach((m) => { T.v[m] = L.reduce((s, g) => s + g.v[m], 0); }); const t0 = rata(T, A0), t1 = rata(T, A1);
+  return { L, yms, Y, A0, A1, aksi, total: { v: T.v, r0: t0, r1: t1, d: t0 != null && t1 != null ? t1 - t0 : null, dampak: t0 != null && t1 != null ? (t0 - t1) * A1.length : null } };
+};
+
 /* ---------- alat rencana ---------- */
 KVA.sel = (R, x, i, v) => { if ((x.bulan[i] == null ? null : x.bulan[i]) !== v) R.ubah.push({ sheet: 'Anggaran', row: x._r, kolom: MZ.MON[i], lama: x.bulan[i], baru: v == null ? '' : v / 100, alasan: 'anggaran' }); };
 KVA.cekV = (v) => { if (v != null && (!isFinite(v) || v < 0)) throw new Error('Jumlahnya tidak valid.'); };

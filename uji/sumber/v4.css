@@ -583,3 +583,28 @@ html.dark .kvh-ok{background:color-mix(in srgb,var(--color-success) 13%,transpar
 .kvk-btn.kvk-on{color:var(--color-success);background:color-mix(in srgb,var(--color-success) 12%,transparent)}
 .kvk-btn.kvk-mati{opacity:.35;cursor:default}
 .kvk-info{display:flex;align-items:center;gap:10px}.kvk-info>span{flex:1}
+/* cicilan di laci pinjaman (20 Des) */
+.kvl-tt{display:flex;align-items:center;gap:6px}.kvl-tt input{width:64px!important;text-align:center}
+.kvl-jw td{vertical-align:middle}.kvl-pecah{display:flex;align-items:center;gap:12px;margin-bottom:10px}.kvl-pecah>span{flex:1}
+/* Beranda: cukup sampai akhir bulan (20 Des) */
+.kvh-grid>.kvh-lebar{grid-column:1/-1}
+.kvh-cks{display:flex;flex-direction:column;padding:0 16px 14px}
+.kvh-ck{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px dashed var(--color-border)}
+.kvh-ck>span{display:flex;flex-direction:column;gap:1px;min-width:0}.kvh-ck small{font-size:12px}
+.kvh-ck>b{font-size:16px;font-weight:750;white-space:nowrap}
+.kvh-ck.kvh-min>b{color:var(--color-danger)}.kvh-ck.kvh-plus>b{color:var(--color-success)}
+.kvh-ckt{margin-top:8px;padding:12px 14px;border:0;border-radius:var(--radius-button)}
+.kvh-ckt.ok{background:color-mix(in srgb,var(--color-success) 12%,transparent)}.kvh-ckt.ok>b,.kvh-ckt.ok b{color:var(--color-success)}
+.kvh-ckt.kurang{background:color-mix(in srgb,var(--color-danger) 12%,transparent)}.kvh-ckt.kurang b{color:var(--color-danger)}
+.kvh-ckt>b{font-size:20px}.kvh-ckt small{color:var(--color-text-secondary)}
+@media (min-width:900px){.kvh-cks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}.kvh-ckt{grid-column:1/-1}}
+/* Anggaran › Tren (20 Des) */
+.kvg-trbar{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.kvg-trc{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.kvg-tra{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-small);color:var(--color-text-secondary)}
+.kvg-tra select{height:34px;border-radius:var(--radius-button);border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);padding:0 10px;font:inherit}
+.kvg-trb{display:block}.kvg-trb rect.b0{fill:color-mix(in srgb,var(--color-text-muted) 45%,transparent)}.kvg-trb rect.b1{fill:var(--brand-primary)}
+.kvg-trb line.ax{stroke:var(--brand-orange);stroke-width:1.5;stroke-dasharray:3 2}
+.kvg-trt td{vertical-align:middle}.kvg-trt small{font-size:11px}
+.kvg-trh .kvg-trb{margin-top:6px}.kvg-trh .kvt-hj{align-items:flex-end;text-align:right}.kvg-trh .kvt-hj small{font-size:11px;color:var(--color-text-muted)}
+.kvl-jw{table-layout:fixed}.kvl-jw th,.kvl-jw td{padding-left:6px;padding-right:6px}

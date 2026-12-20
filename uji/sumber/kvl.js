@@ -15,7 +15,7 @@ KVL.KOL = ['Id', 'Id Penerima', 'Nama', 'Kenali', 'Aturan', 'Anggaran Id', 'Juml
 if (typeof MZ !== 'undefined' && MZ.SCHEMA && !MZ.SCHEMA.Penerima) { MZ.SCHEMA.Penerima = KVL.KOL.slice(); if (!MZ.OPSIONAL.includes('Penerima')) MZ.OPSIONAL.push('Penerima'); }
 /* kolom opsional Keterangan di sheet Pinjaman (dibuat saat pertama diisi) */
 if (typeof MZ !== 'undefined' && MZ.SCHEMA && MZ.SCHEMA.Pinjaman && !MZ.SCHEMA.Pinjaman.includes('Keterangan')) { MZ.SCHEMA.Pinjaman.push('Keterangan'); (MZ.KOLOM_OPSIONAL.Pinjaman = MZ.KOLOM_OPSIONAL.Pinjaman || []).push('Keterangan');
-  const b2 = MZ.bangun; MZ.bangun = function (raw) { const D = b2.apply(this, arguments); try { const T = D.T.Pinjaman; T.rows.forEach((r) => { const p = D.pinj.find((x) => x._r === r._r); if (p) p.ket = MZ.str(T, r, 'Keterangan'); }); } catch (e) {} return D; }; }
+  const b2 = MZ.bangun; MZ.bangun = function (raw) { const D = b2.apply(this, arguments); try { const T = D.T.Pinjaman; T.rows.forEach((r) => { const p = D.pinj.find((x) => x._r === r._r); if (p) { p.ket = MZ.str(T, r, 'Keterangan'); p.cicilan = T.col.Cicilan != null ? MZ.senOrNull(MZ.cell(T, r, 'Cicilan')) : null; p.tenor = T.col.Tenor != null ? +MZ.str(T, r, 'Tenor') || 0 : 0; p.hariT = T.col['Jatuh Tempo'] != null ? +MZ.str(T, r, 'Jatuh Tempo') || 0 : 0; } }); } catch (e) {} return D; }; }
 if (typeof KVO !== 'undefined' && KVO.SHEET && !KVO.SHEET.includes('Penerima')) KVO.SHEET.push('Penerima');
 KVL.ATURAN = { kategori: 'Kategori tetap', paket: 'Paket dipecah', pinjaman: 'Pinjaman', tampungan: 'Tampungan' };
 KVL.JENIS = { Hutang: { cair: 'Masuk', lCair: 'Diterima', lBayar: 'Dibayar' }, Piutang: { cair: 'Keluar', lCair: 'Dipinjamkan', lBayar: 'Kembali' } };
@@ -29,14 +29,56 @@ KVL.biayaTlg = (t) => t.akun === KVL.TLG && t.pos === 'Keluar';
 KVL.bulanan = (t) => /^TLM-.*-B$/.test(t.id || '');
 KVL.hitung = function (D, p, kini) {
   const J = KVL.JENIS[p.jenis] || KVL.JENIS.Hutang, semua = D.trx.filter((t) => t.idPinjaman === p.id && !KVL.biayaTlg(t)).sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r);
-  const T = semua.filter((t) => !p.tgl || t.tgl >= p.tgl), sebelum = semua.length - T.length;
+  const jd = KVL.adaJadwal(p), cairAwal = (t) => jd && t.pos === J.cair && Math.abs(MZ.hariSelisih(p.tgl, t.tgl)) <= 7;
+  const biayaK = (t) => t.pos !== J.cair && D.angBy[t.angId] && !MZ.subjPinjaman(D.angBy[t.angId]);   // bunga/biaya kredit yang ikut ditandai pinjaman: bukan pembayaran pokok
+  const T0 = semua.filter((t) => !p.tgl || t.tgl >= p.tgl), T = T0.filter((t) => !cairAwal(t) && !biayaK(t)), sebelum = semua.length - T0.length, biaya = T0.filter(biayaK).reduce((s, t) => s + t.bersih, 0);
   let sisa = p.pokok || 0, cair = p.pokok || 0, bayar = 0, bulanan = 0, baru = 0; const M = [];
   T.forEach((t) => { const c = t.pos === J.cair, v = t.bersih, bl = c && KVL.bulanan(t); if (c) { cair += v; sisa += v; if (bl) bulanan += v; else baru += v; } else { bayar += v; sisa -= v; } M.push({ t, cair: c ? v : 0, bayar: c ? 0 : v, bulanan: bl ? v : 0, baru: c && !bl ? v : 0, sisa }); });
   // perkiraan lunas: rata-rata pembayaran per bulan sejak pembayaran pertama (v8.6)
   const tB = T.filter((t) => t.pos !== J.cair); let laju = 0, lunas = '';
   kini = kini || MZ.hariIni();
   if (tB.length && sisa > 0) { const bln = Math.max(1, MZ.hariSelisih(tB[0].tgl, kini) / 30.44); laju = tB.reduce((s, t) => s + t.bersih, 0) / bln; if (laju > 0) lunas = MZ.ymAdd(MZ.ymOfTgl(kini), Math.ceil(sisa / laju)); }
-  return { p, J, hut: p.jenis !== 'Piutang', T, M, cair, bayar, bulanan, baru, sisa, sebelum, laju, lunas, st: sisa <= 0 && (cair > 0 || T.length) ? 'lunas' : 'aktif', akhir: T.length ? T[T.length - 1].tgl : '' };
+  if (jd) { const jw = KVL.jadwal(D, p, kini); if (jw && jw.L.length) lunas = sisa > 0 ? jw.L[jw.L.length - 1].tempo.slice(0, 7).replace('-', '') : ''; }
+  return { p, J, hut: p.jenis !== 'Piutang', T, M, cair, bayar, bulanan, baru, sisa, sebelum, laju, lunas, biaya, st: sisa <= 0 && (cair > 0 || T.length) ? 'lunas' : 'aktif', akhir: T.length ? T[T.length - 1].tgl : '' };
+};
+/* ---------- cicilan: pinjaman bertenor — cukup isi Pokok awal, Cicilan per bulan, berapa kali (Tenor), tanggal jatuh tempo ----------
+   Tiap cicilan = pokok (pokok ÷ tenor) + bunga & biaya (sisanya). Pokok mengurangi hutang; bunga & biaya masuk anggaran (Keuangan › Bunga & biaya).
+   Pembayaran yang masih utuh (seluruhnya "Bayar hutang") dipecah sekali klik dari laci pinjaman. */
+KVL.adaJadwal = (p) => !!(p && p.jenis !== 'Piutang' && p.cicilan > 0 && p.tenor > 0 && p.pokok > 0 && p.tgl);
+KVL.BIAYA = { kat: 'Keuangan', sub: 'Bunga & biaya', subj: 'Bunga & biaya kredit' };
+KVL.angBiaya = function (D, buat) {
+  const a = D.ang.find((x) => x.pos === 'Keluar' && MZ.norm(x.subj) === MZ.norm(KVL.BIAYA.subj) && !x.obj) || D.ang.find((x) => x.pos === 'Keluar' && /bunga/i.test(x.subj) && !MZ.subjPinjaman(x) && !MZ.isPindahKat(x.kat));
+  if (a || buat === false) return a || null;
+  const ids = D.ang.map((x) => x.id).concat((D.pos || []).map((x) => x.id)), k = D.ang.find((x) => x.pos === 'Keluar' && /keuangan/i.test(x.kat));
+  const b = { _baru: 1, id: 'ANG' + String(ids.reduce((m, x) => Math.max(m, +(String(x).replace(/\D/g, '')) || 0), 0) + 1).padStart(3, '0'), pos: 'Keluar', kat: k ? k.kat : KVL.BIAYA.kat, sub: KVL.BIAYA.sub, subj: KVL.BIAYA.subj, obj: '', kel: 'Biasa', bulan: MZ.MON.map(() => null) };
+  D.ang.push(b); D.angBy[b.id] = b; return b;
+};
+KVL.tempoKe = (p, i) => { const y0 = +p.tgl.slice(0, 4), m0 = +p.tgl.slice(5, 7) - 1 + i, y = y0 + Math.floor(m0 / 12), m = (m0 % 12) + 1, hr = p.hariT || +p.tgl.slice(8, 10), max = new Date(Date.UTC(y, m, 0)).getUTCDate(); return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(hr, max)).padStart(2, '0'); };
+KVL.jadwal = function (D, p, kini) {
+  if (!KVL.adaJadwal(p)) return null; kini = kini || MZ.hariIni();
+  const n = p.tenor, pk = Math.floor(p.pokok / n), L = [];
+  for (let i = 1; i <= n; i++) { const pokok = i < n ? pk : p.pokok - pk * (n - 1); L.push({ ke: i, tempo: KVL.tempoKe(p, i), cicilan: p.cicilan, pokok, biaya: p.cicilan - pokok, G: null }); }
+  // pembayaran = transaksi keluar bertanda pinjaman ini (pecahan satu transaksi dihitung satu), diurutkan tanggal → cicilan ke-1, ke-2, …
+  const seen = new Set(), G = [];
+  D.trx.filter((t) => t.idPinjaman === p.id && t.pos === 'Keluar' && !KVL.biayaTlg(t) && t.tgl >= p.tgl).sort((a, b) => a.tgl.localeCompare(b.tgl) || a._r - b._r).forEach((t) => {
+    if (seen.has(t.id)) return; const P = KVT.pecahan(D, t) || [t]; P.forEach((x) => seen.add(x.id)); const rows = P.filter((x) => x.idPinjaman === p.id);
+    const pokok = rows.filter((x) => MZ.subjPinjaman(D.angBy[x.angId])).reduce((s, x) => s + x.bersih, 0), biaya = rows.reduce((s, x) => s + x.bersih, 0) - pokok;
+    G.push({ rows: P, tgl: t.tgl, akun: t.akun, jml: rows.reduce((s, x) => s + x.bersih, 0), pokok, biaya }); });
+  // catatan manual yang dipecah tidak berbagi baris koran: bagian bunga & biaya digabung ke pembayaran pokok di tanggal & akun yang sama
+  const B0 = G.filter((g) => !g.pokok && g.biaya); B0.forEach((b) => { const g = G.find((x) => x !== b && x.pokok && !x.biaya && x.tgl === b.tgl && x.akun === b.akun); if (g) { g.rows = g.rows.concat(b.rows); g.biaya += b.biaya; g.jml += b.jml; b.gabung = 1; } });
+  for (let i = G.length - 1; i >= 0; i--) if (G[i].gabung) G.splice(i, 1);
+  G.forEach((g, i) => { if (L[i]) { L[i].G = g; g.ke = i + 1; const ut = !g.biaya && L[i].biaya > 0 && g.jml === L[i].cicilan && g.rows.every((x) => x.idPinjaman === p.id && MZ.subjPinjaman(D.angBy[x.angId])); g.kunci = ut && g.rows.some((x) => KV.terkunci(D, x.akun, x.rekon)); g.utuh = ut && !g.kunci; } });
+  L.forEach((o) => { o.st = o.G ? 'dibayar' : o.tempo < kini ? 'lewat' : 'belum'; });
+  const nB = L.filter((o) => o.G).length, sisa = L.filter((o) => !o.G);
+  return { p, L, nBayar: nB, sisaCicilan: sisa.reduce((s, o) => s + o.cicilan, 0), sisaPokok: sisa.reduce((s, o) => s + o.pokok, 0), berikut: sisa[0] || null, utuh: G.filter((g) => g.utuh), utuhKunci: G.filter((g) => g.kunci), lebih: G.length > n ? G.length - n : 0, totBiaya: L.reduce((s, o) => s + o.biaya, 0) };
+};
+/* pecah pembayaran cicilan yang masih utuh: pokok tetap "Bayar hutang", sisanya Bunga & biaya kredit — keduanya bertanda pinjaman */
+KVL.rencanaPecahCicilan = function (D, p, kini) {
+  const jw = KVL.jadwal(D, p, kini), R = kvlR(); if (!jw || !jw.utuh.length) return { R, n: 0 };
+  const b = KVL.angBiaya(D);
+  jw.utuh.forEach((g) => { const o = jw.L[g.ke - 1], t0 = g.rows[0]; KVL.pecahDari(D, R, g.rows, [{ angId: t0.angId, jml: o.pokok, pinj: p.id, ket: 'Cicilan ' + g.ke + '/' + p.tenor + ' · pokok' }, { angId: b.id, jml: o.biaya, pinj: p.id, ket: 'Cicilan ' + g.ke + '/' + p.tenor + ' · bunga & biaya' }], { alasan: 'cicilan ' + p.nama }); });
+  if (b._baru) R.tambah.unshift({ sheet: 'Anggaran', alasan: 'bunga & biaya kredit', values: { 'Anggaran Id': b.id, Pos: b.pos, Kategori: b.kat, Subkategori: b.sub, Subjek: b.subj, Objek: '', Kelompok: b.kel } });
+  return { R, n: jw.utuh.length };
 };
 KVL.semua = (D, kini) => D.pinj.map((p) => KVL.hitung(D, p, kini));
 /* tabel setahun (Jan–Des, Bulan Transaksi): diterima · dibayar · sisa akhir bulan (— sebelum pinjaman dimulai & bulan yang belum datang) · jumlah transaksi */
@@ -83,8 +125,11 @@ KVL.rencanaPinjaman = function (D, id, N) {
   if (N.akun && !D.akunBy[N.akun]) throw new Error('Akun ' + N.akun + ' tidak ada.');
   const V = { Nama: nama, 'Jenis (Hutang/Piutang)': jenis, 'Pokok Awal': N.pokok == null ? '' : N.pokok / 100, 'Tgl Mulai': N.tgl || '', Akun: N.akun || '' }, adaKet = !!(D.T && D.T.Pinjaman && D.T.Pinjaman.col.Keterangan != null);
   if (adaKet) V.Keterangan = String(N.ket || '').trim(); else if (String(N.ket || '').trim()) throw new Error('Kolom Keterangan belum ada di sheet Pinjaman.');
+  const col = (D.T && D.T.Pinjaman && D.T.Pinjaman.col) || {}, adaC = col.Cicilan != null;
+  if (N.cicilan || N.tenor) { if (!(N.cicilan > 0) || !(N.tenor >= 1)) throw new Error('Isi cicilan per bulan dan berapa kali.'); if (!(N.pokok > 0) || !N.tgl) throw new Error('Pinjaman bercicilan butuh pokok awal dan tanggal mulai (tanggal pencairan).'); if (N.cicilan * N.tenor < N.pokok) throw new Error('Cicilan × ' + N.tenor + ' lebih kecil dari pokok — periksa angkanya.'); if (!adaC) throw new Error('Kolom Cicilan belum ada di sheet Pinjaman.'); }
+  if (adaC) Object.assign(V, { Cicilan: N.cicilan ? N.cicilan / 100 : '', Tenor: N.tenor || '', 'Jatuh Tempo': N.hariT || '' });
   if (!p) R.tambah.push({ sheet: 'Pinjaman', alasan: 'pinjaman baru', values: Object.assign({ 'Id Pinjaman': KVL.idPinj(D) }, V) });
-  else { const L = { Nama: p.nama, 'Jenis (Hutang/Piutang)': p.jenis, 'Pokok Awal': p.pokok == null ? '' : p.pokok / 100, 'Tgl Mulai': p.tgl || '', Akun: p.akun || '', Keterangan: p.ket || '' };
+  else { const L = { Nama: p.nama, 'Jenis (Hutang/Piutang)': p.jenis, 'Pokok Awal': p.pokok == null ? '' : p.pokok / 100, 'Tgl Mulai': p.tgl || '', Akun: p.akun || '', Keterangan: p.ket || '', Cicilan: p.cicilan ? p.cicilan / 100 : '', Tenor: p.tenor || '', 'Jatuh Tempo': p.hariT || '' };
     Object.keys(V).forEach((k) => { if (String(L[k]) !== String(V[k])) R.ubah.push({ sheet: 'Pinjaman', row: p._r, kolom: k, lama: L[k], baru: V[k], alasan: 'pinjaman' }); }); }
   // subjek masuk & keluar untuk jenis ini disiapkan sekali (dipakai aturan penerima & usulan)
   ['Masuk', 'Keluar'].forEach((pos) => { const a = KVL.angPinj(D, jenis, pos); if (a._baru && !R.tambah.some((t) => t.sheet === 'Anggaran' && t.values['Anggaran Id'] === a.id)) R.tambah.push(kvlAngBaris(a)); });
