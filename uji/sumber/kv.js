@@ -51,14 +51,17 @@ KV.rencanaPeriode = function (D) {
 };
 
 /* ringkasan per dokumen: hitungan dari baris Konversi + baris Dokumen yang tersimpan */
+KV.tanpaSaldo = (pola) => /gopay/i.test(pola || '');
 KV.dokumen = function (D) {
   const hit = MZ.ringkasDokumen(D);
   return hit.map((d) => {
     const s = D.dokBy[d.id] || null, a = D.akunBy[d.akun];
-    const cocok = !!s && s.saldoAkhir != null && s.saldoAkhir === d.saldoAkhir && (s.baris || 0) === d.baris;
+    // koran tanpa saldo (riwayat GoPay): PDF-nya tidak punya saldo berjalan, saldo di sini hanya sambungan dari bulan sebelumnya — yang diperiksa cukup jumlah barisnya
+    const tanpaSaldo = KV.tanpaSaldo(d.pola || (s && s.pola));
+    const cocok = !!s && (s.baris || 0) === d.baris && (tanpaSaldo || (s.saldoAkhir != null && s.saldoAkhir === d.saldoAkhir));
     const tertaut = D.trx.filter((t) => t.kvId && t.kvId.indexOf(d.id + '-') === 0).length;
     const status = !s ? 'tanpa-dok' : s.dikunci ? 'dikunci' : !cocok ? 'selisih' : /terverifikasi/i.test(s.status || '') ? 'lengkap' : 'belum-verif';
-    return Object.assign({}, d, { simpan: s, cocok, tertaut, status, jenis: a ? a.jenis : '' });
+    return Object.assign({}, d, { simpan: s, cocok, tertaut, status, tanpaSaldo, jenis: a ? a.jenis : '' });
   });
 };
 /* baris koran kembar antar dokumen: akun, tanggal, nominal & catatan bank sama, tetapi di dua file koran berbeda

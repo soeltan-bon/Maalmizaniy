@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:csv-20261220u';
+const BUILD = 'MZUJI:kunci-20261220v';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -532,6 +532,16 @@ const A = {
     if (!M.kena.length) return pesan(M.lewat.length ? 'Bulan ini punya koran — pakai kunci koran.' : 'Tidak ada yang berubah.', true);
     if (!await tanya((kunci ? 'Kunci ' : 'Buka kunci ') + a + ' ' + MZ.ymLabel(ym), kunci ? 'Transaksi ' + a + ' di bulan rekon ini (walau sementara, tanpa koran) tidak bisa diubah, dihapus, atau ditambah sampai kuncinya dibuka.' : 'Transaksi bulan ini bisa diubah lagi.', kunci ? 'Kunci' : 'Buka kunci')) return;
     await tulis(M.R, (kunci ? 'Kunci ' : 'Buka kunci ') + a + ' ' + MZ.ymLabel(ym));
+  },
+  /* buka kunci langsung dari tempat transaksinya (laci transaksi): akun|bulan rekon, beberapa dipisah ~ */
+  async kunciBuka(el) {
+    const L = String(el.dataset.v || '').split('~').filter(Boolean).map((k) => k.split('|')), R = { ubah: [], tambah: [], hapusBaris: [] };
+    L.forEach(([a, ym]) => { const d = X.docs.find((x) => x.akun === a && x.rekon === ym && x.status === 'dikunci');
+      if (d) { const K = KV.rencanaKunci(S.D, d.id, false, waktuKini()); R.ubah.push(...K.R.ubah); } else { const M = KVL.rencanaKunciManual(S.D, a, [ym], false, waktuKini()); R.ubah.push(...M.R.ubah); R.tambah.push(...M.R.tambah); R.hapusBaris.push(...M.R.hapusBaris); } });
+    if (!R.ubah.length && !R.hapusBaris.length && !R.tambah.length) return;
+    const lab = L.map(([a, ym]) => a + ' ' + MZ.ymLabel(ym, 1)).join(', ');
+    if (!await tanya('Buka kunci ' + lab + '?', 'Transaksi bulan ini bisa diubah lagi. Kunci kembali dari tabel Akun (ikon gembok) setelah selesai.', 'Buka kunci')) return;
+    await tulis(R, 'Buka kunci ' + lab);
   },
   async kunciDok(el) {
     const d = X.docs.find((x) => x.id === el.dataset.v); if (!d) return;

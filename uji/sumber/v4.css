@@ -576,3 +576,10 @@ html.dark .kvh-ok{background:color-mix(in srgb,var(--color-success) 13%,transpar
 .kvx-tb tr.kvx-del td{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--color-danger) 60%,transparent);color:var(--color-text-muted)}
 .kvx-tb tr.kvx-del td:first-child,.kvx-tb tr.kvx-del td:last-child{text-decoration:none}
 .kvl-csv{display:inline-flex;gap:6px}
+/* kunci semua bulan per akun (tabel Akun) & buka kunci dari laci transaksi (20 Des) */
+.kvk-btn{position:relative;width:30px;height:30px;margin-right:6px;vertical-align:middle;color:var(--color-text-muted)}
+.kvk-btn .kv-ik{width:15px;height:15px}
+.kvk-btn i{position:absolute;top:-5px;right:-6px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--brand-primary);color:#fff;font:700 10px/16px var(--font);font-style:normal;text-align:center}
+.kvk-btn.kvk-on{color:var(--color-success);background:color-mix(in srgb,var(--color-success) 12%,transparent)}
+.kvk-btn.kvk-mati{opacity:.35;cursor:default}
+.kvk-info{display:flex;align-items:center;gap:10px}.kvk-info>span{flex:1}
