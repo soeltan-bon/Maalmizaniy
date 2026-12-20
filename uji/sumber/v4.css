@@ -516,9 +516,12 @@ button.kvl-br2{all:unset;box-sizing:border-box;display:grid;grid-template-column
 .kvh-tt{color:var(--color-text-faint)}
 .kvh-kpis{margin-top:2px}
 .kvh-utama .kvh-bar{margin:6px 0 4px}
-.kvh-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-card-gap,14px);align-items:start}
+.kvh-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-card-gap,14px);align-items:stretch}
+.kvh-grid>.kvh-kartu:last-child:nth-child(odd){grid-column:1/-1}
+.kvh-kpis{align-items:stretch}.kvh-kpis>.kvg-kpi{height:100%;box-sizing:border-box}
 .kvh-kol{display:flex;flex-direction:column;gap:var(--space-card-gap,14px);min-width:0}
-.kvh-kartu{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.kvh-kartu{display:flex;flex-direction:column;min-width:0;overflow:hidden;margin:0}
+.kvh-kartu>.kvh-list,.kvh-kartu>.kvh-ok,.kvh-kartu>.empty{flex:0 0 auto}
 .kvh-kh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 16px 8px}
 .kvh-kh>b{font-size:var(--fs-card-title);font-weight:700}.kvh-kh>span{font-size:var(--fs-small)}
 .kvh-list{display:flex;flex-direction:column;padding:0 6px 6px}
@@ -567,3 +570,9 @@ html.dark .kvh-ok{background:color-mix(in srgb,var(--color-success) 13%,transpar
 .kv2-hpmode .kvn-menu button{padding:0 9px}.kvh-sapa .kvi-rtg{display:none}
 }
 @media (min-width:1101px){.kvh-sks{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* CSV talangan satu pinjaman (20 Des): daftar "tidak ada di file" */
+.kvx-hapus{margin-top:14px;border:1px solid var(--color-border);border-radius:12px;overflow:hidden}
+.kvx-hh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--color-surface-2)}
+.kvx-tb tr.kvx-del td{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--color-danger) 60%,transparent);color:var(--color-text-muted)}
+.kvx-tb tr.kvx-del td:first-child,.kvx-tb tr.kvx-del td:last-child{text-decoration:none}
+.kvl-csv{display:inline-flex;gap:6px}

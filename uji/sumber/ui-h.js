@@ -37,25 +37,25 @@ function vKpiH(AG, TG, SL, PJ) {
 
 /* ---------- kartu ---------- */
 function vKatH(AG, ym) {
-  const L = AG.kat.slice(0, diHP2() ? 5 : 7), lain = AG.kat.length - L.length;
+  const L = AG.kat.slice(0, 5), lain = AG.kat.length - L.length;
   const isi = L.length ? '<div class="kvh-list">' + L.map((k) => '<button class="kvh-r kvh-kat" data-a="hKat" data-v="' + esc(k.kat) + '">' + ico(k.kat) + '<span class="kvh-rt"><span class="kvh-rb"><b class="ell">' + esc(k.kat) + '</b><span class="num ' + (k.st === 'lewat' ? 't-err' : '') + '">' + (k.st === 'lewat' ? 'lebih ' + hRp(-k.sisa) : k.st === 'tanpa' ? hRp(k.re) : 'sisa ' + hRp(k.sisa)) + '</span></span>' +
     hBar(k.ang ? k.re / k.ang : 1, hWarna(k.st), AG.hari ? AG.hari.laju : null) + '<small>' + (k.st === 'tanpa' ? '<span class="t-warn">belum dianggarkan</span>' : hRp(k.re) + ' dari ' + hRp(k.ang)) + '</small></span></button>').join('') + '</div>'
     : '<div class="empty">' + (S.D.pos.length ? 'Belum ada pengeluaran di ' + esc(MZ.ymLabel(ym)) + '.' : 'Anggaran per kategori belum diisi. ' + hLink('Buat di Anggaran', 'hKe', 'anggaran|pos')) + '</div>';
   return hKartu('Anggaran per kategori', AG.lewat.length ? '<span class="t-err">' + AG.lewat.length + ' lewat anggaran</span>' : AG.hari ? 'garis tegak = hari ini' : '', isi, (lain > 0 ? '<span class="t-muted">+ ' + lain + ' kategori lain</span>' : '') + hLink('Semua kategori', 'hKe', 'anggaran|pos'));
 }
 function vTagH(TG, ym) {
-  const L = TG.ingat.slice(0, 6);
+  const L = TG.ingat.slice(0, 4);
   const isi = L.length ? '<div class="kvh-list">' + L.map((o) => '<button class="kvh-r" data-a="hTag" data-v="' + esc(o.k) + '"><span class="kvh-tg' + (o.st === 'lewat' ? ' lewat' : o.hari != null && o.hari <= 1 ? ' dekat' : '') + '"><b>' + (o.tempo ? esc(MZ.tglLabel(o.tempo).split(' ')[0]) : '—') + '</b><small>' + (o.tempo ? esc(MZ.tglLabel(o.tempo).split(' ')[1]) : '') + '</small></span><span class="kvh-rt"><b class="ell">' + esc(o.nama) + '</b><small class="' + (o.st === 'lewat' ? 't-err' : o.hari != null && o.hari <= 1 ? 't-warn' : 't-muted') + '">' + hHari(o.hari) + (o.K.length > 1 ? ' · ' + o.nL + '/' + o.K.length + ' lunas' : '') + '</small></span><span class="kvh-rj"><b class="num">' + hRp(o.sisa) + '</b>' + pilA(o.st, 0) + '</span></button>').join('') + '</div>'
     : '<div class="kvh-ok"><b>✓</b><span>' + (TG.n ? (TG.nBelum ? 'Tidak ada yang jatuh tempo ' + KVH.DEKAT + ' hari ke depan.' : 'Semua tagihan ' + esc(MZ.ymLabel(ym)) + ' sudah lunas.') : 'Belum ada tagihan. Tambahkan SPP, listrik, langganan, atau cicilan supaya ada pengingatnya.') + '</span></div>';
   const kaki = [TG.nanti ? TG.nanti + ' lainnya belum jatuh tempo' : '', TG.tunggu ? TG.tunggu + ' menunggu koran' : '', TG.n ? TG.nLunas + '/' + TG.n + ' lunas' : ''].filter(Boolean).join(' · ');
   return hKartu('Tagihan', 'jatuh tempo ≤ ' + KVH.DEKAT + ' hari & lewat tempo', isi, (kaki ? '<span class="t-muted">' + kaki + '</span>' : '') + hLink('Semua tagihan', 'hKe', 'anggaran|tagihan'));
 }
 function vCekH() {
-  const N = daftarNotif(), L = N.slice(0, diHP2() ? 4 : 5), nM = N.filter((n) => n.w === 'merah').length;
+  const N = daftarNotif(), L = N.slice(0, 4), nM = N.filter((n) => n.w === 'merah').length;
   const atr = (o) => 'data-a="' + o.a + '"' + (o.v ? ' data-v="' + esc(o.v) + '"' : '') + (o.a === 'rvBuka' && (o.s || o.k) ? ' data-s="' + (o.s || o.k) + '"' : '') + (o.a === 'rvStatus' && o.k ? ' data-k="' + o.k + '"' : '');
   const isi = L.length ? '<div class="kvh-list">' + L.map((n) => { const c = n.c[0] || {}; return '<button class="kvh-r kvh-cek kvh-' + n.w + '" ' + atr(n) + '>' + (n.logo ? logoAkun(n.logo, 28) : '<span class="kvh-cik">' + (n.w === 'merah' ? '!' : 'ⓘ') + '</span>') + '<span class="kvh-rt"><b class="ell">' + esc(n.judul) + '</b><small class="ell">' + esc([c.teks].concat(n.c.length > 1 ? ['+' + (n.c.length - 1) + ' lagi'] : []).filter(Boolean).join(' · ')) + '</small></span><span class="kvh-go">' + esc(n.aksi) + ' ›</span></button>'; }).join('') + '</div>'
     : '<div class="kvh-ok"><b>✓</b><span>Semua beres: tidak ada koran bermasalah, baris yang belum dikategorikan, atau pindah yang belum ketemu.</span></div>';
-  return hKartu('Perlu dicek', N.length ? (nM ? '<span class="t-err">' + nM + ' perlu diperbaiki</span> · ' : '') + N.length + ' butir' : '', isi, N.length > L.length ? hLink('Semua di lonceng (' + N.length + ')', 'notifBuka') : '', N.length ? 'kvh-cekk' : '');
+  return hKartu('Perlu dicek', N.length ? (nM ? '<span class="t-err">' + nM + ' perlu diperbaiki</span> · ' : '') + N.length + ' butir' : '', isi, (N.length > L.length ? '<span class="t-muted">+ ' + (N.length - L.length) + ' lainnya</span>' : '') + hLink('Buka lonceng', 'notifBuka'), N.length ? 'kvh-cekk' : '');
 }
 function vSaldoH(SL) {
   const row = (a) => '<button class="kvh-r" data-a="akunForm" data-v="' + esc(a.nama) + '">' + logoAkun(a.nama, 28) + '<span class="kvh-rt"><b class="ell">' + esc(a.nama) + '</b><small class="t-muted">' + esc(a.ket) + '</small></span><span class="kvh-rj"><b class="num' + (a.v < 0 ? ' t-err' : '') + '">' + (a.v == null ? '—' : (a.kartu && a.v < 0 ? '' : '') + hRp(a.kartu ? Math.abs(a.v) : a.v)) + '</b>' + (a.kartu ? '<small class="' + (a.v < 0 ? 't-err' : 't-ok') + '">' + (a.v < 0 ? 'tagihan' : a.v > 0 ? 'lebih bayar' : 'lunas') + '</small>' : a.sem ? '<small class="t-warn">≈ sementara</small>' : '') + '</span></button>';
@@ -97,8 +97,8 @@ function vBeranda() {
   const AG = KVH.anggaran(D, X.real, ym, kini), TG = KVH.tagihan(D, X.real, ym, kini), SL = saldoH(ym), PJ = KVH.pinjaman(D, ym, kini), KR = KVH.koran(D, X.docs, kini);
   const sapa = '<section class="kvh-sapa"><div><h1>' + hSapa() + '</h1><span class="t-muted">' + esc(MZ.tglLabel(kini)) + ' · bulan anggaran <b>' + esc(MZ.ymLabel(ym)) + '</b> <span class="kvi-rtg">' + KV.rentangLabel(ym) + '</span></span></div>' + vCepatH() + '</section>';
   const kpi = vKpiH(AG, TG, SL, PJ);
-  if (hp) return sapa + kpi + vTagH(TG, ym) + vCekH() + vKatH(AG, ym) + vSaldoH(SL) + vPinjH(PJ, ym) + vKoranH(KR);
-  return sapa + kpi + '<div class="kvh-grid"><div class="kvh-kol">' + vKatH(AG, ym) + vSaldoH(SL) + '</div><div class="kvh-kol">' + vTagH(TG, ym) + vCekH() + vPinjH(PJ, ym) + vKoranH(KR) + '</div></div>';
+  // kartu berpasangan per baris, tinggi sepasang sama (kisi 2 kolom); HP satu kolom dengan urutan yang sama
+  return sapa + kpi + '<div class="kvh-grid">' + vTagH(TG, ym) + vCekH() + vKatH(AG, ym) + vSaldoH(SL) + vPinjH(PJ, ym) + vKoranH(KR) + '</div>';
 }
 
 /* ---------- aksi ---------- */
