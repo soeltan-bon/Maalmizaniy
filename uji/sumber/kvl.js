@@ -29,9 +29,9 @@ KVL.biayaTlg = (t) => t.akun === KVL.TLG && t.pos === 'Keluar';
 KVL.bulanan = (t) => /^TLM-.*-B$/.test(t.id || '');
 KVL.hitung = function (D, p, kini) {
   const J = KVL.JENIS[p.jenis] || KVL.JENIS.Hutang, semua = D.trx.filter((t) => t.idPinjaman === p.id && !KVL.biayaTlg(t)).sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r);
-  const jd = KVL.adaJadwal(p), cairAwal = (t) => jd && t.pos === J.cair && Math.abs(MZ.hariSelisih(p.tgl, t.tgl)) <= 7;
+  const jd = KVL.adaJadwal(p), cairAwal = (t) => jd && t.pos === J.cair;   // pinjaman bercicilan: besar hutang = pokok; uang masuk bertanda pinjaman ini = pencairannya, tidak menambah hutang (pinjaman baru = pinjaman lain)
   const biayaK = (t) => t.pos !== J.cair && D.angBy[t.angId] && !MZ.subjPinjaman(D.angBy[t.angId]);   // bunga/biaya kredit yang ikut ditandai pinjaman: bukan pembayaran pokok
-  const T0 = semua.filter((t) => !p.tgl || t.tgl >= p.tgl), T = T0.filter((t) => !cairAwal(t) && !biayaK(t)), sebelum = semua.length - T0.length, biaya = T0.filter(biayaK).reduce((s, t) => s + t.bersih, 0);
+  const T0 = semua.filter((t) => !p.tgl || t.tgl >= p.tgl), T = T0.filter((t) => !cairAwal(t) && !biayaK(t)), sebelum = semua.length - T0.length, biaya = T0.filter(biayaK).reduce((s, t) => s + t.bersih, 0), cairL = semua.filter(cairAwal);
   let sisa = p.pokok || 0, cair = p.pokok || 0, bayar = 0, bulanan = 0, baru = 0; const M = [];
   T.forEach((t) => { const c = t.pos === J.cair, v = t.bersih, bl = c && KVL.bulanan(t); if (c) { cair += v; sisa += v; if (bl) bulanan += v; else baru += v; } else { bayar += v; sisa -= v; } M.push({ t, cair: c ? v : 0, bayar: c ? 0 : v, bulanan: bl ? v : 0, baru: c && !bl ? v : 0, sisa }); });
   // perkiraan lunas: rata-rata pembayaran per bulan sejak pembayaran pertama (v8.6)
@@ -39,7 +39,7 @@ KVL.hitung = function (D, p, kini) {
   kini = kini || MZ.hariIni();
   if (tB.length && sisa > 0) { const bln = Math.max(1, MZ.hariSelisih(tB[0].tgl, kini) / 30.44); laju = tB.reduce((s, t) => s + t.bersih, 0) / bln; if (laju > 0) lunas = MZ.ymAdd(MZ.ymOfTgl(kini), Math.ceil(sisa / laju)); }
   if (jd) { const jw = KVL.jadwal(D, p, kini); if (jw && jw.L.length) lunas = sisa > 0 ? jw.L[jw.L.length - 1].tempo.slice(0, 7).replace('-', '') : ''; }
-  return { p, J, hut: p.jenis !== 'Piutang', T, M, cair, bayar, bulanan, baru, sisa, sebelum, laju, lunas, biaya, st: sisa <= 0 && (cair > 0 || T.length) ? 'lunas' : 'aktif', akhir: T.length ? T[T.length - 1].tgl : '' };
+  return { p, J, hut: p.jenis !== 'Piutang', T, M, cair, bayar, bulanan, baru, sisa, sebelum, laju, lunas, biaya, cairL, st: sisa <= 0 && (cair > 0 || T.length) ? 'lunas' : 'aktif', akhir: T.length ? T[T.length - 1].tgl : '' };
 };
 /* ---------- cicilan: pinjaman bertenor — cukup isi Pokok awal, Cicilan per bulan, berapa kali (Tenor), tanggal jatuh tempo ----------
    Tiap cicilan = pokok (pokok ÷ tenor) + bunga & biaya (sisanya). Pokok mengurangi hutang; bunga & biaya masuk anggaran (Keuangan › Bunga & biaya).

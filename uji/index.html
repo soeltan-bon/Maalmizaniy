@@ -6475,9 +6475,9 @@ KVL.biayaTlg = (t) => t.akun === KVL.TLG && t.pos === 'Keluar';
 KVL.bulanan = (t) => /^TLM-.*-B$/.test(t.id || '');
 KVL.hitung = function (D, p, kini) {
   const J = KVL.JENIS[p.jenis] || KVL.JENIS.Hutang, semua = D.trx.filter((t) => t.idPinjaman === p.id && !KVL.biayaTlg(t)).sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r);
-  const jd = KVL.adaJadwal(p), cairAwal = (t) => jd && t.pos === J.cair && Math.abs(MZ.hariSelisih(p.tgl, t.tgl)) <= 7;
+  const jd = KVL.adaJadwal(p), cairAwal = (t) => jd && t.pos === J.cair;   // pinjaman bercicilan: besar hutang = pokok; uang masuk bertanda pinjaman ini = pencairannya, tidak menambah hutang (pinjaman baru = pinjaman lain)
   const biayaK = (t) => t.pos !== J.cair && D.angBy[t.angId] && !MZ.subjPinjaman(D.angBy[t.angId]);   // bunga/biaya kredit yang ikut ditandai pinjaman: bukan pembayaran pokok
-  const T0 = semua.filter((t) => !p.tgl || t.tgl >= p.tgl), T = T0.filter((t) => !cairAwal(t) && !biayaK(t)), sebelum = semua.length - T0.length, biaya = T0.filter(biayaK).reduce((s, t) => s + t.bersih, 0);
+  const T0 = semua.filter((t) => !p.tgl || t.tgl >= p.tgl), T = T0.filter((t) => !cairAwal(t) && !biayaK(t)), sebelum = semua.length - T0.length, biaya = T0.filter(biayaK).reduce((s, t) => s + t.bersih, 0), cairL = semua.filter(cairAwal);
   let sisa = p.pokok || 0, cair = p.pokok || 0, bayar = 0, bulanan = 0, baru = 0; const M = [];
   T.forEach((t) => { const c = t.pos === J.cair, v = t.bersih, bl = c && KVL.bulanan(t); if (c) { cair += v; sisa += v; if (bl) bulanan += v; else baru += v; } else { bayar += v; sisa -= v; } M.push({ t, cair: c ? v : 0, bayar: c ? 0 : v, bulanan: bl ? v : 0, baru: c && !bl ? v : 0, sisa }); });
   // perkiraan lunas: rata-rata pembayaran per bulan sejak pembayaran pertama (v8.6)
@@ -6485,7 +6485,7 @@ KVL.hitung = function (D, p, kini) {
   kini = kini || MZ.hariIni();
   if (tB.length && sisa > 0) { const bln = Math.max(1, MZ.hariSelisih(tB[0].tgl, kini) / 30.44); laju = tB.reduce((s, t) => s + t.bersih, 0) / bln; if (laju > 0) lunas = MZ.ymAdd(MZ.ymOfTgl(kini), Math.ceil(sisa / laju)); }
   if (jd) { const jw = KVL.jadwal(D, p, kini); if (jw && jw.L.length) lunas = sisa > 0 ? jw.L[jw.L.length - 1].tempo.slice(0, 7).replace('-', '') : ''; }
-  return { p, J, hut: p.jenis !== 'Piutang', T, M, cair, bayar, bulanan, baru, sisa, sebelum, laju, lunas, biaya, st: sisa <= 0 && (cair > 0 || T.length) ? 'lunas' : 'aktif', akhir: T.length ? T[T.length - 1].tgl : '' };
+  return { p, J, hut: p.jenis !== 'Piutang', T, M, cair, bayar, bulanan, baru, sisa, sebelum, laju, lunas, biaya, cairL, st: sisa <= 0 && (cair > 0 || T.length) ? 'lunas' : 'aktif', akhir: T.length ? T[T.length - 1].tgl : '' };
 };
 /* ---------- cicilan: pinjaman bertenor — cukup isi Pokok awal, Cicilan per bulan, berapa kali (Tenor), tanggal jatuh tempo ----------
    Tiap cicilan = pokok (pokok ÷ tenor) + bunga & biaya (sisanya). Pokok mengurangi hutang; bunga & biaya masuk anggaran (Keuangan › Bunga & biaya).
@@ -7235,7 +7235,7 @@ if (typeof module !== 'undefined') module.exports = KVH;
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:cicilan-20261220w';
+const BUILD = 'MZUJI:cicilan-20261220x';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -10045,9 +10045,12 @@ const kartuL = (t, x, cls) => '<section class="kv4-kartu' + (cls ? ' ' + cls : '
 /* jadwal cicilan di laci pinjaman: ke- · jatuh tempo · cicilan (pokok + bunga) · status */
 function vJadwalL(p) {
   const jw = KVL.jadwal(S.D, p); if (!jw) return '';
+  // pencairan: uang masuk bertanda pinjaman ini — sudah termasuk pokok. Tanggalnya jauh dari tanggal mulai = kemungkinan tahun/tanggal mulai salah ketik
+  const C = KVL.hitung(S.D, p).cairL || [], c0 = C[0], jauh = c0 && Math.abs(MZ.hariSelisih(p.tgl, c0.tgl)) > 7;
+  const cair = C.length ? '<div class="kv2-info ' + (jauh ? 'kvt-awas ' : '') + 'kvl-pecah"><span>Dicairkan <b class="num">' + rpB(C.reduce((s, t) => s + t.bersih, 0)) + '</b> (' + C.map((t) => esc(tglPendek(t.tgl) + ' · ' + t.akun)).join(', ') + ') — sudah termasuk pokok, tidak menambah hutang.' + (jauh ? ' <b>Tanggal mulai ' + esc(MZ.tglLabel(p.tgl)) + ' berbeda dengan tanggal pencairan ' + esc(MZ.tglLabel(c0.tgl)) + '</b> — jadwal cicilan dihitung dari tanggal mulai.' : '') + '</span>' + (jauh ? '<button class="btn pri" data-a="lTglCair" data-v="' + esc(c0.tgl) + '">Pakai ' + esc(tglPendek(c0.tgl)) + '</button>' : '') + '</div>' : '';
   const pil = (o) => (o.G && (o.G.utuh || o.G.kunci) ? badge('✓', 'Utuh' + (o.G.kunci ? ' · 🔒' : ''), 'kuning', '', 'Dibayar ' + MZ.tglLabel(o.G.tgl) + ' — belum dipecah pokok + bunga' + (o.G.kunci ? ' (bulan terkunci)' : ''), 0) : o.st === 'dibayar' ? badge('✓', 'Dibayar', 'hijau', '', 'Dibayar ' + MZ.tglLabel(o.G.tgl), 0) : o.st === 'lewat' ? badge('!', 'Lewat', 'merah', '', '', 0) : badge('◷', 'Belum', 'abu', '', '', 0));
   return kartuL('Jadwal cicilan <small class="t-muted">' + jw.nBayar + ' dari ' + p.tenor + ' dibayar · sisa cicilan ' + rpB(jw.sisaCicilan) + ' · bunga & biaya total ' + rpB(jw.totBiaya) + '</small>',
-    (jw.utuh.length ? '<div class="kv2-info kvt-awas kvl-pecah"><span>' + jw.utuh.length + ' pembayaran masih tercatat utuh sebagai bayar hutang. Pecah jadi pokok ' + rpB(jw.L[0].pokok) + ' + bunga &amp; biaya ' + rpB(jw.L[0].biaya) + ' supaya sisa hutang benar dan bunganya masuk anggaran.</span><button class="btn pri" data-a="lPecahCic" data-v="' + esc(p.id) + '">Pecah ' + jw.utuh.length + '</button></div>' : '') +
+    cair + (jw.utuh.length ? '<div class="kv2-info kvt-awas kvl-pecah"><span>' + jw.utuh.length + ' pembayaran masih tercatat utuh sebagai bayar hutang. Pecah jadi pokok ' + rpB(jw.L[0].pokok) + ' + bunga &amp; biaya ' + rpB(jw.L[0].biaya) + ' supaya sisa hutang benar dan bunganya masuk anggaran.</span><button class="btn pri" data-a="lPecahCic" data-v="' + esc(p.id) + '">Pecah ' + jw.utuh.length + '</button></div>' : '') +
     (jw.utuhKunci.length ? '<div class="kv2-info kvl-pecah">' + IK.kunci + ' <span>' + jw.utuhKunci.length + ' pembayaran utuh ada di bulan terkunci (' + esc([...new Set(jw.utuhKunci.map((g) => g.rows[0].akun + ' ' + MZ.ymLabel(g.rows[0].rekon, 1)))].join(', ')) + ') — buka kuncinya dulu kalau mau dipecah juga.</span><button class="btn" data-a="kunciBuka" data-v="' + esc([...new Set(jw.utuhKunci.map((g) => g.rows[0].akun + '|' + g.rows[0].rekon))].join('~')) + '">' + IK.buka + ' Buka kunci</button></div>' : '') +
     (jw.lebih ? '<div class="sm t-err kvl-ket">' + jw.lebih + ' pembayaran lebih dari jumlah cicilan — periksa transaksinya.</div>' : '') +
     '<table class="tb kvl-tbl kvl-jw"><colgroup><col style="width:34px"><col style="width:88px"><col><col><col><col style="width:112px"></colgroup><thead><tr><th>Ke</th><th>Tempo</th><th class="r">Cicilan</th><th class="r">Pokok</th><th class="r">Bunga</th><th>Status</th></tr></thead><tbody>' +
@@ -10184,6 +10187,7 @@ Object.assign(A, {
   async lPecahCic(el) { await tCoba(async () => { const p = S.D.pinj.find((x) => x.id === el.dataset.v), H = KVL.rencanaPecahCicilan(S.D, p); if (!H.n) return pesan('Tidak ada pembayaran yang perlu dipecah.');
     if (!await tanya('Pecah ' + H.n + ' cicilan ' + p.nama + '?', 'Tiap pembayaran jadi dua: pokok (mengurangi hutang) dan bunga & biaya kredit (masuk anggaran Keuangan). Jumlah transaksinya tidak berubah.\n\nCadangan dibuat dulu.', 'Pecah')) return;
     await tulis(H.R, 'Cicilan ' + p.nama + ': ' + H.n + ' pembayaran dipecah', true); }); },
+  lTglCair(el) { const L = S.lL; if (!L) return; L.N.tgl = el.dataset.v; pesan('Tanggal mulai diisi ' + MZ.tglLabel(el.dataset.v) + ' — tekan Simpan.'); },
   lPjUbah(el) { return lPindah(() => { const p = S.D.pinj.find((x) => x.id === el.dataset.v); if (!p) return; lLaci('pinj', { id: p.id }, { nama: p.nama, jenis: p.jenis, pokok: p.pokok, tgl: p.tgl || '', akun: p.akun || '', ket: p.ket || '', titip: '', cicilan: p.cicilan || null, tenor: p.tenor || '', hariT: p.hariT || '' }); }); },
   lJenis(el) { S.lL.N.jenis = el.dataset.v; },
   lPakaiTitip(el) { const N = S.lL.N, s = KVL.dariTitipan(S.D, X.saldo, el.dataset.v, N.tgl || MZ.hariIni()); Object.assign(N, { pokok: s.pokok, jenis: s.jenis, titip: el.dataset.v }); if (!N.tgl && s.ym) { const m = MZ.ymAdd(s.ym, 1); N.tgl = m.slice(0, 4) + '-' + m.slice(4) + '-01'; } if (!N.nama) N.nama = el.dataset.v; },
