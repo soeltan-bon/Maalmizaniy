@@ -244,9 +244,10 @@ KV.pindah = function (D) {
   const kBy = {}; K.forEach((k) => { kBy[k.id] = k; });
   Object.values(idP).forEach((L) => { const a = L.filter((t) => t.pos === 'Keluar'), b = L.filter((t) => t.pos === 'Masuk'); if (a.length !== 1 || b.length !== 1) return; const k = kBy[a[0].kvId], m = kBy[b[0].kvId];
     // transfer yang dipecah (satu baris koran keluar → beberapa transaksi, masing-masing berpasangan): nilai sisi keluar = bagiannya
-    const pc = (sv[a[0].kvId] || []).length > 1, kel = pc ? a[0].jml : k && k.debet;
-    if (!k || !m || k.akun === m.akun || !(k.debet > 0) || !(m.kredit > 0) || a[0].akunPindah !== m.akun || b[0].akunPindah !== k.akun || kel - m.kredit !== (a[0].biaya || 0)) return;
-    pakai[k.id] = pakai[m.id] = 1; pas.push(Object.assign({ dari: k.akun, ke: m.akun, jml: m.kredit, biaya: kel - m.kredit, kKeluar: k, kMasuk: m, status: 'lengkap' }, pc ? { pecah: { n: sv[a[0].kvId].length } } : {})); });
+    // pembayaran gabungan (20 Des): sisi masuk juga bisa bagian dari baris koran yang dipecah → nilainya = bagiannya
+    const pc = (sv[a[0].kvId] || []).length > 1, pm = (sv[b[0].kvId] || []).length > 1, kel = pc ? a[0].jml : k && k.debet, msk = pm ? b[0].jml : m && m.kredit;
+    if (!k || !m || k.akun === m.akun || !(k.debet > 0) || !(m.kredit > 0) || a[0].akunPindah !== m.akun || b[0].akunPindah !== k.akun || kel - msk !== (a[0].biaya || 0)) return;
+    pakai[k.id] = pakai[m.id] = 1; pas.push(Object.assign({ dari: k.akun, ke: m.akun, jml: msk, biaya: kel - msk, kKeluar: k, kMasuk: m, status: 'lengkap' }, pc || pm ? { pecah: { n: Math.max((sv[a[0].kvId] || []).length, (sv[b[0].kvId] || []).length) } } : {})); });
   // aturan top up GoPay (v4.5): "GOPAY TOP UP <nomor sendiri>" di koran bank/kartu = pindah ke akun GoPay dengan biaya tetap 1.000.
   // Sisi GoPay = nominal bersih (koran − 1.000), dipasangkan ke baris masuk GoPay yang nominalnya persis (≤ 3 hari, terdekat).
   // Belum ada koran GoPay pada tanggal itu → menunggu; sisi GoPay dicatat sementara sebesar nominal bersih.
