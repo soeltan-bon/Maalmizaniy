@@ -631,3 +631,4 @@ select.kvm-ubah{border-color:var(--brand-orange)}
 .kvt-mgi{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.kvt-mgi .kvt-link{margin-left:auto}
 .kvt-mgi img{width:22px;height:22px;border-radius:6px}
 .kvt-pager{gap:8px}
+.kvl-pvg td{background:var(--color-surface-2)}.kvl-cic{margin-bottom:var(--space-card-gap,14px)}
