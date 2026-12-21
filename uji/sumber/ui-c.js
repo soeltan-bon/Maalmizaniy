@@ -10,7 +10,9 @@ const KVC_SUMBER = { Shopee: 'kuning', Gojek: 'hijau', GoPay: 'biru' };
 const kvcVer = () => (S.kvc ? S.kvc.rows.length + '|' + JSON.stringify(S.kvc.kor || {}) + JSON.stringify(petaBayar()) : '');
 let KVCM = null;
 function kvcM() { if (!S.kvc || !S.kvc.rows.length) return []; const v = kvcVer(); if (!KVCM || KVCM.D !== S.D || KVCM.v !== v || KVCM.R !== S.kvc.rows) KVCM = { D: S.D, v, R: S.kvc.rows, M: KVC.cocok(S.D, S.kvc.rows, petaBayar(), S.kvc.kor) };
-  KVCM.M.forEach((o) => { if (o.st === 'cocok' && S.kvc.pil[o.r.id] === undefined) S.kvc.pil[o.r.id] = KVC.usul(S.D, o, KVCM.M); }); return KVCM.M; }
+  // pilihan kategori diingat bersama kategori transaksinya saat itu; kalau transaksinya sudah diubah di tempat lain (ubah massal, laci, perangkat lain), pilihan lama dibuang supaya Lengkapi tidak mengembalikannya
+  const B = S.kvc.pilB = S.kvc.pilB || {};
+  KVCM.M.forEach((o) => { if (o.st !== 'cocok' || !o.t) return; const id = o.r.id, a = o.t.angId || ''; if (id in B && B[id] !== a) delete S.kvc.pil[id]; if (S.kvc.pil[id] === undefined) S.kvc.pil[id] = KVC.usul(S.D, o, KVCM.M); B[id] = a; }); return KVCM.M; }
 /* angka di tab: yang bisa dikerjakan sekarang (siap dilengkapi + perlu dipilih kategorinya) */
 const kvcPerlu = () => kvcM().filter((o) => ['cocok', 'pilih', 'tak', 'peta'].includes(kvcStatus(o))).length;
 const kvcPerhatian = () => kvcM().filter((o) => KVC_PERHATIAN.has(kvcStatus(o))).length;

@@ -182,11 +182,12 @@ function vTabImpor() {
 const drafT = (x) => (x.ada || []).map((t) => t.id).join(',');
 function rvDraf() {
   const I = S.trx; if (!I || !I.K1 || S.view !== 'review') return; const M = S.rvD = S.rvD || {};
-  I.L.forEach((x) => { const k = I.K[x.n], a = I.K1[x.n]; if (k && (k.ulang || k.jenis === 'tautkan')) return; if (tandaK(k) === tandaK(a)) delete M[x.kvId]; else M[x.kvId] = { k: k ? JSON.parse(JSON.stringify(k)) : null, t: drafT(x) }; });
+  I.L.forEach((x) => { const k = I.K[x.n], a = I.K1[x.n]; if (k && (k.ulang || k.jenis === 'tautkan')) return; if (tandaK(k) === tandaK(a)) delete M[x.kvId]; else M[x.kvId] = { k: k ? JSON.parse(JSON.stringify(k)) : null, t: drafT(x), b: tandaK(a) }; });   // b = keadaan transaksinya saat draf dibuat
 }
 function rvPasangDraf(I) {
   const M = S.rvD || {}, D = S.D; I.L.forEach((x) => { const o = M[x.kvId]; if (!o) return; const ids = !o.k ? [] : o.k.jenis === 'pecah' ? o.k.bagian.map((b) => b.angId).filter(Boolean) : [o.k.angId].filter(Boolean);
-    if (o.t !== drafT(x) || ids.some((a) => !D.angBy[a]) || !bisaUbah(I, x)) { delete M[x.kvId]; return; } if (o.k) I.K[x.n] = JSON.parse(JSON.stringify(o.k)); else delete I.K[x.n]; });
+    // transaksinya sudah diubah di tempat lain sesudah draf dibuat (ubah massal, laci, perangkat lain) → draf lama dibuang, tidak menimpa
+    if (o.t !== drafT(x) || o.b !== tandaK(I.K1[x.n]) || ids.some((a) => !D.angBy[a]) || !bisaUbah(I, x)) { delete M[x.kvId]; return; } if (o.k) I.K[x.n] = JSON.parse(JSON.stringify(o.k)); else delete I.K[x.n]; });
 }
 /* sesi pelengkap & draf disimpan terenkripsi di perangkat (tanpa tombol) */
 function simpanSesi() {
@@ -211,6 +212,8 @@ function ke(view, ekstra) {
   (S.hist = S.hist || []).push({ view: S.view, lKoran: S.lKoran, rv: S.trx && S.view === 'review' ? { ids: S.trx.ids, doc: S.trx.doc, saring: S.trx.saring === 'cek' ? '' : S.trx.saring } : null });
   if (S.hist.length > 20) S.hist.shift();
   if (view === 'atur' && S.view !== 'atur') { S.cadL = null; setTimeout(muatCad, 0); }
+  // pindah menu: mulai dari atas (dulu posisi gulir menu sebelumnya terbawa, terutama di HP)
+  if (view !== S.view) { S.tWin = null; setTimeout(() => window.scrollTo(0, 0), 0); }
   S.view = view; S.anim.view = true; Object.assign(S, { lKoran: null, lKoranDari: null, form: null, agL: null, lL: null, xL: null, agE: null, tU: null, catat: null, tDim: null, notif: false, pk: null, dokLagi: false, perPop: false, intip: null }, ekstra || {});
 }
 function adaPerubahanRv() { const I = S.trx; return !!I && S.view === 'review' && I.L.some((x) => x.ada ? tandaK(I.K[x.n]) !== tandaK(I.K0[x.n]) : putus(I, x) && (I.U[x.n] || {}).tier === 'ragu'); }

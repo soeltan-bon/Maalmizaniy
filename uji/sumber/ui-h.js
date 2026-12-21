@@ -20,14 +20,27 @@ function vCepatH() {
     : [o.pos === 'Pindah' ? pill('Pindah', 'abu') : o.pos === 'Masuk' ? pill('Masuk', 'hijau') : pill('Keluar', 'merah'), o.jml ? '<b class="num">' + hRp(o.jml) + '</b>' : '<span class="t-warn">jumlah belum terbaca</span>',
       o.pos === 'Pindah' ? esc(o.akun + ' → ' + o.akunPindah) : o.akun ? esc(o.akun) : '<span class="t-muted">akun dipilih di laci</span>', o.pos === 'Pindah' ? '' : a ? esc(KVA.nama(a)) : '<span class="t-muted">kategori dipilih di laci</span>', tglPendek(o.tgl), o.ket ? '<span class="t-muted">' + esc(o.ket) + '</span>' : ''].filter(Boolean).join('<span class="kvh-tt">·</span>');
   if (!diHP2()) return '';   // laptop/iPad: di bilah atas, sejajar bulan (vCepatBar)
-  return '<div class="kvh-cepat"><label class="kv-cari kvh-cin">' + SVG('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) + '<input type="text" data-i="hCepat" value="' + esc(hG().q) + '" placeholder="Catat cepat: kopi 28rb gopay kemarin" autocomplete="off" enterkeyhint="done" aria-label="Catat cepat"></label><button class="btn pri" data-a="hCepat">' + (q ? 'Catat ›' : IKT.tambah + ' Catat') + '</button><div class="kvh-pr">' + pr + '</div></div>';
+  return '<div class="kvh-cepat"><label class="kv-cari kvh-cin">' + SVG('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) + '<input type="text" data-i="hCepat" value="' + esc(hG().q) + '" placeholder="Catat cepat: kopi 28rb gopay kemarin" autocomplete="off" enterkeyhint="done" aria-label="Catat cepat"></label><button class="ib kvh-bantu" data-a="hBantu" aria-expanded="' + !!S.hBantu + '" aria-label="Cara menulis catat cepat" title="Cara menulis">?</button><button class="btn pri" data-a="hCepat">' + (q ? 'Catat ›' : IKT.tambah + ' Catat') + '</button><div class="kvh-pr">' + pr + '</div>' + (S.hBantu ? vBantuCepat() : '') + '</div>';
 }
 
 /* laptop/iPad: kotak catat cepat di bilah atas; pratinjau tampil di bawahnya hanya saat ada ketikan */
 function vCepatBar() {
   const q = hG().q.trim();
   return '<label class="kv-cari kvn-cari kvh-cin kvh-cbar">' + SVG('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 15) + '<input type="text" data-i="hCepat" value="' + esc(hG().q) + '" placeholder="Catat cepat: kopi 28rb gopay kemarin · gaji 12jt bca · topup gopay 200rb dari bca" autocomplete="off" enterkeyhint="done" aria-label="Catat cepat"></label>' +
-    '<button class="btn pri kvh-cbtn" data-a="hCepat"' + (q ? '' : ' title="Buka laci Catat"') + '>' + (q ? 'Catat ›' : IKT.tambah + ' Catat') + '</button>';
+    '<span class="kvh-bw"><button class="ib kvh-bantu" data-a="hBantu" aria-expanded="' + !!S.hBantu + '" aria-label="Cara menulis catat cepat" title="Cara menulis">?</button>' + (S.hBantu ? vBantuCepat() : '') + '</span><button class="btn pri kvh-cbtn" data-a="hCepat"' + (q ? '' : ' title="Buka laci Catat"') + '>' + (q ? 'Catat ›' : IKT.tambah + ' Catat') + '</button>';
+}
+/* cara menulis catat cepat (KVT.cepat): urutan bebas; yang tidak terbaca dipilih di laci Catat */
+function vBantuCepat() {
+  const b = (t, c) => '<div class="kvh-bb"><b>' + t + '</b><span>' + c + '</span></div>', k = (x) => '<code>' + x + '</code>';
+  const ak = S.D ? S.D.akun.filter((a) => a.aktif !== false && a.jenis !== 'aset').slice(0, 3).map((a) => k(esc(MZ.norm(a.nama)))).join(' ') : '';
+  return '<div class="kvh-bantuk" role="dialog" aria-label="Cara menulis catat cepat"><div class="kvh-bh"><b>Cara menulis catat cepat</b><button class="ib" data-a="hBantu" aria-label="Tutup">✕</button></div>' +
+    '<p class="t-muted sm">Tulis <b>apa · berapa · dari akun mana · kapan</b>, urutan bebas. Hasil bacaannya tampil di bawah kotak sebelum dicatat; yang belum terbaca dipilih di laci Catat.</p>' +
+    b('Jumlah', k('28rb') + ' ' + k('28k') + ' ' + k('1,5jt') + ' ' + k('1.500.000') + ' ' + k('rp28000')) +
+    b('Akun', 'nama akun atau 4 digit nomornya' + (ak ? ' (' + ak + ')' : '') + ', atau ' + k('gopay') + ' ' + k('shopee') + ' ' + k('tunai') + ' ' + k('kartu')) +
+    b('Tanggal', 'kosong = hari ini · ' + k('kemarin') + ' ' + k('kemarin lusa') + ' ' + k('tgl 5') + ' ' + k('5/12') + ' ' + k('5/12/26')) +
+    b('Kategori', 'ditebak dari nama merchant atau subjek yang Anda tulis (' + k('kopi') + ', ' + k('indomaret') + '), lalu dari riwayat. Kata ' + k('gaji') + ' ' + k('terima') + ' ' + k('refund') + ' ' + k('cashback') + ' = uang masuk') +
+    b('Pindah', 'kata ' + k('topup') + ' / ' + k('tf') + ' / ' + k('pindah') + ' + dua akun: akun pertama yang disebut = dari, kedua = ke') +
+    '<div class="kvh-bc"><b>Contoh</b><span>' + ['kopi 28rb gopay kemarin', 'makan siang 45rb tunai', 'gaji 12jt bca 8260', 'topup bca 8260 gopay 200rb', 'indomaret 150rb kartu tgl 5'].map((x) => '<button class="kvh-bx" data-a="hContoh" data-v="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</span></div></div>';
 }
 function vCepatPr() {
   const q = hG().q.trim(); if (!q) return ''; const o = KVT.cepat(S.D, q, ''), a = o && S.D.angBy[o.angId];
@@ -126,6 +139,7 @@ function vBeranda() {
 }
 
 /* ---------- aksi ---------- */
+Object.assign(A, { hBantu() { S.hBantu = !S.hBantu; }, hContoh(el) { hG().q = el.dataset.v; S.hBantu = false; } });
 Object.assign(A, {
   hKe(el) { const [v, tab] = String(el.dataset.v || '').split('|'), k = el.dataset.k || tab; if (v === 'anggaran') { Object.assign(aG(), { tab: k || 'pos', q: '', tagF: k === 'tagihan' && el.closest('.kvh-kpis') ? 'belum' : '', posF: '' }); } ke(v); },
   hTag(el) { if (/^cic:/.test(el.dataset.v)) return A.lPjUbah({ dataset: { v: el.dataset.v.split(':')[1] } });

@@ -231,7 +231,7 @@ function vLaciT() {
   if (a && !o.parts) { const sama = D.trx.filter((x) => x.angId === a.id && x.bln === t.bln), v = sama.reduce((s, x) => s + (x.pos === a.pos ? 1 : -1) * x.bersih, 0), mm = t.merch ? D.trx.filter((x) => x.merch === t.merch) : [];
     h += '<div class="kvt-kon"><button data-a="tIntip" data-k="angIds" data-v="' + esc(a.id) + '"><span>' + esc(rinNama(a)) + ' · ' + esc(MZ.ymLabel(t.bln, 1)) + '</span><b class="num">' + rp(v) + '</b><small>' + sama.length + ' transaksi ›</small></button>' + (mm.length > 1 ? '<button data-a="tIntip" data-k="merchs" data-v="' + esc(t.merch) + '"><span>' + esc(t.merch) + ' · semua waktu</span><b class="num">' + rp(mm.reduce((s, x) => s + x.bersih, 0)) + '</b><small>' + mm.length + ' transaksi ›</small></button>' : '') + '</div>'; }
   h += '</div><div class="catft">' + (koran ? '' : '<button class="btn kvt-bahaya" data-a="tHapus"' + dis + '>Hapus</button>') + '<button class="btn" data-a="tDuplikat" style="margin-right:auto">' + IKT.salin + ' Duplikat</button>' +
-    (N.bagian && o.parts && !kunci ? '<button class="btn" data-a="tGabung">Gabung lagi</button>' : N.bagian && !o.parts ? '<button class="btn" data-a="tBatalPecah">Batal pecah</button>' : '') + '<button class="btn pri" data-a="tSimpan"' + (kunci || !tKotor() ? ' disabled' : '') + '>Simpan</button></div></aside>';
+    (N.bagian && o.parts && !kunci ? '<button class="btn" data-a="tGabung">Gabung lagi</button>' : N.bagian && !o.parts ? '<button class="btn" data-a="tBatalPecah">Batal pecah</button>' : '') + '<button class="btn pri" data-a="tSimpan"' + (kunci ? ' disabled' : '') + '>' + (tKotor() ? 'Simpan' : 'Selesai') + '</button></div></aside>';
   return h;
 }
 async function tJalankan(H, label, konfirmasi) {
@@ -401,7 +401,7 @@ Object.assign(A, {
   async tBuka(el) { if (S.tU && S.tU.id === el.dataset.v) return; if (!await tTinggalkan()) return; tMulai(el.dataset.v); },
   async tTutup() { if (!await tTinggalkan()) return; S.tU = null; S.pk = null; buangAngBaru(); },
   async tGeser(el) { const L = S.tNav || [], id = L[L.indexOf(S.tU.id) + +el.dataset.v]; if (id && await tTinggalkan()) tMulai(id); },
-  async tSimpan() { await tCoba(async () => { const t = KVT.cari(S.D, S.tU.id), H = KVT.rencanaUbah(S.D, t, S.tU.N); if (!H.R.ubah.length && !H.R.tambah.length && !H.R.hapusBaris.length) { S.tU = null; return pesan('Tidak ada perubahan.'); } if (await tJalankan(H, 'Transaksi', true)) { S.tU = null; rvSegar(); } }); },
+  async tSimpan() { await tCoba(async () => { const t = KVT.cari(S.D, S.tU.id), H = KVT.rencanaUbah(S.D, t, S.tU.N); if (!H.R.ubah.length && !H.R.tambah.length && !H.R.hapusBaris.length) { S.tU = null; buangAngBaru(); return; /* tidak ada perubahan (mis. hanya menambah bukti, yang langsung tersimpan) → Selesai = tutup */ } if (await tJalankan(H, 'Transaksi', true)) { S.tU = null; rvSegar(); } }); },
   async tHapus() { const t = KVT.cari(S.D, S.tU.id), H = KVT.rencanaHapus(S.D, [t]);
     if (!H.kena.length && H.lewat.pasangan) { const k = KVT.lawan(S.D, t).find((s) => s.kvId); if (k && await tanya('Hapus catatan sementara ini?', 'Catatan ini sisi lawan dari pindah ' + k.akun + ' ' + MZ.tglLabel(k.tgl) + ' (' + KVB.angka(k.jml) + '). Selama baris koran itu tercatat pindah ke ' + t.akun + ', catatan ini dibuat lagi.\n\nBuka baris koran itu lalu pilih kategorinya (bukan pindah) — catatan sementara ini ikut terhapus.', 'Buka baris koran')) tMulai(k.id); return; }
     if (!H.kena.length) return pesan('Tidak bisa dihapus: ' + lewatT(H.lewat) + '.', true);
@@ -454,7 +454,7 @@ function inputT(el, ketik) {
   else if (k === 'tDimCari') { if (S.tDim) S.tDim.q = v; if (ketik) cariNanti(); return true; }
   else if (k === 'tMin' || k === 'tMax') { tF()[k === 'tMin' ? 'min' : 'max'] = v.trim(); S.tHal = 0; } else return false;
   // saat mengetik cukup nyalakan tombol Simpan; gambar ulang menunggu "change" supaya kursor tidak terganggu
-  if (ketik) { const b = document.querySelector('[data-a="tSimpan"]'); if (b && k !== 'cN') b.disabled = !tKotor(); } else if (el.type === 'date') { const b = document.querySelector('[data-a="tSimpan"]'); if (b && k === 'tN') b.disabled = !tKotor(); inputT.tgl = true; } else gambarNanti();
+  if (ketik) { const b = document.querySelector('[data-a="tSimpan"]'); if (b && k !== 'cN') b.textContent = tKotor() ? 'Simpan' : 'Selesai'; } else if (el.type === 'date') { const b = document.querySelector('[data-a="tSimpan"]'); if (b && k === 'tN') b.textContent = tKotor() ? 'Simpan' : 'Selesai'; inputT.tgl = true; } else gambarNanti();
   return true;
 }
 /* gambarNanti, nominal (NOM), Enter, klik di luar: PENGATUR di ui.js */

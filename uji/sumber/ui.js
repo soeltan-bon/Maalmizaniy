@@ -446,6 +446,10 @@ function tambal(a, b) {
   const ae = document.activeElement, pas = a === ae;
   [...a.attributes].forEach((x) => { if (!b.hasAttribute(x.name) && !(pas && x.name === 'value') && x.name !== 'style') a.removeAttribute(x.name); });
   [...b.attributes].forEach((x) => { if (!(pas && x.name === 'value') && a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); });
+  // pilihan (select) yang sedang aktif: daftar opsinya diperbarui dan nilainya mengikuti opsi terpilih — dulu nilainya dikosongkan
+  // (diperlakukan seperti kotak ketik), sehingga di HP pilihan akun terasa harus dipilih dua kali dan daftar opsinya muncul lagi
+  if (pas && a.tagName === 'SELECT') { if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; const v = b.value; if (a.value !== v) a.value = v; return; }
+  if (pas && (a.type === 'checkbox' || a.type === 'radio')) { a.checked = b.hasAttribute('checked'); return; }
   if (pas) { const v = b.getAttribute('value') || ''; if (a.value !== v && !a.classList.contains('kvt-nom')) a.value = v; return; }   // isian nominal yang sedang diketik (mis. 3x45.000) tidak ditimpa angka hasil
   const A1 = [...a.childNodes], B1 = [...b.childNodes], i = A1.findIndex((x) => x.contains(ae)), sel = '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + CSS.escape(ae.dataset.n) + '"]' : ''), j = i < 0 ? -1 : B1.findIndex((x) => x.nodeType === 1 && (x.matches(sel) || x.querySelector(sel)));
   if (i < 0 || j < 0) { a.replaceChildren(...B1); return; }
@@ -745,6 +749,7 @@ const PENGATUR = {
     { buka: () => S.agE, di: '.kvg-pop,.kvg-s.bisa', tutup: () => { S.agE = null; } },
     { buka: () => S.perPop, di: '.kv4-perw', tutup: () => { S.perPop = false; } },
     { buka: () => S.xMenu, di: '.kvx-mw', tutup: () => { S.xMenu = false; } },
+    { buka: () => S.hBantu, di: '.kvh-bantuk,.kvh-bantu', tutup: () => { S.hBantu = false; } },
     { buka: () => S.tGrupPop, di: '.kvt-grw', tutup: () => { S.tGrupPop = false; } },
     { buka: () => S.tDim, di: '.kvt-sw,.kvn-chip', tutup: () => { S.tDim = null; }, escRantai: true },
   ],
