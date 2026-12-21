@@ -755,7 +755,7 @@ select.kvm-ubah{border-color:var(--brand-orange)}
 @media (max-width:699px){#app .dr-h.kv-drh{padding-right:56px}#app .kv-mata{right:12px}}
 /* tabel di laci (koran, jadwal cicilan) di HP: tidak bertumpuk — kolom selebar isinya dan bisa digeser; Pokok & Bunga jadwal disembunyikan */
 @media (max-width:699px){#app .drawer .tb{table-layout:auto!important}#app .drawer .tb col{width:auto!important}#app .drawer .tbsc{overflow-x:auto;-webkit-overflow-scrolling:touch}#app .drawer .tb td.num,#app .drawer .tb th.r,#app .drawer .tb td.r{white-space:nowrap}
-  #app .kvl-jw th:nth-child(4),#app .kvl-jw td:nth-child(4),#app .kvl-jw th:nth-child(5),#app .kvl-jw td:nth-child(5){display:none}#app .drawer .tb td,#app .drawer .tb th{padding-left:8px;padding-right:8px}}
+  #app .kvl-jw th:nth-child(4),#app .kvl-jw td:nth-child(4){display:none}#app .kvl-jw tfoot td:nth-child(3){display:none}#app .drawer .tb td,#app .drawer .tb th{padding-left:8px;padding-right:8px}}
 /* HP: angka ringkas Transaksi satu baris per kartu (angka panjang tidak bertumpuk); teks baris tidak menindih jumlah */
 @media (max-width:699px){#app .kvt-kpis{grid-template-columns:1fr!important;gap:6px}#app .kvt-kpi{flex-direction:row!important;justify-content:space-between;align-items:center!important;padding:10px 14px!important;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface)}#app .kvt-kpi b{font-size:15px!important;white-space:nowrap}#app .kvt-kpi span{font-size:11.5px!important}}
 #app .kvt-jt{min-width:0;flex:1 1 auto}#app .kvt-hj{max-width:48%}#app .kvt-hj .num{white-space:nowrap}

@@ -69,7 +69,8 @@ function vTransaksi() {
   const D = S.D, f = tF(), hp = diHP2(), sp = lebarLayar() < 1180, L0 = tSaring({}, 'jenis'), L1 = f.jenis === 'Semua' ? L0 : L0.filter((o) => o.jenis === f.jenis), A0 = KVT.arus(D, L0), n = (j) => L0.filter((o) => o.jenis === j).length;
   // kelompok (merchant / akun / kategori / subjek / orang) A–Z, '~' di akhir; di dalamnya tetap urutan kolom yang dipilih
   if (S.tGrup === true) S.tGrup = 'merch';   // simpanan lama (Per merchant)
-  const L = S.tGrup ? L1.map((o, i) => ({ o, i, k: gKey(o.t) })).sort((a, b) => (a.k[0] === '~') - (b.k[0] === '~') || a.k.localeCompare(b.k, 'id', { sensitivity: 'base' }) || a.i - b.i).map((x) => x.o) : L1;
+  const tAsc = f.urut === 'tgl+' ? 1 : -1;   // kelompok Tanggal: terbaru dulu, kecuali kolom tanggal diurut naik
+  const L = S.tGrup ? L1.map((o, i) => ({ o, i, k: gKey(o.t) })).sort((a, b) => (S.tGrup === 'tgl' ? tAsc * a.k.localeCompare(b.k) : (a.k[0] === '~') - (b.k[0] === '~') || a.k.localeCompare(b.k, 'id', { sensitivity: 'base' })) || a.i - b.i).map((x) => x.o) : L1;
   const bul = S.bln ? MZ.ymLabel(yaAktif()) : 'semua bulan ' + tahunAktif().thn;
   const kpi = (j, lab, v, c) => '<button class="kvt-kpi' + (f.jenis === j ? ' on' : '') + '" data-a="tJenis" data-v="' + (f.jenis === j ? 'Semua' : j) + '" title="' + (f.jenis === j ? 'Tampilkan semua' : 'Saring: ' + lab.toLowerCase()) + '"><span>' + lab + ' · ' + n(j) + '</span><b class="num ' + c + '">' + rp(v) + '</b></button>';
   const aktif = chipT().length > 0;
@@ -107,11 +108,12 @@ function vTransaksi() {
   return h;
 }
 /* kelompok: Merchant · Akun · Kategori · Subjek · Orang. Kunci diawali '~' = di akhir (pindah, tanpa merchant, dst.) */
-const GRUP_T = [['', 'Tanpa kelompok'], ['merch', 'Merchant'], ['akun', 'Akun'], ['kat', 'Kategori'], ['subj', 'Subjek'], ['orang', 'Orang / penerima']];
+const GRUP_T = [['', 'Tanpa kelompok'], ['tgl', 'Tanggal'], ['merch', 'Merchant'], ['akun', 'Akun'], ['kat', 'Kategori'], ['subj', 'Subjek'], ['orang', 'Orang / penerima']];
 const orangT = (t) => { const D = S.D, p = t.idPinjaman && D.pinj.find((x) => x.id === t.idPinjaman); if (p) return p.nama; const k = t.cb && KVL.kenal(D, t.cb, t.tgl); if (k) return k.p.nama;
   return t.merch && ATURAN.RE.TRANSFER.test(t.cb || '') && !t.pindah ? t.merch.trim() : ''; };
 const gKey = (t) => { const D = S.D, g = S.tGrup, a = D.angBy[t.angId] || {};
   if (g === 'akun') return t.akun;
+  if (g === 'tgl') return t.tgl;
   if (t.pindah) return '~ Pindah antar akun';
   if (g === 'kat') return a.kat || '~ (tanpa kategori)';
   if (g === 'subj') return a.subj ? a.kat + ' › ' + a.subj : '~ (tanpa subjek)';
@@ -121,7 +123,7 @@ const mKey = gKey;
 function mGrup(L) { const G = {}; L.forEach((o) => { const t = o.t, k = gKey(t), a = S.D.angBy[t.angId] || {}, g = G[k] = G[k] || { k, n: 0, masuk: 0, keluar: 0, ids: [], merch: S.tGrup === 'merch' && !t.pindah ? t.merch || '' : '', akun: S.tGrup === 'akun' ? t.akun : '', kat: S.tGrup === 'kat' && !t.pindah ? a.kat || '' : '', angId: S.tGrup === 'subj' && !t.pindah ? t.angId || '' : '' };
   g.n++; o.rows.forEach((x) => g.ids.push(x.id)); if (o.jenis === 'Masuk') g.masuk += t.jml; else if (o.jenis === 'Keluar') g.keluar += o.rows.reduce((s, x) => s + x.bersih, 0); }); return G; }
 function mKepala(g, kol, sel) {
-  const f = tF(), nm = g.k.replace(/^~ /, ''), pil = sel && g.ids.length && g.ids.every((i) => sel.has(i));
+  const f = tF(), nm = S.tGrup === 'tgl' ? hariT(g.k) + ', ' + MZ.tglLabel(g.k) : g.k.replace(/^~ /, ''), pil = sel && g.ids.length && g.ids.every((i) => sel.has(i));
   const sar = g.merch ? ['merchs', g.merch] : g.akun ? ['akun', g.akun] : g.kat ? ['kat', g.kat] : g.angId ? ['angIds', g.angId] : null, on = sar && f[sar[0]].length === 1 && f[sar[0]][0] === sar[1];
   const ik = g.merch ? ikLogo({ merch: g.merch }, 22) : g.akun ? logoAkun(g.akun, 22) : '';
   return '<tr class="kvt-mg"><td>' + (sel ? '<button class="cbx' + (pil ? ' on' : '') + '" data-a="tPilihGrup" data-v="' + esc(g.ids.join(',')) + '" aria-label="Pilih semua di kelompok ' + esc(nm) + '" aria-pressed="' + !!pil + '" title="Pilih semua ' + g.n + ' transaksi di kelompok ini"></button>' : '') + '</td><td colspan="' + (kol - 1) + '"><span class="kvt-mgi">' + ik + '<b>' + esc(nm) + '</b><span class="t-muted">' + g.n + ' transaksi</span>' + (g.keluar ? '<b class="num kv4-min">−' + rp(g.keluar) + '</b>' : '') + (g.masuk ? '<b class="num kv4-plus">+' + rp(g.masuk) + '</b>' : '') +
@@ -130,7 +132,7 @@ function mKepala(g, kol, sel) {
 function vTrxHP(L, grup) {
   let h = '', tgl = '';
   L.forEach((o) => { const t = o.t, J = judulT(o), kk = grup ? gKey(t) : t.tgl;
-    if (kk !== tgl) { const g = grup && grup[kk]; h += (tgl ? '</section>' : '') + '<div class="kvt-hh">' + (g ? esc(kk.replace(/^~ /, '')) + ' · ' + g.n + (g.keluar ? ' · −' + rp(g.keluar) : '') : hariT(t.tgl) + ', ' + esc(MZ.tglLabel(t.tgl))) + '</div><section class="card kv2-list">'; tgl = kk; }
+    if (kk !== tgl) { const g = grup && grup[kk]; h += (tgl ? '</section>' : '') + '<div class="kvt-hh">' + (g && S.tGrup !== 'tgl' ? esc(kk.replace(/^~ /, '')) + ' · ' + g.n + (g.keluar ? ' · −' + rp(g.keluar) : '') : hariT(t.tgl) + ', ' + esc(MZ.tglLabel(t.tgl))) + '</div><section class="card kv2-list">'; tgl = kk; }
     const w = KVT.STATUS[o.st][2], ket = KVT.polos(t.ket) || KV.rapi(t.cb);
     const foto = fotoT({ t, parts: null }, 22); h += '<button class="kvt-hr" data-a="tBuka" data-v="' + esc(t.id) + '"><span class="kvi-hp">' + J.ik + (foto ? '<span class="kvi-kanan">' + foto + '</span>' : '') + '</span><span class="kvt-jt"><b class="ell">' + J.j + '</b><small class="ell">' + [tagBln(t), t.merch && !t.pindah ? esc(t.merch) : '', t.pindah ? esc(J.s) : esc(t.akun), ket ? esc(ket) : ''].filter(Boolean).join(' · ') + '</small></span><span class="kvt-hj">' + jmlT(o) + '<small class="' + (w === 'merah' || o.tanda.some((x) => x !== 'bukti') ? 't-err' : w === 'kuning' ? 't-warn' : 't-muted') + '">' + (o.tanda.includes('bukti') ? IKT.bukti : '') + esc(o.tanda.filter((x) => x !== 'bukti').map((x) => KVT.TANDA[x])[0] || KVT.STATUS[o.st][1]) + '</small></span></button>'; });
   return h + (tgl ? '</section>' : '');

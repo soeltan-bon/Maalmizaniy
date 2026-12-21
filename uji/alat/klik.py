@@ -104,7 +104,7 @@ def main():
         # 8. Transaksi: Kelompok (akun) + centang per kelompok + ubah massal "Pindah ke akun"
         ev("ke('transaksi'); tF().jenis = 'Semua'; render();"); page.wait_for_timeout(200)
         page.click('[data-a="tGrupPop"]'); page.wait_for_timeout(150)
-        cek('Kelompok: popover berbentuk seperti Saring', page.locator('.kvt-grpop [data-a="tGrupPilih"]').count() == 6)
+        cek('Kelompok: popover berbentuk seperti Saring, ada pilihan Tanggal', page.locator('.kvt-grpop [data-a="tGrupPilih"]').count() == 7 and page.locator('.kvt-grpop [data-v="tgl"]').count() == 1)
         page.screenshot(path=str(out / 'klik-8a-kelompok-pop.png'))
         page.click('.kvt-grpop [data-a="tGrupPilih"][data-v="akun"]'); page.wait_for_timeout(300)
         nk = page.locator('tr.kvt-mg').count()
