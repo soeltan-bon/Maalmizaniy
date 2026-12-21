@@ -1,3 +1,5 @@
+> **Sejak 21 Des 2026 `app/` = aplikasi harian hasil rakitan ini.** `build.py` menulis `uji/index.html` DAN `app/index.html` dari sumber yang sama (perbedaan app ada di daftar `APP` di akhir `build.py`: penyimpanan `mz6`, jalur aset, label). Spreadsheet harian = "Maalmizaniy_Dbase_UJI". v8.6 lama dipindah utuh ke `app/v86/` (penyimpanan `mz5`, spreadsheet asli) dan sumber intinya dibaca dari `app/v86/index.src.html`. Halaman `uji/` tetap ada untuk mencoba perubahan, dengan penyimpanan `mzu` — arahkan ke SALINAN spreadsheet sebelum menguji, karena spreadsheet UJI kini data harian.
+
 # Sumber halaman uji
 
 `uji/index.html` dirakit dari bagian-bagian ini, bukan ditulis tangan:

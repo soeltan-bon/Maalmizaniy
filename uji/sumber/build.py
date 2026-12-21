@@ -1,8 +1,8 @@
-"""Rakit uji/index.html dari app/index.src.html (v8.6) + kv.js + kvb.js + ui.js + ui-b.js.
+"""Rakit uji/index.html DAN app/index.html dari app/v86/index.src.html (v8.6) + kv.js + kvb.js + ui.js + ui-b.js.
 Bagian v8.6 yang diambil: <head>, CSS, inti MZ, IMPB, IMPOR, SEC, G — dengan perubahan kecil yang dicatat di PATCH."""
 import sys, pathlib
 repo = pathlib.Path(sys.argv[1]); work = pathlib.Path(sys.argv[2])
-L = (repo / 'app/index.src.html').read_text(encoding='utf-8').split('\n')
+L = (repo / 'app/v86/index.src.html').read_text(encoding='utf-8').split('\n')
 seg = lambda a, b: '\n'.join(L[a - 1:b])          # nomor baris 1-based, inklusif
 
 head = seg(1, 1491)   # sampai <script> pembuka inti
@@ -81,6 +81,7 @@ assert head.count('</style>\n</head>') == 1
 CSS_UJI += '\n' + (work / 'v4.css').read_text(encoding='utf-8')
 head = head.replace('</style>\n</head>', CSS_UJI + '</style>\n</head>')
 head = head.replace('<title>Maalmizaniy</title>', '<title>Maalmizaniy · UJI</title>\n<meta name="robots" content="noindex">')
+head0 = head   # kepala sebelum penyesuaian uji (dipakai rakitan app/)
 head = head.replace('<link rel="manifest" href="manifest.webmanifest">\n', '').replace('href="apple-touch-icon.png"', 'href="../app/apple-touch-icon.png"')
 assert head.rstrip().endswith('<script>'), head[-200:]
 
@@ -89,3 +90,26 @@ js = lambda n: (work / n).read_text(encoding='utf-8')
 out = head + '\n' + core + '\n</script>\n<script>\n' + js('aturan.js') + '\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n' + js('kvp.js') + '\n' + js('kvs.js') + '\n' + js('kvo.js') + '\n' + js('kvl.js') + '\n' + js('kvx.js') + '\n' + js('xlsx.js') + '\n' + js('kvh.js') + '\n' + js('jalur.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\n' + js('ui-p.js') + '\n' + js('ui-o.js') + '\n' + js('ui-l.js') + '\n' + js('ui-x.js') + '\n' + js('ui-h.js') + '\nboot();\n</script>\n</body>\n</html>\n'
 (repo / 'uji/index.html').write_text(out, encoding='utf-8')
 print('uji/index.html', len(out), 'byte')
+
+# ===== app/ (aplikasi harian, sejak 21 Des 2026): rakitan yang SAMA dengan uji/, hanya berbeda di bawah ini =====
+# - penyimpanan perangkat sendiri 'mz6' (v8.6 lama di app/v86/ tetap 'mz5'; halaman uji/ tetap 'mzu') → PIN & tautan spreadsheet diisi sekali per perangkat
+# - jalur aset di folder yang sama; label UJI di kepala dihapus; judul & manifest aplikasi
+# - spreadsheet harian = spreadsheet "Maalmizaniy_Dbase_UJI" (keputusan pengguna 21 Des); folder Drive "· UJI" untuk bukti & gambar tetap dipakai
+APP = [
+    ("LS = 'mzu.cfg'", "LS = 'mz6.cfg'"), ("indexedDB.open('mz-uji', 1)", "indexedDB.open('mz6', 1)"),
+    ("'mzu.", "'mz6."), ("'../app/", "'./"), ('"../app/', '"./'),
+    ('"mzu.', '"mz6.'), ('"mz-uji"', '"mz6"'), ('dari ../app/)', 'dari folder ini)'),
+    ('<title>Maalmizaniy · UJI</title>\n<meta name="robots" content="noindex">', '<title>Maalmizaniy</title>'),
+    ("Kata sandi khusus versi UJI di perangkat ini (terpisah dari aplikasi harian).", "Kata sandi aplikasi di perangkat ini (terpisah dari v8.6 lama)."),
+    ("Hubungkan spreadsheet UJI", "Hubungkan spreadsheet"), ("Tempel tautan spreadsheet UJI (bukan Maalmizaniy_Dbase asli).", "Tempel tautan spreadsheet harian Anda (Maalmizaniy_Dbase_UJI)."),
+    ("MZUJI:", "MZ:"), ("const UJI = '<span class=\"pill p-kuning\" style=\"margin-left:6px\">UJI</span>';", "const UJI = '';"),
+    ('<span class="kvn-nama">Maalmizaniy</span> <span class="pill p-kuning">UJI</span>', '<span class="kvn-nama">Maalmizaniy</span>'),
+    ("Kata sandi versi UJI", "Kata sandi aplikasi"), ("versi UJI", "aplikasi ini"), ("Versi UJI", "Versi"), ("sandi UJI", "sandi"), ("database UJI", "database"), ("Database UJI", "Database"),
+]
+outA = head0.replace('href="apple-touch-icon.png"', 'href="apple-touch-icon.png"') + out[len(head):]
+for a, b in APP:
+    assert a in outA, ('APP tidak ditemukan', a[:60])
+    outA = outA.replace(a, b)
+assert 'mzu.' not in outA and 'mz-uji' not in outA and '../app/' not in outA, 'sisa penanda uji di app/'
+(repo / 'app/index.html').write_text(outA, encoding='utf-8')
+print('app/index.html', len(outA), 'byte')
