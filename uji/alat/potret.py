@@ -35,6 +35,11 @@ SIAP = """(o) => {
 SIAP_VIEW = {
     'pelengkap': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); render(); window.scrollTo(0, 0); }",
     'pelengkap-cari': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); const o = kvcM().find((x) => x.st === 'tak' && x.r.sen === rekB.gab); kvcCariBuka(o.r.id); render(); }",
+    'atur-merch': "(v) => { ke('atur'); S.aturTab = 'merch'; render(); window.scrollTo(0, 0); }",
+    'atur-periksa': "(v) => { ke('atur'); S.aturTab = 'periksa'; render(); window.scrollTo(0, 0); }",
+    'atur-gambar': "(v) => { ke('atur'); S.aturTab = 'gambar'; render(); window.scrollTo(0, 0); }",
+    'tren': "(v) => { ke('anggaran'); aG().tab = 'tren'; aG().trBuka = {}; const T = KVA.trenTingkat(S.D, X.real, trA().yms, trA().aksi); if (T.L[0]) aG().trBuka[T.L[0].k] = true; render(); window.scrollTo(0, 0); }",
+    'kat-laci': "(v) => { ke('anggaran'); aG().tab = 'pos'; render(); const a = S.D.ang.find((x) => x.pos === 'Keluar' && S.D.trx.some((t) => t.angId === x.id)); A.aKat({ dataset: { v: a.kat, k: 'Keluar' } }); const id = Object.keys(S.agL.N.ang)[0]; S.agL.N.ang[id].hapus = true; S.agL.N.objBaru.push({ dari: id, obj: 'Contoh' }); render(); }",
     'excel': "(v) => { if (S.kvc) S.kvc.cari = null; ke('pelengkap'); S.xMenu = true; render(); window.scrollTo(0, 0); }",
 }
 

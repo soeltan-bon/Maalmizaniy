@@ -30,3 +30,42 @@ KVO.rencanaPulih = function (raw, cad, sheets) {
 KVO.ringkas = (raw) => { const o = {}; KVO.SHEET.forEach((n) => { const V = ((raw || {}).values || {})[n]; if (V) o[n] = Math.max(0, V.length - 1); }); return o; };
 
 if (typeof module !== 'undefined') module.exports = KVO;
+
+/* ===== Tahap C: Periksa data · Merchant & aturan =====
+   KVO.periksa(D) → daftar temuan { k, judul, n, ket, ids?, perbaiki? } (murni). Yang aman diperbaiki otomatis punya rencana KVO.rencanaPerbaiki. */
+KVO.periksa = function (D) {
+  const T = D.trx, out = [], add = (k, judul, L, ket, perbaiki) => { if (L.length) out.push({ k, judul, n: L.length, ket, ids: L.map((t) => t.id).filter(Boolean), perbaiki: !!perbaiki }); };
+  const nyata = (t) => !t.pindah && (t.pos === 'Keluar' || t.pos === 'Masuk');
+  add('ang', 'Kategori tidak dikenal', T.filter((t) => nyata(t) && t.angId && !D.angBy[t.angId]), 'Anggaran Id-nya tidak ada di sheet Anggaran (subjek terhapus di luar aplikasi). Pilih kategorinya lagi.');
+  add('nama', 'Salinan nama kategori berbeda', T.filter((t) => { const a = nyata(t) && D.angBy[t.angId]; return a && ((t.kat || '') !== (a.kat || '') || (t.sub || '') !== (a.sub || '') || (t.subj || '') !== (a.subj || '') || (t.obj || '') !== (a.obj || '')); }), 'Kolom Kategori/Subkategori/Subjek/Objek di Transaksi tidak sama dengan sheet Anggaran (mis. nama diganti langsung di spreadsheet). Disamakan dari Anggaran; nominal tidak berubah.', true);
+  add('bln', 'Bulan Transaksi kosong', T.filter((t) => t.tgl && !t.bln), 'Diisi dari tanggalnya (bulan anggaran 25–24).', true);
+  const nId = {}; T.forEach((t) => { if (t.id) nId[t.id] = (nId[t.id] || 0) + 1; }); add('id', 'Id transaksi kembar', T.filter((t) => nId[t.id] > 1), 'Dua baris memakai Id yang sama (biasanya baris disalin di spreadsheet). Hapus salah satunya di menu Transaksi.');
+  add('akun', 'Akun tidak dikenal', T.filter((t) => t.akun && !D.akunBy[t.akun]), 'Nama akunnya tidak ada di sheet Akun (akun diganti nama di luar aplikasi?).');
+  add('jml', 'Jumlah kosong atau nol', T.filter((t) => !(t.jml > 0) && !t.pindah), 'Isi jumlahnya atau hapus barisnya.');
+  const nP = {}; T.forEach((t) => { if (t.idPindah) nP[t.idPindah] = (nP[t.idPindah] || 0) + 1; }); add('pindah', 'Pindah tanpa pasangan', T.filter((t) => t.pindah && t.idPindah && nP[t.idPindah] === 1 && D.koranAkun[t.akunPindah]), 'Sisi lawannya belum ada padahal koran akun lawan sudah diimpor. Bereskan di halaman Pindah.');
+  const mh = D.merch.filter((m) => m.angId && !D.angBy[m.angId]); if (mh.length) out.push({ k: 'merch', judul: 'Aturan merchant ke kategori yang hilang', n: mh.length, ket: mh.slice(0, 5).map((m) => m.nama).join(', ') + (mh.length > 5 ? ', …' : '') + ' — pilih kategorinya lagi di Merchant & aturan.', merch: mh.map((m) => m.id) });
+  return out;
+};
+KVO.rencanaPerbaiki = function (D, k) {
+  const R = { ubah: [], tambah: [], hapusBaris: [] }, set = (t, kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom, lama, baru, alasan: 'periksa data' }); };
+  if (k === 'nama') D.trx.forEach((t) => { const a = !t.pindah && D.angBy[t.angId]; if (!a) return; set(t, 'Kategori', t.kat, a.kat); set(t, 'Subkategori', t.sub, a.sub || ''); set(t, 'Subjek', t.subj, a.subj); set(t, 'Objek', t.obj, a.obj || ''); });
+  if (k === 'bln') D.trx.forEach((t) => { if (t.tgl && !t.bln) set(t, 'Bulan Transaksi', '', +KV.ymAng(t.tgl)); });
+  return R;
+};
+/* merchant: nama, kata kunci, kategori; ganti nama boleh ikut ke transaksinya (Merchant Id sama atau nama lama sama) */
+KVO.pakaiMerch = (D, m) => D.trx.filter((t) => (m.id && t.merchId === m.id) || (t.merch && MZ.norm(t.merch) === MZ.norm(m.nama)));
+KVO.rencanaMerchant = function (D, m, N) {
+  const R = { ubah: [], tambah: [], hapusBaris: [] }, t = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), nama = t(N.nama);
+  if (!nama) throw new Error('Nama merchant wajib diisi.'); if (D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(nama))) throw new Error('Merchant ' + nama + ' sudah ada.');
+  const a = N.angId ? D.angBy[N.angId] : null; if (N.angId && !a) throw new Error('Kategorinya tidak ditemukan.');
+  const u = (kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Merchant', row: m._r, kolom, lama, baru, alasan: 'merchant' }); };
+  u('Merchant', m.nama, nama); u('Kata Kunci', m.kk, t(N.kk)); u('Anggaran Id', m.angId, N.angId || '');
+  if (a) [['Kategori', m.kat, a.kat], ['Subkategori', m.sub, a.sub], ['Subjek', m.subj, a.subj], ['Objek', m.obj, a.obj]].forEach(([k, l, b]) => { if (l) u(k, l, b || ''); });
+  let nT = 0; if (N.trx && nama !== m.nama) KVO.pakaiMerch(D, m).forEach((x) => { if (!KV.terkunci(D, x.akun, x.rekon)) { R.ubah.push({ sheet: 'Transaksi', row: x._r, kolom: 'Merchant', lama: x.merch, baru: nama, alasan: 'ganti nama merchant' }); nT++; } });
+  return { R, nT };
+};
+KVO.rencanaHapusMerchant = function (D, m) {
+  const R = { ubah: [], tambah: [], hapusBaris: [{ sheet: 'Merchant', row: m._r, alasan: 'aturan merchant dihapus' }] };
+  D.trx.forEach((x) => { if (m.id && x.merchId === m.id) R.ubah.push({ sheet: 'Transaksi', row: x._r, kolom: 'Merchant Id', lama: x.merchId, baru: '', alasan: 'aturan merchant dihapus' }); });
+  return R;
+};
