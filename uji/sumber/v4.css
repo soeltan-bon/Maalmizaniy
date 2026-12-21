@@ -718,3 +718,12 @@ select.kvm-ubah{border-color:var(--brand-orange)}
 #app .kvt-mg>td{background:var(--brand-tint)!important;border-top:2px solid var(--brand-primary)!important;box-shadow:inset 3px 0 0 var(--brand-primary)}
 .kvt-hh{color:var(--brand-primary)!important}
 #app .kvc-ctb .kv-cb .kvc-alasan,#app .kvc-tb .kvc-alasan{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+/* Beranda (21 Des): di laptop/iPad sapaan jadi satu baris kecil supaya kartu angka naik ke atas (tanpa ruang kosong) */
+@media (min-width:700px){#app .kvh-sapa{display:flex;align-items:baseline;gap:10px;margin:-6px 0 -8px;padding:0}#app .kvh-sapa>div{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}#app .kvh-sapa h1{font-size:14px;font-weight:700;margin:0;letter-spacing:0}#app .kvh-sapa .t-muted{font-size:12.5px}#app .kvh-sapa:empty{display:none}}
+.kvg-kt-g{display:flex;flex-direction:column;gap:4px;margin:2px 0 8px 12px;padding-left:10px;border-left:2px solid var(--brand-primary)}.kvg-kt-g select{max-width:100%}.kvg-kt-ob{margin-left:12px}.kvg-kt-ob>span{white-space:nowrap}
+.kvg-trsum{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;padding:12px 16px;margin-bottom:12px;font-size:13.5px}
+.kvg-tgl{width:24px;height:24px;flex:none;font-size:12px}.kvg-tgl0{display:inline-block;width:24px;flex:none}
+.kvg-tk1>td:first-child{padding-left:28px}.kvg-tk2>td:first-child{padding-left:52px}.kvg-tk1 .kvl-nm b,.kvg-tk2 .kvl-nm b{font-weight:600}
+.kvg-trx>td{opacity:.72}.kvg-takrutin{height:18px;font-size:10.5px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.kvg-trsep>td{background:var(--color-surface-2);font-size:12px;font-weight:600;color:var(--color-text-muted);padding:7px 14px}
+.kvg-tra2{display:block;font-size:11px}

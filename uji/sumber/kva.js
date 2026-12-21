@@ -88,11 +88,26 @@ KVA.tren = function (D, real, yms, dim, aksi) {
   const rata = (g, L) => (L.length ? Math.round(L.reduce((s, m) => s + g.v[m], 0) / L.length) : null);
   const L = Object.values(G).filter((g) => yms.some((m) => g.v[m])).map((g) => { const r0 = A0.some((m) => g.v[m]) ? rata(g, A0) : null,   // belum pernah ada sebelum aksi = baru, tidak dibandingkan
     r1 = rata(g, A1), d = r0 != null && r1 != null ? r1 - r0 : null;
-    return Object.assign(g, { r0, r1, d, pct: d != null && r0 ? d / r0 : null, dampak: d != null ? -d * A1.length : null, tot: yms.reduce((s, m) => s + g.v[m], 0) }); });
+    // tidak rutin: ada pengeluaran di kurang dari TREN_RUTIN.min dari TREN_RUTIN.dari bulan terakhir (yang sudah ada datanya)
+    const L6 = Y.slice(-ATURAN.TREN_RUTIN.dari), nAktif = L6.filter((m) => g.v[m] > 0).length;
+    // anggaran per bulan (rata-rata sejak bulan pembanding): subjek-subjeknya + anggaran kategori (belanja sehari-hari) bila per kategori
+    const bud = (m) => { const i = +m.slice(4) - 1; return g.ids.reduce((s, id) => s + ((D.angBy[id] || {}).bulan || [])[i] || 0, 0) + (dim === 'kategori' ? D.pos.filter((p) => p.pos === 'Keluar' && p.kat === g.kat && !p.diLuar).reduce((s, p) => s + (p.bulan[i] || 0), 0) : 0); };
+    const ang = A1.length ? Math.round(A1.reduce((s, m) => s + bud(m), 0) / A1.length) : 0;
+    return Object.assign(g, { r0, r1, d, pct: d != null && r0 ? d / r0 : null, dampak: d != null ? -d * A1.length : null, tot: yms.reduce((s, m) => s + g.v[m], 0), nAktif, nCek: L6.length, rutin: nAktif >= Math.min(ATURAN.TREN_RUTIN.min, L6.length), ang, vsAng: ang && r1 != null ? r1 - ang : null }); });
   const T = { v: {}, ids: [] }; yms.forEach((m) => { T.v[m] = L.reduce((s, g) => s + g.v[m], 0); }); const t0 = rata(T, A0), t1 = rata(T, A1);
-  return { L, yms, Y, A0, A1, aksi, total: { v: T.v, r0: t0, r1: t1, d: t0 != null && t1 != null ? t1 - t0 : null, dampak: t0 != null && t1 != null ? (t0 - t1) * A1.length : null } };
+  // ringkasan: hanya yang rutin dan bisa dibandingkan
+  const R = L.filter((g) => g.rutin && g.dampak), hm = R.filter((g) => g.dampak > 0), nk = R.filter((g) => g.dampak < 0);
+  const ringkas = { hemat: hm.reduce((s, g) => s + g.dampak, 0), nHemat: hm.length, naik: -nk.reduce((s, g) => s + g.dampak, 0), nNaik: nk.length, nTakRutin: L.filter((g) => !g.rutin).length };
+  return { L, yms, Y, A0, A1, aksi, ringkas, total: { v: T.v, r0: t0, r1: t1, d: t0 != null && t1 != null ? t1 - t0 : null, dampak: t0 != null && t1 != null ? (t0 - t1) * A1.length : null } };
 };
 
+/* tren bertingkat: Kategori › Subjek › Objek (anak menempel di induknya; ringkasan dari tingkat kategori) */
+KVA.trenTingkat = function (D, real, yms, aksi) {
+  const K = KVA.tren(D, real, yms, 'kategori', aksi), Sj = KVA.tren(D, real, yms, 'subjek', aksi), O = KVA.tren(D, real, yms, 'objek', aksi);
+  Sj.L.forEach((s) => { s.tingkat = 1; s.anak = O.L.filter((o) => o.kat === s.kat && o.k.split('|')[1] === s.nama).map((o) => Object.assign(o, { tingkat: 2, induk: s.k })); });
+  K.L.forEach((k) => { k.tingkat = 0; k.anak = Sj.L.filter((s) => s.kat === k.kat).map((s) => Object.assign(s, { induk: k.k })); });
+  K.semua = K.L.concat(Sj.L, O.L); return K;
+};
 /* ---------- alat rencana ---------- */
 KVA.sel = (R, x, i, v) => { if ((x.bulan[i] == null ? null : x.bulan[i]) !== v) R.ubah.push({ sheet: 'Anggaran', row: x._r, kolom: MZ.MON[i], lama: x.bulan[i], baru: v == null ? '' : v / 100, alasan: 'anggaran' }); };
 KVA.cekV = (v) => { if (v != null && (!isFinite(v) || v < 0)) throw new Error('Jumlahnya tidak valid.'); };
@@ -164,19 +179,38 @@ KVA.rencanaHapusPaket = (D, id) => { const R = kvaR(), q = D.paket.find((x) => x
 /* ganti nama/kelompok satu kategori. N = { kat, sub: {lama: baru}, ang: {id: {subj, obj, kel, hapus}} }.
    Salinan nama di Transaksi & Merchant ikut; nominal tidak berubah. */
 KVA.rencanaKategori = function (D, pos, kat, N) {
-  const R = kvaR(), t = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), kb = t(N.kat), rk = D.ang.filter((a) => a.pos === pos && a.kat === kat), pakai = new Set(D.trx.map((x) => x.angId)), baru = {};
+  const R = kvaR(), t = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), kb = t(N.kat), rk = D.ang.filter((a) => a.pos === pos && a.kat === kat), pakai = new Set(D.trx.map((x) => x.angId)), baru = {}, pindah = {}, tambahB = {};
   if (!kb) throw new Error('Nama kategori wajib diisi.'); if (MZ.isPindahKat(kb)) throw new Error('Nama kategori tidak boleh diawali "Pindah".');
   const ada = new Set(D.ang.filter((a) => !rk.includes(a)).map((a) => [a.pos, MZ.norm(a.kat), MZ.norm(a.subj), MZ.norm(a.obj)].join('|')));
   rk.forEach((a) => { const n = N.ang[a.id] || {};
-    if (n.hapus) { if (pakai.has(a.id)) throw new Error(KVA.nama(a) + ' sudah dipakai transaksi, tidak bisa dihapus.'); R.hapusBaris.push({ sheet: 'Anggaran', row: a._r, alasan: 'subjek dihapus' }); D.paket.forEach((q) => q.komp.forEach((c) => { if (c.angId === a.id) R.hapusBaris.push({ sheet: 'Tagihan', row: c._r, alasan: 'subjek dihapus' }); })); return; }
+    if (n.hapus) {
+      // sudah dipakai (transaksi / merchant / aturan penerima) → wajib pengganti: semuanya dipindah ke sana, anggarannya dijumlahkan (= gabung)
+      const dipakai = pakai.has(a.id) || D.merch.some((m) => m.angId === a.id), g = n.ganti && D.angBy[n.ganti];
+      if (dipakai && !g) throw new Error(KVA.nama(a) + ' sudah dipakai ' + (D.trx.filter((x) => x.angId === a.id).length || 'aturan merchant') + (pakai.has(a.id) ? ' transaksi' : '') + ' — pilih penggantinya.');
+      if (g && (g.id === a.id || g.pos !== a.pos || (N.ang[g.id] && N.ang[g.id].hapus))) throw new Error('Pengganti ' + KVA.nama(g) + ' tidak bisa dipakai (sama, beda arah, atau ikut dihapus).');
+      R.hapusBaris.push({ sheet: 'Anggaran', row: a._r, alasan: g ? 'digabung ke ' + KVA.nama(g) : 'subjek dihapus' });
+      D.paket.forEach((q) => q.komp.forEach((c) => { if (c.angId !== a.id) return; if (g && !q.komp.some((z) => z.angId === g.id)) R.ubah.push({ sheet: 'Tagihan', row: c._r, kolom: 'Anggaran Id', lama: a.id, baru: g.id, alasan: 'digabung' }); else R.hapusBaris.push({ sheet: 'Tagihan', row: c._r, alasan: 'subjek dihapus' }); }));
+      if (g) { pindah[a.id] = g; a.bulan.forEach((v, i) => { if (v) { tambahB[g.id] = tambahB[g.id] || Array(12).fill(0); tambahB[g.id][i] += v; } }); }
+      return; }
     const b = { Kategori: kb, Subkategori: N.sub[a.sub] != null ? t(N.sub[a.sub]) : a.sub, Subjek: n.subj != null ? t(n.subj) : a.subj, Objek: n.obj != null ? t(n.obj) : a.obj }; if (!b.Subjek) throw new Error('Nama subjek tidak boleh kosong.');
     const k = [pos, MZ.norm(kb), MZ.norm(b.Subjek), MZ.norm(b.Objek)].join('|'); if (ada.has(k)) throw new Error(b.Subjek + (b.Objek ? ' · ' + b.Objek : '') + ' jadi kembar di ' + kb + '.'); ada.add(k); baru[a.id] = b;
     const l = { Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj }; Object.keys(b).forEach((c) => { if (l[c] !== b[c]) R.ubah.push({ sheet: 'Anggaran', row: a._r, kolom: c, lama: l[c], baru: b[c], alasan: 'nama' }); }); });
   if (kb !== kat) D.pos.filter((p) => p.pos === pos && p.kat === kat).forEach((p) => { if (D.pos.some((x) => x !== p && x.pos === pos && x.kat === kb)) throw new Error('Kategori ' + kb + ' sudah punya anggaran pos sendiri.'); R.ubah.push({ sheet: 'Anggaran', row: p._r, kolom: 'Kategori', lama: p.kat, baru: kb, alasan: 'nama' }); });
-  let nT = 0;
+  // objek baru (+ objek di laci): baris Anggaran baru dengan kategori/sub/subjek induknya
+  (N.objBaru || []).forEach((o) => { const a = D.angBy[o.dari], ob = t(o.obj); if (!a || !ob) return; const b = baru[a.id] || { Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj }, k = [pos, MZ.norm(b.Kategori), MZ.norm(b.Subjek), MZ.norm(ob)].join('|');
+    if (ada.has(k)) throw new Error(b.Subjek + ' · ' + ob + ' sudah ada.'); ada.add(k);
+    const v = { 'Anggaran Id': KVA.idBaru(D)(), Pos: pos, Kategori: b.Kategori, Subkategori: b.Subkategori || '', Subjek: b.Subjek, Objek: ob, Kelompok: a.kel || 'Biasa' }; MZ.MON.forEach((m) => { v[m] = ''; }); R.tambah.push({ sheet: 'Anggaran', alasan: 'objek baru', values: v }); });
+  // anggaran subjek yang digabung dijumlahkan ke penggantinya
+  Object.keys(tambahB).forEach((id) => { const g = D.angBy[id]; tambahB[id].forEach((v, i) => { if (v) KVA.sel(R, g, i, (g.bulan[i] || 0) + v); }); });
+  let nT = 0, nG = 0;
+  // transaksi, merchant & aturan penerima subjek yang dihapus → penggantinya (nama baru pengganti dipakai bila ikut diganti)
+  const nm = (g) => Object.assign({ Kategori: g.kat, Subkategori: g.sub, Subjek: g.subj, Objek: g.obj }, baru[g.id] || {});
+  D.trx.forEach((x) => { const g = pindah[x.angId]; if (!g) return; const b = Object.assign({ 'Anggaran Id': g.id, Kelompok: g.kel }, nm(g)), l = { 'Anggaran Id': x.angId, Kategori: x.kat, Subkategori: x.sub, Subjek: x.subj, Objek: x.obj, Kelompok: x.kel }; Object.keys(b).forEach((c) => { if ((l[c] || '') !== (b[c] || '')) R.ubah.push({ sheet: 'Transaksi', row: x._r, kolom: c, lama: l[c], baru: b[c] || '', alasan: 'digabung' }); }); nG++; });
+  D.merch.forEach((x) => { const g = pindah[x.angId]; if (!g) return; R.ubah.push({ sheet: 'Merchant', row: x._r, kolom: 'Anggaran Id', lama: x.angId, baru: g.id, alasan: 'digabung' }); const b = nm(g), l = { Kategori: x.kat, Subkategori: x.sub, Subjek: x.subj, Objek: x.obj }; Object.keys(b).forEach((c) => { if (l[c] && l[c] !== b[c]) R.ubah.push({ sheet: 'Merchant', row: x._r, kolom: c, lama: l[c], baru: b[c], alasan: 'digabung' }); }); });
+  KVL.penerima(D).forEach((p) => p.komp.forEach((c) => { const g = pindah[c.angId]; if (g) R.ubah.push({ sheet: 'Penerima', row: c._r, kolom: 'Anggaran Id', lama: c.angId, baru: g.id, alasan: 'digabung' }); }));
   D.trx.forEach((x) => { const b = baru[x.angId]; if (!b) return; const l = { Kategori: x.kat, Subkategori: x.sub, Subjek: x.subj, Objek: x.obj }, n0 = R.ubah.length; Object.keys(b).forEach((c) => { if ((l[c] || '') !== b[c]) R.ubah.push({ sheet: 'Transaksi', row: x._r, kolom: c, lama: l[c], baru: b[c], alasan: 'nama' }); }); if (R.ubah.length > n0) nT++; });
   D.merch.forEach((x) => { const b = baru[x.angId]; if (!b) return; const l = { Kategori: x.kat, Subkategori: x.sub, Subjek: x.subj, Objek: x.obj }; Object.keys(b).forEach((c) => { if (l[c] && l[c] !== b[c]) R.ubah.push({ sheet: 'Merchant', row: x._r, kolom: c, lama: l[c], baru: b[c], alasan: 'nama' }); }); });
-  return { R, nT };
+  return { R, nT, nG };
 };
 /* bahan usulan: dasar v8.6 (MZ.usulanSederhana) + dua perbaikan:
    subjek yang SUDAH Tagihan/Tahunan dan ada angkanya dipakai apa adanya (tidak dikosongkan);
