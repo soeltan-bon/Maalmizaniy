@@ -46,11 +46,12 @@ function vAturIsi(hp, seg) {
     baris('Terakhir dibaca', '<span>' + esc(S.waktu ? new Date(S.waktu).toLocaleString('id-ID') : '—') + ' <button class="btn" data-a="sinkron" style="margin-left:8px">Sinkron</button></span>') +
     baris('Versi', '<code>' + esc(BUILD.replace(/^MZ[A-Z]*:/, '')) + '</code>') +
     baris('Versi lama (v8.6)', '<a class="kvo-link" href="../app/v86/index.html" target="_blank" rel="noopener">Buka v8.6 ↗</a>', 'spreadsheet asli & kata sandi lama; hanya untuk melihat'));
-  sek.merch = vAturMerch(); sek.gambar = vAturGambar(); sek.periksa = vAturPeriksa();
+  sek.merch = vAturMerch(); sek.periksa = vAturPeriksa();
   // menu samping (laptop/iPad) · baris pilihan (HP)
   const tab = S.aturTab && sek[S.aturTab] ? S.aturTab : 'cad', nPr = KVO.periksa(S.D || { trx: [], merch: [], angBy: {}, akunBy: {}, koranAkun: {} }).length;
-  const MENU = [['cad', 'Cadangan & pemulihan'], ['perangkat', 'Perangkat ini'], ['ingat', 'Yang diingat'], ['merch', 'Merchant & aturan'], ['gambar', 'Foto & logo'], ['periksa', 'Periksa data' + (nPr ? ' <i class="kvm-n kvm-w">' + nPr + '</i>' : '')], ['versi', 'Spreadsheet & versi']];
-  return '<div class="kvo kvo-2"><nav class="kvo-nav' + (hp ? ' kvo-navh' : '') + '" aria-label="Bagian Pengaturan">' + MENU.map(([k, l]) => '<button class="' + (tab === k ? 'on' : '') + '" data-a="aturTab" data-v="' + k + '"' + (tab === k ? ' aria-current="page"' : '') + '>' + l + '</button>').join('') + '</nav><div class="kvo-isi2">' + sek[tab] + '</div></div>';
+  const MENU = [['cad', 'Cadangan & pemulihan'], ['perangkat', 'Perangkat ini'], ['ingat', 'Yang diingat'], ['merch', 'Merchant & aturan'], ['periksa', 'Periksa data' + (nPr ? ' <i class="kvm-n kvm-w">' + nPr + '</i>' : '')], ['versi', 'Spreadsheet & versi']];
+  // tab di atas seperti menu lain (Anggaran, Pinjaman); isi selebar halaman
+  return '<div class="kvo kvo-2"><div class="kvo-tabw"><span class="kvm-tab kvo-tabs" role="tablist" aria-label="Bagian Pengaturan">' + MENU.map(([k, l]) => '<button role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? 'on' : '') + '" data-a="aturTab" data-v="' + k + '">' + l + '</button>').join('') + '</span></div><div class="kvo-isi2 kvo-' + tab + '">' + sek[tab] + '</div></div>';
 }
 Object.assign(A, {
   async cadBuat() { if (await cadangan('dibuat manual', S.raw)) { pesan('Cadangan dibuat.'); muatCad(); } else pesan('Cadangan gagal dibuat.', true); },
@@ -87,18 +88,6 @@ function vAturMerch() {
     '<div class="kvo-mbar"><label class="kv-cari">' + SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15) + '<input type="text" data-i="aturMq" value="' + esc(S.aturMq || '') + '" placeholder="cari merchant, kata kunci, kategori" autocomplete="off" aria-label="Cari merchant"></label><span class="t-muted sm">Klik logo untuk mengganti. Logo mengikuti nama merchant.</span></div>' +
     '<div class="tbsc"><table class="tb kvo-mtb"><colgroup><col style="width:44px"><col style="width:22%"><col style="width:22%"><col><col style="width:70px"><col style="width:220px"></colgroup><thead><tr><th></th><th>Merchant</th><th>Kata kunci</th><th>Kategori</th><th class="r">Transaksi</th><th></th></tr></thead><tbody>' + (brs || '<tr><td colspan="6" class="empty">Tidak ada merchant' + (q ? ' yang cocok' : '') + '.</td></tr>') + '</tbody></table></div>' + (L.length > 200 && !S.aturMsemua ? '<button class="kv4-link kvo-semua" data-a="aturMsemua">Tampilkan semua ' + L.length + '</button>' : ''));
 }
-/* ---------- Foto & logo ---------- */
-function vAturGambar() {
-  const D = S.D; if (!D) return '';
-  const ak = D.akun.filter((a) => a.aktif !== false), P = petaGB(), nU = Object.values(P.uji).filter((x) => !x.hapus).length, nA = Object.keys(P.app).length;
-  const mT = [...new Set(D.trx.filter((t) => t.merch && !t.pindah).map((t) => t.merch))], tanpa = mT.filter((m) => !gbr('logo', m)), obj = [...new Set(D.ang.filter((a) => a.obj).map((a) => a.obj))];
-  const kot = (nama, el, lab) => '<span class="kvo-g">' + el + '<small class="ell" title="' + esc(lab) + '">' + esc(lab) + '</small></span>';
-  return kartuO('Foto & logo', 'Gambar disimpan di Google Drive (folder "' + esc(typeof FOLDER_GB !== 'undefined' ? FOLDER_GB : 'Maalmizaniy · Gambar') + '"); gambar dari v8.6 hanya dibaca',
-    '<div class="kvo-gs t-muted sm">' + nU + ' gambar dipasang dari sini · ' + nA + ' dari v8.6 · ' + (G.driveOk() ? 'Drive terhubung' : '<button class="btn" data-a="gbIzin">Izinkan Google Drive</button>') + '</div>' +
-    '<h4 class="kvo-h4">Akun</h4><div class="kvo-gg">' + ak.map((a) => kot(a.nama, '<button type="button" class="kv4-logo kvi-b" data-a="gbPilih" data-j="logo" data-v="' + esc('akun ' + a.nama) + '" title="Logo ' + esc(a.nama) + '">' + logoAkun(a.nama, 36) + '</button>', a.nama)).join('') + '</div>' +
-    '<h4 class="kvo-h4">Merchant tanpa logo <small class="t-muted">' + tanpa.length + ' dari ' + mT.length + '</small></h4><div class="kvo-gg">' + (tanpa.slice(0, S.aturGsemua ? 999 : 30).map((m) => kot(m, tblLogo(m, iniM(m), 36), m)).join('') || '<span class="t-muted sm">Semua merchant sudah punya logo.</span>') + (tanpa.length > 30 && !S.aturGsemua ? '<button class="kv4-link" data-a="aturGsemua">+' + (tanpa.length - 30) + ' lagi</button>' : '') + '</div>' +
-    (obj.length ? '<h4 class="kvo-h4">Foto objek <small class="t-muted">' + obj.filter((o) => gbr('foto', o)).length + ' dari ' + obj.length + '</small></h4><div class="kvo-gg">' + obj.map((o) => kot(o, tblFoto(o, 36), o)).join('') + '</div>' : ''));
-}
 /* ---------- Periksa data ---------- */
 function vAturPeriksa() {
   const D = S.D; if (!D) return ''; const L = KVO.periksa(D);
@@ -115,7 +104,7 @@ KOTAK_CARI.add('aturMq');
 Object.assign(A, {
   aturTab(el) { S.aturTab = el.dataset.v; S.aturME = null; window.scrollTo(0, 0); },
   cadSemua() { S.cadSemua = !S.cadSemua; },
-  aturMsemua() { S.aturMsemua = true; }, aturGsemua() { S.aturGsemua = true; },
+  aturMsemua() { S.aturMsemua = true; },
   aturMUbah(el) { const m = S.D.merch.find((x) => String(x.id || x._r) === el.dataset.v); if (m) S.aturME = { id: m.id, _r: m._r, nama: m.nama, kk: m.kk, angId: m.angId, trx: true }; },
   aturMBatal() { S.aturME = null; },
   async aturMSimpan() { const E = S.aturME, m = S.D.merch.find((x) => x._r === E._r); if (!m) return; await tCoba(async () => { const H = KVO.rencanaMerchant(S.D, m, E); if (H.nT && !await tanya('Ganti nama merchant?', m.nama + ' → ' + E.nama + '. Nama di ' + H.nT + ' transaksi ikut diganti (bulan terkunci dilewati). Logo mengikuti nama baru.', 'Simpan')) return; if (await tulis(H.R, 'Merchant ' + E.nama)) S.aturME = null; }); },

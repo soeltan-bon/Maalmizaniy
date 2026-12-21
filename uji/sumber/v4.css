@@ -749,3 +749,24 @@ select.kvm-ubah{border-color:var(--brand-orange)}
 .kvh-bb,.kvh-bc{display:grid;grid-template-columns:76px 1fr;gap:8px;font-size:12.5px;line-height:1.5}.kvh-bb>b,.kvh-bc>b{color:var(--color-text-muted);font-weight:600}
 .kvh-bantuk code{font:inherit;font-weight:600;background:var(--brand-tint);color:var(--brand-primary);padding:0 5px;border-radius:5px;white-space:nowrap}
 .kvh-bc>span{display:flex;flex-wrap:wrap;gap:6px}.kvh-bx{border:1px solid var(--color-border);background:var(--color-surface-2);color:var(--color-text);border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+/* ===== masukan 21 Des malam ===== */
+/* tombol mata di kepala laci */
+#app .dr-h.kv-drh{position:relative;padding-right:100px}#app .kv-mata{position:absolute;top:50%;right:58px;transform:translateY(-50%);width:36px;height:36px;color:var(--color-text-muted)}#app .kv-mata.on{color:var(--brand-primary)}
+@media (max-width:699px){#app .dr-h.kv-drh{padding-right:56px}#app .kv-mata{right:12px}}
+/* tabel di laci (koran, jadwal cicilan) di HP: tidak bertumpuk — kolom selebar isinya dan bisa digeser; Pokok & Bunga jadwal disembunyikan */
+@media (max-width:699px){#app .drawer .tb{table-layout:auto!important}#app .drawer .tb col{width:auto!important}#app .drawer .tbsc{overflow-x:auto;-webkit-overflow-scrolling:touch}#app .drawer .tb td.num,#app .drawer .tb th.r,#app .drawer .tb td.r{white-space:nowrap}
+  #app .kvl-jw th:nth-child(4),#app .kvl-jw td:nth-child(4),#app .kvl-jw th:nth-child(5),#app .kvl-jw td:nth-child(5){display:none}#app .drawer .tb td,#app .drawer .tb th{padding-left:8px;padding-right:8px}}
+/* HP: angka ringkas Transaksi satu baris per kartu (angka panjang tidak bertumpuk); teks baris tidak menindih jumlah */
+@media (max-width:699px){#app .kvt-kpis{grid-template-columns:1fr!important;gap:6px}#app .kvt-kpi{flex-direction:row!important;justify-content:space-between;align-items:center!important;padding:10px 14px!important;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface)}#app .kvt-kpi b{font-size:15px!important;white-space:nowrap}#app .kvt-kpi span{font-size:11.5px!important}}
+#app .kvt-jt{min-width:0;flex:1 1 auto}#app .kvt-hj{max-width:48%}#app .kvt-hj .num{white-space:nowrap}
+/* isian form: huruf sama dengan aplikasi (dulu huruf bawaan sistem); di laptop/iPad seukuran teks. Di HP tetap 16px supaya iPhone tidak memperbesar layar saat mengetik */
+#app input,#app select,#app textarea,#app button{font-family:inherit}
+@media (min-width:700px){#app input[type=text],#app input[type=search],#app input[type=number],#app input[type=date],#app input[type=month],#app select,#app textarea{font-size:13.5px}}
+#app .kvt-cb{font-size:13.5px;font-weight:500}@media (max-width:699px){#app .kvt-cb{font-size:14.5px}}
+/* kepala kelompok Transaksi: cukup beda warna, tanpa garis */
+#app .kvt-mg>td{border-top:0!important;box-shadow:none!important;background:color-mix(in srgb,var(--brand-primary) 13%,var(--color-surface))!important}
+html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,var(--color-surface))!important}
+/* Pengaturan: tab di atas seperti menu lain, isi selebar halaman */
+#app .kvo.kvo-2{display:flex;flex-direction:column;gap:14px;max-width:none}#app .kvo-tabw{display:flex;overflow-x:auto;scrollbar-width:none}#app .kvo-tabs{flex:none}
+#app .kvo-isi2{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+

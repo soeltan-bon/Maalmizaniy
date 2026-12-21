@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapC-20261221i';
+const BUILD = 'MZUJI:tahapC-20261221j';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -464,6 +464,7 @@ function gulirLaci(app, P) {
 }
 function render() {
   clearTimeout(cariNanti.h); POP_HP = ''; if (S.scr === 'app') simpanSesi();
+  /* tombol samarkan nominal juga di kepala laci (data-a=mask, sama dengan ikon mata di header) */
   const app = $('#app'); let h;
   try {
     if (S.scr === 'pin' || S.scr === 'buatpin') h = vKunciLayar();
@@ -484,6 +485,8 @@ function render() {
  } catch (e) { console.error(e); S.notif = false; S.lKoran = null; S.form = null; S.tU = null; S.catat = null; S.agL = null; S.lL = null; S.xL = null; S.agE = null; S.pk = null; h = '<main><div class="card pad out">Gagal menampilkan: ' + esc(e.message) + '</div></main>'; }
   if (ANTRI.err && S.scr === 'app') h += '<div class="antri-err" role="alert"><b>' + ANTRI.L.length + ' perubahan belum terkirim</b><span>' + esc(ANTRI.err) + '</span><button class="btn" data-a="antriCoba">Coba lagi</button><button class="btn" data-a="antriBuang" style="color:var(--color-danger)">Buang &amp; muat ulang</button></div>';
   if (S.busy) h += '<div class="busy">' + esc(S.busy) + '</div>';
+  if (S.scr === 'app' && h.indexOf('<div class="dr-h">') >= 0) { const mt = S.mask ? 'Tampilkan nominal' : 'Samarkan nominal';
+    h = h.split('<div class="dr-h">').join('<div class="dr-h kv-drh"><button class="ib kv-mata' + (S.mask ? ' on' : '') + '" data-a="mask" title="' + mt + '" aria-label="' + mt + '" aria-pressed="' + !!S.mask + '">' + SVG(S.mask ? '<path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7a12 12 0 0 1-2.4 3.4M6.6 6.6A12 12 0 0 0 2 12c1 2.5 5 7 10 7a9.7 9.7 0 0 0 4.5-1.1"/>' : '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', 17) + '</button>'); }
   if (S.sandiPdf) h += '<div class="modal-bg" style="z-index:95"><form class="modal" data-f="sandiPdf" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">Password PDF</b><div class="sm" style="margin:6px 0 10px">' + esc(S.sandiPdf.nama) + (S.sandiPdf.salah ? ' — <b class="out">password salah, coba lagi</b>' : ' terkunci password (biasanya dari bank).') + '</div><input type="password" name="pw" autocomplete="off" autofocus required style="width:100%;height:40px"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button type="button" class="btn" data-a="sandiPdfBatal">Lewati file ini</button><button class="btn pri">Buka</button></div></form></div>';
   if (S.tanya) h += '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">' + esc(S.tanya.judul) + '</b><div style="margin:8px 0 16px;color:var(--color-text-secondary);white-space:pre-line">' + (S.tanya.isi && S.tanya.isi.html != null ? S.tanya.isi.html : esc(S.tanya.isi)) + '</div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn" data-a="tanyaJawab" data-v="0">Batal</button>' + [].concat(S.tanya.lain || []).map((l, i) => '<button class="btn' + (Array.isArray(S.tanya.lain) ? '' : ' kvt-bahaya') + '" data-a="tanyaJawab" data-v="' + (2 + i) + '">' + esc(l) + '</button>').join('') + '<button class="btn pri" data-a="tanyaJawab" data-v="1"' + (S.tanya.bahaya ? ' style="background:var(--color-danger);border-color:var(--color-danger)"' : '') + '>' + esc(S.tanya.ok || 'OK') + '</button></div></div></div>';
   if (S.toast) h += '<div class="toast ' + (S.toast.err ? 'err' : '') + '" role="status">' + esc(S.toast.t) + '</div>';

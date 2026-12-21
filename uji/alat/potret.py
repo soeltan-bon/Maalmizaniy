@@ -40,6 +40,11 @@ SIAP_VIEW = {
     'atur-gambar': "(v) => { ke('atur'); S.aturTab = 'gambar'; render(); window.scrollTo(0, 0); }",
     'tren': "(v) => { ke('anggaran'); aG().tab = 'tren'; aG().trBuka = {}; const T = KVA.trenTingkat(S.D, X.real, trA().yms, trA().aksi); if (T.L[0]) aG().trBuka[T.L[0].k] = true; render(); window.scrollTo(0, 0); }",
     'kat-laci': "(v) => { ke('anggaran'); aG().tab = 'pos'; render(); const a = S.D.ang.find((x) => x.pos === 'Keluar' && S.D.trx.some((t) => t.angId === x.id)); A.aKat({ dataset: { v: a.kat, k: 'Keluar' } }); const id = Object.keys(S.agL.N.ang)[0]; S.agL.N.ang[id].hapus = true; S.agL.N.objBaru.push({ dari: id, obj: 'Contoh' }); render(); }",
+    'trx-grup': "(v) => { ke('transaksi'); S.tGrup = 'kat'; render(); window.scrollTo(0, 0); }",
+    'laci-trx': "(v) => { ke('transaksi'); render(); const t = S.D.trx.find((x) => x.kvId && !x.pindah); A.tBuka({ dataset: { v: t.id } }); render(); }",
+    'laci-koran': "(v) => { ke('akun'); render(); A.lKoranBuka({ dataset: { v: S.D.akun[0].nama } }); render(); }",
+    'cepat-bantu': "(v) => { ke('beranda'); S.hBantu = true; render(); window.scrollTo(0, 0); }",
+    'laci-cicilan': "(v) => { const r = S.raw.values, P = r.Pinjaman, h = P[0], row = h.map(() => ''); const set = (k, v) => { const i = h.indexOf(k); if (i >= 0) row[i] = v; }; set('Id Pinjaman', 'PJ-cic'); set('Nama', 'Rumah Rekaan'); set('Jenis', 'Hutang'); set('Pokok Awal', 1000000000); set('Tgl Mulai', '2026-07-06'); ['Cicilan', 'Tenor', 'Jatuh Tempo', 'Penyedia'].forEach((k) => { if (h.indexOf(k) < 0) { h.push(k); P.slice(1).forEach((x) => x.push('')); row.push(''); } }); set('Cicilan', 19850000); set('Tenor', 60); set('Jatuh Tempo', 5); set('Penyedia', 'Bank Rekaan'); P.push(row); hitung(); ke('pinjaman'); render(); A.lPjUbah({ dataset: { v: 'PJ-cic' } }); render(); }",
     'excel': "(v) => { if (S.kvc) S.kvc.cari = null; ke('pelengkap'); S.xMenu = true; render(); window.scrollTo(0, 0); }",
 }
 
