@@ -92,3 +92,15 @@ function pelengkapRekaanBMZ() {
   return (window.rekB = { gab: Math.round(gab * 100), k1: K[1].id, k2: K[3].id });
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = { rekaanMZ };
+/* talangan & catatan yang juga ada di koran (halaman Cocokkan): 2 talangan + 1 catatan tunai meniru baris koran yang ada */
+function dobelRekaan() {
+  S.raw = rekaanMZ(); hitung();   // boleh dipanggil berulang
+  const D = S.D, V = S.raw.values, hT = V.Transaksi[0], isi = (n, o) => V[n].push(V[n][0].map((h) => (o[h] != null ? o[h] : '')));
+  if (!hT.includes('Tag')) hT.push('Tag'); let pj = D.pinj.find((p) => p.jenis !== 'Piutang');
+  const kini = MZ.hariIni(), L = D.trx.filter((t) => t.kvId && KVB.sah(D, t) && t.pos === 'Keluar' && !t.pindah && !t.idPinjaman && t.angId && !KVC.isDr(D, t.angId)), dipakai = new Set(), ambil = (f) => { const t = L.find((x) => !dipakai.has(x.angId) && f(x)); if (t) dipakai.add(t.angId); return t; };
+  const a = ambil((t) => MZ.jenisAng(D.angBy[t.angId]) === 'tagihan') || ambil(() => true), b = ambil(() => true), c = ambil((t) => t.merch) || ambil(() => true);
+  const catat = (t, id, akun, x) => { const g = D.angBy[t.angId]; isi('Transaksi', Object.assign({ Id: id, Tanggal: t.tgl, 'Bulan Rekon': t.rekon, 'Bulan Transaksi': t.bln, Akun: akun, 'Anggaran Id': t.angId, Pos: 'Keluar', Kategori: g.kat, Subkategori: g.sub, Subjek: g.subj, Objek: g.obj, Kelompok: g.kel, Merchant: t.merch, Jumlah: t.jml / 100, 'Jumlah Bersih': t.jml / 100 }, x)); };
+  if (!D.akunBy[KVL.TLG]) isi('Akun', { Akun: KVL.TLG, Tipe: 'Tampungan', 'Saldo Awal': 0, 'Tanggal Saldo Awal': '2020-01-01', Urutan: 90 });
+  catat(a, 'TLG-r1-K', KVL.TLG, { 'Id Pinjaman': pj.id, Bukti: 'https://contoh.id/bukti', Tag: 'sekolah' }); catat(b, 'TLG-r2-K', KVL.TLG, { 'Id Pinjaman': pj.id }); catat(c, 'T-r3', 'Tunai', { Tag: 'jajan' });
+  hitung(); S.raw = MZ.terapkanLokal(S.raw, KVL.susunTalangan(S.D, { ubah: [], tambah: [], hapusBaris: [] })); hitung(); return [a, b, c].map((t) => t.id);
+}

@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapC-20261221k';
+const BUILD = 'MZUJI:tahapD-20261222a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -77,10 +77,17 @@ async function tulis(rencana, label, paksaCad) {
   if (ok) await sesudahSimpan();
   return ok;
 }
+/* kolom opsional Tag di sheet Transaksi: dibuat saat tag pertama disimpan */
+async function pastikanTag(R) {
+  if (S.D.T.Transaksi.col.Tag != null || !(R.ubah.some((u) => u.sheet === 'Transaksi' && u.kolom === 'Tag') || R.tambah.some((t) => t.sheet === 'Transaksi' && t.values.Tag))) return;
+  await pastikanLogin(); S.busy = 'Menambah kolom Tag di sheet Transaksi…'; render(); try { await G.tambahKolom(S.cfg.ssId, 'Transaksi', 'Tag'); } finally { S.busy = ''; }
+  const V = S.raw.values.Transaksi, F = (S.raw.formulas || {}).Transaksi; S.raw = { values: Object.assign({}, S.raw.values, { Transaksi: [V[0].concat('Tag')].concat(V.slice(1)) }), formulas: Object.assign({}, S.raw.formulas, F ? { Transaksi: [F[0].concat('Tag')].concat(F.slice(1)) } : {}) }; hitung();
+}
 async function tulisSatu(rencana, label, paksaCad) {
   try {
     const pra = JALUR.sebelum(S.D, rencana); if (pra.kosong) { pesan(pra.kosong); return false; }
     const nJaga = pra.info.jagaDobel; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
+    await pastikanTag(rencana);
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
@@ -462,6 +469,25 @@ function gulirLaci(app, P) {
   if (!P) return L.map((e, i) => [e.className + '#' + i, e.scrollTop, e.scrollLeft]).filter((x) => x[1] || x[2]);
   P.forEach(([k, t, l]) => { const i = +k.split('#').pop(), e = L[i]; if (e && e.className + '#' + i === k) { e.scrollTop = t; e.scrollLeft = l; } });
 }
+/* ---------- posisi gulir halaman: SATU tempat ----------
+   Tiap layar punya kunci (menu + sub-menu). Kunci berganti → mulai dari paling atas; kunci sama → posisi tidak disentuh.
+   iPhone: gerakan gulir yang masih meluncur menimpa satu kali scrollTo, jadi luncurannya dihentikan dulu dan posisinya
+   dipastikan lagi beberapa saat, kecuali pengguna sudah menyentuh layar. */
+if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
+const kunciLayar = () => (S.scr !== 'app' ? S.scr : [S.view, S.view === 'anggaran' ? aG().tab : S.view === 'pinjaman' ? lG().tab : S.view === 'atur' ? S.aturTab || 'cad' : S.view === 'review' && S.trx ? S.trx.doc : ''].join('|'));
+function keAtas() {
+  const h = document.documentElement, nol = () => { if (window.scrollY || h.scrollTop || document.body.scrollTop) { window.scrollTo(0, 0); h.scrollTop = 0; document.body.scrollTop = 0; } };
+  keAtas.n = (keAtas.n || 0) + 1; const n = keAtas.n; S.tWin = null;
+  if (diHP2()) { h.style.overflow = 'hidden'; nol(); void h.offsetHeight; h.style.overflow = ''; }
+  nol(); requestAnimationFrame(() => { if (n === keAtas.n) nol(); }); [60, 180, 360].forEach((ms) => setTimeout(() => { if (n === keAtas.n) nol(); }, ms));
+}
+/* baris tab yang bisa digeser: posisi gesernya dipertahankan; saat tab berganti, tab aktif dibawa ke tengah */
+const TAB_GESER = '.kvo-tabw,.kvn-menu';
+const geserTab = (app) => [...app.querySelectorAll(TAB_GESER)].map((e) => [e.className, e.scrollLeft]);
+function pulihTab(app, P, baru) {
+  [...app.querySelectorAll(TAB_GESER)].forEach((e) => { const p = P.find((x) => x[0] === e.className); if (p) e.scrollLeft = p[1]; if (p && !baru) return; const on = e.querySelector('.on'); if (!on || e.scrollWidth <= e.clientWidth) return;
+    const a = on.getBoundingClientRect(), b = e.getBoundingClientRect(); e.scrollLeft += a.left - b.left - (b.width - a.width) / 2; });
+}
 function render() {
   clearTimeout(cariNanti.h); POP_HP = ''; if (S.scr === 'app') simpanSesi();
   /* tombol samarkan nominal juga di kepala laci (data-a=mask, sama dengan ikon mata di header) */
@@ -472,7 +498,7 @@ function render() {
     else if (S.scr === 'login') h = vMasuk();
     else if (S.scr === 'boot') h = '<div class="lock">Memuat…</div>';
     else if (!S.D) h = '<main><div class="card empty">Belum ada data UJI di perangkat ini. <button class="btn pri" data-a="sinkron">Masuk Google &amp; buka spreadsheet UJI</button></div></main>';
-    else h = vBar() + '<main class="pg' + (S.anim.view ? ' kv-masuk' : '') + (diHP2() ? ' kv2-hp' : '') + '">' + ({ beranda: vBeranda, akun: vAkun, impor: vImporHal, review: vReview, transaksi: vTransaksi, anggaran: vAnggaran, pinjaman: vPinjamanL, pindah: vPindah, atur: vAtur, pelengkap: () => (diHP2() ? '<section class="card pad">Pelengkap dibuka di laptop atau iPad.</section>' : vPelengkap()) }[S.view] || vBeranda)() + '</main>';
+    else h = vBar() + '<main class="pg' + (S.anim.view ? ' kv-masuk' : '') + (diHP2() ? ' kv2-hp' : '') + '">' + ({ beranda: vBeranda, akun: vAkun, impor: vImporHal, review: vReview, transaksi: vTransaksi, anggaran: vAnggaran, pinjaman: vPinjamanL, pindah: vPindah, atur: vAtur, dobel: vDobel, pelengkap: () => (diHP2() ? '<section class="card pad">Pelengkap dibuka di laptop atau iPad.</section>' : vPelengkap()) }[S.view] || vBeranda)() + '</main>';
     // laci: satu yang tampil (paling atas); menutupnya memperlihatkan yang di bawahnya → kembali ke tempat semula
     const kunciLaci = S.notif ? 'n' : S.catat ? 'c' : S.tU ? 'u' : S.agL ? 'a:' + S.agL.j + (S.agL.id || S.agL.kat || '') : S.lL ? 'l:' + S.lL.j + (S.lL.id || '') : S.xL ? 'x:' + S.xL.file : S.kvc && S.kvc.cari ? 'kc:' + S.kvc.cari.id : S.form ? 'f:' + S.form.nama : S.lKoran ? 'k:' + S.lKoran : '';
     S.drAnim = kunciLaci && kunciLaci !== S.drKey ? ' anim' : ''; S.drSama = !!kunciLaci && kunciLaci === S.drKey; S.drKey = kunciLaci;
@@ -494,9 +520,11 @@ function render() {
   const ae = document.activeElement, halus = ae && ae.dataset && KOTAK_CARI.has(ae.dataset.i) && app.contains(ae), fo = ae && ae.dataset && ae.dataset.i ? '[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + ae.dataset.n + '"]' : '') + (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : '') : null;
   // isian laci akun yang sedang diketik tidak hilang saat layar digambar ulang (pesan, logo, dll.)
   const gulir = S.drSama ? gulirLaci(app) : null;   // posisi gulir di laci yang sama tidak kembali ke atas
+  const tabG = geserTab(app), layar = kunciLayar(), pindahLayar = render.layar !== layar; render.layar = layar;
   const fLama = app.querySelector('form[data-f="akun"]'), isiLama = fLama && S.form ? { k: fLama.dataset.k, v: [...fLama.elements].filter((x) => x.name).map((x) => [x.name, x.type === 'checkbox' ? x.checked : x.value]) } : null;
   if (halus) { const t = document.createElement('div'); t.innerHTML = h; if (t.querySelector('[data-i="' + ae.dataset.i + '"]' + (ae.dataset.n != null ? '[data-n="' + CSS.escape(ae.dataset.n) + '"]' : ''))) { const b = app.cloneNode(false); b.replaceChildren(...t.childNodes); tambal(app, b); } else app.innerHTML = h; } else app.innerHTML = h;
   if (gulir) gulirLaci(app, gulir);
+  pulihTab(app, tabG, pindahLayar); if (pindahLayar) keAtas();
   const fBaru = app.querySelector('form[data-f="akun"]');
   if (isiLama && !fBaru && S.form) S.formIsi = isiLama;   // laci transaksi menutupi form akun: isian disimpan untuk saat kembali
   const pulih = isiLama || S.formIsi;
@@ -784,6 +812,7 @@ function pasang() {
   document.addEventListener('focusout', (ev) => { const el = ev.target; if (el.classList && el.classList.contains('kvt-nom')) NOM.selesai(el); if (inputT.tgl && el.type === 'date' && el.isConnected) { inputT.tgl = false; gambarNanti(); } }, true);
   document.addEventListener('pointerdown', () => { PENGATUR.tekan = true; }, true);
   ['pointerup', 'pointercancel'].forEach((e) => document.addEventListener(e, () => setTimeout(() => { PENGATUR.tekan = false; if (PENGATUR.tunda) { PENGATUR.tunda = false; render(); } }, 40), true));
+  window.addEventListener('touchstart', () => { keAtas.n = (keAtas.n || 0) + 1; }, { passive: true });   // pengguna menyentuh lagi: jangan ditarik ke atas
   window.addEventListener('scroll', () => PENGATUR.GULIR.forEach((f) => f()), { passive: true });
   window.addEventListener('pagehide', () => { if (simpanSnap.t) { clearTimeout(simpanSnap.t); simpanSnapNow(); } });
 }

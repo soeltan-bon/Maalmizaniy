@@ -17,6 +17,8 @@ const ATURAN = {
 
   /* ---------- mencocokkan catatan ---------- */
   HARI_COCOK: 3,                  // catatan manual / pelengkap / CSV ↔ baris koran: nominal sama dan selisih ≤ 3 hari
+  HARI_COCOK_TLG: 7,              // talangan ↔ baris koran: subjek sama di bulan anggaran berbeda, atau merchant sama, bila selisih ≤ 7 hari
+  HARI_TALANGAN: 31,              //   … batas terjauh (bulan anggaran sama, atau koran menyebut nama pemberi talangan)
   TREN_RUTIN: { dari: 6, min: 3 },  // Tren: ada pengeluaran < 3 dari 6 bulan terakhir = tidak rutin → ditandai, tidak ikut peringkat & ringkasan
   GABUNG_PESANAN: 3,              // pelengkap: 2 s.d. 3 pesanan yang dibayar bersamaan dengan SATU baris koran dicari otomatis
   SELISIH_GOJEK: { tipMaks: 1500000, maks: 5000000, persen: 0.4 },   // pesanan Gojek vs baris koran: kurang ≤ Rp15.000 = kemungkinan tip dibayar terpisah; ≤ Rp50.000 & ≤ 40% = tol/parkir/biaya lain (hanya calon, tidak otomatis)
@@ -24,6 +26,8 @@ const ATURAN = {
 
   /* ---------- tagihan, anggaran, beranda ---------- */
   LUNAS: 0.95,                    // tagihan lunas bila terbayar ≥ 95% (semua layar)
+  TOLERANSI_BAYAR: 0.05,          // pembayaran di subjek yang sama tanpa objek dianggap membayar tagihan ber-objek bila nominalnya ±5%
+  HARI_CICILAN: 15,               // bayar hutang yang belum ditautkan ke pinjaman: dianggap cicilan bila nominal sama dan ±15 hari dari tempo
   TOLERANSI_TEMPO: 3,             // tagihan tanpa kolom Hari: jatuh tempo = tanggal biasa + 3 hari
   HARI_SALAH_BULAN: 15,           // pengingat "tagihan salah bulan": pembayaran ≤ 15 hari dari batas periode
   HARI_DEKAT: 7,                  // Beranda: tagihan jatuh tempo ≤ 7 hari lagi masuk pengingat

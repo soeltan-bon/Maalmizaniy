@@ -767,6 +767,15 @@ select.kvm-ubah{border-color:var(--brand-orange)}
 #app .kvt-mg>td{border-top:0!important;box-shadow:none!important;background:color-mix(in srgb,var(--brand-primary) 13%,var(--color-surface))!important}
 html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,var(--color-surface))!important}
 /* Pengaturan: tab di atas seperti menu lain, isi selebar halaman */
-#app .kvo.kvo-2{display:flex;flex-direction:column;gap:14px;max-width:none}#app .kvo-tabw{display:flex;overflow-x:auto;scrollbar-width:none}#app .kvo-tabs{flex:none}
+#app .kvo.kvo-2{display:flex;flex-direction:column;align-items:stretch;gap:14px;max-width:none}#app .kvo-tabw{display:flex;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}#app .kvo-tabw::-webkit-scrollbar{display:none}#app .kvo-tabs{flex:none}
 #app .kvo-isi2{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-
+/* ===== 22 Des: catatan vs koran (kvd-), tag, asal pembayaran tagihan ===== */
+.kvd{display:flex;flex-direction:column;gap:12px;max-width:860px}.kvd-atas p{margin:4px 0 0;line-height:1.45}.kvd .kvp-j{margin:6px 0 0}
+.kvd-k{display:flex;flex-direction:column;gap:10px;padding:14px;margin:0}.kvd-h{display:flex;align-items:center;gap:10px}.kvd-h>b{font-size:16px}.kvd-h .pill{margin-left:auto}
+.kvd-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kvd-s{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;border:0;border-radius:10px;padding:9px 11px;background:var(--color-surface-2);color:var(--color-text);font:inherit;font-size:13px;cursor:pointer}.kvd-s small,.kvd-s span{color:var(--color-text-muted);font-size:12px}
+#app .kvd-seg{align-self:flex-start;max-width:100%}.kvd-kaki{position:sticky;bottom:12px;display:flex;justify-content:flex-end}.kvd-kaki .btn{min-height:44px;box-shadow:var(--shadow-overlay,0 8px 24px rgba(0,0,0,.25))}
+@media (max-width:699px){.kvd-2{grid-template-columns:minmax(0,1fr)}#app .kvd-seg{display:flex;width:100%}#app .kvd-seg button{flex:1 1 0;min-width:0;min-height:44px;height:auto;padding:6px 8px;white-space:normal;line-height:1.2}.kvd-kaki{bottom:calc(16px + env(safe-area-inset-bottom));padding-right:72px}.kvd-kaki .btn{flex:1;justify-content:center;text-align:center}}
+.kvt-tag{display:inline-block;border:0;border-radius:999px;padding:0 7px;margin-right:4px;background:var(--brand-tint);color:var(--brand-primary);font:inherit;font-size:11.5px;font-weight:600;line-height:1.6}
+.kvt-tagp{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.kvt-tagp .kvt-tag{margin:0;padding:3px 10px;cursor:pointer}@media (max-width:699px){.kvt-tagp .kvt-tag{padding:7px 12px;font-size:13px}}
+.kvg-asal{display:block;color:var(--color-text-muted);font-size:11.5px;line-height:1.35}

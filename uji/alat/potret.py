@@ -33,6 +33,9 @@ SIAP = """(o) => {
 
 # tampilan khusus (bukan menu): data tambahan dulu, lalu buka halamannya
 SIAP_VIEW = {
+    'dobel': "(v) => { dobelRekaan(); ke('dobel'); render(); }",
+    'tagihan': "(v) => { dobelRekaan(); const t = S.D.trx.find((x) => x.id === 'TLG-r1-K'); S.raw.values.Transaksi = S.raw.values.Transaksi.filter((r) => r[0] !== KVD.semua(S.D).find((p) => p.n.id === t.id).k.id); hitung(); S.thn = t.bln.slice(0, 4); S.bln = t.bln.slice(4); S.perPilih = true; ke('anggaran'); aG().tab = 'tagihan'; render(); }",
+    'laci-tag': "(v) => { dobelRekaan(); ke('transaksi'); render(); tMulai('T-r3'); render(); }",
     'pelengkap': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); render(); window.scrollTo(0, 0); }",
     'pelengkap-cari': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); const o = kvcM().find((x) => x.st === 'tak' && x.r.sen === rekB.gab); kvcCariBuka(o.r.id); render(); }",
     'atur-merch': "(v) => { ke('atur'); S.aturTab = 'merch'; render(); window.scrollTo(0, 0); }",

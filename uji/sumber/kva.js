@@ -19,21 +19,35 @@ KVA.korankurang = function (D, angId, ym, hari) { const ak = KVA.akunBiasa(D, an
 KVA.tempo = function (ym, hari) { if (!hari) return ''; const m = hari >= KV.AWAL ? MZ.ymAdd(ym, -1) : ym, akhir = new Date(+m.slice(0, 4), +m.slice(4), 0).getDate(); return m.slice(0, 4) + '-' + m.slice(4) + '-' + String(Math.min(akhir, hari)).padStart(2, '0'); };
 /* tanggal biasanya dibayar: nilai tengah menurut urutan di dalam periode 25–24 (26, 28, 2 → 28, bukan 26) */
 KVA.hariBiasa = function (D, angId) { const L = D.trx.filter((t) => t.angId === angId && !t.pindah && t.tgl && t.bln).map((t) => ({ h: +t.tgl.slice(8, 10), u: MZ.hariSelisih(KV.rentang(t.bln)[0], t.tgl) })).map((o) => (o.u < 0 ? { h: KV.AWAL, u: 0 } : o)).sort((a, b) => a.u - b.u); return L.length ? L[(L.length - 1) >> 1].h : null; };
-KVA.status = function (D, real, o, ym, kini) {
-  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, bayar = ((real[o.angId] || {})[ym]) || 0, hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymAng(kini);
+/* asal pembayaran: dari koran, atau catatan yang belum punya koran (tetap dihitung sebagai pembayaran) */
+KVA.asal = (D, t) => (KVL.biayaTlg(t) ? 'talangan' : { koran: 'koran', sementara: 'sementara', takada: 'takada' }[KVT.status(D, t)] || 'catatan');
+KVA.ASAL = { talangan: 'talangan', sementara: 'sementara', takada: 'tidak di koran', catatan: 'catatan' };
+/* pembayaran yang dicatat di subjek yang sama tanpa objek (mis. talangan "SPP" untuk tagihan "SPP · Anak 1"): diberikan ke tagihan yang
+   belum lunas dan nominalnya ±5%. Hanya untuk status tagihan — kategori transaksinya tidak diubah. { angId: [t] } */
+KVA.setara = function (D, real, ym) {
+  const out = {}, ids = new Set(D.paket.filter((p) => p.aktif).flatMap((p) => p.komp.map((c) => c.angId)).concat(D.ang.filter((a) => MZ.jenisAng(a) === 'tagihan').map((a) => a.id)));
+  const B = [...ids].map((id) => D.angBy[id]).filter((a) => a && a.pos === 'Keluar').map((a) => ({ a, sisa: (MZ.anggaranBulan(a, ym) || 0) - (((real[a.id] || {})[ym]) || 0) })).filter((o) => o.sisa > 0); if (!B.length) return out;
+  D.trx.forEach((t) => { if (t.bln !== ym || t.pindah || t.pos !== 'Keluar' || ids.has(t.angId) && MZ.anggaranBulan(D.angBy[t.angId] || { bulan: [] }, ym)) return;
+    const c = B.filter((o) => o.a.id !== t.angId && o.sisa > 0 && KVD.samaSubjek(D, t.angId, o.a.id) && Math.abs(t.bersih - o.sisa) <= o.sisa * ATURAN.TOLERANSI_BAYAR).sort((x, y) => Math.abs(t.bersih - x.sisa) - Math.abs(t.bersih - y.sisa))[0];
+    if (c) { (out[c.a.id] = out[c.a.id] || []).push(t); c.sisa = 0; } });
+  return out;
+};
+KVA.status = function (D, real, o, ym, kini, setara) {
+  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymAng(kini);
   const lewat = ym < ymIni || (ym === ymIni && !!hari && MZ.hariSelisih(tempo, kini) > (o.hari ? 0 : KVA.TOLERANSI)), tunda = lewat ? KVA.korankurang(D, o.angId, ym, hari) : '';
   const st = !jml ? (bayar > 0 ? 'lunas' : 'kosong') : bayar >= jml * KVA.LUNAS ? 'lunas' : bayar > 0 ? 'kurang' : lewat ? (tunda ? 'tunggu' : 'lewat') : 'belum';
-  return { angId: o.angId, a, jml, bayar, hari, tempo, st, tunda, T: D.trx.filter((t) => t.angId === o.angId && t.bln === ym && !t.pindah) };
+  const T = D.trx.filter((t) => t.angId === o.angId && t.bln === ym && !t.pindah).concat(lain), asal = [...new Set(T.map((t) => KVA.asal(D, t)).filter((x) => x !== 'koran'))];
+  return { angId: o.angId, a, jml, bayar, hari, tempo, st, tunda, T, lain, asal, belumKoran: T.filter((t) => KVA.asal(D, t) !== 'koran').reduce((s, t) => s + t.bersih, 0), bukti: T.some((t) => t.bukti) };
 };
 /* daftar tagihan bulan ym: paket + subjek Tagihan tanpa paket */
 KVA.tagihan = function (D, real, ym, kini) {
-  const masuk = new Set(), buat = (p, K) => {
+  const setara = KVA.setara(D, real, ym), masuk = new Set(), buat = (p, K) => {
     const st = K.every((o) => o.st === 'lunas') ? 'lunas' : K.some((o) => o.st === 'lewat') ? 'lewat' : K.some((o) => o.bayar > 0) ? 'sebagian' : K.some((o) => o.st === 'tunggu') ? 'tunggu' : 'belum', H = K.filter((o) => o.st !== 'lunas' && o.tempo).map((o) => o.tempo).sort();
-    return { k: p.id || 'A:' + K[0].angId, p: p.id ? p : null, nama: p.nama, K, total: K.reduce((s, o) => s + o.jml, 0), bayar: K.reduce((s, o) => s + o.bayar, 0), sisa: K.reduce((s, o) => s + Math.max(0, o.st === 'lunas' ? 0 : o.jml - o.bayar), 0), nL: K.filter((o) => o.st === 'lunas').length, st, tempo: H[0] || '' };
+    return { k: p.id || 'A:' + K[0].angId, p: p.id ? p : null, nama: p.nama, K, total: K.reduce((s, o) => s + o.jml, 0), bayar: K.reduce((s, o) => s + o.bayar, 0), sisa: K.reduce((s, o) => s + Math.max(0, o.st === 'lunas' ? 0 : o.jml - o.bayar), 0), nL: K.filter((o) => o.st === 'lunas').length, belumKoran: K.reduce((s, o) => s + (o.belumKoran || 0), 0), st, tempo: H[0] || '' };
   };
   const out = [];
-  D.paket.filter((p) => p.aktif && p.komp.length).forEach((p) => { const K = p.komp.map((c) => { masuk.add(c.angId); return KVA.status(D, real, c, ym, kini); }).filter((o) => o.st !== 'kosong'); if (K.length) out.push(buat(p, K)); });
-  D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && !masuk.has(a.id)).forEach((a) => { const o = KVA.status(D, real, { angId: a.id }, ym, kini); if (o.st !== 'kosong') out.push(buat({ id: '', nama: KVA.nama(a) }, [o])); });
+  D.paket.filter((p) => p.aktif && p.komp.length).forEach((p) => { const K = p.komp.map((c) => { masuk.add(c.angId); return KVA.status(D, real, c, ym, kini, setara); }).filter((o) => o.st !== 'kosong'); if (K.length) out.push(buat(p, K)); });
+  D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && !masuk.has(a.id)).forEach((a) => { const o = KVA.status(D, real, { angId: a.id }, ym, kini, setara); if (o.st !== 'kosong') out.push(buat({ id: '', nama: KVA.nama(a) }, [o])); });
   const U = { lewat: 0, sebagian: 1, tunggu: 2, belum: 3, lunas: 4 };
   return out.sort((x, y) => U[x.st] - U[y.st] || (x.tempo || '9').localeCompare(y.tempo || '9') || x.nama.localeCompare(y.nama, 'id'));
 };
@@ -45,7 +59,8 @@ KVA.tagihan = function (D, real, ym, kini) {
    abai = { idTransaksi: 1 } (pengguna menjawab "memang dua kali") */
 KVA.salahBulan = function (D, kini, abai) {
   const ini = KV.ymAng(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
-  D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
+  const dobel = KVD.idYakin(D);   // catatan yang sama dengan baris korannya bukan pembayaran kedua
+  D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln && !dobel.has(t.id)) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
   D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && per[a.id]).forEach((a) => { const P = per[a.id], pakai = {};
     Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
       const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };

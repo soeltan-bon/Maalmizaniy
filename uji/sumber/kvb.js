@@ -129,6 +129,10 @@ KVB.klasifikasi = function (D, L, pemilik) {
   L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || u.angId || u.jenis === 'Pindah') return;
     const hit = N.filter((m) => (!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)).sort((p, q) => q.kata.length - p.kata.length)[0];
     if (hit) Object.assign(u, { tier: 'aturan', jenis: x.pos, angId: hit.angId, merch: hit.nama, merchId: hit.id, why: 'nama merchant "' + hit.nama + '"' }); });
+  // sama nominalnya dengan SATU biaya talangan (≤ 7 hari): kategorinya diusulkan; sesudah disimpan catatannya ditawarkan untuk digabung (KVD)
+  const TG = D.trx.filter((t) => KVL.biayaTlg(t) && D.angBy[t.angId]), nR = {}; L.forEach((x) => { nR[x.pos + '|' + x.jml] = (nR[x.pos + '|' + x.jml] || 0) + 1; });
+  if (TG.length) L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || u.angId || u.jenis === 'Pindah' || x.pos !== 'Keluar' || nR['Keluar|' + x.jml] > 1) return;
+    const m = TG.filter((t) => t.jml === x.jml && Math.abs(MZ.hariSelisih(t.tgl, x.tgl)) <= ATURAN.HARI_COCOK_TLG); if (m.length === 1) Object.assign(u, { angId: m[0].angId, merch: u.merch || m[0].merch || '', why: 'nominalnya sama dengan talangan ' + MZ.tglLabel(m[0].tgl) + ' — cek' }); });
   // Gojek/GoPay & toko online yang masih ragu, dibayar dari kartu/bank: Belum dirinci (dirinci Pelengkap), bukan antrean review
   L.forEach((x) => { const u = U[x.n]; if (u && u.tier === 'ragu' && !pre[x.n] && x.pos === 'Keluar' && (D.akunBy[x.akun] || {}).jenis !== 'tampungan' && (KVC.GOJ_RE.test(x.cb) || KVC.TOKO_RE.test(x.cb)) && !KV.TOPUP_GOPAY.test(x.cb) && !KVP.RE_MASUK.test(x.cb)) U[x.n] = KVB.dr(D, x); });
   return U;
@@ -230,6 +234,7 @@ KVB.bawaCatatan = function (D, R, kvIds) {
       if (ket && !polos(v.Keterangan)) v.Keterangan = [ket, akhiran].filter(Boolean).join(' ');
       if (bukti && !v.Bukti && i === 0) v.Bukti = bukti;
       if (t.bln && t.tgl === v.Tanggal && !MZ.isPindahKat(v.Kategori)) v['Bulan Transaksi'] = t.bln;   // pengecualian "Untuk bulan" ikut
+      if (t.tag && !v.Tag) v.Tag = t.tag;
       if (t.idPinjaman && !v['Id Pinjaman'] && t.angId === v['Anggaran Id']) v['Id Pinjaman'] = t.idPinjaman;
     });
   });

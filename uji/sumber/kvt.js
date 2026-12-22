@@ -7,6 +7,14 @@
 const KVT = {};
 KVT.RE_PECAH = / ?\(pecahan (\d+)\/(\d+)\)\s*$/;
 KVT.polos = (s) => String(s || '').replace(KVT.RE_PECAH, '').trim();
+/* ---------- tag: kata bebas di kolom opsional "Tag" sheet Transaksi (dipisah koma) — HANYA untuk mencari & menyaring,
+   tidak dipakai anggaran, tagihan, atau laporan mana pun. Huruf kecil, tanpa spasi: "#mudik2026, kantor". */
+if (typeof MZ !== 'undefined' && MZ.SCHEMA && !MZ.SCHEMA.Transaksi.includes('Tag')) { MZ.SCHEMA.Transaksi.push('Tag'); (MZ.KOLOM_OPSIONAL.Transaksi = MZ.KOLOM_OPSIONAL.Transaksi || []).push('Tag');
+  const b3 = MZ.bangun; MZ.bangun = function (raw) { const D = b3.apply(this, arguments), T = D.T.Transaksi, by = {}; if (T.col.Tag == null) return D; D.trx.forEach((t) => { by[t._r] = t; }); T.rows.forEach((r) => { if (by[r._r]) by[r._r].tag = KVT.rapiTag(MZ.str(T, r, 'Tag')); }); return D; }; }
+KVT.tagL = (s) => [...new Set(String(s || '').toLowerCase().split(/[\s,;#]+/).map((x) => x.replace(/[^\p{L}\p{N}_-]/gu, '')).filter(Boolean))];
+KVT.rapiTag = (s) => KVT.tagL(s).join(', ');
+KVT.gabungTag = (a, b) => KVT.rapiTag((a || '') + ',' + (b || ''));
+KVT.semuaTag = (D) => { const c = {}; D.trx.forEach((t) => KVT.tagL(t.tag).forEach((x) => { c[x] = (c[x] || 0) + 1; })); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b)); };
 KVT.STATUS = {
   koran: ['✓✓', 'Terverifikasi', 'hijau', 'Tertaut ke baris rekening koran. Tanggal, akun, dan nominalnya terkunci.'],
   sementara: ['⟳', 'Sementara', 'kuning', 'Belum ada koran yang mencakup tanggalnya. Sudah dihitung di saldo, lalu ditautkan saat koran diimpor.'],
@@ -79,21 +87,22 @@ KVT.cariNominal = function (qs) {
 
 /* ---------- saringan ----------
    f = { yms, jenis, akun[], kat[], sub[], angIds[], merchs[], status[], ids[], min, max, q, urut } */
-KVT.F0 = () => ({ jenis: 'Semua', akun: [], kat: [], sub: [], angIds: [], merchs: [], pinjs: [], status: [], ids: [], min: '', max: '', q: '', urut: 'tgl-' });
+KVT.F0 = () => ({ jenis: 'Semua', akun: [], kat: [], sub: [], angIds: [], merchs: [], pinjs: [], status: [], tags: [], ids: [], min: '', max: '', q: '', urut: 'tgl-' });
 KVT.katDi = (D, t) => { const a = D.angBy[t.angId] || {}; return { kat: a.kat || t.kat || '', sub: a.sub || t.sub || '', subj: a.subj || t.subj || '', obj: a.obj || t.obj || '' }; };
 KVT.saring = function (D, f, kecuali) {
   const on = (k) => k !== kecuali && f[k] && f[k].length, N = KVT.cariNominal(f.q);
   let min = f.min !== '' && f.min != null ? MZ.sen(f.min) : null, max = f.max !== '' && f.max != null ? MZ.sen(f.max) : null;
   if (N.min != null) min = Math.max(min == null ? -Infinity : min, N.min); if (N.max != null) max = Math.min(max == null ? Infinity : max, N.max);
-  const W = MZ.norm(N.sisa).split(/\s+/).filter(Boolean), PJ = {}; (D.pinj || []).forEach((p) => { PJ[p.id] = p.nama + ' ' + p.jenis; });
-  const teks = (t) => { const k = KVT.katDi(D, t); return MZ.norm([k.subj, k.obj, t.merch, t.cb, t.ket, t.akun, t.akunPindah, k.kat, k.sub, PJ[t.idPinjaman] || ''].join(' ')); };
+  const W0 = MZ.norm(N.sisa).split(/\s+/).filter(Boolean), W = W0.filter((w) => w[0] !== '#'), TG = W0.filter((w) => w[0] === '#').flatMap((w) => KVT.tagL(w)), PJ = {};   // #tag = hanya mencari di tag (awal katanya)
+  (D.pinj || []).forEach((p) => { PJ[p.id] = p.nama + ' ' + p.jenis; });
+  const teks = (t) => { const k = KVT.katDi(D, t); return MZ.norm([k.subj, k.obj, t.merch, t.cb, t.ket, t.akun, t.akunPindah, k.kat, k.sub, PJ[t.idPinjaman] || '', t.tag || ''].join(' ')); };
   const L = [];
   KVT.daftar(D).forEach((o) => {
     if (on('ids') ? !o.rows.some((t) => f.ids.includes(t.id)) : f.yms && !o.rows.some((t) => f.yms.includes(t.bln))) return;
     if (kecuali !== 'jenis' && f.jenis && f.jenis !== 'Semua' && o.jenis !== f.jenis) return;
     if (on('status') && !f.status.some((s) => o.st === s || o.tanda.includes(s))) return;
     const cocok = o.rows.filter((t) => { const k = KVT.katDi(D, t);
-      return (!on('akun') || f.akun.includes(t.akun)) && (!on('kat') || f.kat.includes(k.kat)) && (!on('sub') || f.sub.includes(k.kat + '|' + k.sub)) && (!on('angIds') || f.angIds.includes(t.angId)) && (!on('merchs') || f.merchs.includes(t.merch)) && (!on('pinjs') || f.pinjs.includes(t.idPinjaman)); });
+      return (!on('akun') || f.akun.includes(t.akun)) && (!on('kat') || f.kat.includes(k.kat)) && (!on('sub') || f.sub.includes(k.kat + '|' + k.sub)) && (!on('angIds') || f.angIds.includes(t.angId)) && (!on('merchs') || f.merchs.includes(t.merch)) && (!on('tags') || KVT.tagL(t.tag).some((x) => f.tags.includes(x))) && (!TG.length || TG.every((g) => KVT.tagL(t.tag).some((x) => x.startsWith(g)))) && (!on('pinjs') || f.pinjs.includes(t.idPinjaman)); });
     if (!cocok.length) return;
     const nom = [o.jml].concat(o.rows.map((t) => t.jml), o.rows.map((t) => t.bersih));
     if ((min != null || max != null) && !nom.some((v) => (min == null || v >= min) && (max == null || v <= max))) return;
@@ -115,8 +124,9 @@ KVT.arus = function (D, L) { const s = new Set(); L.forEach((o) => (o.jenis === 
 KVT.nilaiDim = function (D, f, dim) {
   const c = {}, add = (v) => { if (v !== '' && v != null) c[v] = (c[v] || 0) + 1; };
   KVT.saring(D, f, dim).forEach((o) => { const s = new Set(); if (dim === 'status') [o.st].concat(o.tanda).forEach((x) => s.add(x));
+    else if (dim === 'tags') o.cocok.forEach((t) => KVT.tagL(t.tag).forEach((x) => s.add(x)));
     else o.cocok.forEach((t) => { const k = KVT.katDi(D, t); s.add({ akun: t.akun, kat: k.kat, sub: k.kat + '|' + k.sub, angIds: t.angId, merchs: t.merch, pinjs: t.idPinjaman }[dim]); }); s.forEach(add); });
-  const lab = (v) => (dim === 'sub' ? [v.split('|')[1] || '(tanpa subkategori)', v.split('|')[0]] : dim === 'angIds' ? (D.angBy[v] ? [D.angBy[v].subj + (D.angBy[v].obj ? ' · ' + D.angBy[v].obj : ''), D.angBy[v].kat + ' › ' + (D.angBy[v].sub || '')] : [v, '']) : dim === 'status' ? [(KVT.STATUS[v] || [])[1] || KVT.TANDA[v] || v, ''] : dim === 'akun' ? [v, (D.akunBy[v] || {}).tipe || ''] : dim === 'pinjs' ? (() => { const p = (D.pinj || []).find((q) => q.id === v); return p ? [p.nama, p.jenis] : [v, '']; })() : [v, '']);
+  const lab = (v) => (dim === 'sub' ? [v.split('|')[1] || '(tanpa subkategori)', v.split('|')[0]] : dim === 'angIds' ? (D.angBy[v] ? [D.angBy[v].subj + (D.angBy[v].obj ? ' · ' + D.angBy[v].obj : ''), D.angBy[v].kat + ' › ' + (D.angBy[v].sub || '')] : [v, '']) : dim === 'status' ? [(KVT.STATUS[v] || [])[1] || KVT.TANDA[v] || v, ''] : dim === 'tags' ? ['#' + v, ''] : dim === 'akun' ? [v, (D.akunBy[v] || {}).tipe || ''] : dim === 'pinjs' ? (() => { const p = (D.pinj || []).find((q) => q.id === v); return p ? [p.nama, p.jenis] : [v, '']; })() : [v, '']);
   return [...new Set(Object.keys(c).concat(f[dim] || []))].map((v) => ({ v, n: c[v] || 0, l: lab(v) })).sort((x, y) => ((f[dim] || []).includes(y.v) - (f[dim] || []).includes(x.v)) || y.n - x.n || x.l[0].localeCompare(y.l[0], 'id'));
 };
 /* rincian: keluar per kategori · masuk per subkategori · pindah per tujuan */
@@ -130,7 +140,7 @@ KVT.rincian = function (D, L) {
 /* ---------- alat rencana tulis ---------- */
 const kvtR = () => ({ ubah: [], tambah: [], hapusBaris: [] });
 const KVT_KOL = (t) => ({ Tanggal: t.tgl, 'Bulan Rekon': t.rekon, 'Bulan Transaksi': t.bln, Akun: t.akun, 'Anggaran Id': t.angId, Pos: t.pos, Kategori: t.kat, Subkategori: t.sub, Subjek: t.subj, Objek: t.obj, Kelompok: t.kel, 'Merchant Id': t.merchId, Merchant: t.merch,
-  Jumlah: t.jml / 100, 'Biaya Transfer': (t.biaya || 0) / 100, 'Jumlah Bersih': t.bersih / 100, Keterangan: t.ket, 'Catatan Bank': t.cb, 'Akun Pindah': t.akunPindah, Bukti: t.bukti, 'Id Pindah': t.idPindah, 'Id Pinjaman': t.idPinjaman });
+  Jumlah: t.jml / 100, 'Biaya Transfer': (t.biaya || 0) / 100, 'Jumlah Bersih': t.bersih / 100, Keterangan: t.ket, 'Catatan Bank': t.cb, 'Akun Pindah': t.akunPindah, Bukti: t.bukti, 'Id Pindah': t.idPindah, 'Id Pinjaman': t.idPinjaman, Tag: t.tag || '' });
 KVT.set = function (R, t, V, alasan) { const l = KVT_KOL(t); Object.keys(V).forEach((k) => { if (String(l[k] == null ? '' : l[k]) !== String(V[k] == null ? '' : V[k])) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: k, lama: l[k], baru: V[k], alasan: alasan || 'transaksi' }); }); };
 KVT.isiAng = (a) => ({ 'Anggaran Id': a.id, Kategori: a.kat || '', Subkategori: a.sub || '', Subjek: a.subj || '', Objek: a.obj || '', Kelompok: a.kel || '' });
 KVT.cekKunci = function (D, L) { const t = L.find((x) => KV.terkunci(D, x.akun, x.rekon)); if (t) throw new Error(t.akun + ' ' + MZ.ymLabel(t.rekon, 1) + ' dikunci — buka kuncinya dulu (tombol Buka kunci di laci transaksi, atau gembok di kolom Kunci tabel Akun).'); };
@@ -146,7 +156,7 @@ KVT.angBaru = function (D, R) {
 KVT.baris = function (D, o) {
   const a = D.angBy[o.angId] || {}, ym = MZ.ymOfTgl(o.tgl), b = o.biaya || 0;
   return { sheet: 'Transaksi', alasan: o.alasan || 'catat manual', values: Object.assign({ Id: MZ.uid('T'), Tanggal: o.tgl, 'Bulan Rekon': o.rekon || ym, 'Bulan Transaksi': o.bln || KV.ymAng(o.tgl), Akun: o.akun, Pos: o.pos, 'Merchant Id': KVT.idMerch(D, o.merch, o.angId), Merchant: o.merch || '',
-    Jumlah: o.jml / 100, 'Biaya Transfer': b / 100, 'Jumlah Bersih': (o.jml - b) / 100, Keterangan: o.ket || '', 'Catatan Bank': o.cb || '', 'Akun Pindah': o.akunPindah || '', Bukti: o.bukti || '', 'Id Pindah': o.idPindah || '', 'Id Pinjaman': o.pinj || (o.cb && !o.akunPindah ? MZ.tebakPinjaman(D, o.angId, o.merch, o.cb) : '') || '', 'Konversi Item Id': o.kvId || '' }, KVT.isiAng(a), { 'Anggaran Id': o.angId || '' }) };
+    Jumlah: o.jml / 100, 'Biaya Transfer': b / 100, 'Jumlah Bersih': (o.jml - b) / 100, Keterangan: o.ket || '', 'Catatan Bank': o.cb || '', 'Akun Pindah': o.akunPindah || '', Bukti: o.bukti || '', 'Id Pindah': o.idPindah || '', 'Id Pinjaman': o.pinj || (o.cb && !o.akunPindah ? MZ.tebakPinjaman(D, o.angId, o.merch, o.cb) : '') || '', 'Konversi Item Id': o.kvId || '' }, o.tag ? { Tag: KVT.rapiTag(o.tag) } : {}, KVT.isiAng(a), { 'Anggaran Id': o.angId || '' }) };
 };
 KVT.hariPindah = (D, a, b) => ([a, b].some((n) => (D.akunBy[n] || {}).jenis === 'kartu') ? KV.HARI_PINDAH_KARTU : KV.HARI_PINDAH);
 /* baris yang sudah ada dan cocok menjadi satu sisi pindah: akun, arah, nominal sama; belum berpasangan; baris koran didahulukan */
@@ -181,7 +191,7 @@ KVT.rencanaUbah = function (D, t, N) {
   KVT.cekKunci(D, P || [t]);
   const merch = KVT.namaMerch(D, N.merch), ket = KVT.polos(N.ket);
   // N.bln: undefined = tidak disentuh · '' = ikut aturan tanggal · 'YYYYMM' = pengecualian
-  if (N.bagian) return KVT.rencanaPecah(D, t, N.bagian, { merch, ket, bln: N.bln == null ? null : N.bln || KV.ymAng(t.tgl) });
+  if (N.bagian) return KVT.rencanaPecah(D, t, N.bagian, { merch, ket, tag: N.tag, bln: N.bln == null ? null : N.bln || KV.ymAng(t.tgl) });
   const m1 = N.v && N.v.startsWith('P:') ? N.v.slice(2) : '', a = N.v && N.v.startsWith('A:') ? D.angBy[N.v.slice(2)] : null;
   if (!m1 && !a) throw new Error('Pilih kategorinya dulu.');
   if (P && m1) throw new Error('Transaksi yang dipecah tidak bisa dijadikan pindah — gabungkan dulu pecahannya.');
@@ -194,6 +204,7 @@ KVT.rencanaUbah = function (D, t, N) {
   if (m1 && m1 === akun) throw new Error('Akun pindah tidak boleh sama dengan akunnya sendiri.');
   if (!koran) { const ym = MZ.ymOfTgl(tgl); if (tgl !== t.tgl) Object.assign(V, { Tanggal: tgl, 'Bulan Rekon': ym, 'Bulan Transaksi': KV.blnBaru(t, tgl) }); V.Akun = akun; KVT.cekKunci(D, [{ akun, rekon: ym }]); }
   Object.assign(V, { Jumlah: jml / 100, 'Biaya Transfer': biaya / 100, 'Jumlah Bersih': (jml - biaya) / 100, Keterangan: P ? (ket + ' ' + (KVT.RE_PECAH.exec(t.ket) || [''])[0].trim()).trim() : ket, Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, a ? a.id : '') });
+  if (N.tag != null) V.Tag = KVT.rapiTag(N.tag);
   if (a && N.bln != null) V['Bulan Transaksi'] = N.bln || KV.ymAng(tgl);
   const bersih = jml - biaya;   // nominal sisi lawan
   if (a) {
@@ -230,12 +241,12 @@ KVT.rencanaPecah = function (D, t, bagian, o) {
   if (!n || bagian.some((b) => !D.angBy[b.angId] || !(b.jml > 0))) throw new Error('Lengkapi subjek dan jumlah tiap pecahan.');
   if (bagian.reduce((s, b) => s + b.jml, 0) !== tot) throw new Error('Total pecahan harus ' + KVB.angka(tot) + '.');
   if (bagian.some((b) => D.angBy[b.angId].pos !== P[0].pos || MZ.isPindahKat(D.angBy[b.angId].kat))) throw new Error('Semua pecahan harus ' + P[0].pos.toLowerCase() + ', bukan pindah.');
-  const merch = o && o.merch != null ? o.merch : P[0].merch, ket0 = o && o.ket != null ? o.ket : KVT.polos(P[0].ket);
+  const merch = o && o.merch != null ? o.merch : P[0].merch, ket0 = o && o.ket != null ? o.ket : KVT.polos(P[0].ket), tag = KVT.rapiTag(o && o.tag != null ? o.tag : P[0].tag);
   bagian.forEach((b, i) => {
     const ket = [ket0, n > 1 ? '(pecahan ' + (i + 1) + '/' + n + ')' : ''].filter(Boolean).join(' '), x = P[i], pj = KVT.pinjPecahan(D, b, x, merch, P[0].cb);
     if (pj && !D.pinj.some((q) => q.id === pj)) throw new Error('Pinjaman ' + pj + ' tidak ada.');
-    if (x) KVT.set(R, x, Object.assign({ Jumlah: b.jml / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': b.jml / 100, Keterangan: ket, Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, b.angId), 'Id Pinjaman': pj }, KVT.isiAng(D.angBy[b.angId]), o && o.bln ? { 'Bulan Transaksi': o.bln } : {}), 'pecah');
-    else { const r = KVT.baris(D, { tgl: P[0].tgl, rekon: P[0].rekon, akun: P[0].akun, pos: P[0].pos, jml: b.jml, angId: b.angId, merch, ket, cb: P[0].cb, kvId: P[0].kvId, alasan: 'pecah' }); r.values['Bulan Transaksi'] = (o && o.bln) || P[0].bln; r.values['Id Pinjaman'] = pj; R.tambah.push(r); }
+    if (x) KVT.set(R, x, Object.assign({ Jumlah: b.jml / 100, 'Biaya Transfer': 0, 'Jumlah Bersih': b.jml / 100, Keterangan: ket, Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, b.angId), 'Id Pinjaman': pj }, KVT.isiAng(D.angBy[b.angId]), o && o.bln ? { 'Bulan Transaksi': o.bln } : {}, o && o.tag != null ? { Tag: tag } : {}), 'pecah');
+    else { const r = KVT.baris(D, { tgl: P[0].tgl, rekon: P[0].rekon, akun: P[0].akun, pos: P[0].pos, jml: b.jml, angId: b.angId, merch, ket, cb: P[0].cb, kvId: P[0].kvId, tag, alasan: 'pecah' }); r.values['Bulan Transaksi'] = (o && o.bln) || P[0].bln; r.values['Id Pinjaman'] = pj; R.tambah.push(r); }
   });
   P.slice(n).forEach((x) => R.hapusBaris.push({ sheet: 'Transaksi', row: x._r, alasan: 'pecahan digabung' }));
   return { R: KVT.angBaru(D, R), info };
@@ -252,7 +263,7 @@ KVT.rencanaCatat = function (D, C) {
   if (C.pos !== 'Pindah') {
     const a = D.angBy[C.angId]; if (!a) throw new Error('Pilih kategorinya.');
     if (a.pos !== C.pos) throw new Error('Kategori itu untuk uang ' + a.pos.toLowerCase() + '.');
-    R.tambah.push(KVT.baris(D, { tgl: C.tgl, akun: C.akun, pos: C.pos, jml: C.jml, angId: a.id, merch, ket, pinj: C.pinj, bukti: C.bukti, bln: C.bln }));
+    R.tambah.push(KVT.baris(D, { tgl: C.tgl, akun: C.akun, pos: C.pos, jml: C.jml, angId: a.id, merch, ket, pinj: C.pinj, bukti: C.bukti, bln: C.bln, tag: C.tag }));
     return { R: KVT.angBaru(D, R), info };
   }
   const ke = C.akunPindah, biaya = C.biaya || 0; if (!D.akunBy[ke]) throw new Error('Pilih akun tujuannya.');
@@ -296,6 +307,7 @@ KVT.rencanaMassal = function (D, L, aksi, v) {
     if (KV.terkunci(D, t.akun, t.rekon)) { LW.kunci.add(it(t)); return; }
     const V = {};
     if (aksi === 'ket') { const teks = String(v.teks || '').trim(), k0 = KVT.polos(t.ket), ak = (KVT.RE_PECAH.exec(t.ket || '') || [''])[0].trim(), k = v.tambah ? (!k0 ? teks : k0.indexOf(teks) >= 0 ? k0 : k0 + ' · ' + teks) : teks; V.Keterangan = [k, ak].filter(Boolean).join(' '); }
+    else if (aksi === 'tag') V.Tag = v.tambah ? KVT.gabungTag(t.tag, v.teks) : KVT.rapiTag(v.teks);
     else {
       if (t.pindah) { LW.pindah.add(it(t)); return; }
       if (aksi === 'merch') Object.assign(V, { Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, t.angId) });
@@ -316,8 +328,9 @@ KVT.rencanaMassal = function (D, L, aksi, v) {
 };
 
 /* ---------- ketik cepat: "kopi 28rb gopay kemarin" → isian Catat (v8.6 parseCepat) ---------- */
-KVT.cepat = function (D, q, akunAwal) {
-  const kini = MZ.hariIni(), o = { pos: 'Keluar', jml: 0, akun: '', akunPindah: '', angId: '', tgl: kini, merch: '' };
+KVT.cepat = function (D, q0, akunAwal) {
+  const tag = KVT.rapiTag((String(q0).match(/#[\p{L}\p{N}_-]+/gu) || []).join(' ')), q = String(q0).replace(/#[\p{L}\p{N}_-]*/gu, ' ');   // #tag boleh di mana saja
+  const kini = MZ.hariIni(), o = { pos: 'Keluar', jml: 0, akun: '', akunPindah: '', angId: '', tgl: kini, merch: '', tag };
   let sisa = ' ' + MZ.norm(q).replace(/[,;]+(?=\s|$)/g, ' ') + ' '; const s = sisa, aktif = D.akun.filter((a) => a.aktif !== false && a.jenis !== 'aset');
   const tg = /\s(?:tgl|tanggal)\s*(\d{1,2})(?:[/-](\d{1,2})(?:[/-](\d{2,4}))?)?(?=\s)/.exec(sisa) || /\s(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?(?=\s)/.exec(sisa);
   if (tg) { const y = tg[3] ? (tg[3].length === 2 ? '20' + tg[3] : tg[3]) : kini.slice(0, 4), t = y + '-' + String(tg[2] || kini.slice(5, 7)).padStart(2, '0') + '-' + String(tg[1]).padStart(2, '0'); if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t)) { o.tgl = t; sisa = sisa.replace(tg[0], ' '); } }

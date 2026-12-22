@@ -27,8 +27,11 @@ KVH.anggaran = function (D, real, ym, kini) {
 /* cicilan pinjaman yang jatuh tempo di bulan anggaran ym (atau sebelumnya dan belum dibayar) — ikut pengingat tagihan */
 KVH.cicilan = function (D, ym, kini) {
   const [a, b] = KV.rentang(ym), out = [];
+  // "Bayar hutang" yang belum ditautkan ke pinjaman mana pun (mis. catatan sementara): dianggap membayar cicilan bernominal sama di sekitar temponya
+  const lepas = D.trx.filter((t) => t.pos === 'Keluar' && !t.pindah && !t.idPinjaman && MZ.subjPinjaman(D.angBy[t.angId])), pakai = new Set();
+  const cariL = (o) => { const L = lepas.filter((t) => !pakai.has(t.id) && Math.abs(t.bersih - o.cicilan) <= o.cicilan * 0.01 && Math.abs(MZ.hariSelisih(t.tgl, o.tempo)) <= ATURAN.HARI_CICILAN).sort((x, y) => Math.abs(MZ.hariSelisih(x.tgl, o.tempo)) - Math.abs(MZ.hariSelisih(y.tgl, o.tempo))); if (L[0]) pakai.add(L[0].id); return L[0] || null; };
   D.pinj.forEach((p) => { const jw = KVL.jadwal(D, p, kini); if (!jw) return;
-    jw.L.filter((o) => o.tempo <= b && (o.tempo >= a || !o.G)).forEach((o) => out.push({ k: 'cic:' + p.id + ':' + o.ke, cic: p.id, nama: 'Cicilan ' + p.nama + ' ' + o.ke + '/' + p.tenor, total: o.cicilan, bayar: o.G ? o.cicilan : 0, sisa: o.G ? 0 : o.cicilan, st: o.G ? 'lunas' : o.st === 'lewat' ? 'lewat' : 'belum', tempo: o.tempo, K: [o], nL: o.G ? 1 : 0 })); });
+    jw.L.filter((o) => o.tempo <= b && (o.tempo >= a || !o.G)).forEach((o) => { const u = o.G ? null : cariL(o), ok = !!(o.G || u), sb = ok ? 0 : o.sebagian || 0; if (u && o.tempo < a) return; out.push({ k: 'cic:' + p.id + ':' + o.ke, cic: p.id, nama: 'Cicilan ' + p.nama + ' ' + o.ke + '/' + p.tenor, total: o.cicilan, bayar: ok ? o.cicilan : sb, sisa: ok ? 0 : o.cicilan - sb, taut: u ? u.id : '', st: ok ? 'lunas' : o.st === 'lewat' ? 'lewat' : 'belum', tempo: o.tempo, K: [o], nL: ok ? 1 : 0 }); }); });
   return out;
 };
 KVH.tagihan = function (D, real, ym, kini) {
