@@ -38,7 +38,6 @@ function vAturIsi(hp, seg) {
     baris('File koran → akun', daftar(peta, 'aturPetaHapus', (k) => 'nomor …' + String(k).slice(-4)), 'dipakai saat impor bila nomor rekening di file tidak cocok dengan nama akun') +
     baris('Metode bayar → akun', daftar(bayar, 'aturBayarHapus', (k) => k), 'pelengkap Gojek & Shopee') +
     baris('Pelengkap diabaikan', Object.keys(cfg.kvcAbai || {}).length ? '<span>' + Object.keys(cfg.kvcAbai).length + ' pesanan <button class="btn" data-a="aturKvcAbaiHapus" style="margin-left:8px">Tanyakan lagi</button></span>' : '<span class="t-muted">—</span>', 'pesanan Gojek/Shopee yang tidak perlu dilengkapi') +
-    baris('Catatan "memang beda"', Object.keys(cfg.abaiDobel || {}).length ? '<span>' + Object.keys(cfg.abaiDobel).length + ' jawaban <button class="btn" data-a="aturDobelHapus" style="margin-left:8px">Tanyakan lagi</button></span>' : '<span class="t-muted">—</span>', 'catatan yang nominalnya sama dengan baris koran') +
     baris('Tagihan "memang dua kali"', abai ? '<span>' + abai + ' jawaban <button class="btn" data-a="aturAbaiHapus" style="margin-left:8px">Tanyakan lagi</button></span>' : '<span class="t-muted">—</span>'));
   // 4. spreadsheet & versi
   sek.versi = kartu('Spreadsheet & versi', '',
@@ -47,10 +46,10 @@ function vAturIsi(hp, seg) {
     baris('Terakhir dibaca', '<span>' + esc(S.waktu ? new Date(S.waktu).toLocaleString('id-ID') : '—') + ' <button class="btn" data-a="sinkron" style="margin-left:8px">Sinkron</button></span>') +
     baris('Versi', '<code>' + esc(BUILD.replace(/^MZ[A-Z]*:/, '')) + '</code>') +
     baris('Versi lama (v8.6)', '<a class="kvo-link" href="../app/v86/index.html" target="_blank" rel="noopener">Buka v8.6 ↗</a>', 'spreadsheet asli & kata sandi lama; hanya untuk melihat'));
-  sek.merch = vAturMerch(); sek.periksa = vAturPeriksa();
+  sek.sim = S.aturTab === 'sim' ? vAturSim() : ' '; sek.merch = vAturMerch(); sek.periksa = vAturPeriksa();
   // menu samping (laptop/iPad) · baris pilihan (HP)
   const tab = S.aturTab && sek[S.aturTab] ? S.aturTab : 'cad', nPr = KVO.periksa(S.D || { trx: [], merch: [], angBy: {}, akunBy: {}, koranAkun: {} }).length;
-  const MENU = [['cad', 'Cadangan & pemulihan'], ['perangkat', 'Perangkat ini'], ['ingat', 'Yang diingat'], ['merch', 'Merchant & aturan'], ['periksa', 'Periksa data' + (nPr ? ' <i class="kvm-n kvm-w">' + nPr + '</i>' : '')], ['versi', 'Spreadsheet & versi']];
+  const MENU = [['cad', 'Cadangan & pemulihan'], ['perangkat', 'Perangkat ini'], ['ingat', 'Yang diingat'], ['merch', 'Merchant & aturan'], ['sim', 'Simulasi kategori'], ['periksa', 'Periksa data' + (nPr ? ' <i class="kvm-n kvm-w">' + nPr + '</i>' : '')], ['versi', 'Spreadsheet & versi']];
   // tab di atas seperti menu lain (Anggaran, Pinjaman); isi selebar halaman
   return '<div class="kvo kvo-2"><div class="kvo-tabw"><span class="kvm-tab kvo-tabs" role="tablist" aria-label="Bagian Pengaturan">' + MENU.map(([k, l]) => '<button role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? 'on' : '') + '" data-a="aturTab" data-v="' + k + '">' + l + '</button>').join('') + '</span></div><div class="kvo-isi2 kvo-' + tab + '">' + sek[tab] + '</div></div>';
 }

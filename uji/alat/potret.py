@@ -33,9 +33,10 @@ SIAP = """(o) => {
 
 # tampilan khusus (bukan menu): data tambahan dulu, lalu buka halamannya
 SIAP_VIEW = {
-    'dobel': "(v) => { dobelRekaan(); ke('dobel'); render(); }",
-    'tagihan': "(v) => { dobelRekaan(); const t = S.D.trx.find((x) => x.id === 'TLG-r1-K'); S.raw.values.Transaksi = S.raw.values.Transaksi.filter((r) => r[0] !== KVD.semua(S.D).find((p) => p.n.id === t.id).k.id); hitung(); S.thn = t.bln.slice(0, 4); S.bln = t.bln.slice(4); S.perPilih = true; ke('anggaran'); aG().tab = 'tagihan'; render(); }",
-    'laci-tag': "(v) => { dobelRekaan(); ke('transaksi'); render(); tMulai('T-r3'); render(); }",
+    'tlg-belum': "(v) => { const kv = dobelRekaan(); ke('transaksi'); render(); tMulai('TLG-r1-K'); render(); }",
+    'tlg-lunas': "(v) => { const kv = dobelRekaan(), c = KVD.calon(S.D).find((x) => x.o.kvId === kv); S.raw = MZ.terapkanLokal(S.raw, KVL.susunTalangan(S.D, KVD.rencanaBayar(S.D, c.o, c.u.pinj))); hitung(); ke('transaksi'); render(); tMulai(S.D.trx.find((t) => t.kvId === kv).id); render(); }",
+    'tlg-daftar': "(v) => { const kv = dobelRekaan(), c = KVD.calon(S.D).find((x) => x.o.kvId === kv), b = c.o.t.bln; S.raw = MZ.terapkanLokal(S.raw, KVL.susunTalangan(S.D, KVD.rencanaBayar(S.D, c.o, c.u.pinj))); hitung(); S.tU = null; S.thn = b.slice(0, 4); S.bln = ''; keTrx({ akun: ['Ditalangi'] }); render(); }",
+    'atur-sim': "(v) => { dobelRekaan(); S.tU = null; ke('atur'); S.aturTab = 'sim'; const k = KVA.simKategori(S.D).kat[0]; S.simK = k.pos + '|' + k.kat; render(); }",
     'pelengkap': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); render(); window.scrollTo(0, 0); }",
     'pelengkap-cari': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); const o = kvcM().find((x) => x.st === 'tak' && x.r.sen === rekB.gab); kvcCariBuka(o.r.id); render(); }",
     'atur-merch': "(v) => { ke('atur'); S.aturTab = 'merch'; render(); window.scrollTo(0, 0); }",

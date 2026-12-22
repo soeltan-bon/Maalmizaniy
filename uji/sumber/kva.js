@@ -20,7 +20,7 @@ KVA.tempo = function (ym, hari) { if (!hari) return ''; const m = hari >= KV.AWA
 /* tanggal biasanya dibayar: nilai tengah menurut urutan di dalam periode 25–24 (26, 28, 2 → 28, bukan 26) */
 KVA.hariBiasa = function (D, angId) { const L = D.trx.filter((t) => t.angId === angId && !t.pindah && t.tgl && t.bln).map((t) => ({ h: +t.tgl.slice(8, 10), u: MZ.hariSelisih(KV.rentang(t.bln)[0], t.tgl) })).map((o) => (o.u < 0 ? { h: KV.AWAL, u: 0 } : o)).sort((a, b) => a.u - b.u); return L.length ? L[(L.length - 1) >> 1].h : null; };
 /* asal pembayaran: dari koran, atau catatan yang belum punya koran (tetap dihitung sebagai pembayaran) */
-KVA.asal = (D, t) => (KVL.biayaTlg(t) ? 'talangan' : { koran: 'koran', sementara: 'sementara', takada: 'takada' }[KVT.status(D, t)] || 'catatan');
+KVA.asal = (D, t) => (KVL.biayaTlg(t) && KVT.status(D, t) !== 'koran' ? 'talangan' : { koran: 'koran', sementara: 'sementara', takada: 'takada' }[KVT.status(D, t)] || 'catatan');
 KVA.ASAL = { talangan: 'talangan', sementara: 'sementara', takada: 'tidak di koran', catatan: 'catatan' };
 /* pembayaran yang dicatat di subjek yang sama tanpa objek (mis. talangan "SPP" untuk tagihan "SPP · Anak 1"): diberikan ke tagihan yang
    belum lunas dan nominalnya ±5%. Hanya untuk status tagihan — kategori transaksinya tidak diubah. { angId: [t] } */
@@ -59,8 +59,7 @@ KVA.tagihan = function (D, real, ym, kini) {
    abai = { idTransaksi: 1 } (pengguna menjawab "memang dua kali") */
 KVA.salahBulan = function (D, kini, abai) {
   const ini = KV.ymAng(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
-  const dobel = KVD.idYakin(D);   // catatan yang sama dengan baris korannya bukan pembayaran kedua
-  D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln && !dobel.has(t.id)) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
+  D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
   D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && per[a.id]).forEach((a) => { const P = per[a.id], pakai = {};
     Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
       const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };
@@ -252,3 +251,15 @@ KVA.rencanaAwal = function (D, N) {
   return R;
 };
 if (typeof module !== 'undefined') module.exports = KVA;
+
+/* simulasi kategori sederhana (22 Des) — hanya menghitung: Kategori › Subjek; Subkategori hilang; Objek → tag,
+   kecuali Objek yang punya anggaran sendiri sebagai tagihan/tahunan atau bagian paket (tetap subjek terpisah). Pindah & pinjaman tidak dihitung. */
+KVA.simKategori = function (D) {
+  const paket = new Set(D.paket.flatMap((p) => p.komp.map((c) => c.angId))), N = {}, G = {}, TG = {}, sub = new Set(), tagO = (s) => KVT.tagL(String(s).trim().replace(/\s+/g, '-')).join('-'); let n0 = 0, nT = 0;
+  D.trx.forEach((t) => { (N[t.angId] = N[t.angId] || []).push(t); });
+  D.ang.filter((a) => !a._baru && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a) && a.kat !== KVC.DR.kat).forEach((a) => { n0++; if (a.sub) sub.add(a.pos + '|' + a.kat + '|' + a.sub);
+    const tetap = a.obj && (paket.has(a.id) || ['tagihan', 'tahunan'].includes(MZ.jenisAng(a))), nama = tetap ? a.subj + ' ' + a.obj : a.subj, tag = a.obj && !tetap ? tagO(a.obj) : '', L = N[a.id] || [], kk = a.pos + '|' + MZ.norm(a.kat), k = G[kk] = G[kk] || { pos: a.pos, kat: a.kat, n0: 0, S: {} }, o = k.S[MZ.norm(nama)] = k.S[MZ.norm(nama)] || { nama, dari: [], tag: [], n: 0 };
+    k.n0++; o.dari.push([a.sub, a.subj, a.obj].filter(Boolean).join(' › ')); o.n += L.length; if (tag) { if (!o.tag.includes(tag)) o.tag.push(tag); const g = TG[tag] = TG[tag] || { v: tag, n: 0, jml: 0 }; g.n += L.length; g.jml += L.reduce((s, t) => s + t.jml, 0); nT += L.length; } });
+  const kat = Object.values(G).map((k) => ({ pos: k.pos, kat: k.kat, n0: k.n0, L: Object.values(k.S).sort((x, y) => y.n - x.n || x.nama.localeCompare(y.nama, 'id')) })).sort((x, y) => x.pos.localeCompare(y.pos) || (y.n0 - y.L.length) - (x.n0 - x.L.length) || x.kat.localeCompare(y.kat, 'id'));
+  return { n0, n1: kat.reduce((s, k) => s + k.L.length, 0), sub0: sub.size, nT, tag: Object.values(TG).sort((x, y) => y.n - x.n || x.v.localeCompare(y.v)), kat };
+};

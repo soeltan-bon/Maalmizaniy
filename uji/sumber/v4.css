@@ -769,13 +769,15 @@ html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,
 /* Pengaturan: tab di atas seperti menu lain, isi selebar halaman */
 #app .kvo.kvo-2{display:flex;flex-direction:column;align-items:stretch;gap:14px;max-width:none}#app .kvo-tabw{display:flex;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}#app .kvo-tabw::-webkit-scrollbar{display:none}#app .kvo-tabs{flex:none}
 #app .kvo-isi2{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-/* ===== 22 Des: catatan vs koran (kvd-), tag, asal pembayaran tagihan ===== */
-.kvd{display:flex;flex-direction:column;gap:12px;max-width:860px}.kvd-atas p{margin:4px 0 0;line-height:1.45}.kvd .kvp-j{margin:6px 0 0}
-.kvd-k{display:flex;flex-direction:column;gap:10px;padding:14px;margin:0}.kvd-h{display:flex;align-items:center;gap:10px}.kvd-h>b{font-size:16px}.kvd-h .pill{margin-left:auto}
-.kvd-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.kvd-s{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;border:0;border-radius:10px;padding:9px 11px;background:var(--color-surface-2);color:var(--color-text);font:inherit;font-size:13px;cursor:pointer}.kvd-s small,.kvd-s span{color:var(--color-text-muted);font-size:12px}
-#app .kvd-seg{align-self:flex-start;max-width:100%}.kvd-kaki{position:sticky;bottom:12px;display:flex;justify-content:flex-end}.kvd-kaki .btn{min-height:44px;box-shadow:var(--shadow-overlay,0 8px 24px rgba(0,0,0,.25))}
-@media (max-width:699px){.kvd-2{grid-template-columns:minmax(0,1fr)}#app .kvd-seg{display:flex;width:100%}#app .kvd-seg button{flex:1 1 0;min-width:0;min-height:44px;height:auto;padding:6px 8px;white-space:normal;line-height:1.2}.kvd-kaki{bottom:calc(16px + env(safe-area-inset-bottom));padding-right:72px}.kvd-kaki .btn{flex:1;justify-content:center;text-align:center}}
+/* ===== 22 Des: talangan ↔ koran & simulasi kategori (kvd-), tag, asal pembayaran tagihan ===== */
+.kvd-l{display:flex;flex-direction:column;gap:8px}.kvd-l h3{margin-bottom:0}
+.kvd-s{display:flex;flex-direction:column;gap:2px;min-width:0;width:100%;text-align:left;border:0;border-radius:10px;padding:10px 12px;background:var(--color-surface-2);color:var(--color-text);font:inherit;font-size:13px;cursor:pointer}.kvd-s span{color:var(--color-text-muted);font-size:12px}.kvd-b{flex-direction:row;justify-content:space-between;align-items:center;gap:10px}.kvd-b span{flex:none}
+.kvd-c{display:flex;align-items:center;gap:10px;font-size:13px}.kvd-c>span{flex:1;min-width:0}.kvd-c small{display:block;color:var(--color-text-muted)}.kvd-c .btn{flex:none}
+.kvd-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 16px 0}.kvd-kpi small{display:block;color:var(--color-text-muted)}.kvd-kpi span{font-size:17px}
+.kvo-sim .kvo-p{padding-bottom:14px}.kvd-tg{display:flex;flex-wrap:wrap;gap:8px 18px;padding:14px 16px}.kvd-ti{white-space:nowrap}
+#app .kvd-kt{margin:0;padding:0;overflow:hidden}.kvd-kh{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 16px;border:0;background:none;color:var(--color-text);font:inherit;text-align:left;cursor:pointer}.kvd-kh>span{flex:none;color:var(--color-text-muted);font-size:13px}
+.kvd-kr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:10px 16px;border-top:1px solid var(--color-border)}.kvd-kr small{flex-basis:100%}
+@media (max-width:699px){.kvd-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.kvd-c .btn{min-height:44px}}
 .kvt-tag{display:inline-block;border:0;border-radius:999px;padding:0 7px;margin-right:4px;background:var(--brand-tint);color:var(--brand-primary);font:inherit;font-size:11.5px;font-weight:600;line-height:1.6}
 .kvt-tagp{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.kvt-tagp .kvt-tag{margin:0;padding:3px 10px;cursor:pointer}@media (max-width:699px){.kvt-tagp .kvt-tag{padding:7px 12px;font-size:13px}}
 .kvg-asal{display:block;color:var(--color-text-muted);font-size:11.5px;line-height:1.35}

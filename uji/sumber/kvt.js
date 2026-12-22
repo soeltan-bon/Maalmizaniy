@@ -19,18 +19,20 @@ KVT.STATUS = {
   koran: ['✓✓', 'Terverifikasi', 'hijau', 'Tertaut ke baris rekening koran. Tanggal, akun, dan nominalnya terkunci.'],
   sementara: ['⟳', 'Sementara', 'kuning', 'Belum ada koran yang mencakup tanggalnya. Sudah dihitung di saldo, lalu ditautkan saat koran diimpor.'],
   takada: ['!', 'Tidak di koran', 'merah', 'Koran akun ini sudah mencakup tanggalnya, tetapi catatan ini tidak punya baris di sana — tidak dihitung di saldo.'],
+  talangan: ['⇆', 'Ditalangi', 'biru', 'Dibayar dulu oleh orang lain. Jadi Terverifikasi setelah pembayaran hutangnya ada di koran.'],
   tercatat: ['✓', 'Tercatat', 'abu', 'Akun tanpa koran (tunai/tampungan). Catatan manual ini sudah final.'],
   riwayat: ['↺', 'Riwayat', 'abu', 'Sebelum koran pertama — dipakai mengajari kategori otomatis.'],
   lama: ['!', 'Transaksi lama', 'merah', 'Salinan file lama dengan tautan koran yang tidak dikenal — akan dobel.']
 };
 KVT.TANDA = { subjek: 'Tanpa subjek', pasangan: 'Tanpa pasangan', bukti: 'Ada bukti' };
-KVT.URUT_ST = ['lama', 'takada', 'sementara', 'riwayat', 'tercatat', 'koran'];
+KVT.URUT_ST = ['lama', 'takada', 'sementara', 'riwayat', 'talangan', 'tercatat', 'koran'];
 
 /* ---------- status & daftar tampil ---------- */
 KVT.tercakup = (D, akun, tgl) => D.dok.some((d) => d.akun === akun && d.mulai && d.akhir && d.mulai <= tgl && tgl <= d.akhir);
 KVT.status = function (D, t) {
   const b = KVB.pisah(D).batas, dulu = !!b && !!t.tgl && t.tgl < b;
   if (t.kvId) return KVB.sah(D, t) ? 'koran' : dulu ? 'riwayat' : 'lama';
+  if (t.akun === KVL.TLG) return KVD.tlg(D).s[t.id] ? 'koran' : 'talangan';   // ditalangi: terverifikasi bila pembayarannya ada di koran
   if (!D.koranAkun[t.akun]) return 'tercatat';
   return dulu ? 'riwayat' : KVT.tercakup(D, t.akun, t.tgl) ? 'takada' : 'sementara';
 };

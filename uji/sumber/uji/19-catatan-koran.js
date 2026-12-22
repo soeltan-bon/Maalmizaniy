@@ -1,4 +1,4 @@
-/* uji-logika · catatan vs koran (KVD), pembayaran tagihan dari sementara/talangan, tag */
+/* uji-logika · sementara & talangan bertemu koran (KVD), simulasi kategori, pembayaran tagihan dari sementara/talangan, tag */
 { const r={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>r.values[n]=[H(n).filter(h=>h!=='Tag').slice()]); r.values.Transaksi[0].push('Tag'); r.values.Pinjaman[0]=H('Pinjaman').concat(['Cicilan','Tenor','Jatuh Tempo'].filter(k=>!H('Pinjaman').includes(k)));
   const rw=(n,o)=>r.values[n][0].map(h=>o[h]!=null?o[h]:'');
   [['BCA 1','Bank'],['Tunai','Tampungan Tunai'],['Ditalangi','Tampungan']].forEach(([a,t])=>r.values.Akun.push(rw('Akun',{Akun:a,Tipe:t,'Saldo Awal':0,'Tanggal Saldo Awal':'2020-01-01'})));
@@ -12,37 +12,45 @@
   const K=(o)=>{ const id='KV1-'+String(++n).padStart(3,'0'); r.values.Konversi.push(rw('Konversi',{'Konversi Item Id':id,'Id Konversi':'KV1',Akun:'BCA 1','Bulan Rekon':'202612',Tanggal:o.t,Debet:o.j,'Catatan Bank':o.cb||'TRF'})); if(o.a!=null) T(Object.assign({},o,{kv:id})); };
   const TL=(id,t,a,j,x)=>T(Object.assign({id,t,a,j,ak:'Ditalangi',p:'PJ1'},x||{}));
   K({t:'2026-11-01',j:1000,a:'M1'});                                              // awal koran
-  TL('TLG-a-K','2026-12-02','S1',1500000,{bk:'https://x/1',tg:'sekolah',k:'SPP Des'}); K({t:'2026-12-12',j:1500000,a:'S0',cb:'TRSF SEKOLAH'});    // subjek sama, selisih 10 hari, bulan sama
-  TL('TLG-b-K','2026-12-03','LS',400000); K({t:'2026-12-08',j:400000,a:'M1',cb:'TRSF KERABAT REKAAN'});                                       // pengembalian ke pemberi
-  TL('TLG-c-K','2026-10-30','S2',900000); K({t:'2026-11-29',j:900000,a:'S2',cb:'SEKOLAH'});                                                  // bulan lain, 30 hari: bukan
-  T({id:'mTunai',t:'2026-12-05',a:'M1',j:28000,ak:'Tunai',m:'Kedai'}); K({t:'2026-12-06',j:28000,a:'M1',m:'Kedai'});
-  T({id:'mTunai2',t:'2026-12-15',a:'M1',j:31000,ak:'Tunai'}); K({t:'2026-12-15',j:31000,a:'S0'});                                              // subjek beda: bukan
-  T({id:'mBca',t:'2026-12-01',a:'M1',j:77000}); K({t:'2026-12-07',j:77000,a:'M1'});                                                          // akun sama, 6 hari
-  let d=MZ.bangun(MZ.terapkanLokal(r,KVL.susunTalangan(MZ.bangun(r),{ubah:[],tambah:[],hapusBaris:[]}))); const raw=MZ.terapkanLokal(r,KVL.susunTalangan(MZ.bangun(r),{ubah:[],tambah:[],hapusBaris:[]})); d=MZ.bangun(raw);
-  const L=KVD.cari(d,{}), g=(id)=>L.find(p=>p.n.id===id);
-  cek('D1 talangan ↔ koran akun lain: subjek sama (objek kosong) di bulan sama = yakin, saran gabung',g('TLG-a-K')&&g('TLG-a-K').yakin&&g('TLG-a-K').saran==='gabung',JSON.stringify(L.map(p=>[p.n.id,p.hari,p.yakin,p.saran])));
-  cek('D2 catatan bank menyebut pemberi talangan → saran bayar hutang',g('TLG-b-K')&&g('TLG-b-K').saran==='bayar'&&g('TLG-b-K').yakin);
-  cek('D3 tagihan bulan lain (30 hari) & subjek beda di tunai tidak dipasangkan',!g('TLG-c-K')&&!g('mTunai2'));
-  cek('D4 tunai: subjek+merchant sama ≤ 3 hari = yakin; akun sama 6 hari (tidak di koran) = yakin',g('mTunai')&&g('mTunai').yakin&&g('mBca')&&g('mBca').j==='takada'&&g('mBca').yakin);
-  cek('D5 satu baris koran hanya untuk satu catatan',new Set(L.map(p=>p.k.id)).size===L.length);
-  const s0=KVL.hitung(d,d.pinj[0],'2026-12-22').sisa, re0=MZ.realisasi(d), tot=(x)=>x.trx.filter(t=>t.pos==='Keluar'&&!t.pindah&&!t.idPinjaman||KVL.biayaTlg(t)).reduce((s,t)=>s+t.jml,0);
-  const H1=KVD.rencana(d,L.map(p=>({p,aksi:p.saran}))), R1=H1.R; KVL.susunTalangan(d,R1); const d1=MZ.bangun(MZ.terapkanLokal(raw,R1)), ka=d1.trx.find(t=>t.id===g('TLG-a-K').k.id), kb=d1.trx.find(t=>t.id===g('TLG-b-K').k.id);
-  cek('D6 gabung: catatan hilang, baris koran dapat objek, keterangan, bukti, tag; nominal & tautan koran tetap',!d1.trx.some(t=>t.id==='TLG-a-K')&&ka.angId==='S1'&&ka.ket==='SPP Des'&&ka.bukti==='https://x/1'&&ka.tag==='sekolah'&&ka.jml===150000000&&KVB.sah(d1,ka),JSON.stringify(ka));
-  cek('D7 bayar: baris koran jadi bayar hutang bertanda pinjaman, talangannya tetap',MZ.subjPinjaman(d1.angBy[kb.angId])&&kb.idPinjaman==='PJ1'&&d1.trx.some(t=>t.id==='TLG-b-K'));
-  cek('D8 hutang turun persis talangan yang digabung + pengembalian (1,5jt + 400rb)',s0-KVL.hitung(d1,d1.pinj[0],'2026-12-22').sisa===190000000,[s0,KVL.hitung(d1,d1.pinj[0],'2026-12-22').sisa]);
-  cek('D9 pengeluaran turun persis yang terhitung dua kali, lalu tidak ada pasangan yakin lagi',tot(d)-tot(d1)===150000000+40000000+2800000+7700000&&!KVD.cari(d1,{}).some(p=>p.yakin),[tot(d)-tot(d1)]);
-  cek('D10 "memang beda" diingat; bulan terkunci dilewati',KVD.cari(d,{[g('mTunai').id]:1}).length===L.length-1&&(()=>{const rk=MZ.terapkanLokal(raw,{ubah:[{sheet:'Dokumen',row:2,kolom:'Dikunci Pada',baru:'2026-12-21'},{sheet:'Dokumen',row:2,kolom:'Status',baru:'Dikunci'}],tambah:[],hapusBaris:[]}),dk=MZ.bangun(rk),Lk=KVD.cari(dk,{});return Lk.every(p=>p.kunci)&&KVD.rencana(dk,Lk.map(p=>({p,aksi:p.saran}))).n===0;})());
+  TL('TLG-a-K','2026-12-02','S1',1500000,{bk:'https://x/1',tg:'sekolah',k:'SPP Des'}); TL('TLG-b-K','2026-12-03','LS',400000);          // Desember: 1,9 jt = 2 biaya
+  { const id='KV1-900'; r.values.Konversi.push(rw('Konversi',{'Konversi Item Id':id,'Id Konversi':'KV1',Akun:'BCA 1','Bulan Rekon':'202612',Tanggal:'2026-12-05',Debet:1900000,'Catatan Bank':'TRSF KERABAT REKAAN'}));
+    T({id:'pc1',t:'2026-12-05',a:'S1',j:1500000,kv:id,cb:'TRSF KERABAT REKAAN',k:'(pecahan 1/2)'}); T({id:'pc2',t:'2026-12-05',a:'LS',j:400000,kv:id,cb:'TRSF KERABAT REKAAN',k:'(pecahan 2/2)',bk:'https://x/9'}); }   // dulu: transfernya dipecah ke kategori
+  TL('TLG-c-K','2026-10-30','S2',900000); K({t:'2026-11-29',j:900000,a:'S2',cb:'SEKOLAH'});                                                  // 30 hari, tidak menyebut pemberi: hanya calon
+  T({id:'mTunai',t:'2026-12-05',a:'M1',j:28000,ak:'Tunai',m:'Kedai'}); K({t:'2026-12-06',j:28000,a:'M1',m:'Kedai'});                           // tunai = final, tidak disentuh
+  T({id:'mBca',t:'2026-12-05',a:'M1',j:77000,k:'traktir',tg:'kantor'}); K({t:'2026-12-07',j:77000,a:'M1'});                                    // sementara: akun, nominal, kategori sama
+  T({id:'mBeda',t:'2026-12-05',a:'M1',j:55000}); K({t:'2026-12-06',j:55000,a:'S0'});                                                          // kategori beda: tidak dilebur
+  T({id:'mTaut',t:'2026-12-09',a:'M1',j:66000}); K({t:'2026-12-10',j:66000,cb:'QR KOPI'});                                                    // baris koran belum bertransaksi
+  T({id:'mNanti',t:'2026-12-21',a:'M1',j:44000}); K({t:'2026-12-19',j:44000,a:'M1'});                                                         // koran belum mencakup tgl 21: tetap menunggu
+  const raw=MZ.terapkanLokal(r,KVL.susunTalangan(MZ.bangun(r),{ubah:[],tambah:[],hapusBaris:[]})), d=MZ.bangun(raw), t=(x,id)=>x.trx.find(z=>z.id===id), st=(x,id)=>KVT.status(x,t(x,id));
+  cek('D1 talangan dan sementara dibedakan: "talangan" vs "sementara"',st(d,'TLG-a-K')==='talangan'&&st(d,'mNanti')==='sementara'&&d.trx.filter(z=>KVL.terima(z)).every(z=>KVT.status(d,z)==='talangan'));
+  const Au=KVD.otomatis(d,{}); cek('D2 transfer yang dulu dipecah dikenali sebagai bayar talangan (nominal persis total bulan itu); yang 30 hari hanya jadi calon',Au&&Au.L.length===1&&Au.L[0].o.rows.length===2&&Au.L[0].u.L.length===2&&KVD.calon(d).some(c=>c.u.L[0].id==='TLG-c-K'&&!c.yakin),JSON.stringify(Au&&Au.L.map(c=>[c.u.id,c.o.kvId])));
+  const re0=MZ.realisasi(d), s0=KVL.hitung(d,d.pinj[0],'2026-12-22').sisa, rawA=MZ.terapkanLokal(raw,KVL.susunTalangan(d,Au.R)), dA=MZ.bangun(rawA), by=dA.trx.filter(z=>z.kvId==='KV1-900');
+  cek('D3 jadi satu "Bayar hutang" bulat bertanda pinjaman, bukti pecahan terbawa, tetap sama dengan korannya',by.length===1&&by[0].jml===190000000&&by[0].bersih===190000000&&by[0].idPinjaman==='PJ1'&&MZ.subjPinjaman(dA.angBy[by[0].angId])&&by[0].bukti==='https://x/9'&&!KVT.pecahan(dA,by[0])&&KVB.sah(dA,by[0]),JSON.stringify(by));
+  cek('D4 biaya talangan & baris Terima-nya jadi Terverifikasi; bulan lain tetap Ditalangi',st(dA,'TLG-a-K')==='koran'&&st(dA,'TLG-b-K')==='koran'&&dA.trx.filter(z=>KVL.terima(z)&&z.bln==='202612').every(z=>KVT.status(dA,z)==='koran')&&st(dA,'TLG-c-K')==='talangan');
+  const reA=MZ.realisasi(dA); cek('D5 pengeluaran tidak lagi dua kali: SPP 3jt → 1,5jt, listrik 800rb → 400rb; hutang turun 1,9jt',re0.S1['202612']===300000000&&reA.S1['202612']===150000000&&reA.LS['202612']===40000000&&s0-KVL.hitung(dA,dA.pinj[0],'2026-12-22').sisa===190000000,[re0.S1,reA.S1,s0]);
+  cek('D6 idempoten; yang pernah dipasangkan lalu diubah pengguna tidak dipaksa lagi',KVD.otomatis(dA,{})===null&&KVD.otomatis(d,{'KV1-900':1})===null);
+  { const c=KVD.calon(d).find(z=>z.u.L[0].id==='TLG-c-K'), dM=MZ.bangun(MZ.terapkanLokal(raw,KVD.rencanaBayar(d,c.o,'PJ1'))); cek('D7 dipasangkan sendiri dari laci (selisih 30 hari) → Terverifikasi',st(dM,'TLG-c-K')==='koran');
+    const rz=JSON.parse(JSON.stringify(rawA)), iT=rz.values.Transaksi.find(z=>z[0]==='TLG-b-K'), kJ=rz.values.Transaksi[0].indexOf('Jumlah'), kB=rz.values.Transaksi[0].indexOf('Jumlah Bersih'); iT[kJ]=iT[kB]=410000; cek('D8 nominal talangan diubah → tidak pas lagi → kembali Ditalangi',st(MZ.bangun(rz),'TLG-b-K')==='talangan'); }
+  { const rl=JSON.parse(JSON.stringify(r)); rl.values.Transaksi=rl.values.Transaksi.filter(z=>!['pc1','pc2'].includes(z[0])); const dl=MZ.bangun(rl), q=KVB.antrean(dl,{}), u=KVB.klasifikasi(dl,q.L,[]), x=q.L.find(z=>z.kvId==='KV1-900');
+    cek('D9 Kategorikan: baris koran bernominal total talangan & menyebut pemberinya langsung jadi bayar hutang',u[x.n].tier==='aturan'&&u[x.n].idPinjaman==='PJ1'&&MZ.subjPinjaman(dl.angBy[u[x.n].angId]),JSON.stringify(u[x.n])); }
+  { const s=KVD.rencanaSementara(d,'t'), rs=MZ.terapkanLokal(raw,s.R), ds=MZ.bangun(rs), k77=ds.trx.filter(z=>z.jml===7700000), mt=t(ds,'mTaut');
+    cek('D10 sementara + koran berkategori sama jadi satu; keterangan & tag terbawa',k77.length===1&&!!k77[0].kvId&&k77[0].ket==='traktir'&&k77[0].tag==='kantor',JSON.stringify(k77));
+    cek('D11 sementara + baris koran yang belum dikategorikan: langsung ditautkan, tanggal ikut koran',mt&&!!mt.kvId&&mt.tgl==='2026-12-10'&&KVT.status(ds,mt)==='koran',JSON.stringify(mt));
+    cek('D12 tidak disentuh: kategori beda, tunai, dan yang korannya belum sampai; idempoten',!!t(ds,'mBeda')&&!t(ds,'mBeda').kvId&&!!t(ds,'mTunai')&&st(ds,'mNanti')==='sementara'&&s.n===2&&KVD.rencanaSementara(ds,'t')===null,[s.n]); }
+  { const M=KVA.simKategori(d), k=M.kat.find(z=>z.kat==='Sekolah'); cek('D13 simulasi kategori: objek bertagihan jadi subjek sendiri, tidak mengubah data',k.L.map(z=>z.nama).sort().join()==='SPP,SPP Anak 1,SPP Anak 2'&&M.n0===5&&M.n1===5&&M.tag.length===0,JSON.stringify(k));
+    const r5=JSON.parse(JSON.stringify(raw)); [['X1','Kado Nikah'],['X2','']].forEach(([id,o])=>r5.values.Anggaran.push(rw('Anggaran',{'Anggaran Id':id,Pos:'Keluar',Kategori:'Sosial',Subkategori:'Hadiah',Subjek:'Kado',Objek:o,Kelompok:'Biasa'}))); const m=KVA.simKategori(MZ.bangun(r5)), z=m.kat.find(q=>q.kat==='Sosial');
+    cek('D14 simulasi: objek biasa jadi tag, subjeknya digabung',z.n0===2&&z.L.length===1&&z.L[0].tag.join()==='kado-nikah'&&m.tag[0].v==='kado-nikah'); }
   // tagihan
   const real=MZ.realisasi(d), G=KVA.tagihan(d,real,'202612','2026-12-22'), li=G.find(o=>o.K[0].angId==='LS');
-  cek('D11 tagihan dibayar talangan = lunas, asalnya ditulis',li.st==='lunas'&&li.K[0].asal.join()==='talangan'&&li.belumKoran===40000000,JSON.stringify([li.st,li.K[0].asal]));
-  { const r2=JSON.parse(JSON.stringify(raw)); r2.values.Transaksi=[raw.values.Transaksi[0]].concat(raw.values.Transaksi.slice(1).filter(x=>!/^TL/.test(x[0])&&x[5]!=='S0'&&x[5]!=='S2')); const add=(o)=>r2.values.Transaksi.push(rw('Transaksi',o)), b={Pos:'Keluar',Kategori:'Sekolah',Subjek:'SPP','Bulan Transaksi':'202612','Bulan Rekon':'202612'};
+  cek('D15 tagihan dibayar talangan = lunas, asalnya ditulis',li.st==='lunas'&&li.K[0].asal.join()==='talangan'&&li.belumKoran===40000000,JSON.stringify([li.st,li.K[0].asal]));
+  { const r2=JSON.parse(JSON.stringify(raw)); r2.values.Transaksi=[raw.values.Transaksi[0]].concat(raw.values.Transaksi.slice(1).filter(x=>!/^(TL|pc)/.test(x[0])&&x[5]!=='S0'&&x[5]!=='S2')); const add=(o)=>r2.values.Transaksi.push(rw('Transaksi',o)), b={Pos:'Keluar',Kategori:'Sekolah',Subjek:'SPP','Bulan Transaksi':'202612','Bulan Rekon':'202612'};
     add(Object.assign({},b,{Id:'x1',Tanggal:'2026-12-21',Akun:'BCA 1','Anggaran Id':'S0',Jumlah:900000,'Jumlah Bersih':900000,Bukti:'https://x/2'}));
     add({Id:'x2',Tanggal:'2026-12-21',Akun:'BCA 1',Pos:'Keluar','Anggaran Id':'L1',Subkategori:'Pinjaman',Subjek:'Bayar hutang','Bulan Transaksi':'202612','Bulan Rekon':'202612',Jumlah:1100000,'Jumlah Bersih':1100000});
     const d2=MZ.bangun(r2), G2=KVA.tagihan(d2,MZ.realisasi(d2),'202612','2026-12-22'), a1=G2.find(o=>o.K[0].angId==='S1'), a2=G2.find(o=>o.K[0].angId==='S2'), C=KVH.cicilan(d2,'202612','2026-12-22');
-    cek('D12 sementara di "SPP" tanpa objek membayar tagihan yang nominalnya sama (Anak 2), bukan Anak 1; bukti ditandai',a2.st==='lunas'&&a2.K[0].asal.join()==='sementara'&&a2.K[0].bukti&&a1.st!=='lunas',JSON.stringify([a1.st,a2.st,a2.K[0].asal]));
-    cek('D13 bayar hutang yang belum ditautkan dihitung sebagai cicilan bernominal sama',C.length===1&&C[0].st==='lunas'&&C[0].sisa===0&&C[0].taut==='x2',JSON.stringify(C));
+    cek('D16 sementara di "SPP" tanpa objek membayar tagihan yang nominalnya sama (Anak 2), bukan Anak 1; bukti ditandai',a2.st==='lunas'&&a2.K[0].asal.join()==='sementara'&&a2.K[0].bukti&&a1.st!=='lunas',JSON.stringify([a1.st,a2.st,a2.K[0].asal]));
+    cek('D17 bayar hutang yang belum ditautkan dihitung sebagai cicilan bernominal sama',C.length===1&&C[0].st==='lunas'&&C[0].sisa===0&&C[0].taut==='x2',JSON.stringify(C));
     const r3=JSON.parse(JSON.stringify(r2)); r3.values.Transaksi.pop(); r3.values.Transaksi.push(rw('Transaksi',{Id:'x3',Tanggal:'2026-12-11',Akun:'BCA 1',Pos:'Keluar','Anggaran Id':'L1',Subkategori:'Pinjaman',Subjek:'Bayar hutang','Id Pinjaman':'PJ2','Bulan Transaksi':'202612','Bulan Rekon':'202612',Jumlah:500000,'Jumlah Bersih':500000})); const d3=MZ.bangun(r3), C3=KVH.cicilan(d3,'202612','2026-12-22');
-    cek('D14 cicilan dibayar sebagian: sisanya saja yang dihitung kurang',C3[0].bayar===50000000&&C3[0].sisa===60000000,JSON.stringify(C3)); }
+    cek('D18 cicilan dibayar sebagian: sisanya saja yang dihitung kurang',C3[0].bayar===50000000&&C3[0].sisa===60000000,JSON.stringify(C3)); }
   // tag
   cek('G1 tag dirapikan: huruf kecil, tanpa #, tanpa dobel',KVT.rapiTag('#Mudik2026, kantor kantor')==='mudik2026, kantor');
   const q=(s)=>KVT.saring(d,Object.assign(KVT.F0(),{q:s})).map(o=>o.t.id).join();

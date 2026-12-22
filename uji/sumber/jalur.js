@@ -5,7 +5,7 @@
    2. R diterapkan di perangkat + masuk antrean (ui.js · tulisSatu).
    3. SESUDAH  — langkah yang membaca keadaan baru dan, bila perlu, menulis lagi. Dicoba berurutan; yang pertama
                  punya rencana dijalankan, lalu daftar dibaca ulang dari awal sampai tidak ada yang berubah:
-                 transaksi ganda dihapus → pindah disusun (KVS).
+                 transaksi ganda dihapus → sementara ditautkan → bayar talangan dipasangkan (KVD) → pindah disusun (KVS).
    Menambah langkah = menambah satu baris di JALUR.SEBELUM / JALUR.SESUDAH. Tidak ada tempat lain yang memanggilnya. */
 const JALUR = {};
 JALUR.kosong = (R) => !R || (!R.ubah.length && !R.tambah.length && !R.hapusBaris.length);
@@ -31,6 +31,10 @@ JALUR.SESUDAH = [
   // transaksi ganda (dua perangkat menyimpan baris koran yang sama) — hanya saat semua perubahan sudah terkirim, yaitu sesudah sinkron
   { id: 'dobel', rencana: (K) => { if (K.antri) return null; const db = KVB.dobel(K.D); if (!db.L.length) return null; const n = db.R.hapusBaris.length;
       return { R: db.R, label: n + ' transaksi ganda dihapus', cad: true, pesan: n + ' transaksi ganda dihapus otomatis (baris koran yang tercatat dua kali) · cadangan dibuat' }; } },
+  // catatan sementara yang baris korannya sudah ada → jadi satu (akun, nominal, ≤ 3 hari, kategori)
+  { id: 'sementara', rencana: (K) => { const s = KVD.rencanaSementara(K.D, K.waktu); return s && { R: s.R, label: s.n + ' catatan sementara terverifikasi dari koran', cad: true, segar: true }; } },
+  // pembayaran talangan: baris koran jadi satu "Bayar hutang" bulat; sekali per baris koran (cfg.tlgSudah), supaya ubahan pengguna tidak dibalik
+  { id: 'talangan', rencana: (K) => { const s = KVD.otomatis(K.D, (K.cfg || {}).tlgSudah); return s && { R: s.R, label: s.L.length + ' pembayaran talangan dipasangkan', cad: true, segar: true, ingat: s.L.map((c) => c.o.kvId) }; } },
   // pindah: otomatis bila pengguna pernah menjalankan Susun (cfg.susun) atau tidak ada catatan sementara lama
   { id: 'pindah', rencana: (K) => { const s = K.susun(); if (s.kosong || (!(K.cfg && K.cfg.susun) && s.info.sem)) return null; const i = s.info;
       const label = (i.pecah ? i.pecah + ' transfer dibayarkan terpisah disambungkan' + (i.pasang ? ' · ' : '') : '') + (i.pasang ? i.pasang + ' pindah tersambung otomatis' : i.pecah ? '' : 'Pindah disusun');
