@@ -291,7 +291,7 @@ def main():
         sel = page.locator('.kvk-k select:has(option[value="*"])').first; aid = sel.get_attribute('data-n'); sel.select_option('*'); page.wait_for_timeout(300)
         cek('Kategori baru: bagi per merchant membuka daftar merchant', ev("(S.cfg.petaKat.ang || {})[%r]" % aid) == '*' and page.locator('.kvk-m select').count() > 0)
         page.locator('[data-a="pkSaring"][data-v="hasil"]').tap(); page.wait_for_timeout(200); page.locator('.kvk-h').first.tap(); page.wait_for_timeout(200)
-        cek('Kategori baru: hasil 46 subjek, data tidak berubah', page.locator('.kvk-h').count() == 46 and ev("JSON.stringify(S.raw)") == n0, page.locator('.kvk-h').count())
+        cek('Kategori baru: hasil 47 subjek, data tidak berubah', page.locator('.kvk-h').count() == 47 and ev("JSON.stringify(S.raw)") == n0, page.locator('.kvk-h').count())
         w = ev("[document.documentElement.scrollWidth, innerWidth]"); cek('Kategori baru: tidak melebar di HP', w[0] <= w[1], w)
         kv = ev("(() => { const k = dobelRekaan(); ke('transaksi'); render(); return k; })()"); page.wait_for_timeout(300); ev("A.notifBuka(); render()"); page.wait_for_timeout(200)
         cek('Lonceng: tidak ada lagi "terhitung dua kali"', 'dua kali' not in page.locator('.kv3-notif').inner_text() and 'mungkin sama' not in page.locator('.kv3-notif').inner_text()); ev("S.notif = false; render()")
