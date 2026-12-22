@@ -251,15 +251,3 @@ KVA.rencanaAwal = function (D, N) {
   return R;
 };
 if (typeof module !== 'undefined') module.exports = KVA;
-
-/* simulasi kategori sederhana (22 Des) — hanya menghitung: Kategori › Subjek; Subkategori hilang; Objek → tag,
-   kecuali Objek yang punya anggaran sendiri sebagai tagihan/tahunan atau bagian paket (tetap subjek terpisah). Pindah & pinjaman tidak dihitung. */
-KVA.simKategori = function (D) {
-  const paket = new Set(D.paket.flatMap((p) => p.komp.map((c) => c.angId))), N = {}, G = {}, TG = {}, sub = new Set(), tagO = (s) => KVT.tagL(String(s).trim().replace(/\s+/g, '-')).join('-'); let n0 = 0, nT = 0;
-  D.trx.forEach((t) => { (N[t.angId] = N[t.angId] || []).push(t); });
-  D.ang.filter((a) => !a._baru && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a) && a.kat !== KVC.DR.kat).forEach((a) => { n0++; if (a.sub) sub.add(a.pos + '|' + a.kat + '|' + a.sub);
-    const tetap = a.obj && (paket.has(a.id) || ['tagihan', 'tahunan'].includes(MZ.jenisAng(a))), nama = tetap ? a.subj + ' ' + a.obj : a.subj, tag = a.obj && !tetap ? tagO(a.obj) : '', L = N[a.id] || [], kk = a.pos + '|' + MZ.norm(a.kat), k = G[kk] = G[kk] || { pos: a.pos, kat: a.kat, n0: 0, S: {} }, o = k.S[MZ.norm(nama)] = k.S[MZ.norm(nama)] || { nama, dari: [], tag: [], n: 0 };
-    k.n0++; o.dari.push([a.sub, a.subj, a.obj].filter(Boolean).join(' › ')); o.n += L.length; if (tag) { if (!o.tag.includes(tag)) o.tag.push(tag); const g = TG[tag] = TG[tag] || { v: tag, n: 0, jml: 0 }; g.n += L.length; g.jml += L.reduce((s, t) => s + t.jml, 0); nT += L.length; } });
-  const kat = Object.values(G).map((k) => ({ pos: k.pos, kat: k.kat, n0: k.n0, L: Object.values(k.S).sort((x, y) => y.n - x.n || x.nama.localeCompare(y.nama, 'id')) })).sort((x, y) => x.pos.localeCompare(y.pos) || (y.n0 - y.L.length) - (x.n0 - x.L.length) || x.kat.localeCompare(y.kat, 'id'));
-  return { n0, n1: kat.reduce((s, k) => s + k.L.length, 0), sub0: sub.size, nT, tag: Object.values(TG).sort((x, y) => y.n - x.n || x.v.localeCompare(y.v)), kat };
-};

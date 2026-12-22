@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20261222b';
+const BUILD = 'MZUJI:tahapD-20261223a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -752,7 +752,7 @@ const PENGATUR = {
     const k = el.dataset && el.dataset.i;
     if (ketik && el.classList && el.classList.contains('kvt-nom')) NOM.ketik(el);   // titik ribuan & kalkulator dulu, baru nilainya dibaca
     if (!k || (!ketik && (k === 'pkCari' || k === 'rvCari'))) return;
-    if (inputT(el, ketik) || inputA(el, ketik) || inputL(el, ketik) || inputC(el, ketik) || inputO(el, ketik)) return;
+    if (inputT(el, ketik) || inputA(el, ketik) || inputL(el, ketik) || inputC(el, ketik) || inputO(el, ketik) || kkInput(el, ketik)) return;
     if (ketik) { if (k === 'hCepat') inputH(el); else if (k === 'fcari') inputFilter(el); else if (k === 'rvCari') inputRv(el, true); else if (k === 'pkCari' || k === 'pkBaru') inputB(el, true); return; }
     if (k === 'aTrAksi') { aG().trAksi = el.value; render(); return; }
     if (inputX(el)) return;
