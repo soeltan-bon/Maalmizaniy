@@ -2559,6 +2559,8 @@ html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,
 .kvt-tagrv{display:block;width:100%;margin-top:6px}
 @media (max-width:699px){.kvk-r,.kvk-m>div{grid-template-columns:minmax(0,1fr);gap:6px}#app .kvk-seg{display:flex;width:100%}#app .kvk-seg button{flex:1 1 auto;padding:6px 6px;min-height:44px;height:auto;white-space:normal;line-height:1.2;justify-content:center;text-align:center}.kvk-t{padding:7px 12px;font-size:13px}.kvk-k select,.kvk-m select{min-height:44px}}
 #app .kvk-pakai{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:12px 16px}@media (max-width:699px){#app .kvk-pakai{flex-direction:column;align-items:stretch}.kvk-pakai .btn{min-height:44px;justify-content:center}}
+.kvk-awal{padding:14px 16px 0}#app .kvk-awal+.kvo-p{padding-bottom:14px}.kvk-g{display:grid;grid-template-columns:1fr 1.2fr .8fr .8fr 1.6fr;gap:8px 12px;align-items:center;padding:10px 16px;border-top:1px solid var(--color-border)}.kvk-g>span:nth-child(n+3){text-align:right}.kvk-g small{display:block;font-size:12px;font-weight:400}.kvk-gh{border-top:0;font-size:12px}
+@media (max-width:699px){.kvk-g{grid-template-columns:1fr 1.2fr 1.6fr;gap:2px 10px}.kvk-g>span:nth-child(3){display:none}.kvk-g>span:nth-child(4){display:none}#app .kvk-awal .kv-seg button{min-height:44px}}
 </style>
 </head>
 <body>
@@ -4750,6 +4752,7 @@ const G = (() => {
 const ATURAN = {
   /* ---------- bulan anggaran ---------- */
   AWAL_BULAN: 25,                 // bulan anggaran mulai tanggal 25: Desember = 25 Nov – 24 Des (Transaksi, Anggaran, Tagihan)
+  HARI_GAJI: 7,                   // mode coba "ikut gaji": gaji dicari ±7 hari dari tanggal 25; tidak ketemu = tetap tanggal 25
 
   /* ---------- pindah antar akun ---------- */
   HARI_PINDAH: 2,                 // pasangan otomatis: tanggal sama atau selisih paling banyak 2 HARI KERJA (bank)
@@ -4835,21 +4838,64 @@ KV.rapi = function (s) {
    Tanggal & Bulan Rekon tidak terpengaruh: saldo, koran, kunci, dan pencocokan tetap ikut kalender bank.
    Nilai yang berbeda dari aturan = pengecualian pengguna ("Untuk bulan"), tidak pernah ditimpa diam-diam. */
 KV.AWAL = ATURAN.AWAL_BULAN;
-KV.ymAng = (tgl) => (tgl ? MZ.ymAdd(MZ.ymOfTgl(tgl), +tgl.slice(8, 10) >= KV.AWAL ? 1 : 0) : '');
-KV.rentang = (ym) => { const l = MZ.ymAdd(ym, -1), t = (m, h) => m.slice(0, 4) + '-' + m.slice(4) + '-' + String(h).padStart(2, '0'); return [t(l, KV.AWAL), t(ym, KV.AWAL - 1)]; };
+/* aturan tetap 25–24: yang disimpan di spreadsheet, dan yang dipakai tagihan & cicilan */
+KV.ymTetap = (tgl) => (tgl ? MZ.ymAdd(MZ.ymOfTgl(tgl), +tgl.slice(8, 10) >= KV.AWAL ? 1 : 0) : '');
+KV.GAJI = null;   // mode coba "ikut gaji": { ym: tanggal mulai }. null = tanggal 25
+KV.mulai = (ym) => (KV.GAJI && KV.GAJI[ym]) || KV.rentangTetap(ym)[0];
+KV.ymAng = function (tgl) { const a = KV.ymTetap(tgl); if (!a || !KV.GAJI) return a; return tgl >= KV.mulai(MZ.ymAdd(a, 1)) ? MZ.ymAdd(a, 1) : tgl < KV.mulai(a) ? MZ.ymAdd(a, -1) : a; };
+KV.rentang = (ym) => (KV.GAJI ? [KV.mulai(ym), new Date(Date.parse(KV.mulai(MZ.ymAdd(ym, 1)) + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10)] : KV.rentangTetap(ym));
+KV.rentangTetap = (ym) => { const l = MZ.ymAdd(ym, -1), t = (m, h) => m.slice(0, 4) + '-' + m.slice(4) + '-' + String(h).padStart(2, '0'); return [t(l, KV.AWAL), t(ym, KV.AWAL - 1)]; };
 KV.rentangLabel = (ym) => KV.rentang(ym).map((t) => MZ.tglLabel(t).replace(/ \d{4}$/, '')).join('–');
 /* tanggal transaksi berubah → bulan anggaran ikut aturan, kecuali sudah dikecualikan pengguna */
 KV.blnBaru = (t, tgl) => (t.bln === KV.ymAng(t.tgl) ? KV.ymAng(tgl) : t.bln);
 /* data lama yang masih memakai bulan kalender: tgl 25–akhir bulan, Bulan Transaksi = bulan kalendernya.
    Dinilai per bulan kalender: kalau sebagian besar baris di bulan itu sudah ikut aturan, sisanya dianggap pengecualian yang disengaja */
 KV.belumPeriode = function (D) {
-  const per = {}; D.trx.forEach((t) => { if (!t.tgl || +t.tgl.slice(8, 10) < KV.AWAL) return; const m = MZ.ymOfTgl(t.tgl), o = per[m] = per[m] || { kal: [], n: 0 }; o.n++; if (t.bln === m) o.kal.push(t); });
+  const per = {}; D.trx.forEach((t) => { if (!t.tgl || +t.tgl.slice(8, 10) < KV.AWAL) return; const m = MZ.ymOfTgl(t.tgl), o = per[m] = per[m] || { kal: [], n: 0 }; o.n++; if ((t.blnS || t.bln) === m) o.kal.push(t); });
   const tot = Object.values(per).reduce((s, o) => s + o.n, 0), kal = Object.values(per).reduce((s, o) => s + o.kal.length, 0);
   return Object.keys(per).sort().filter((m) => per[m].kal.length > per[m].n / 2 && (per[m].n >= 3 || kal > tot / 2)).map((m) => ({ ym: m, L: per[m].kal }));
 };
 KV.rencanaPeriode = function (D) {
   const G = KV.belumPeriode(D), R = { ubah: [], tambah: [], hapusBaris: [] };
-  G.forEach((o) => o.L.forEach((t) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Bulan Transaksi', lama: t.bln, baru: KV.ymAng(t.tgl), alasan: 'bulan anggaran 25–24' })));
+/* ---------- mode coba: bulan mulai saat gaji masuk ----------
+   Hanya cara membaca: kolom Bulan Transaksi di spreadsheet tetap 25–24, jadi mematikan mode ini mengembalikan semuanya.
+   Tagihan, isi paket, dan yang bertaut pinjaman tetap 25–24; kalau ikut gaji, bulan yang gajinya maju bisa memuat dua tagihan yang sama. */
+KV.RE_GAJI = /\bgaji\b|\bsalary\b|\bpayroll\b/i;
+/* gaji pembuka bulan ym = pemasukan gaji TERBESAR dalam ±7 hari dari tanggal 25 → { ym: { tgl, jml, subj } } */
+KV.gaji = function (D) {
+  const o = {}; D.trx.forEach((t) => { if (t.pos !== 'Masuk' || t.pindah || !t.tgl || !KV.RE_GAJI.test((D.angBy[t.angId] || t).subj || '')) return;
+    const a = KV.ymTetap(t.tgl); [a, MZ.ymAdd(a, 1)].forEach((ym) => { if (Math.abs(MZ.hariSelisih(KV.rentangTetap(ym)[0], t.tgl)) > ATURAN.HARI_GAJI) return; const x = o[ym]; if (!x || t.bersih > x.jml || (t.bersih === x.jml && t.tgl < x.tgl)) o[ym] = { tgl: t.tgl, jml: t.bersih, subj: (D.angBy[t.angId] || t).subj }; }); });
+  return o;
+};
+KV.petaGaji = (D) => Object.fromEntries(Object.entries(KV.gaji(D)).map(([k, v]) => [k, v.tgl]));
+KV.idTetap = (D) => D._idTetap || (D._idTetap = new Set(D.ang.filter((a) => MZ.jenisAng(a) === 'tagihan').map((a) => a.id).concat(D.paket.filter((p) => p.aktif).flatMap((p) => p.komp.map((c) => c.angId)))));
+KV.ikutGaji = (D, angId, pinj) => !pinj && !KV.idTetap(D).has(angId);
+/* bulan yang dipilih sendiri ("Untuk bulan") tidak disentuh */
+KV.terapGaji = function (D) { if (KV.GAJI) D.trx.forEach((t) => { if (t.blnS == null) t.blnS = t.bln; if (!t.pindah && t.bln === KV.ymTetap(t.tgl) && KV.ikutGaji(D, t.angId, t.idPinjaman)) t.bln = KV.ymAng(t.tgl); }); return D; };
+{ const asli = MZ.bangun; MZ.bangun = (raw) => KV.terapGaji(asli(raw)); }
+/* sebelum ditulis: bulan hasil mode coba dikembalikan ke 25–24. → jumlah pilihan bulan yang tidak bisa disimpan
+   (pilihan yang sama dengan aturan 25–24 tidak bisa dibedakan dari "otomatis") */
+KV.simpanTetap = function (D, R) {
+  if (!KV.GAJI) return 0; const K = 'Bulan Transaksi', byR = {}, U = {}; let kalah = 0; D.trx.forEach((t) => { byR[t._r] = t; });
+  const isi = (v, tgl, bebas) => { const b = String(v || ''), a = KV.ymTetap(tgl), g = KV.ymAng(tgl); if (!b || !a || a === g) return v; if (b === g) return a; if (b === a && bebas) kalah++; return v; };
+  R.tambah.forEach((x) => { if (x.sheet === 'Transaksi' && x.alasan !== 'pulihkan') { const v = x.values, t = MZ.tgl(v.Tanggal) || v.Tanggal; v[K] = isi(v[K], t, KV.ikutGaji(D, v['Anggaran Id'], v['Id Pinjaman'])); } });
+  R.ubah.forEach((u) => { if (u.sheet === 'Transaksi' && u.alasan !== 'pulihkan' && byR[u.row]) (U[u.row] = U[u.row] || {})[u.kolom] = u; });
+  Object.keys(U).forEach((r) => { const t = byR[r], u = U[r], s = t.blnS || t.bln, tgl = u.Tanggal ? MZ.tgl(u.Tanggal.baru) || u.Tanggal.baru : t.tgl, ang = u['Anggaran Id'] ? u['Anggaran Id'].baru : t.angId, pj = u['Id Pinjaman'] ? u['Id Pinjaman'].baru : t.idPinjaman;
+    if (u[K]) { u[K].lama = s; if (!/25–24/.test(u[K].alasan || '')) u[K].baru = isi(u[K].baru, tgl, KV.ikutGaji(D, ang, pj)); }
+    else if (u.Tanggal && s === KV.ymTetap(t.tgl) && KV.ymTetap(tgl) !== s) R.ubah.push({ sheet: 'Transaksi', row: +r, kolom: K, lama: s, baru: KV.ymTetap(tgl), alasan: 'ikut tanggal' }); });
+  return kalah;
+};
+/* perbandingan per bulan: 25–24 vs ikut gaji → [{ ym, gaji, mulai, hari, n (transaksi pindah bulan), lama, baru (pengeluaran harian) }] */
+KV.bandingGaji = function (D, yms) {
+  const P = KV.gaji(D), G0 = KV.GAJI, o = {}; KV.GAJI = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.tgl]));
+  try {
+    yms.forEach((ym) => { const [a, b] = KV.rentang(ym); o[ym] = { ym, gaji: P[ym] || null, mulai: a, akhir: b, hari: MZ.hariSelisih(a, b) + 1, n: 0, lama: 0, baru: 0 }; });
+    D.trx.forEach((t) => { if (t.pindah || !t.tgl) return; const s = t.blnS || t.bln, g = s === KV.ymTetap(t.tgl) && KV.ikutGaji(D, t.angId, t.idPinjaman) ? KV.ymAng(t.tgl) : s, an = D.angBy[t.angId], harian = t.pos === 'Keluar' && an && MZ.jenisAng(an) !== 'diluar' && KV.ikutGaji(D, t.angId, t.idPinjaman);
+      if (g !== s) { if (o[g]) o[g].n++; if (o[s]) o[s].n++; } if (harian) { if (o[s]) o[s].lama += t.bersih; if (o[g]) o[g].baru += t.bersih; } });
+  } finally { KV.GAJI = G0; }
+  return yms.map((m) => o[m]);
+};
+  G.forEach((o) => o.L.forEach((t) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Bulan Transaksi', lama: t.blnS || t.bln, baru: KV.ymTetap(t.tgl), alasan: 'bulan anggaran 25–24' })));
   return { R, G, n: R.ubah.length };
 };
 
@@ -6364,11 +6410,11 @@ KVA.idBaru = (D) => { let n = D.ang.concat(D.pos).reduce((m, x) => Math.max(m, +
 
 /* ---------- status tagihan ---------- */
 KVA.akunBiasa = (D, angId) => { const T = D.trx.filter((t) => t.angId === angId && !t.pindah).sort((a, b) => a.tgl.localeCompare(b.tgl)); return T.length ? T[T.length - 1].akun : ''; };
-KVA.korankurang = function (D, angId, ym, hari) { const ak = KVA.akunBiasa(D, angId); if (!ak || !D.koranAkun[ak]) return ''; return KVT.tercakup(D, ak, KVA.tempo(ym, hari) || KV.rentang(ym)[1]) ? '' : ak; };
+KVA.korankurang = function (D, angId, ym, hari) { const ak = KVA.akunBiasa(D, angId); if (!ak || !D.koranAkun[ak]) return ''; return KVT.tercakup(D, ak, KVA.tempo(ym, hari) || KV.rentangTetap(ym)[1]) ? '' : ak; };
 /* tanggal jatuh tempo nyata di bulan anggaran ym: tgl 25–31 jatuh di bulan kalender sebelumnya (tgl 28 di "Desember" = 28 Nov) */
 KVA.tempo = function (ym, hari) { if (!hari) return ''; const m = hari >= KV.AWAL ? MZ.ymAdd(ym, -1) : ym, akhir = new Date(+m.slice(0, 4), +m.slice(4), 0).getDate(); return m.slice(0, 4) + '-' + m.slice(4) + '-' + String(Math.min(akhir, hari)).padStart(2, '0'); };
 /* tanggal biasanya dibayar: nilai tengah menurut urutan di dalam periode 25–24 (26, 28, 2 → 28, bukan 26) */
-KVA.hariBiasa = function (D, angId) { const L = D.trx.filter((t) => t.angId === angId && !t.pindah && t.tgl && t.bln).map((t) => ({ h: +t.tgl.slice(8, 10), u: MZ.hariSelisih(KV.rentang(t.bln)[0], t.tgl) })).map((o) => (o.u < 0 ? { h: KV.AWAL, u: 0 } : o)).sort((a, b) => a.u - b.u); return L.length ? L[(L.length - 1) >> 1].h : null; };
+KVA.hariBiasa = function (D, angId) { const L = D.trx.filter((t) => t.angId === angId && !t.pindah && t.tgl && t.bln).map((t) => ({ h: +t.tgl.slice(8, 10), u: MZ.hariSelisih(KV.rentangTetap(t.bln)[0], t.tgl) })).map((o) => (o.u < 0 ? { h: KV.AWAL, u: 0 } : o)).sort((a, b) => a.u - b.u); return L.length ? L[(L.length - 1) >> 1].h : null; };
 /* asal pembayaran: dari koran, atau catatan yang belum punya koran (tetap dihitung sebagai pembayaran) */
 KVA.asal = (D, t) => (KVL.biayaTlg(t) && KVT.status(D, t) !== 'koran' ? 'talangan' : { koran: 'koran', sementara: 'sementara', takada: 'takada' }[KVT.status(D, t)] || 'catatan');
 KVA.ASAL = { talangan: 'talangan', sementara: 'sementara', takada: 'tidak di koran', catatan: 'catatan' };
@@ -6383,7 +6429,7 @@ KVA.setara = function (D, real, ym) {
   return out;
 };
 KVA.status = function (D, real, o, ym, kini, setara) {
-  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymAng(kini);
+  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymTetap(kini);
   const lewat = ym < ymIni || (ym === ymIni && !!hari && MZ.hariSelisih(tempo, kini) > (o.hari ? 0 : KVA.TOLERANSI)), tunda = lewat ? KVA.korankurang(D, o.angId, ym, hari) : '';
   const st = !jml ? (bayar > 0 ? 'lunas' : 'kosong') : bayar >= jml * KVA.LUNAS ? 'lunas' : bayar > 0 ? 'kurang' : lewat ? (tunda ? 'tunggu' : 'lewat') : 'belum';
   const T = D.trx.filter((t) => t.angId === o.angId && t.bln === ym && !t.pindah).concat(lain), asal = [...new Set(T.map((t) => KVA.asal(D, t)).filter((x) => x !== 'koran'))];
@@ -6408,12 +6454,12 @@ KVA.tagihan = function (D, real, ym, kini) {
    Diusulkan hanya bila sesudah dipindah kedua bulan sama-sama lunas; jadi tagihan yang memang dibayar dua kali sebulan tidak ikut.
    abai = { idTransaksi: 1 } (pengguna menjawab "memang dua kali") */
 KVA.salahBulan = function (D, kini, abai) {
-  const ini = KV.ymAng(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
+  const ini = KV.ymTetap(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
   D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
   D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && per[a.id]).forEach((a) => { const P = per[a.id], pakai = {};
     Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
       const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };
-      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentang(ym), zt = T[T.length - 1].tgl,
+      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentangTetap(ym), zt = T[T.length - 1].tgl,
         telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= ATURAN.HARI_SALAH_BULAN ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= ATURAN.HARI_SALAH_BULAN ? coba(T[T.length - 1], sd, 'cepat') : null;
       // dua-duanya mungkin: pilih yang pembayarannya lebih dekat ke batas periodenya
       const u = telat && cepat ? (MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;
@@ -8279,7 +8325,7 @@ KVH.anggaran = function (D, real, ym, kini) {
 /* tagihan: yang harus diperhatikan = lewat tempo, atau belum lunas dan jatuh tempo ≤ DEKAT hari lagi */
 /* cicilan pinjaman yang jatuh tempo di bulan anggaran ym (atau sebelumnya dan belum dibayar) — ikut pengingat tagihan */
 KVH.cicilan = function (D, ym, kini) {
-  const [a, b] = KV.rentang(ym), out = [];
+  const [a, b] = KV.rentangTetap(ym), out = [];
   // "Bayar hutang" yang belum ditautkan ke pinjaman mana pun (mis. catatan sementara): dianggap membayar cicilan bernominal sama di sekitar temponya
   const lepas = D.trx.filter((t) => t.pos === 'Keluar' && !t.pindah && !t.idPinjaman && MZ.subjPinjaman(D.angBy[t.angId])), pakai = new Set();
   const cariL = (o) => { const L = lepas.filter((t) => !pakai.has(t.id) && Math.abs(t.bersih - o.cicilan) <= o.cicilan * 0.01 && Math.abs(MZ.hariSelisih(t.tgl, o.tempo)) <= ATURAN.HARI_CICILAN).sort((x, y) => Math.abs(MZ.hariSelisih(x.tgl, o.tempo)) - Math.abs(MZ.hariSelisih(y.tgl, o.tempo))); if (L[0]) pakai.add(L[0].id); return L[0] || null; };
@@ -8394,7 +8440,7 @@ JALUR.MAKS = 6;   // pengaman: langkah sesudah idempoten, jadi biasanya selesai 
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20261223d';
+const BUILD = 'MZUJI:tahapD-20261223e';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -8409,7 +8455,7 @@ function tanya(judul, isi, ok, bahaya, lain) { return new Promise((res) => { S.t
 function pesan(t, err) { S.toast = { t, err }; clearTimeout(pesan.h); pesan.h = setTimeout(() => { S.toast = null; render(); }, err ? 9000 : 5000); render(); }
 
 function hitung() {
-  const D = S.D = MZ.bangun(S.raw);
+  KV.GAJI = null; const D = S.D = MZ.bangun(S.raw); if ((S.cfg || {}).awalGaji) { KV.GAJI = KV.petaGaji(D); KV.terapGaji(D); }   // mode coba: bulan mulai saat gaji masuk
   // baris Anggaran baru yang baru dipilih (belum tersimpan) tetap ada walau data dihitung ulang (simpan lain, muat ulang otomatis)
   if (S.angBaru && S.angBaru.length) { S.angBaru = S.angBaru.filter((a) => !D.angBy[a.id]); S.angBaru.forEach((a) => { D.ang.push(a); D.angBy[a.id] = a; }); }
   const docs = KV.dokumen(D);
@@ -8476,7 +8522,7 @@ async function pastikanTag(R) {
 }
 async function tulisSatu(rencana, label, paksaCad) {
   try {
-    const pra = JALUR.sebelum(S.D, rencana); if (pra.kosong) { pesan(pra.kosong); return false; }
+    const kalah = KV.simpanTetap(S.D, rencana), pra = JALUR.sebelum(S.D, rencana); KV.simpanTetap(S.D, rencana); if (kalah) setTimeout(() => pesan('Mode coba "ikut gaji": pilihan bulan itu tidak bisa disimpan, transaksinya tetap ikut tanggal gaji.', true), 600); if (pra.kosong) { pesan(pra.kosong); return false; }
     const nJaga = pra.info.jagaDobel; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
     await pastikanTag(rencana);
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
@@ -10901,7 +10947,7 @@ function vPosA() {
   const sisaT = P.ang - P.re, rcP = tot;
   let h = '<section class="kvg-kpis">' + kpiA('Pemasukan', rp(P.masuk), P.masuk && rcP > P.masuk ? '<span class="t-err">anggaran melebihi pemasukan ' + rp(rcP - P.masuk) + '</span>' : P.pinj ? '+ ' + rp(P.pinj) + ' pinjaman, tidak dihitung' : 'tanpa uang pinjaman', 'kv4-plus', 'aIntip', 'masuk') +
     kpiA('Terpakai', rp(P.re), P.ang ? (S.mask ? '' : Math.round(P.re / P.ang * 100) + '% ') + 'dari anggaran ' + rp(P.ang) : 'belum ada anggaran', '', 'aIntip', 'keluar') +
-    kpiA(P.ang && sisaT < 0 ? 'Lebih dari anggaran' : 'Sisa anggaran', P.ang ? rp(Math.abs(sisaT)) : '—', laju != null ? 'sampai 24 ' + BLA(+ymK.slice(4) - 1) + ' · ' + (MZ.hariSelisih(kini, KV.rentang(ymK)[1]) + 1) + ' hari lagi' : esc(lbl), P.ang && sisaT < 0 ? 't-err' : '', '', '') +
+    kpiA(P.ang && sisaT < 0 ? 'Lebih dari anggaran' : 'Sisa anggaran', P.ang ? rp(Math.abs(sisaT)) : '—', laju != null ? 'sampai ' + +KV.rentang(ymK)[1].slice(8) + ' ' + BLA(+KV.rentang(ymK)[1].slice(5, 7) - 1) + ' · ' + (MZ.hariSelisih(kini, KV.rentang(ymK)[1]) + 1) + ' hari lagi' : esc(lbl), P.ang && sisaT < 0 ? 't-err' : '', '', '') +
     kpiA('Lewat anggaran', P.lewat.length + ' <small>kategori</small>', P.lewat.length ? 'lebih ' + rp(lebih) + (g.posF ? ' · klik untuk semua' : ' · klik untuk melihat') : 'semua masih cukup', P.lewat.length ? 't-err' : 'kv4-plus', 'aPosF', g.posF ? '' : 'lewat', !!g.posF) + '</section>';
   const cocok = (k) => cariA(k.kat, ...k.subs.map((s) => s.sub)) && (!g.posF || (k.ang > 0 && k.re > k.ang));
   const bar = (k) => { const p = k.ang ? Math.min(1, k.re / k.ang) : k.re ? 1 : 0, w = k.ang && k.re > k.ang ? 'var(--color-danger)' : !k.ang && k.re ? 'var(--color-text-faint)' : laju != null && k.re / k.ang > laju + 0.15 ? 'var(--brand-orange)' : 'var(--brand-primary)'; return '<span class="kvg-bar"><i style="width:' + (S.mask ? 0 : p * 100).toFixed(1) + '%;background:' + w + '"></i>' + (laju != null ? '<u style="left:' + (laju * 100).toFixed(1) + '%" title="hari ini"></u>' : '') + '</span>'; };
@@ -11415,7 +11461,8 @@ async function kkTerapkan() {
   const adaTag = KVK.rencana(S.D, kkP()).P.some((p) => p.R.ubah.some((u) => u.kolom === 'Tag')); if (adaTag) await pastikanTag({ ubah: [{ sheet: 'Transaksi', kolom: 'Tag' }], tambah: [], hapusBaris: [] });
   const H = KVK.rencana(S.D, kkP()), raw0 = S.raw; let raw = raw0; const J = [];
   H.P.forEach((p, i) => { const sheets = [...new Set([].concat(p.R.ubah, p.R.tambah, p.R.hapusBaris).map((x) => x.sheet))], job = { id: Date.now() + '-kk' + i, label: 'Kategori baru ' + (i + 1) + '/' + H.P.length, R: p.R, sebelum: potongSebelum(raw, p.R), sheets, n0: {} }; sheets.forEach((n) => { job.n0[n] = (raw.values[n] || []).length; }); raw = MZ.terapkanSheet(raw, p.R, null); J.push(job); });
-  const e = KVK.periksa(S.D, MZ.bangun(raw)); if (e.length) throw new Error('Dibatalkan, tidak ada yang ditulis: ' + e.join('; ') + '.');
+  // dibandingkan dengan bulan 25–24 (isi spreadsheet), juga saat mode "ikut gaji" menyala
+  const G0 = KV.GAJI; KV.GAJI = null; let e; try { e = KVK.periksa(MZ.bangun(raw0), MZ.bangun(raw)); } finally { KV.GAJI = G0; } if (e.length) throw new Error('Dibatalkan, tidak ada yang ditulis: ' + e.join('; ') + '.');
   // cadangan dibaca ulang & dicocokkan; tanpa cadangan yang benar-benar tersimpan, tidak ada yang ditulis
   const kc = await cadangan('sebelum Kategori baru', raw0), cb = kc && await SEC.ambil(kc).catch(() => null);
   if (!cb || JSON.stringify(cb.raw.values) !== JSON.stringify(raw0.values)) throw new Error('Cadangan gagal dibuat, jadi perubahan dibatalkan. Tidak ada yang ditulis.');
@@ -11440,6 +11487,18 @@ function vAturSim() {
     '<section class="card kvk-pakai"><span>' + (M.nPerlu ? 'Selesaikan <b>' + M.nPerlu + ' subjek</b> yang perlu dipilih, lalu kategori baru bisa dipakai.' : 'Semua subjek sudah punya tempat. Periksa tab <b>Hasil</b>, lalu pakai.') + '</span><button class="btn pri" data-a="kkTerap"' + (M.nPerlu ? ' disabled' : '') + '>Pakai kategori baru…</button></section>' +
     '<span class="kv-seg kvk-seg">' + seg + '</span>' + (s === 'hasil' ? '<p class="t-muted sm kvk-n">Rata-rata aktual per bulan, 3 bulan terakhir yang sudah lengkap.' + (M.belum ? ' ' + M.belum + ' transaksi belum terpetakan, jadi belum dihitung.' : '') + '</p>' + hasil : L.length ? '<section class="card kvk-c">' + L.slice(0, n).map(lama).join('') + '</section>' + (L.length > n ? '<button class="btn" data-a="pkLagi">Tampilkan ' + Math.min(40, L.length - n) + ' lagi</button>' : '') : '<section class="card empty">' + (s === 'perlu' ? '✓ Semua subjek sudah punya tempat.' : 'Tidak ada.') + '</section>');
 }
+
+/* ---------- Pengaturan › Awal bulan (mode coba, per perangkat) ---------- */
+function vAturAwal() {
+  const D = S.D, on = !!(S.cfg || {}).awalGaji, k0 = KV.ymTetap(MZ.hariIni()), k1 = KV.ymAng(MZ.hariIni()), k = k1 > k0 ? k1 : k0, m0 = D.trx.reduce((m, t) => ((t.blnS || t.bln) && (t.blnS || t.bln) < m ? t.blnS || t.bln : m), k);
+  const yms = Array.from({ length: 12 }, (_, i) => MZ.ymAdd(k, -i)).filter((m) => m >= m0), L = KV.bandingGaji(D, yms), ada = L.filter((o) => o.gaji), tp = (t) => esc(MZ.tglLabel(t).replace(/ \d{4}$/, ''));
+  const sb = [...new Set(ada.map((o) => o.gaji.subj))].join(', ');
+  return '<section class="card kvo-kartu"><div class="kvo-kep"><b>Bulan dimulai</b><span class="t-muted sm">mode coba · hanya di perangkat ini</span></div><div class="kvk-awal"><span class="kv-seg">' + [['', 'Tanggal ' + KV.AWAL], ['1', 'Saat gaji masuk']].map(([v, l]) => '<button data-a="aturAwal" data-v="' + v + '" class="' + (on === !!v ? 'on' : '') + '" aria-pressed="' + (on === !!v) + '"' + (v && !ada.length ? ' disabled' : '') + '>' + l + '</button>').join('') + '</span></div>' +
+    '<p class="kvo-p t-muted">' + (ada.length ? 'Gaji dikenali dari subjek <b>' + esc(sb) + '</b>, paling jauh ' + ATURAN.HARI_GAJI + ' hari dari tanggal ' + KV.AWAL + '. Bulan yang gajinya belum tercatat tetap mulai tanggal ' + KV.AWAL + '.' : 'Belum ada pemasukan gaji dalam ' + ATURAN.HARI_GAJI + ' hari dari tanggal ' + KV.AWAL + '. Beri kategori gajinya dulu.') + ' Tagihan dan cicilan tetap ' + KV.AWAL + '–' + (KV.AWAL - 1) + ', supaya tidak terhitung dua kali di satu bulan. Isi spreadsheet tidak berubah.</p></section>' +
+    '<section class="card kvk-c"><div class="kvk-g kvk-gh t-muted"><span>Bulan</span><span>Mulai</span><span>Panjang</span><span>Pindah</span><span>Belanja, tanpa tagihan</span></div>' + L.map((o) => '<div class="kvk-g"><span><b>' + esc(MZ.ymLabel(o.ym, 1)) + '</b></span><span>' + tp(o.mulai) + '<small class="t-muted">' + (o.gaji ? 'gaji masuk' : 'belum ada gaji') + '</small></span><span class="num">' + o.hari + ' hari</span><span class="num">' + (o.n ? o.n + ' trx' : '—') + '</span><span class="num"><b>' + rp(o.baru) + '</b><small class="t-muted">' + (o.baru === o.lama ? 'sama' : '25–24: ' + rp(o.lama)) + '</small></span></div>').join('') + '</section>';
+}
+A.aturAwal = async (el) => { const v = !!el.dataset.v; if (v === !!(S.cfg || {}).awalGaji) return; if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran, baru ganti awal bulan.', true);
+  S.cfg = Object.assign({}, S.cfg, { awalGaji: v }); await SEC.simpanCfg(S.cfg); hitung(); pesan(v ? 'Bulan sekarang mulai saat gaji masuk.' : 'Bulan kembali mulai tanggal ' + KV.AWAL + '.'); };
 
 /* ===== Pengaturan (uji): cadangan & pemulihan · perangkat · ingatan perangkat · spreadsheet ===== */
 IK3.gir = SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
@@ -11489,10 +11548,10 @@ function vAturIsi(hp, seg) {
     baris('Terakhir dibaca', '<span>' + esc(S.waktu ? new Date(S.waktu).toLocaleString('id-ID') : '—') + ' <button class="btn" data-a="sinkron" style="margin-left:8px">Sinkron</button></span>') +
     baris('Versi', '<code>' + esc(BUILD.replace(/^MZ[A-Z]*:/, '')) + '</code>') +
     baris('Versi lama (v8.6)', '<a class="kvo-link" href="../app/v86/index.html" target="_blank" rel="noopener">Buka v8.6 ↗</a>', 'spreadsheet asli & kata sandi lama; hanya untuk melihat'));
-  sek.sim = S.aturTab === 'sim' ? vAturSim() : ' '; sek.merch = vAturMerch(); sek.periksa = vAturPeriksa();
+  sek.sim = S.aturTab === 'sim' ? vAturSim() : ' '; sek.awal = S.aturTab === 'awal' ? vAturAwal() : ' '; sek.merch = vAturMerch(); sek.periksa = vAturPeriksa();
   // menu samping (laptop/iPad) · baris pilihan (HP)
   const tab = S.aturTab && sek[S.aturTab] ? S.aturTab : 'cad', nPr = KVO.periksa(S.D || { trx: [], merch: [], angBy: {}, akunBy: {}, koranAkun: {} }).length;
-  const MENU = [['cad', 'Cadangan & pemulihan'], ['perangkat', 'Perangkat ini'], ['ingat', 'Yang diingat'], ['merch', 'Merchant & aturan'], ['sim', 'Kategori baru'], ['periksa', 'Periksa data' + (nPr ? ' <i class="kvm-n kvm-w">' + nPr + '</i>' : '')], ['versi', 'Spreadsheet & versi']];
+  const MENU = [['cad', 'Cadangan & pemulihan'], ['perangkat', 'Perangkat ini'], ['ingat', 'Yang diingat'], ['merch', 'Merchant & aturan'], ['sim', 'Kategori baru'], ['awal', 'Awal bulan'], ['periksa', 'Periksa data' + (nPr ? ' <i class="kvm-n kvm-w">' + nPr + '</i>' : '')], ['versi', 'Spreadsheet & versi']];
   // tab di atas seperti menu lain (Anggaran, Pinjaman); isi selebar halaman
   return '<div class="kvo kvo-2"><div class="kvo-tabw"><span class="kvm-tab kvo-tabs" role="tablist" aria-label="Bagian Pengaturan">' + MENU.map(([k, l]) => '<button role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? 'on' : '') + '" data-a="aturTab" data-v="' + k + '">' + l + '</button>').join('') + '</span></div><div class="kvo-isi2 kvo-' + tab + '">' + sek[tab] + '</div></div>';
 }

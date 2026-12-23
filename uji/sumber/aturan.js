@@ -5,6 +5,7 @@
 const ATURAN = {
   /* ---------- bulan anggaran ---------- */
   AWAL_BULAN: 25,                 // bulan anggaran mulai tanggal 25: Desember = 25 Nov – 24 Des (Transaksi, Anggaran, Tagihan)
+  HARI_GAJI: 7,                   // mode coba "ikut gaji": gaji dicari ±7 hari dari tanggal 25; tidak ketemu = tetap tanggal 25
 
   /* ---------- pindah antar akun ---------- */
   HARI_PINDAH: 2,                 // pasangan otomatis: tanggal sama atau selisih paling banyak 2 HARI KERJA (bank)

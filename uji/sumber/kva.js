@@ -14,11 +14,11 @@ KVA.idBaru = (D) => { let n = D.ang.concat(D.pos).reduce((m, x) => Math.max(m, +
 
 /* ---------- status tagihan ---------- */
 KVA.akunBiasa = (D, angId) => { const T = D.trx.filter((t) => t.angId === angId && !t.pindah).sort((a, b) => a.tgl.localeCompare(b.tgl)); return T.length ? T[T.length - 1].akun : ''; };
-KVA.korankurang = function (D, angId, ym, hari) { const ak = KVA.akunBiasa(D, angId); if (!ak || !D.koranAkun[ak]) return ''; return KVT.tercakup(D, ak, KVA.tempo(ym, hari) || KV.rentang(ym)[1]) ? '' : ak; };
+KVA.korankurang = function (D, angId, ym, hari) { const ak = KVA.akunBiasa(D, angId); if (!ak || !D.koranAkun[ak]) return ''; return KVT.tercakup(D, ak, KVA.tempo(ym, hari) || KV.rentangTetap(ym)[1]) ? '' : ak; };
 /* tanggal jatuh tempo nyata di bulan anggaran ym: tgl 25–31 jatuh di bulan kalender sebelumnya (tgl 28 di "Desember" = 28 Nov) */
 KVA.tempo = function (ym, hari) { if (!hari) return ''; const m = hari >= KV.AWAL ? MZ.ymAdd(ym, -1) : ym, akhir = new Date(+m.slice(0, 4), +m.slice(4), 0).getDate(); return m.slice(0, 4) + '-' + m.slice(4) + '-' + String(Math.min(akhir, hari)).padStart(2, '0'); };
 /* tanggal biasanya dibayar: nilai tengah menurut urutan di dalam periode 25–24 (26, 28, 2 → 28, bukan 26) */
-KVA.hariBiasa = function (D, angId) { const L = D.trx.filter((t) => t.angId === angId && !t.pindah && t.tgl && t.bln).map((t) => ({ h: +t.tgl.slice(8, 10), u: MZ.hariSelisih(KV.rentang(t.bln)[0], t.tgl) })).map((o) => (o.u < 0 ? { h: KV.AWAL, u: 0 } : o)).sort((a, b) => a.u - b.u); return L.length ? L[(L.length - 1) >> 1].h : null; };
+KVA.hariBiasa = function (D, angId) { const L = D.trx.filter((t) => t.angId === angId && !t.pindah && t.tgl && t.bln).map((t) => ({ h: +t.tgl.slice(8, 10), u: MZ.hariSelisih(KV.rentangTetap(t.bln)[0], t.tgl) })).map((o) => (o.u < 0 ? { h: KV.AWAL, u: 0 } : o)).sort((a, b) => a.u - b.u); return L.length ? L[(L.length - 1) >> 1].h : null; };
 /* asal pembayaran: dari koran, atau catatan yang belum punya koran (tetap dihitung sebagai pembayaran) */
 KVA.asal = (D, t) => (KVL.biayaTlg(t) && KVT.status(D, t) !== 'koran' ? 'talangan' : { koran: 'koran', sementara: 'sementara', takada: 'takada' }[KVT.status(D, t)] || 'catatan');
 KVA.ASAL = { talangan: 'talangan', sementara: 'sementara', takada: 'tidak di koran', catatan: 'catatan' };
@@ -33,7 +33,7 @@ KVA.setara = function (D, real, ym) {
   return out;
 };
 KVA.status = function (D, real, o, ym, kini, setara) {
-  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymAng(kini);
+  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymTetap(kini);
   const lewat = ym < ymIni || (ym === ymIni && !!hari && MZ.hariSelisih(tempo, kini) > (o.hari ? 0 : KVA.TOLERANSI)), tunda = lewat ? KVA.korankurang(D, o.angId, ym, hari) : '';
   const st = !jml ? (bayar > 0 ? 'lunas' : 'kosong') : bayar >= jml * KVA.LUNAS ? 'lunas' : bayar > 0 ? 'kurang' : lewat ? (tunda ? 'tunggu' : 'lewat') : 'belum';
   const T = D.trx.filter((t) => t.angId === o.angId && t.bln === ym && !t.pindah).concat(lain), asal = [...new Set(T.map((t) => KVA.asal(D, t)).filter((x) => x !== 'koran'))];
@@ -58,12 +58,12 @@ KVA.tagihan = function (D, real, ym, kini) {
    Diusulkan hanya bila sesudah dipindah kedua bulan sama-sama lunas; jadi tagihan yang memang dibayar dua kali sebulan tidak ikut.
    abai = { idTransaksi: 1 } (pengguna menjawab "memang dua kali") */
 KVA.salahBulan = function (D, kini, abai) {
-  const ini = KV.ymAng(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
+  const ini = KV.ymTetap(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
   D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
   D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && per[a.id]).forEach((a) => { const P = per[a.id], pakai = {};
     Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
       const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };
-      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentang(ym), zt = T[T.length - 1].tgl,
+      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentangTetap(ym), zt = T[T.length - 1].tgl,
         telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= ATURAN.HARI_SALAH_BULAN ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= ATURAN.HARI_SALAH_BULAN ? coba(T[T.length - 1], sd, 'cepat') : null;
       // dua-duanya mungkin: pilih yang pembayarannya lebih dekat ke batas periodenya
       const u = telat && cepat ? (MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;

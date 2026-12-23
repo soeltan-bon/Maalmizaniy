@@ -312,6 +312,13 @@ def main():
             kv = it.first.get_attribute('data-n'); it.first.fill('Reviu2026'); it.first.evaluate("e => e.dispatchEvent(new Event('change', {bubbles: true}))"); ev("rvSimpan()"); page.wait_for_timeout(900)
             cek('Kategorikan: tag ikut tersimpan di transaksinya', ev("(S.D.trx.find((t) => t.kvId === %r) || {}).tag" % kv) == 'reviu2026', ev("(S.D.trx.find((t) => t.kvId === %r) || {}).tag" % kv))
         else: cek('Kategorikan: isian tag tampil', False)
+        # awal bulan ikut gaji (mode coba)
+        ev("(() => { S.trx = null; S.rvD = null; S.raw = rekaanMZ(); hitung(); ANTRI.L = []; ke('atur'); S.aturTab = 'awal'; render(); })()"); page.wait_for_timeout(250); raw0 = ev("JSON.stringify(S.raw)"); bl0 = ev("S.D.trx.map((t) => t.bln).join()")
+        page.locator('[data-a="aturAwal"][data-v="1"]').tap(); page.wait_for_timeout(300); page.screenshot(path=str(out / 'klik-13-awal.png'))
+        cek('Awal bulan ikut gaji: menyala, spreadsheet tidak berubah', ev("!!S.cfg.awalGaji && !!KV.GAJI && Object.keys(KV.GAJI).length > 0") and ev("JSON.stringify(S.raw)") == raw0 and ev("ANTRI.L.length") == 0, ev("JSON.stringify(KV.GAJI)"))
+        for v in ['beranda', 'transaksi', 'anggaran', 'pinjaman']: ev(f"ke('{v}'); render()"); page.wait_for_timeout(200)
+        ev("(() => { ke('atur'); S.aturTab = 'awal'; render(); })()"); page.locator('[data-a="aturAwal"][data-v=""]').tap(); page.wait_for_timeout(300)
+        cek('Awal bulan dikembalikan ke tanggal 25: semua bulan seperti semula', ev("S.D.trx.map((t) => t.bln).join()") == bl0 and ev("KV.GAJI === null"))
         # pakai kategori baru
         ev("(() => { S.trx = null; S.rvD = null; S.raw = rekaanMZ(); hitung(); ANTRI.L = []; S.cfg = Object.assign({}, S.cfg, { petaKat: { ang: Object.fromEntries(KVK.pratinjau(S.D, {}).L.filter((o) => o.perlu).map((o) => [o.a.id, o.a.pos === 'Masuk' ? 'Masuk|Pribadi|Titipan · Talangan' : 'Keluar|Rumah|Belanja Bulanan'])) } }); ke('atur'); S.aturTab = 'sim'; S.kkS = 'hasil'; render(); })()"); page.wait_for_timeout(300)
         n0 = ev("[S.D.trx.length, S.D.trx.reduce((s, t) => s + t.jml, 0)].join()"); page.screenshot(path=str(out / 'klik-9-pakai.png')); page.locator('[data-a="kkTerap"]').tap(); page.wait_for_timeout(400); page.screenshot(path=str(out / 'klik-10-tanya.png'))

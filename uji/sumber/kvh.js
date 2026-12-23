@@ -26,7 +26,7 @@ KVH.anggaran = function (D, real, ym, kini) {
 /* tagihan: yang harus diperhatikan = lewat tempo, atau belum lunas dan jatuh tempo ≤ DEKAT hari lagi */
 /* cicilan pinjaman yang jatuh tempo di bulan anggaran ym (atau sebelumnya dan belum dibayar) — ikut pengingat tagihan */
 KVH.cicilan = function (D, ym, kini) {
-  const [a, b] = KV.rentang(ym), out = [];
+  const [a, b] = KV.rentangTetap(ym), out = [];
   // "Bayar hutang" yang belum ditautkan ke pinjaman mana pun (mis. catatan sementara): dianggap membayar cicilan bernominal sama di sekitar temponya
   const lepas = D.trx.filter((t) => t.pos === 'Keluar' && !t.pindah && !t.idPinjaman && MZ.subjPinjaman(D.angBy[t.angId])), pakai = new Set();
   const cariL = (o) => { const L = lepas.filter((t) => !pakai.has(t.id) && Math.abs(t.bersih - o.cicilan) <= o.cicilan * 0.01 && Math.abs(MZ.hariSelisih(t.tgl, o.tempo)) <= ATURAN.HARI_CICILAN).sort((x, y) => Math.abs(MZ.hariSelisih(x.tgl, o.tempo)) - Math.abs(MZ.hariSelisih(y.tgl, o.tempo))); if (L[0]) pakai.add(L[0].id); return L[0] || null; };

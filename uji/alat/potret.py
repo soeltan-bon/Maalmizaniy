@@ -36,6 +36,7 @@ SIAP_VIEW = {
     'tlg-belum': "(v) => { const kv = dobelRekaan(); ke('transaksi'); render(); tMulai('TLG-r1-K'); render(); }",
     'tlg-lunas': "(v) => { const kv = dobelRekaan(), c = KVD.calon(S.D).find((x) => x.o.kvId === kv); S.raw = MZ.terapkanLokal(S.raw, KVL.susunTalangan(S.D, KVD.rencanaBayar(S.D, c.o, c.u.pinj))); hitung(); ke('transaksi'); render(); tMulai(S.D.trx.find((t) => t.kvId === kv).id); render(); }",
     'tlg-daftar': "(v) => { const kv = dobelRekaan(), c = KVD.calon(S.D).find((x) => x.o.kvId === kv), b = c.o.t.bln; S.raw = MZ.terapkanLokal(S.raw, KVL.susunTalangan(S.D, KVD.rencanaBayar(S.D, c.o, c.u.pinj))); hitung(); S.tU = null; S.thn = b.slice(0, 4); S.bln = ''; keTrx({ akun: ['Ditalangi'] }); render(); }",
+    'atur-awal': "(v) => { S.tU = null; ke('atur'); S.aturTab = 'awal'; S.cfg = Object.assign({}, S.cfg, { awalGaji: true }); hitung(); render(); }",
     'atur-sim': "(v) => { dobelRekaan(); S.tU = null; ke('atur'); S.aturTab = 'sim'; S.kkS = 'semua'; const o = KVK.pratinjau(S.D, {}).L.find((x) => x.n > 2); S.cfg = Object.assign({}, S.cfg, { petaKat: { ang: { [o.a.id]: '*' } } }); render(); }",
     'atur-hasil': "(v) => { dobelRekaan(); S.tU = null; ke('atur'); S.aturTab = 'sim'; S.kkS = 'hasil'; render(); }",
     'rv-tag': "(v) => { S.raw = rekaanMZ(); hitung(); const q = KVB.antrean(S.D, {}).L; ke('review'); rvMulai([...new Set(q.map((x) => x.doc))]); render(); }",

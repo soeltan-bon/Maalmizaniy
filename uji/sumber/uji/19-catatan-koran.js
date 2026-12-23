@@ -102,3 +102,21 @@
   const kx=(x)=>{const o=KVX.kategori(d1,x,'Keluar');return o.a&&o.a.subj;}; cek('Q12 CSV: jalur kategori baru terbaca kembali untuk semua subjek',d1.ang.filter(a=>!MZ.isPindahKat(a.kat)).every(a=>{const o=KVX.kategori(d1,KVX.jalur(a),a.pos);return o.a===a;})&&kx('Belanja > Kafe · Resto')==='Kafe · Resto');
   cek('Q13 modul pinjaman memakai subjek baru, bunga & biaya ke Biaya Bank',KVL.angPinj(d1,'Hutang','Keluar').subj==='Cicilan Hutang'&&KVL.angBiaya(d1).subj==='Biaya Bank'&&!d1.ang.some(a=>a._baru));
 }
+/* mode coba: bulan mulai saat gaji masuk — hanya cara membaca, isi sheet tetap 25–24 */
+{ const r={values:{},formulas:{}}; Object.keys(MZ.SCHEMA).forEach(n=>r.values[n]=[H(n).slice()]); const P=(n,o)=>r.values[n].push(r.values[n][0].map(h=>o[h]!=null?o[h]:''));
+  P('Akun',{Akun:'BCA 1',Tipe:'Bank','Saldo Awal':1,'Tanggal Saldo Awal':'2020-01-01'}); [['A1','Masuk','Kerja','Gaji Pokok','Biasa'],['A2','Keluar','Belanja','Kafe','Biasa'],['A3','Keluar','Rumah','Iuran','Tagihan']].forEach(([i,p,k,s,l])=>P('Anggaran',{'Anggaran Id':i,Pos:p,Kategori:k,Subjek:s,Kelompok:l}));
+  let n=0; const T=(a,t,j,b)=>P('Transaksi',{Id:'T'+(++n),Tanggal:t,Akun:'BCA 1',Pos:a==='A1'?'Masuk':'Keluar','Anggaran Id':a,Kategori:'x',Subjek:a==='A1'?'Gaji Pokok':'y',Jumlah:j,'Jumlah Bersih':j,'Bulan Rekon':t.slice(0,7).replace('-',''),'Bulan Transaksi':b||KV.ymTetap(t)});
+  T('A1','2026-10-23',100); T('A1','2026-11-27',100); T('A1','2026-11-24',5); T('A2','2026-10-22',1); T('A2','2026-10-24',2); T('A2','2026-11-26',4); T('A2','2026-11-27',8); T('A3','2026-10-24',16); T('A3','2026-11-24',16); T('A2','2026-11-26',32,'202701'); T('A2','2026-12-26',64);
+  const raw=JSON.stringify(r), d0=MZ.bangun(r), id=(d,i)=>d.trx.find(t=>t.id===i), g=KV.gaji(d0); let d;
+  cek('GJ1 gaji pembuka bulan: yang terbesar dalam ±7 hari dari tanggal 25',g['202611'].tgl==='2026-10-23'&&g['202612'].tgl==='2026-11-27'&&!g['202701'],JSON.stringify(g));
+  KV.GAJI=KV.petaGaji(d0); try { d=MZ.bangun(r);
+    cek('GJ2 gaji maju & mundur: belanja ikut, batas hari tepat, tanpa gaji tetap tanggal 25',id(d,'T4').bln==='202610'&&id(d,'T5').bln==='202611'&&id(d,'T6').bln==='202611'&&id(d,'T7').bln==='202612'&&id(d,'T11').bln==='202701'&&KV.rentang('202611').join()==='2026-10-23,2026-11-26'&&KV.rentang('202701')[0]==='2026-12-25',KV.rentang('202611').join());
+    cek('GJ3 tagihan tetap satu per bulan; bulan yang dipilih sendiri tidak disentuh',id(d,'T8').bln==='202610'&&id(d,'T9').bln==='202611'&&id(d,'T10').bln==='202701');
+    let ok=true; for(let x=Date.parse('2026-09-01T00:00:00Z');x<Date.parse('2027-03-01T00:00:00Z');x+=864e5){const t=new Date(x).toISOString().slice(0,10),[a,b]=KV.rentang(KV.ymAng(t)); if(t<a||t>b)ok=false;} cek('GJ4 tiap tanggal ada di tepat satu bulan',ok);
+    const R={ubah:[{sheet:'Transaksi',row:id(d,'T5')._r,kolom:'Tanggal',lama:'2026-10-24',baru:'2026-10-26'},{sheet:'Transaksi',row:id(d,'T6')._r,kolom:'Bulan Transaksi',lama:'202611',baru:'202612'}],tambah:[{sheet:'Transaksi',values:{Tanggal:'2026-11-26','Bulan Transaksi':KV.ymAng('2026-11-26'),'Anggaran Id':'A2'}},{sheet:'Transaksi',values:{Tanggal:'2026-11-26','Bulan Transaksi':'202702','Anggaran Id':'A2'}}],hapusBaris:[]}, k=KV.simpanTetap(d,R), s1=JSON.stringify(R); KV.simpanTetap(d,R);
+    cek('GJ5 yang ditulis tetap 25–24, termasuk saat tanggal digeser; pilihan sendiri disimpan apa adanya',R.tambah[0].values['Bulan Transaksi']==='202612'&&R.tambah[1].values['Bulan Transaksi']==='202702'&&R.ubah.some(u=>u.row===id(d,'T5')._r&&u.kolom==='Bulan Transaksi'&&u.baru==='202611')&&k===1&&JSON.stringify(R)===s1,JSON.stringify(R));
+    cek('GJ6 data bulan 25–24 tidak dianggap "bulan kalender" di mode ini',!KV.rencanaPeriode(d).n);
+    const b=KV.bandingGaji(d,['202611','202612']); cek('GJ7 perbandingan: panjang bulan & belanja harian lama → baru',b[0].hari===35&&b[0].lama===0&&b[0].baru===600&&b[1].lama===1200&&b[1].baru===800,JSON.stringify(b));
+  } finally { KV.GAJI=null; }
+  d=MZ.bangun(r); cek('GJ8 dimatikan → sama persis seperti semula, sheet tidak berubah',d.trx.every((t,i)=>t.bln===d0.trx[i].bln)&&JSON.stringify(r)===raw);
+}

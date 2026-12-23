@@ -32,21 +32,64 @@ KV.rapi = function (s) {
    Tanggal & Bulan Rekon tidak terpengaruh: saldo, koran, kunci, dan pencocokan tetap ikut kalender bank.
    Nilai yang berbeda dari aturan = pengecualian pengguna ("Untuk bulan"), tidak pernah ditimpa diam-diam. */
 KV.AWAL = ATURAN.AWAL_BULAN;
-KV.ymAng = (tgl) => (tgl ? MZ.ymAdd(MZ.ymOfTgl(tgl), +tgl.slice(8, 10) >= KV.AWAL ? 1 : 0) : '');
-KV.rentang = (ym) => { const l = MZ.ymAdd(ym, -1), t = (m, h) => m.slice(0, 4) + '-' + m.slice(4) + '-' + String(h).padStart(2, '0'); return [t(l, KV.AWAL), t(ym, KV.AWAL - 1)]; };
+/* aturan tetap 25–24: yang disimpan di spreadsheet, dan yang dipakai tagihan & cicilan */
+KV.ymTetap = (tgl) => (tgl ? MZ.ymAdd(MZ.ymOfTgl(tgl), +tgl.slice(8, 10) >= KV.AWAL ? 1 : 0) : '');
+KV.GAJI = null;   // mode coba "ikut gaji": { ym: tanggal mulai }. null = tanggal 25
+KV.mulai = (ym) => (KV.GAJI && KV.GAJI[ym]) || KV.rentangTetap(ym)[0];
+KV.ymAng = function (tgl) { const a = KV.ymTetap(tgl); if (!a || !KV.GAJI) return a; return tgl >= KV.mulai(MZ.ymAdd(a, 1)) ? MZ.ymAdd(a, 1) : tgl < KV.mulai(a) ? MZ.ymAdd(a, -1) : a; };
+KV.rentang = (ym) => (KV.GAJI ? [KV.mulai(ym), new Date(Date.parse(KV.mulai(MZ.ymAdd(ym, 1)) + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10)] : KV.rentangTetap(ym));
+KV.rentangTetap = (ym) => { const l = MZ.ymAdd(ym, -1), t = (m, h) => m.slice(0, 4) + '-' + m.slice(4) + '-' + String(h).padStart(2, '0'); return [t(l, KV.AWAL), t(ym, KV.AWAL - 1)]; };
 KV.rentangLabel = (ym) => KV.rentang(ym).map((t) => MZ.tglLabel(t).replace(/ \d{4}$/, '')).join('–');
 /* tanggal transaksi berubah → bulan anggaran ikut aturan, kecuali sudah dikecualikan pengguna */
 KV.blnBaru = (t, tgl) => (t.bln === KV.ymAng(t.tgl) ? KV.ymAng(tgl) : t.bln);
 /* data lama yang masih memakai bulan kalender: tgl 25–akhir bulan, Bulan Transaksi = bulan kalendernya.
    Dinilai per bulan kalender: kalau sebagian besar baris di bulan itu sudah ikut aturan, sisanya dianggap pengecualian yang disengaja */
 KV.belumPeriode = function (D) {
-  const per = {}; D.trx.forEach((t) => { if (!t.tgl || +t.tgl.slice(8, 10) < KV.AWAL) return; const m = MZ.ymOfTgl(t.tgl), o = per[m] = per[m] || { kal: [], n: 0 }; o.n++; if (t.bln === m) o.kal.push(t); });
+  const per = {}; D.trx.forEach((t) => { if (!t.tgl || +t.tgl.slice(8, 10) < KV.AWAL) return; const m = MZ.ymOfTgl(t.tgl), o = per[m] = per[m] || { kal: [], n: 0 }; o.n++; if ((t.blnS || t.bln) === m) o.kal.push(t); });
   const tot = Object.values(per).reduce((s, o) => s + o.n, 0), kal = Object.values(per).reduce((s, o) => s + o.kal.length, 0);
   return Object.keys(per).sort().filter((m) => per[m].kal.length > per[m].n / 2 && (per[m].n >= 3 || kal > tot / 2)).map((m) => ({ ym: m, L: per[m].kal }));
 };
 KV.rencanaPeriode = function (D) {
   const G = KV.belumPeriode(D), R = { ubah: [], tambah: [], hapusBaris: [] };
-  G.forEach((o) => o.L.forEach((t) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Bulan Transaksi', lama: t.bln, baru: KV.ymAng(t.tgl), alasan: 'bulan anggaran 25–24' })));
+/* ---------- mode coba: bulan mulai saat gaji masuk ----------
+   Hanya cara membaca: kolom Bulan Transaksi di spreadsheet tetap 25–24, jadi mematikan mode ini mengembalikan semuanya.
+   Tagihan, isi paket, dan yang bertaut pinjaman tetap 25–24; kalau ikut gaji, bulan yang gajinya maju bisa memuat dua tagihan yang sama. */
+KV.RE_GAJI = /\bgaji\b|\bsalary\b|\bpayroll\b/i;
+/* gaji pembuka bulan ym = pemasukan gaji TERBESAR dalam ±7 hari dari tanggal 25 → { ym: { tgl, jml, subj } } */
+KV.gaji = function (D) {
+  const o = {}; D.trx.forEach((t) => { if (t.pos !== 'Masuk' || t.pindah || !t.tgl || !KV.RE_GAJI.test((D.angBy[t.angId] || t).subj || '')) return;
+    const a = KV.ymTetap(t.tgl); [a, MZ.ymAdd(a, 1)].forEach((ym) => { if (Math.abs(MZ.hariSelisih(KV.rentangTetap(ym)[0], t.tgl)) > ATURAN.HARI_GAJI) return; const x = o[ym]; if (!x || t.bersih > x.jml || (t.bersih === x.jml && t.tgl < x.tgl)) o[ym] = { tgl: t.tgl, jml: t.bersih, subj: (D.angBy[t.angId] || t).subj }; }); });
+  return o;
+};
+KV.petaGaji = (D) => Object.fromEntries(Object.entries(KV.gaji(D)).map(([k, v]) => [k, v.tgl]));
+KV.idTetap = (D) => D._idTetap || (D._idTetap = new Set(D.ang.filter((a) => MZ.jenisAng(a) === 'tagihan').map((a) => a.id).concat(D.paket.filter((p) => p.aktif).flatMap((p) => p.komp.map((c) => c.angId)))));
+KV.ikutGaji = (D, angId, pinj) => !pinj && !KV.idTetap(D).has(angId);
+/* bulan yang dipilih sendiri ("Untuk bulan") tidak disentuh */
+KV.terapGaji = function (D) { if (KV.GAJI) D.trx.forEach((t) => { if (t.blnS == null) t.blnS = t.bln; if (!t.pindah && t.bln === KV.ymTetap(t.tgl) && KV.ikutGaji(D, t.angId, t.idPinjaman)) t.bln = KV.ymAng(t.tgl); }); return D; };
+{ const asli = MZ.bangun; MZ.bangun = (raw) => KV.terapGaji(asli(raw)); }
+/* sebelum ditulis: bulan hasil mode coba dikembalikan ke 25–24. → jumlah pilihan bulan yang tidak bisa disimpan
+   (pilihan yang sama dengan aturan 25–24 tidak bisa dibedakan dari "otomatis") */
+KV.simpanTetap = function (D, R) {
+  if (!KV.GAJI) return 0; const K = 'Bulan Transaksi', byR = {}, U = {}; let kalah = 0; D.trx.forEach((t) => { byR[t._r] = t; });
+  const isi = (v, tgl, bebas) => { const b = String(v || ''), a = KV.ymTetap(tgl), g = KV.ymAng(tgl); if (!b || !a || a === g) return v; if (b === g) return a; if (b === a && bebas) kalah++; return v; };
+  R.tambah.forEach((x) => { if (x.sheet === 'Transaksi' && x.alasan !== 'pulihkan') { const v = x.values, t = MZ.tgl(v.Tanggal) || v.Tanggal; v[K] = isi(v[K], t, KV.ikutGaji(D, v['Anggaran Id'], v['Id Pinjaman'])); } });
+  R.ubah.forEach((u) => { if (u.sheet === 'Transaksi' && u.alasan !== 'pulihkan' && byR[u.row]) (U[u.row] = U[u.row] || {})[u.kolom] = u; });
+  Object.keys(U).forEach((r) => { const t = byR[r], u = U[r], s = t.blnS || t.bln, tgl = u.Tanggal ? MZ.tgl(u.Tanggal.baru) || u.Tanggal.baru : t.tgl, ang = u['Anggaran Id'] ? u['Anggaran Id'].baru : t.angId, pj = u['Id Pinjaman'] ? u['Id Pinjaman'].baru : t.idPinjaman;
+    if (u[K]) { u[K].lama = s; if (!/25–24/.test(u[K].alasan || '')) u[K].baru = isi(u[K].baru, tgl, KV.ikutGaji(D, ang, pj)); }
+    else if (u.Tanggal && s === KV.ymTetap(t.tgl) && KV.ymTetap(tgl) !== s) R.ubah.push({ sheet: 'Transaksi', row: +r, kolom: K, lama: s, baru: KV.ymTetap(tgl), alasan: 'ikut tanggal' }); });
+  return kalah;
+};
+/* perbandingan per bulan: 25–24 vs ikut gaji → [{ ym, gaji, mulai, hari, n (transaksi pindah bulan), lama, baru (pengeluaran harian) }] */
+KV.bandingGaji = function (D, yms) {
+  const P = KV.gaji(D), G0 = KV.GAJI, o = {}; KV.GAJI = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.tgl]));
+  try {
+    yms.forEach((ym) => { const [a, b] = KV.rentang(ym); o[ym] = { ym, gaji: P[ym] || null, mulai: a, akhir: b, hari: MZ.hariSelisih(a, b) + 1, n: 0, lama: 0, baru: 0 }; });
+    D.trx.forEach((t) => { if (t.pindah || !t.tgl) return; const s = t.blnS || t.bln, g = s === KV.ymTetap(t.tgl) && KV.ikutGaji(D, t.angId, t.idPinjaman) ? KV.ymAng(t.tgl) : s, an = D.angBy[t.angId], harian = t.pos === 'Keluar' && an && MZ.jenisAng(an) !== 'diluar' && KV.ikutGaji(D, t.angId, t.idPinjaman);
+      if (g !== s) { if (o[g]) o[g].n++; if (o[s]) o[s].n++; } if (harian) { if (o[s]) o[s].lama += t.bersih; if (o[g]) o[g].baru += t.bersih; } });
+  } finally { KV.GAJI = G0; }
+  return yms.map((m) => o[m]);
+};
+  G.forEach((o) => o.L.forEach((t) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Bulan Transaksi', lama: t.blnS || t.bln, baru: KV.ymTetap(t.tgl), alasan: 'bulan anggaran 25–24' })));
   return { R, G, n: R.ubah.length };
 };
 
