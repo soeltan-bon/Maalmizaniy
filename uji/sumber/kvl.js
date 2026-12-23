@@ -66,7 +66,7 @@ KVL.rencanaCair = function (D, t, id) {
 KVL.adaJadwal = (p) => !!(p && p.jenis !== 'Piutang' && p.cicilan > 0 && p.tenor > 0 && p.pokok > 0 && p.tgl);
 KVL.BIAYA = ATURAN.BIAYA_KREDIT;
 KVL.angBiaya = function (D, buat) {
-  const a = D.ang.find((x) => x.pos === 'Keluar' && MZ.norm(x.subj) === MZ.norm(KVL.BIAYA.subj) && !x.obj) || D.ang.find((x) => x.pos === 'Keluar' && /bunga/i.test(x.subj) && !MZ.subjPinjaman(x) && !MZ.isPindahKat(x.kat));
+  const a = (KVK.siap(D) && KVK.ang(D, 'Keluar|Keuangan|Biaya Bank')) || D.ang.find((x) => x.pos === 'Keluar' && MZ.norm(x.subj) === MZ.norm(KVL.BIAYA.subj) && !x.obj) || D.ang.find((x) => x.pos === 'Keluar' && /bunga/i.test(x.subj) && !MZ.subjPinjaman(x) && !MZ.isPindahKat(x.kat));
   if (a || buat === false) return a || null;
   const ids = D.ang.map((x) => x.id).concat((D.pos || []).map((x) => x.id)), k = D.ang.find((x) => x.pos === 'Keluar' && /keuangan/i.test(x.kat));
   const b = { _baru: 1, id: 'ANG' + String(ids.reduce((m, x) => Math.max(m, +(String(x).replace(/\D/g, '')) || 0), 0) + 1).padStart(3, '0'), pos: 'Keluar', kat: k ? k.kat : KVL.BIAYA.kat, sub: KVL.BIAYA.sub, subj: KVL.BIAYA.subj, obj: '', kel: 'Biasa', bulan: MZ.MON.map(() => null) };

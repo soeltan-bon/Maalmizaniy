@@ -98,11 +98,11 @@ function vPk(pos, pilih, akunSendiri, m) {
     jalur = ['Hasil cari (' + hasil.length + ')'];
     isi = hasil.slice(0, 12).map((h) => ubin('pkPilih', h.v, esc(h.j), esc(h.s), h.n, h.v === pilih)).join('') || '<div class="empty">Tidak ada yang cocok.</div>';
   } else if (P.mode === 'kat') {
-    isi = T.map((k) => ubin('pkKat', k.kat, esc(k.kat), k.akun ? k.akun.length + ' akun' : k.subs.length + ' subkategori', 0, a0 ? a0.kat === k.kat : pilih && pilih.startsWith('P:') && !!k.akun, ikPk(k.kat))).join('');
+    isi = T.map((k) => ubin('pkKat', k.kat, esc(k.kat), k.akun ? k.akun.length + ' akun' : k.subs.length + (k.subs.some((s) => s.rin.some((a) => a.sub)) ? ' subkategori' : ' subjek'), 0, a0 ? a0.kat === k.kat : pilih && pilih.startsWith('P:') && !!k.akun, ikPk(k.kat))).join('');
   } else if (P.mode === 'sub') {
     const K = T.find((k) => k.kat === P.kat) || {}; jalur = [P.kat]; kol = 2;
     isi = K.akun ? K.akun.map((x) => ubin('pkPilih', 'P:' + x.nama, (pos === 'Keluar' ? 'Ke ' : 'Dari ') + esc(x.nama), esc(JENIS_AKUN[x.jenis] || x.tipe || ''), 0, pilih === 'P:' + x.nama, '<span class="ico" style="background:var(--color-text-muted)">⇄</span>')).join('')
-      : (K.subs || []).map((s) => ubin('pkSub', s.sub, esc(s.sub), [...new Set(s.rin.map((a) => a.subj))].length + ' subjek', s.n, a0 && a0.kat === s.kat && subDari(a0) === s.sub)).join('');
+      : (K.subs || []).map((s) => s.rin.length === 1 && !s.rin[0].sub && !s.rin[0].obj ? ubin('pkPilih', 'A:' + s.rin[0].id, esc(s.rin[0].subj), '', s.n, a0 && a0.id === s.rin[0].id) : ubin('pkSub', s.sub, esc(s.sub), [...new Set(s.rin.map((a) => a.subj))].length + ' subjek', s.n, a0 && a0.kat === s.kat && subDari(a0) === s.sub)).join('');
   } else if (P.mode === 'subj') {
     const rin = subjDi(pos, P.kat, P.sub), sj = {}; rin.forEach((a) => { const z = sj[a.subj] = sj[a.subj] || { n: 0, obj: 0, kel: a.kel }; z.n += c[a.id] || 0; if (a.obj) z.obj++; });
     jalur = [P.kat, P.sub]; kol = 2;
@@ -115,7 +115,7 @@ function vPk(pos, pilih, akunSendiri, m) {
       // hanya objek yang memang ada di Anggaran untuk subjek ini; objek lain lewat "Tambah objek" (membuat baris Anggaran baru), nama lama jadi saran ketik
       '<div class="kv4-objbaru"><datalist id="kv4-dlobj">' + objekLain(pos, P.kat, punya).map((o) => '<option value="' + esc(o) + '"></option>').join('') + '</datalist><input type="text" data-i="pkObjBaru" list="kv4-dlobj" placeholder="Objek lain, mis. Anak 3" aria-label="Tambah objek"><button type="button" class="btn" data-a="pkObj">+ Tambah objek</button></div>';
   }
-  const lng = { kat: 'Kategori', sub: 'Subkategori', subj: 'Subjek', obj: 'Objek' }[P.mode];
+  const lng = { kat: 'Kategori', sub: KVK.siap(D) ? 'Subjek' : 'Subkategori', subj: 'Subjek', obj: 'Objek' }[P.mode];
   return '<div class="pkpop kv4-pk" role="dialog" aria-label="Pilih kategori"><div class="kv4-pkh">' + (P.mode !== 'kat' && !q ? '<button type="button" class="ib" data-a="pkKembali" aria-label="Kembali">‹</button>' : '') +
     '<div class="kv4-jalur">' + (q ? esc(jalur[0]) : '<b>' + lng + '</b>' + (jalur.length ? '<span>' + jalur.map(esc).join(' › ') + '</span>' : '')) + '</div>' +
     '<input type="text" data-i="pkCari" value="' + esc(P.q || '') + '" placeholder="' + (diHP2() ? 'Cari subjek / akun…' : 'Cari subjek, objek, akun…') + '" ' + (diHP2() ? '' : 'autofocus ') + 'enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Cari"></div>' +
@@ -128,7 +128,7 @@ function vPkBaru(pos) {
   const f = (k, lab, ph, list) => '<label class="kv-isi">' + lab + '<input type="text" data-i="pkBaru" data-n="' + k + '" value="' + esc(b[k] || '') + '" placeholder="' + ph + '"' + (list ? ' list="pkdl-' + k + '"' : '') + ' autocomplete="off"></label>' + (list ? '<datalist id="pkdl-' + k + '">' + list.map((x) => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>' : '');
   const ada = D.ang.find((a) => a.pos === pos && MZ.norm(a.kat) === MZ.norm(b.kat) && MZ.norm(a.subj) === MZ.norm(b.subj) && MZ.norm(a.obj) === MZ.norm(b.obj || ''));
   return '<div class="pkpop" role="dialog" aria-label="Subjek baru"><div class="kv-pkbaru"><b style="grid-column:1/-1">Subjek baru · ' + esc(pos) + '</b>' +
-    f('kat', 'Kategori', 'pilih atau ketik baru', kats) + f('sub', 'Subkategori', 'mis. Biaya Kegiatan', subs) + f('subj', 'Subjek', 'mis. Les Renang', null) + f('obj', 'Objek', 'opsional', null) +
+    f('kat', 'Kategori', 'pilih atau ketik baru', kats) + (KVK.siap(D) ? '' : f('sub', 'Subkategori', 'mis. Biaya Kegiatan', subs)) + f('subj', 'Subjek', 'mis. Les Renang', null) + (KVK.siap(D) ? '' : f('obj', 'Objek', 'opsional', null)) +
     '<label class="kv-isi">Kelompok<select data-i="pkBaruKel">' + KVA.KEL.map((k) => '<option ' + (k === b.kel ? 'selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></label>' +
     '<div class="sm" style="grid-column:1/-1">' + (ada ? '<b class="t-warn">Subjek ini sudah ada</b> — yang sudah ada yang dipilih.' : 'Baris baru ditambahkan ke sheet <b>Anggaran</b> UJI (tanpa nominal) saat transaksi disimpan.') + '</div></div>' +
     '<div class="pkfoot"><button type="button" data-a="pkBaruBatal">‹ Kembali</button><button type="button" class="btn pri" style="margin-left:auto" data-a="pkBaruSimpan">' + (ada ? 'Pilih yang sudah ada' : 'Tambah &amp; pilih') + '</button></div></div>';
@@ -197,7 +197,7 @@ Object.assign(A, {
   pkBuka(el) { const d = el.dataset; S.pk = S.pk && S.pk.key === d.k && String(S.pk.n) === d.n ? null : { key: d.k, n: d.n, pos: d.pos, akun: d.akun, m: d.m, mode: 'kat', q: '', kat: '', sub: '', subj: '' }; },
   pkKat(el) {
     const P = S.pk, K = pohonPk(P.pos, P.akun, P.m).find((k) => k.kat === el.dataset.v) || {}; Object.assign(P, { kat: el.dataset.v, q: '', mode: 'sub' });
-    if (!K.akun && K.subs && K.subs.length === 1) A.pkSub({ dataset: { v: K.subs[0].sub } });
+    if (!K.akun && K.subs && K.subs.length === 1 && (K.subs[0].rin.length > 1 || K.subs[0].rin[0].sub || K.subs[0].rin[0].obj)) A.pkSub({ dataset: { v: K.subs[0].sub } });
   },
   pkSub(el) {
     const P = S.pk; Object.assign(P, { sub: el.dataset.v, q: '', mode: 'subj' });

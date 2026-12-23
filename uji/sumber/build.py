@@ -69,6 +69,11 @@ PATCH = [
     # Pelengkap Gojek: pesanan yang dibayar penuh GoPay Coins tidak dibuang (dicocokkan dengan koran GoPay); teks metode ikut dibawa (Coins + kartu)
     ("var m = /kartu|kredit|debit/i.test(met) ? 'kartu' : /^gopay(\\s*saldo)?$/i.test(met) ? 'gopay' : 'lain';",
      "var m = /kartu|kredit|debit/i.test(met) ? 'kartu' : /^gopay(\\s*saldo)?$/i.test(met) ? 'gopay' : /^gopay\\s*coins$/i.test(met.trim()) ? 'coins' : 'lain';"),
+    # aturan bawaan biaya bank juga mengenali subjek kategori baru
+    ("angBySubj('Keluar', /pajak bunga/i)", "angBySubj('Keluar', /pajak bunga|^biaya bank$/i)"), ("angBySubj('Keluar', /admin/i)", "angBySubj('Keluar', /admin|^biaya bank$/i)"), ("angBySubj('Keluar', /annual fee/i)", "angBySubj('Keluar', /annual fee|^biaya bank$/i)"), ("angBySubj('Keluar', /keterlambatan/i)", "angBySubj('Keluar', /keterlambatan|^biaya bank$/i)"),
+    # perubahan besar (kategori baru): sel dikirim 2.500 per permintaan supaya tidak melewati batas permintaan per menit
+    ("    for (let i = 0; i < data.length; i += 500)\n", "    const nK = data.length > 2000 ? 2500 : 500;\n    for (let i = 0; i < data.length; i += nK)\n"),
+    ("data: data.slice(i, i + 500) }) }));", "data: data.slice(i, i + nK) }) }));"),
     ("metode: m, jml: -Math.abs(amt) });", "metode: m, metodeTeks: met, jml: -Math.abs(amt) });"),
 ]
 for a, b in PATCH:

@@ -54,3 +54,5 @@ Potret & coba klik (Playwright + Chrome, data rekaan dari `uji/alat/rekaan.js`, 
     MZ_HAL=/jalur/build-lama.html python3 uji/alat/potret.py OUT_LAMA   # untuk dibandingkan piksel dengan build baru
 
 Header & bilah saringan (17 Des) mengikuti RTM DEU Report: menu di header, periode + saringan + cari di bilah kedua, keadaan FILTER AKTIF oranye (kelas `kvn-`).
+
+**Penerapan kategori baru (build `tahapD-20261223d`)** — `KVK.rencana` menyusun perubahan (Anggaran → Transaksi per 700 baris → Merchant/Tagihan/Penerima + hapus baris lama), `KVK.periksa` membandingkan sebelum/sesudah di memori, `kkTerapkan` (ui-d.js) membuat cadangan, membacanya ulang, baru mengantrekan. Cadangan itu (`cfg.cadTetap`) tidak ikut dibuang. Tetap apa adanya: Pindah, Belum dirinci, Biaya transfer. Pilihan lama di perangkat dialihkan lewat `KVK.GANTI`. Pemulihan sheet Tagihan memakai kunci Id Paket + Anggaran Id, karena satu paket bisa beberapa baris.

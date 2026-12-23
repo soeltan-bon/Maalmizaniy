@@ -104,7 +104,7 @@ KVT.saring = function (D, f, kecuali) {
     if (kecuali !== 'jenis' && f.jenis && f.jenis !== 'Semua' && o.jenis !== f.jenis) return;
     if (on('status') && !f.status.some((s) => o.st === s || o.tanda.includes(s))) return;
     const cocok = o.rows.filter((t) => { const k = KVT.katDi(D, t);
-      return (!on('akun') || f.akun.includes(t.akun)) && (!on('kat') || f.kat.includes(k.kat)) && (!on('sub') || f.sub.includes(k.kat + '|' + k.sub)) && (!on('angIds') || f.angIds.includes(t.angId)) && (!on('merchs') || f.merchs.includes(t.merch)) && (!on('tags') || KVT.tagL(t.tag).some((x) => f.tags.includes(x))) && (!TG.length || TG.every((g) => KVT.tagL(t.tag).some((x) => x.startsWith(g)))) && (!on('pinjs') || f.pinjs.includes(t.idPinjaman)); });
+      return (!on('akun') || f.akun.includes(t.akun)) && (!on('kat') || f.kat.includes(k.kat)) && (!on('sub') || f.sub.includes(k.kat + '|' + (k.sub || k.subj))) && (!on('angIds') || f.angIds.includes(t.angId)) && (!on('merchs') || f.merchs.includes(t.merch)) && (!on('tags') || KVT.tagL(t.tag).some((x) => f.tags.includes(x))) && (!TG.length || TG.every((g) => KVT.tagL(t.tag).some((x) => x.startsWith(g)))) && (!on('pinjs') || f.pinjs.includes(t.idPinjaman)); });
     if (!cocok.length) return;
     const nom = [o.jml].concat(o.rows.map((t) => t.jml), o.rows.map((t) => t.bersih));
     if ((min != null || max != null) && !nom.some((v) => (min == null || v >= min) && (max == null || v <= max))) return;
@@ -127,8 +127,8 @@ KVT.nilaiDim = function (D, f, dim) {
   const c = {}, add = (v) => { if (v !== '' && v != null) c[v] = (c[v] || 0) + 1; };
   KVT.saring(D, f, dim).forEach((o) => { const s = new Set(); if (dim === 'status') [o.st].concat(o.tanda).forEach((x) => s.add(x));
     else if (dim === 'tags') o.cocok.forEach((t) => KVT.tagL(t.tag).forEach((x) => s.add(x)));
-    else o.cocok.forEach((t) => { const k = KVT.katDi(D, t); s.add({ akun: t.akun, kat: k.kat, sub: k.kat + '|' + k.sub, angIds: t.angId, merchs: t.merch, pinjs: t.idPinjaman }[dim]); }); s.forEach(add); });
-  const lab = (v) => (dim === 'sub' ? [v.split('|')[1] || '(tanpa subkategori)', v.split('|')[0]] : dim === 'angIds' ? (D.angBy[v] ? [D.angBy[v].subj + (D.angBy[v].obj ? ' · ' + D.angBy[v].obj : ''), D.angBy[v].kat + ' › ' + (D.angBy[v].sub || '')] : [v, '']) : dim === 'status' ? [(KVT.STATUS[v] || [])[1] || KVT.TANDA[v] || v, ''] : dim === 'tags' ? ['#' + v, ''] : dim === 'akun' ? [v, (D.akunBy[v] || {}).tipe || ''] : dim === 'pinjs' ? (() => { const p = (D.pinj || []).find((q) => q.id === v); return p ? [p.nama, p.jenis] : [v, '']; })() : [v, '']);
+    else o.cocok.forEach((t) => { const k = KVT.katDi(D, t); s.add({ akun: t.akun, kat: k.kat, sub: k.kat + '|' + (k.sub || k.subj), angIds: t.angId, merchs: t.merch, pinjs: t.idPinjaman }[dim]); }); s.forEach(add); });
+  const lab = (v) => (dim === 'sub' ? [v.split('|')[1] || '(tanpa subkategori)', v.split('|')[0]] : dim === 'angIds' ? (D.angBy[v] ? [D.angBy[v].subj + (D.angBy[v].obj ? ' · ' + D.angBy[v].obj : ''), [D.angBy[v].kat, D.angBy[v].sub].filter(Boolean).join(' › ')] : [v, '']) : dim === 'status' ? [(KVT.STATUS[v] || [])[1] || KVT.TANDA[v] || v, ''] : dim === 'tags' ? ['#' + v, ''] : dim === 'akun' ? [v, (D.akunBy[v] || {}).tipe || ''] : dim === 'pinjs' ? (() => { const p = (D.pinj || []).find((q) => q.id === v); return p ? [p.nama, p.jenis] : [v, '']; })() : [v, '']);
   return [...new Set(Object.keys(c).concat(f[dim] || []))].map((v) => ({ v, n: c[v] || 0, l: lab(v) })).sort((x, y) => ((f[dim] || []).includes(y.v) - (f[dim] || []).includes(x.v)) || y.n - x.n || x.l[0].localeCompare(y.l[0], 'id'));
 };
 /* rincian: keluar per kategori · masuk per subkategori · pindah per tujuan */
@@ -352,6 +352,7 @@ KVT.cepat = function (D, q0, akunAwal) {
   const nilai = (len, angId, merch) => { if (D.angBy[angId] && (!best || len > best.len)) best = { len, angId, merch }; };
   D.merch.forEach((mc) => [mc.kata, MZ.norm(mc.nama)].filter((k) => k && k.length >= 3).forEach((k) => { if (sisa.indexOf(' ' + k + ' ') >= 0) nilai(k.length + 1, mc.angId, mc.nama); }));
   D.ang.filter((a) => !MZ.isPindahKat(a.kat)).forEach((a) => [a.subj, a.obj ? a.subj + ' ' + a.obj : ''].filter((k) => k && k.length >= 3).forEach((k) => { const n = MZ.norm(k); if (sisa.indexOf(' ' + n + ' ') >= 0) nilai(n.length + (a.pos === (masuk ? 'Masuk' : 'Keluar') ? 0.5 : 0), a.id, ''); }));
+  if (!best) { const p = masuk ? 'Masuk' : 'Keluar', id = KVK.tebakAng(D, p, sisa); if (id) nilai(1, id, ''); }   // kategori baru: "bensin" → BBM · Charging
   const kata = sisa.trim().split(' ').filter((w) => w.length >= 3);
   if (!best && kata.length) { const hit = {}; D.trx.forEach((t) => { if (!t.angId || t.pindah) return; const h = ' ' + MZ.norm((t.merch || '') + ' ' + KVT.polos(t.ket)) + ' '; if (kata.some((w) => h.indexOf(' ' + w + ' ') >= 0)) { const k = t.angId; hit[k] = (hit[k] || 0) + 1; } }); const top = Object.keys(hit).sort((x, y) => hit[y] - hit[x])[0]; if (top) nilai(1, top, ''); }
   if (best) { o.angId = best.angId; o.pos = D.angBy[best.angId].pos; o.merch = best.merch || ''; } else if (masuk) o.pos = 'Masuk';

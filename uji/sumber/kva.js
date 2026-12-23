@@ -76,7 +76,7 @@ KVA.cocokTag = (o, f) => !f || (f === 'lunas' ? o.st === 'lunas' : f === 'lewat'
 /* ---------- pos (kategori) ---------- */
 KVA.pos = function (D, real, yms) {
   const K = MZ.posBulan(D, real, yms).filter((k) => k.p || k.ang || k.re).sort((a, b) => b.ang + b.re - (a.ang + a.re)), hidup = K.filter((k) => !k.diLuar), s = (f) => hidup.reduce((x, k) => x + f(k), 0);
-  K.forEach((k) => { const g = {}; k.biasa.concat(k.tagihan).forEach((x) => { const sb = x.a.sub || '', o = g[sb] = g[sb] || { sub: sb, tag: 0, re: 0, n: 0 }; o.tag += x.jml || 0; o.re += x.re; o.n++; }); k.subs = Object.values(g).filter((o) => o.re || o.tag).sort((a, b) => b.re + b.tag - (a.re + a.tag)); });
+  K.forEach((k) => { const g = {}; k.biasa.concat(k.tagihan).forEach((x) => { const sb = x.a.sub || x.a.subj, o = g[sb] = g[sb] || { sub: sb, tag: 0, re: 0, n: 0 }; o.tag += x.jml || 0; o.re += x.re; o.n++; }); k.subs = Object.values(g).filter((o) => o.re || o.tag).sort((a, b) => b.re + b.tag - (a.re + a.tag)); });
   const M = D.trx.filter((t) => yms.includes(t.bln) && t.pos === 'Masuk' && !t.pindah), pinj = M.filter(MZ.isPinjamanTrx).reduce((x, t) => x + t.bersih, 0);
   return { K, hidup, luar: K.filter((k) => k.diLuar), flex: s((k) => k.flex), tg: s((k) => k.tg), ang: s((k) => k.ang), re: s((k) => k.re), sisih: s((k) => k.sh), lewat: hidup.filter((k) => k.ang > 0 && k.re > k.ang), tanpa: hidup.filter((k) => !k.ang && k.re > 0),
     masuk: M.reduce((x, t) => x + t.bersih, 0) - pinj, pinj, reLuar: K.reduce((x, k) => x + k.reLuar + (k.diLuar ? k.re : 0), 0) };

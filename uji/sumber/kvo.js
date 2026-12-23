@@ -10,11 +10,12 @@ KVO.rencanaPulih = function (raw, cad, sheets) {
     const V = (raw.values || {})[n], L = ((cad || {}).values || {})[n];
     if (!V || !V.length || !L || !L.length) return;
     const H = V[0].map((h) => String(h).trim()), H0 = L[0].map((h) => String(h).trim()), o = info[n] = { ubah: 0, tambah: 0, hapus: 0, tanpaId: 0, kolom: 0, contoh: [] };
-    const id = (r) => String(r && r[0] != null ? r[0] : '').trim(), kini = {};
-    V.slice(1).forEach((r, i) => { const k = id(r); if (!k) { if (r && r.some((x) => String(isi(x)).trim() !== '')) o.tanpaId++; return; } if (!kini[k]) kini[k] = { r, row: i + 2 }; });
+    // Tagihan: satu Id Paket bisa berisi beberapa baris (satu per subjek), jadi kuncinya Id Paket + Anggaran Id + urutan kemunculan
+    const id0 = (r) => String(r && r[0] != null ? r[0] : '').trim(), pembuat = (HH) => { const c = HH.indexOf('Anggaran Id'), n = {}; return (r) => { const a = id0(r); if (n_ !== 'Tagihan' || !a) return a; const k = a + '|' + String(isi(r[c])).trim(); n[k] = (n[k] || 0) + 1; return k + '#' + n[k]; }; }, n_ = n, idK = pembuat(H), idC = pembuat(H0), kini = {};
+    V.slice(1).forEach((r, i) => { const k = idK(r); if (!k) { if (r && r.some((x) => String(isi(x)).trim() !== '')) o.tanpaId++; return; } if (!kini[k]) kini[k] = { r, row: i + 2 }; });
     const ada = new Set(), kol = H0.map((h) => H.indexOf(h)); o.kolom = kol.filter((c) => c < 0).length;
     L.slice(1).forEach((r) => {
-      const k = id(r); if (!k) { if (r && r.some((x) => String(isi(x)).trim() !== '')) o.tanpaId++; return; }
+      const k = idC(r); if (!k) { if (r && r.some((x) => String(isi(x)).trim() !== '')) o.tanpaId++; return; }
       if (ada.has(k)) return; ada.add(k);
       const x = kini[k];
       if (!x) { const v = {}; H0.forEach((h, j) => { if (h) v[h] = isi(r[j]); }); R.tambah.push({ sheet: n, alasan: 'pulihkan', values: v }); o.tambah++; if (o.contoh.length < 3) o.contoh.push('kembali: ' + k); return; }

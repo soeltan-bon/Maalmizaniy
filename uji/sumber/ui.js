@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20261223c';
+const BUILD = 'MZUJI:tahapD-20261223d';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -183,9 +183,9 @@ async function perbaruiSesi() {
 }
 async function cadangan(label, raw) {
   try {
-    await SEC.taruh('cad:' + Date.now(), { raw, label, waktu: new Date().toISOString() });
-    const semua = (await SEC.daftar()).filter((k) => String(k).startsWith('cad:')).sort();
-    await Promise.all(semua.slice(0, Math.max(0, semua.length - 10)).map((k) => SEC.hapus(k))); return true;
+    const kc = 'cad:' + Date.now(); await SEC.taruh(kc, { raw, label, waktu: new Date().toISOString() });
+    const semua = (await SEC.daftar()).filter((k) => String(k).startsWith('cad:') && k !== (S.cfg || {}).cadTetap).sort();   // cadangan sebelum kategori baru tidak ikut terbuang
+    await Promise.all(semua.slice(0, Math.max(0, semua.length - 10)).map((k) => SEC.hapus(k))); return kc;
   } catch (e) { console.warn('cadangan gagal', e); return false; }
 }
 function simpanSnap() { clearTimeout(simpanSnap.t); simpanSnap.t = setTimeout(simpanSnapNow, 1500); }

@@ -151,7 +151,10 @@ KVC.KAMUS = [
   [/\b(storage|box|kotak|rak|wadah|keranjang|gantungan|lampu|sprei|seprai|bantal|handuk|panci|wajan|pisau|gelas|piring|sapu|pel|ember|keset|gorden|tirai|karpet|organizer|toples)\b/i, /rumah tangga|perlengkapan rumah|perabot|peralatan|furnitur/i],
   [/\b(snack|camilan|cemilan|kopi|teh|kurma|kue|biskuit|coklat|beras|minyak goreng|bumbu|susu|sereal|mie)\b/i, /snack|camilan|sembako|bahan makanan|kebutuhan dapur|belanja (harian|bulanan)|groceries/i]
 ];
+/* kategori baru: jenis barang → subjek baru (nama gabungan seperti "Servis · Perawatan" terlalu umum untuk dicari dengan kata) */
+KVC.KAMUS_BARU = ['Belanja|Buku · Aksesori · Mainan', 'Rumah|Belanja Bulanan', 'Belanja|Parfum · Kosmetik · Barber', 'Belanja|Pakaian · Tas · Sepatu', 'Belanja|Buku · Aksesori · Mainan', 'Kesehatan|Obat · Apotek · Optik', 'Belanja|Gawai · Elektronik', 'Transportasi|Servis · Perawatan', 'Rumah|Perabot · Perawatan', 'Rumah|Belanja Bulanan'];
 KVC.tebakKamus = function (D, teks) {
+  if (KVK.siap(D)) { if (/\b(snack|camilan|cemilan|biskuit|coklat|kue)\b/i.test(teks || '')) return (KVK.ang(D, 'Keluar|Belanja|Toko · Minimarket') || {}).id || ''; const i = KVC.KAMUS.findIndex(([b]) => b.test(teks || '')), a = i >= 0 && KVK.ang(D, 'Keluar|' + KVC.KAMUS_BARU[i]); return a ? a.id : ''; }
   const n = {}; D.trx.forEach((t) => { if (t.angId) n[t.angId] = (n[t.angId] || 0) + 1; });
   for (const [barang, subj] of KVC.KAMUS) { if (!barang.test(teks || '')) continue;
     const L = D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && subj.test(a.subj)), S2 = L.length ? L : D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && subj.test(a.sub || ''));
