@@ -792,3 +792,16 @@ html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,
 #app .kvk-pakai{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:12px 16px}@media (max-width:699px){#app .kvk-pakai{flex-direction:column;align-items:stretch}.kvk-pakai .btn{min-height:44px;justify-content:center}}
 .kvk-awal{padding:14px 16px 0}#app .kvk-awal+.kvo-p{padding-bottom:14px}.kvk-g{display:grid;grid-template-columns:1fr 1.2fr .8fr .8fr 1.6fr;gap:8px 12px;align-items:center;padding:10px 16px;border-top:1px solid var(--color-border)}.kvk-g>span:nth-child(n+3){text-align:right}.kvk-g small{display:block;font-size:12px;font-weight:400}.kvk-gh{border-top:0;font-size:12px}
 @media (max-width:699px){.kvk-g{grid-template-columns:1fr 1.2fr 1.6fr;gap:2px 10px}.kvk-g>span:nth-child(3){display:none}.kvk-g>span:nth-child(4){display:none}#app .kvk-awal .kv-seg button{min-height:44px}}
+/* tab utama (23 Des): lebih besar, ber-ikon, tab aktif berlatar. Laptop: sebaris dengan logo · iPad: baris sendiri selebar layar · HP: ikon di atas nama */
+#app .kv-hrow{min-height:68px}
+#app .kvn-menu{align-items:center;gap:4px}
+#app .kvn-menu button{gap:9px;min-height:46px;padding:0 15px;border-radius:12px;font-size:15.5px;font-weight:650;color:var(--color-text-secondary,var(--color-text-muted));transition:background var(--motion-fast) var(--ease),color var(--motion-fast) var(--ease)}
+#app .kvn-menu button svg{flex:none}
+#app .kvn-menu button:hover{background:var(--color-surface-2);color:var(--color-text)}
+#app .kvn-menu button.on{background:var(--brand-primary-tint);color:var(--brand-primary);font-weight:750}
+#app .kvn-menu button.on::after{left:14px;right:14px;bottom:3px;border-radius:3px}
+@media (max-width:1365px) and (min-width:700px){#app .kv-hrow{flex-wrap:wrap;min-height:0;padding-top:8px;row-gap:4px}#app .kv-hrow .kv-kanan{margin-left:auto}#app .kvn-menu{order:3;flex:1 0 100%;margin:0;padding:4px 0 6px;align-self:auto}#app .kvn-menu button{flex:1;justify-content:center;padding:0 8px;min-height:50px}}
+@media (max-width:699px){#app .kv-hrow{min-height:52px}#app .kvn-menu{padding:6px 8px;gap:2px}#app .kvn-menu button{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;min-height:60px;padding:5px 0 8px;font-size:13.5px;line-height:1.15}#app .kvn-menu button.on::after{left:30%;right:30%}}
+@media (max-width:369px){#app .kvn-menu button{font-size:12.5px}}
+@media (max-width:699px){#app .kvh-cepat>.btn.pri{grid-column:1/-1;justify-content:center}}
+@media (max-width:1499px) and (min-width:1366px){#app .kvn-menu button{padding:0 11px;gap:7px;font-size:15px}#app .kvn-brand .kv-sub{max-width:160px}}

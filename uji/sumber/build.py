@@ -109,12 +109,14 @@ APP = [
     ("Hubungkan spreadsheet UJI", "Hubungkan spreadsheet"), ("Tempel tautan spreadsheet UJI (bukan Maalmizaniy_Dbase asli).", "Tempel tautan spreadsheet harian Anda (Maalmizaniy_Dbase_UJI)."),
     ("MZUJI:", "MZ:"), ("const UJI = '<span class=\"pill p-kuning\" style=\"margin-left:6px\">UJI</span>';", "const UJI = '';"),
     ('<span class="kvn-nama">Maalmizaniy</span> <span class="pill p-kuning">UJI</span>', '<span class="kvn-nama">Maalmizaniy</span>'),
-    ("Kata sandi versi UJI", "Kata sandi aplikasi"), ("versi UJI", "aplikasi ini"), ("Versi UJI", "Versi"), ("sandi UJI", "sandi"), ("database UJI", "database"), ("Database UJI", "Database"),
+    ("Kata sandi versi UJI", "Kata sandi aplikasi"), ("versi UJI", "aplikasi ini"), ("Versi UJI", "Versi"), ("sandi UJI", "sandi"), ("database UJI", "database"), ("Database UJI", "Database"), ("spreadsheet UJI", "spreadsheet"), ("Spreadsheet UJI", "Spreadsheet"),
 ]
 outA = head0.replace('href="apple-touch-icon.png"', 'href="apple-touch-icon.png"') + out[len(head):]
 for a, b in APP:
     assert a in outA, ('APP tidak ditemukan', a[:60])
     outA = outA.replace(a, b)
+import re
+outA = re.sub(r'(?<!const)(?<=[A-Za-z>]) UJI(?![A-Za-z_])', '', outA.replace('dari UJI', 'dari aplikasi ini').replace(' ke UJI', ' ke spreadsheet ini'))   # sisa sebutan "UJI" di teks; nama folder "· UJI" & variabel tetap
 assert 'mzu.' not in outA and 'mz-uji' not in outA and '../app/' not in outA, 'sisa penanda uji di app/'
 (repo / 'app/index.html').write_text(outA, encoding='utf-8')
 print('app/index.html', len(outA), 'byte')
