@@ -6,7 +6,7 @@ simpan lewat jalur tulis() (catat tunai, jadikan pindah), dan galat konsol. Hasi
 """
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from potret import buka, tema, tunggu, PERANGKAT  # noqa: E402
+from potret import buka, tema, tunggu, PERANGKAT, HAL, REKAAN  # noqa: E402
 from playwright.sync_api import sync_playwright
 import os
 
@@ -312,6 +312,13 @@ def main():
             kv = it.first.get_attribute('data-n'); it.first.fill('Reviu2026'); it.first.evaluate("e => e.dispatchEvent(new Event('change', {bubbles: true}))"); ev("rvSimpan()"); page.wait_for_timeout(900)
             cek('Kategorikan: tag ikut tersimpan di transaksinya', ev("(S.D.trx.find((t) => t.kvId === %r) || {}).tag" % kv) == 'reviu2026', ev("(S.D.trx.find((t) => t.kvId === %r) || {}).tag" % kv))
         else: cek('Kategorikan: isian tag tampil', False)
+        # buka kunci sungguhan (penyimpanan asli, tanpa tiruan): sandi salah → pesan; sandi benar → terbuka, juga saat mode ikut gaji menyala
+        for gaji in (False, True):
+            c2 = browser.new_context(); q2 = c2.new_page(); q2.route('**/*', lambda r: r.continue_() if r.request.url.startswith('file:') else r.abort()); q2.goto(HAL); tunggu(q2, "typeof S !== 'undefined' && S.scr === 'buatpin'"); q2.add_script_tag(content=REKAAN)
+            q2.evaluate("async (g) => { await SEC.buatPin('sandi1234', {}); await SEC.simpanCfg({ kunciMenit: 10, ssId: 'x'.repeat(30), email: 'a@b.c', awalGaji: g }); await SEC.taruh('snap', { raw: rekaanMZ(), waktu: new Date().toISOString(), title: 'Rekaan', sheets: {} }); }", gaji)
+            q2.reload(); tunggu(q2, "typeof S !== 'undefined' && S.scr === 'pin'"); q2.fill('input[name=p1]', 'salah9999'); q2.keyboard.press('Enter'); q2.wait_for_timeout(700); salah = q2.evaluate("S.scr === 'pin' && !S.busy && /salah/.test(S.err)")
+            q2.fill('input[name=p1]', 'sandi1234'); q2.keyboard.press('Enter'); q2.wait_for_timeout(1500)
+            cek('Buka kunci' + (' (ikut gaji)' if gaji else '') + ': sandi salah diberi tahu, sandi benar membuka aplikasi', salah and q2.evaluate("S.scr === 'app' && !S.busy && !!S.D && !!S.cfg.awalGaji === !!KV.GAJI") and q2.evaluate("!!S.cfg.awalGaji") == gaji, q2.evaluate("[S.scr, S.busy, S.err, S.toast && S.toast.t]")); c2.close()
         # awal bulan ikut gaji (mode coba)
         ev("(() => { S.trx = null; S.rvD = null; S.raw = rekaanMZ(); hitung(); ANTRI.L = []; ke('atur'); S.aturTab = 'awal'; render(); })()"); page.wait_for_timeout(250); raw0 = ev("JSON.stringify(S.raw)"); bl0 = ev("S.D.trx.map((t) => t.bln).join()")
         page.locator('[data-a="aturAwal"][data-v="1"]').tap(); page.wait_for_timeout(300); page.screenshot(path=str(out / 'klik-13-awal.png'))

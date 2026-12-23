@@ -51,6 +51,9 @@ KV.belumPeriode = function (D) {
 };
 KV.rencanaPeriode = function (D) {
   const G = KV.belumPeriode(D), R = { ubah: [], tambah: [], hapusBaris: [] };
+  G.forEach((o) => o.L.forEach((t) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Bulan Transaksi', lama: t.blnS || t.bln, baru: KV.ymTetap(t.tgl), alasan: 'bulan anggaran 25–24' })));
+  return { R, G, n: R.ubah.length };
+};
 /* ---------- mode coba: bulan mulai saat gaji masuk ----------
    Hanya cara membaca: kolom Bulan Transaksi di spreadsheet tetap 25–24, jadi mematikan mode ini mengembalikan semuanya.
    Tagihan, isi paket, dan yang bertaut pinjaman tetap 25–24; kalau ikut gaji, bulan yang gajinya maju bisa memuat dua tagihan yang sama. */
@@ -88,9 +91,6 @@ KV.bandingGaji = function (D, yms) {
       if (g !== s) { if (o[g]) o[g].n++; if (o[s]) o[s].n++; } if (harian) { if (o[s]) o[s].lama += t.bersih; if (o[g]) o[g].baru += t.bersih; } });
   } finally { KV.GAJI = G0; }
   return yms.map((m) => o[m]);
-};
-  G.forEach((o) => o.L.forEach((t) => R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Bulan Transaksi', lama: t.blnS || t.bln, baru: KV.ymTetap(t.tgl), alasan: 'bulan anggaran 25–24' })));
-  return { R, G, n: R.ubah.length };
 };
 
 /* ringkasan per dokumen: hitungan dari baris Konversi + baris Dokumen yang tersimpan */

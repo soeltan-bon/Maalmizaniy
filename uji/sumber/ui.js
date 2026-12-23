@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20261223f';
+const BUILD = 'MZUJI:tahapD-20261224a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -636,6 +636,24 @@ const A = {
     if (await tanya(kunci ? 'Kunci ' + d.akun + ' ' + MZ.ymLabel(d.rekon, 1) : 'Buka kunci ' + d.akun + ' ' + MZ.ymLabel(d.rekon, 1), isi, kunci ? 'Kunci' : 'Buka kunci')) await tulis(K.R, (kunci ? 'Kunci ' : 'Buka kunci ') + d.id);
   }
 };
+/* sesudah kata sandi benar: isi perangkat (sesi Google, gambar, salinan data, antrean, draf) */
+async function bukaIsi() {
+    S.mask = S.cfg.samar !== false;
+    try { G.pakai(await SEC.ambil('tok')); } catch (e) {}
+    try { S.logo = (await SEC.ambil('logo')) || {}; } catch (e) { S.logo = {}; }
+    try { S.gbr = await SEC.ambil('gbr'); } catch (e) { S.gbr = null; } GB.t = 0; await pindahLogoLama();
+    const snap = await SEC.ambil('snap');
+    if (snap) { S.raw = snap.raw; S.waktu = snap.waktu; S.meta = { title: snap.title, sheets: snap.sheets };
+      // mode coba tidak boleh menghalangi membuka aplikasi: bila gagal dihitung, dibuka dengan bulan mulai tanggal 25
+      try { hitung(); } catch (e) { console.error(e); const g = S.cfg.awalGaji; if (g) S.cfg = Object.assign({}, S.cfg, { awalGaji: false });
+        try { if (!g) throw e; hitung(); } catch (e2) { S.raw = null; S.D = null; setTimeout(() => pesan('Salinan data di perangkat ini gagal dibuka (' + e2.message + '). Tekan Sinkron untuk membaca ulang.', true), 400); }   // antrean tetap dimuat di bawah
+        if (S.D) setTimeout(() => pesan('Mode "saat gaji masuk" gagal dihitung, jadi dimatikan dulu.', true), 400); } }
+    try { ANTRI.L = (await SEC.ambil('antri')) || []; } catch (e) { ANTRI.L = []; }
+    try { S.kvc = (await SEC.ambil('kvc')) || null; } catch (e) { S.kvc = null; } try { S.rvD = (await SEC.ambil('rvd')) || {}; } catch (e) { S.rvD = {}; } try { const c = await SEC.ambil('susunCad'); S.susunCad = c ? { waktu: c.waktu } : null; } catch (e) { S.susunCad = null; }
+    G.siapkan();
+    S.busy = ''; S.scr = !S.cfg.ssId ? 'siap' : (G.aktif() || snap) ? 'app' : 'login'; mulaiTimer();
+    if (S.scr === 'app') { if (G.aktif()) { if (ANTRI.L.length) kirimAntri(); else setTimeout(() => sinkron({ diam: true }).catch(() => {}), 50); } else S.perluMasuk = true; }
+}
 const F = {
   sandiPdf(fd) { const t = S.sandiPdf; S.sandiPdf = null; if (t) t.res(String(fd.get('pw') || '')); },
   async buatpin(fd) {
@@ -645,19 +663,9 @@ const F = {
     await SEC.buatPin(p1, { kunciMenit: 10, samar: true }); S.cfg = { kunciMenit: 10, samar: true }; S.err = ''; S.busy = ''; S.scr = 'siap';
   },
   async pin(fd) {
-    S.busy = 'Membuka…'; render();
-    try { S.cfg = await SEC.buka(String(fd.get('p1') || '')); } catch (e) { S.busy = ''; return (S.err = 'Kata sandi salah.'); }
-    S.err = ''; S.mask = S.cfg.samar !== false;
-    try { G.pakai(await SEC.ambil('tok')); } catch (e) {}
-    try { S.logo = (await SEC.ambil('logo')) || {}; } catch (e) { S.logo = {}; }
-    try { S.gbr = await SEC.ambil('gbr'); } catch (e) { S.gbr = null; } GB.t = 0; await pindahLogoLama();
-    const snap = await SEC.ambil('snap');
-    if (snap) { S.raw = snap.raw; S.waktu = snap.waktu; S.meta = { title: snap.title, sheets: snap.sheets }; hitung(); }
-    try { ANTRI.L = (await SEC.ambil('antri')) || []; } catch (e) { ANTRI.L = []; }
-    try { S.kvc = (await SEC.ambil('kvc')) || null; } catch (e) { S.kvc = null; } try { S.rvD = (await SEC.ambil('rvd')) || {}; } catch (e) { S.rvD = {}; } try { const c = await SEC.ambil('susunCad'); S.susunCad = c ? { waktu: c.waktu } : null; } catch (e) { S.susunCad = null; }
-    G.siapkan();
-    S.busy = ''; S.scr = !S.cfg.ssId ? 'siap' : (G.aktif() || snap) ? 'app' : 'login'; mulaiTimer();
-    if (S.scr === 'app') { if (G.aktif()) { if (ANTRI.L.length) kirimAntri(); else setTimeout(() => sinkron({ diam: true }).catch(() => {}), 50); } else S.perluMasuk = true; }
+    S.busy = 'Membuka…'; S.err = ''; render();
+    try { S.cfg = await SEC.buka(String(fd.get('p1') || '')); } catch (e) { S.busy = ''; return (S.err = 'Kata sandi salah. Sandi versi UJI terpisah dari alamat lain; cek juga isian otomatis browser.'); }
+    try { await bukaIsi(); } catch (e) { console.error(e); pesan('Sebagian data di perangkat ini gagal dibuka: ' + e.message, true); S.scr = S.cfg.ssId ? 'app' : 'siap'; } finally { S.busy = ''; }
   },
   async siap(fd) {
     const v = String(fd.get('ss')).trim(), m = /\/d\/([A-Za-z0-9_-]{20,})/.exec(v), id = m ? m[1] : /^[A-Za-z0-9_-]{20,}$/.test(v) ? v : '';
