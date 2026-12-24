@@ -1,6 +1,6 @@
 /* ===== Maalmizaniy · UJI gambar — logo merchant/akun & foto objek =====
    Gambar v8.6 (folder Drive "Maalmizaniy · Gambar", mz='gambar') hanya DIBACA: langsung tampil di uji, tidak pernah diubah/dihapus dari sini.
-   Gambar yang dipasang di uji masuk folder "Maalmizaniy · Gambar · UJI" (mz='gambar-uji'), menang atas gambar v8.6, dan tidak terlihat oleh v8.6.
+   Gambar yang dipasang di sini masuk folder yang sama dengan tanda sendiri (mz='gambar-uji'), menang atas gambar v8.6, dan tidak terlihat oleh v8.6.
    S.gbr = { app: {kunci: {id, mt, d}}, uji: {kunci: {id, mt, d, tunda, hapus}} }, kunci = 'logo:<nama dinormalkan>' | 'foto:<objek>'; disimpan terenkripsi di perangkat. */
 const GB = { jalan: false, t: 0 };
 const kGbr = (j, nama) => j + ':' + (j === 'logo' ? kunciLogo(nama) : String(nama || '').trim()).slice(0, 100);
@@ -25,8 +25,12 @@ async function syncGB(paksa) {
   if (!S.cfg || GB.jalan || !G.driveOk() || (!paksa && Date.now() - GB.t < 5 * 60000)) return;
   GB.jalan = true; GB.err = ''; const P = petaGB(); let n = 0, gagal = 0;
   try {
-    for (const k of Object.keys(P.uji)) await kirimGB(k);
-    const L = await G.daftarGambar(), baru = { app: {}, uji: {} };
+    // 24 Des: folder gambar lama "· UJI" dihapus dari Drive → gambar yang masih ada di perangkat ini diunggah lagi ke "Maalmizaniy · Gambar" (sekali saja)
+    let L = await G.daftarGambar(); const lama = Object.keys(P.uji).filter((k) => P.uji[k].id && !P.uji[k].tunda && P.uji[k].d); let sudah = '1'; try { sudah = localStorage.getItem('mzu.gbrPindah') || ''; } catch (e) {}
+    if (!sudah && lama.length && !L.some((f) => (f.appProperties || {}).mz === 'gambar-uji')) { lama.forEach((k) => { P.uji[k] = { d: P.uji[k].d, tunda: 1 }; }); await simpanGB(); }
+    try { localStorage.setItem('mzu.gbrPindah', '1'); } catch (e) {}
+    const kirim = Object.keys(P.uji).filter((k) => P.uji[k].tunda); for (const k of kirim) await kirimGB(k); if (kirim.length) L = await G.daftarGambar();
+    const baru = { app: {}, uji: {} };
     L.forEach((f) => { const p = f.appProperties || {}; if (!p.kunci) return; const s = p.mz === 'gambar-uji' ? 'uji' : 'app', k = (p.jenis === 'logo' ? 'logo' : 'foto') + ':' + p.kunci; if (!baru[s][k] || f.modifiedTime > baru[s][k].modifiedTime) baru[s][k] = f; });
     ['app', 'uji'].forEach((s) => Object.keys(P[s]).forEach((k) => { if (!baru[s][k] && !P[s][k].tunda) { delete P[s][k]; n++; } }));   // dihapus dari perangkat lain
     const Q = []; ['app', 'uji'].forEach((s) => Object.keys(baru[s]).forEach((k) => { const f = baru[s][k], m = P[s][k]; if (!m || (!m.tunda && (m.id !== f.id || m.mt !== f.modifiedTime))) Q.push([s, k, f]); }));

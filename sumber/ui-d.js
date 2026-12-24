@@ -50,7 +50,32 @@ async function kkTerapkan() {
 A.kkTerap = async () => { await tCoba(async () => { const H = KVK.rencana(S.D, kkP());
   if (!await tanya('Pakai kategori baru?', H.info.n0 + ' subjek lama jadi ' + H.info.n1 + ' subjek baru.\n' + H.info.nT + ' transaksi dan ' + H.info.merch + ' aturan merchant disesuaikan, termasuk di bulan yang dikunci.\n\nTanggal, nominal, akun, dan pasangan koran tidak berubah. Spreadsheet yang berubah: ' + ((S.meta && S.meta.title) || 'yang sedang dibuka') + '. Cadangan dibuat dulu dan disimpan di perangkat ini.', 'Pakai kategori baru')) return;
   await kkTerapkan(); }); };
-function vAturSim() {
+/* sisa versi UJI di perangkat ini (halamannya dihapus 24 Des): pilihan peta kategori, cadangan sebelum kategori baru, dan gambar bisa diambil sekali dengan kata sandi versi itu.
+   Hanya dibaca; penyimpanan lamanya tidak dihapus. */
+const LAMA = { cfg: 'mz' + 'u.cfg', db: 'mz-' + 'uji' };
+const adaLama = () => { try { return !(S.cfg || {}).ujiAmbil && !!localStorage.getItem(LAMA.cfg); } catch (e) { return false; } };
+async function bukaLama(sandi) {
+  const u8 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), c = JSON.parse(localStorage.getItem(LAMA.cfg)), dasar = await crypto.subtle.importKey('raw', new TextEncoder().encode(sandi), 'PBKDF2', false, ['deriveKey']);
+  const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u8(c.salt), iterations: 250000, hash: 'SHA-256' }, dasar, { name: 'AES-GCM', length: 256 }, false, ['decrypt']), buka = async (b) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8(b.iv) }, k, u8(b.ct))));
+  let cfg; try { cfg = await buka(c.box); } catch (e) { throw new Error('Kata sandi versi lama salah.'); }
+  const db = await new Promise((res, rej) => { const r = indexedDB.open(LAMA.db, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const ambil = async (n) => { const b = await new Promise((res, rej) => { const q = db.transaction('kv', 'readonly').objectStore('kv').get(n); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); return b ? buka(b) : null; };
+  return { cfg, ambil, tutup: () => db.close() };
+}
+F.lamaAmbil = async (fd) => { await tCoba(async () => {
+  const o = await bukaLama(String(fd.get('p1') || '')), hasil = []; try {
+    const P = o.cfg.petaKat, n = P ? Object.keys(P.ang || {}).length + Object.keys(P.merch || {}).length : 0, baru = { ujiAmbil: true }, P0 = kkP(), siap = KVK.siap(S.D);
+    if (n && !siap) { baru.petaKat = { ang: Object.assign({}, P0.ang, P.ang), merch: Object.assign({}, P0.merch, P.merch), tag: Object.assign({}, P0.tag, P.tag) }; hasil.push(n + ' pilihan kategori'); }
+    if (o.cfg.cadTetap && !(S.cfg || {}).cadTetap) { const c = await o.ambil(o.cfg.cadTetap); if (c) { await SEC.taruh(o.cfg.cadTetap, c); baru.cadTetap = o.cfg.cadTetap; hasil.push('cadangan sebelum kategori baru'); } }
+    const g = await o.ambil('gbr'), PG = petaGB(); let ng = 0; if (g) Object.keys(g.uji || {}).forEach((k) => { const m = g.uji[k]; if (m.d && !m.hapus && !PG.uji[k] && !PG.app[k]) { PG.uji[k] = { d: m.d, tunda: 1 }; ng++; } }); if (ng) { await simpanGB(); hasil.push(ng + ' logo & foto'); }
+    const a = (await o.ambil('antri')) || [];
+    S.cfg = Object.assign({}, S.cfg, baru); await SEC.simpanCfg(S.cfg);
+    if (a.length) await tanya('Ada perubahan yang belum terkirim', 'Versi lama masih menyimpan ' + a.length + ' perubahan yang belum sampai ke spreadsheet:\n· ' + a.map((j) => j.label).join('\n· ') + '\n\nPerubahan ini tidak ikut diambil. Ulangi di sini bila masih perlu.', 'Mengerti');
+    pesan(hasil.length ? 'Diambil dari versi lama: ' + hasil.join(', ') + '.' : 'Tidak ada yang perlu diambil dari versi lama.');
+  } finally { o.tutup(); } }); };
+const vLamaAmbil = () => (adaLama() ? '<form class="card kvk-lama" data-f="lamaAmbil"><span><b>Ambil pilihan dari versi uji</b><small class="t-muted">Peta kategori, cadangan, dan gambar yang tersimpan di perangkat ini. Isi kata sandi versi uji.</small></span><input type="password" name="p1" autocomplete="off" placeholder="Kata sandi versi uji" required><button class="btn">Ambil</button></form>' : '');
+function vAturSim() { return vLamaAmbil() + vAturSimIsi(); }
+function vAturSimIsi() {
   if (KVK.siap(S.D)) { const c = (S.cfg || {}).cadTetap; return '<section class="card kvo-kartu"><div class="kvo-kep"><b>Kategori baru sudah dipakai</b><span class="t-muted sm">' + S.D.ang.filter((a) => KVK.by[KVK.kunci(a)]).length + ' subjek' + (ANTRI.L.length ? ' · ' + ANTRI.L.length + ' bagian masih dikirim' : '') + '</span></div><p class="kvo-p t-muted">Ubah nama atau tambah subjek di menu Anggaran.' + (c ? ' Untuk kembali ke kategori lama: tab Cadangan & pemulihan, pilih cadangan ' + esc(waktuCad(c)) + '. Perubahan sesudahnya ikut hilang.' : '') + '</p></section>'; }
   const M = KVK.pratinjau(S.D, kkP()), s = S.kkS || (M.nPerlu ? 'perlu' : 'hasil'), n = 40 + (S.kkN || 0), L = s === 'perlu' ? M.L.filter((o) => o.perlu) : s === 'cek' ? M.L.filter((o) => !o.perlu && o.asal === 'cek') : M.L, pct = M.nT ? Math.floor((M.nT - M.belum) / M.nT * 100) : 100, ada = Object.values(kkP()).some((o) => o && Object.keys(o).length);
   const kpi = [['Subjek', '<b class="num">' + M.L.length + '</b> <span class="t-muted">→</span> <b class="num t-ok">' + M.nPakai + '</b>'], ['Transaksi terpetakan', '<b class="num">' + pct + '%</b>'], ['Perlu dipilih', '<b class="num' + (M.nPerlu ? ' t-warn' : '') + '">' + M.nPerlu + '</b>'], ['Tag dari objek', '<b class="num">' + M.tag.length + '</b>']];

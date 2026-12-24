@@ -1,20 +1,20 @@
-"""uji/alat/potret.py — potret halaman uji dengan data rekaan (tanpa login, tanpa data asli).
+"""alat/potret.py — potret halaman uji dengan data rekaan (tanpa login, tanpa data asli).
 
 Pakai (dari folder repo):
-    python3 uji/alat/potret.py OUT_DIR [view,view,...] [--perangkat laptop,ipad,hp] [--tema gelap,terang] [--klik]
+    python3 alat/potret.py OUT_DIR [view,view,...] [--perangkat laptop,ipad,hp] [--tema gelap,terang] [--klik]
 
-- Membuka uji/index.html di Chrome tanpa layar (Playwright), mengisi S.raw dengan rekaanMZ() (uji/alat/rekaan.js),
+- Membuka app/index.html di Chrome tanpa layar (Playwright), mengisi S.raw dengan rekaanMZ() (alat/rekaan.js),
   lalu hitung() + render(). Penyimpanan & Google dimatikan (SEC.taruh dsb. jadi no-op), jadi tidak ada yang terkirim.
 - Menyimpan OUT_DIR/<perangkat>-<tema>-<view>.png dan melaporkan galat konsol halaman.
-- --klik: menjalankan uji/alat/klik.py (cek klik dasar) sesudah potret.
+- --klik: menjalankan alat/klik.py (cek klik dasar) sesudah potret.
 Chrome: /usr/bin/google-chrome bila ada; kalau tidak, chromium bawaan Playwright (playwright install chromium).
 """
 import sys, os, pathlib, json
 from playwright.sync_api import sync_playwright
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
-HAL = pathlib.Path(os.environ.get('MZ_HAL') or (REPO / 'uji/index.html')).resolve().as_uri()   # MZ_HAL = halaman lain (mis. build lama untuk dibandingkan)
-REKAAN = (REPO / 'uji/alat/rekaan.js').read_text(encoding='utf-8')
+REPO = pathlib.Path(__file__).resolve().parents[1]
+HAL = pathlib.Path(os.environ.get('MZ_HAL') or (REPO / 'app/index.html')).resolve().as_uri()   # MZ_HAL = halaman lain (mis. build lama untuk dibandingkan)
+REKAAN = (REPO / 'alat/rekaan.js').read_text(encoding='utf-8')
 PERANGKAT = {
     'laptop': dict(viewport={'width': 1440, 'height': 900}, device_scale_factor=1),
     'ipad': dict(viewport={'width': 1024, 'height': 1366}, device_scale_factor=1, has_touch=True, is_mobile=False),

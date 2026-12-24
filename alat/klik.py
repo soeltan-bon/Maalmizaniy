@@ -1,6 +1,6 @@
-"""uji/alat/klik.py — coba klik & ketik sungguhan di halaman uji dengan data rekaan (Playwright, tanpa jaringan).
+"""alat/klik.py — coba klik & ketik sungguhan di halaman uji dengan data rekaan (Playwright, tanpa jaringan).
 
-Pakai (dari folder repo):  python3 uji/alat/klik.py [OUT_DIR]
+Pakai (dari folder repo):  python3 alat/klik.py [OUT_DIR]
 Yang dicoba: isian + Enter (catat cepat Beranda, kalkulator nominal), pemilih kategori (ketik + Enter), Esc & klik di luar,
 simpan lewat jalur tulis() (catat tunai, jadikan pindah), dan galat konsol. Hasil: daftar LULUS/GAGAL + potret di OUT_DIR.
 """
@@ -319,6 +319,20 @@ def main():
             q2.reload(); tunggu(q2, "typeof S !== 'undefined' && S.scr === 'pin'"); q2.fill('input[name=p1]', 'salah9999'); q2.keyboard.press('Enter'); q2.wait_for_timeout(700); salah = q2.evaluate("S.scr === 'pin' && !S.busy && /salah/.test(S.err)")
             q2.fill('input[name=p1]', 'sandi1234'); q2.keyboard.press('Enter'); q2.wait_for_timeout(1500)
             cek('Buka kunci' + (' (ikut gaji)' if gaji else '') + ': sandi salah diberi tahu, sandi benar membuka aplikasi', salah and q2.evaluate("S.scr === 'app' && !S.busy && !!S.D && !!S.cfg.awalGaji === !!KV.GAJI") and q2.evaluate("!!S.cfg.awalGaji") == gaji, q2.evaluate("[S.scr, S.busy, S.err, S.toast && S.toast.t]")); c2.close()
+        # hubungkan spreadsheet berjudul "Maalmizaniy_Dbase" → langsung masuk; data versi uji lama bisa diambil; gambar lama diunggah lagi
+        c2 = browser.new_context(); q2 = c2.new_page(); q2.route('**/*', lambda r: r.continue_() if r.request.url.startswith('file:') else r.abort()); q2.goto(HAL); tunggu(q2, "typeof S !== 'undefined' && S.scr === 'buatpin'"); q2.add_script_tag(content=REKAAN)
+        q2.evaluate("""async () => { await SEC.buatPin('sandilama1', {}); await SEC.simpanCfg({ petaKat: { ang: { ZZ1: 'Keluar|Rumah|Belanja Bulanan' }, merch: {}, tag: {} }, cadTetap: 'cad:1' }); await SEC.taruh('cad:1', { label: 'lama', raw: {} }); await SEC.taruh('gbr', { app: {}, uji: { 'logo:rekaan': { id: 'x', d: 'data:image/png;base64,iVBORw0KGgo=' } } });
+          localStorage.setItem('mz' + 'u.cfg', localStorage.getItem('mz6.cfg')); const buka = (n) => new Promise((r) => { const q = indexedDB.open(n, 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => r(q.result); }), a = await buka('mz6'), b = await buka('mz-' + 'uji');
+          for (const k of ['cad:1', 'gbr']) { const v = await new Promise((r) => { const q = a.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => r(q.result); }); await new Promise((r) => { const t = b.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = r; }); } await SEC.lupa();
+          S.cfg = { kunciMenit: 10 }; await SEC.buatPin('sandibaru1', S.cfg); S.scr = 'siap'; G.logout = () => {}; G.login = async () => {}; G.email = async () => 'a@b.c'; G.sesi = () => null; G.meta = async () => ({ title: 'Maalmizaniy_Dbase', sheets: Object.fromEntries(SHEETS.map((n, i) => [n, i])) }); sinkron = async () => { S.raw = rekaanMZ(); hitung(); }; render(); }""")
+        q2.fill('input[name=ss]', 'https://docs.google.com/spreadsheets/d/' + 'a' * 30 + '/edit'); q2.keyboard.press('Enter'); q2.wait_for_timeout(700)
+        cek('Hubungkan spreadsheet "Maalmizaniy_Dbase": langsung masuk, tidak macet', q2.evaluate("S.scr === 'app' && !S.busy && !S.tanya && !!S.D"), q2.evaluate("[S.scr, S.busy, S.err, S.tanya && S.tanya.judul]"))
+        q2.evaluate("(() => { S.busy = 'Memeriksa…'; tanya('Judul', 'Isi', 'Ok'); })()"); cek('Pertanyaan tidak pernah tertutup layar tunggu', q2.locator('.busy').count() == 0 and q2.locator('.modal').count() == 1); q2.evaluate("(() => { S.busy = ''; A.tanyaJawab({ dataset: { v: '0' } }); ke('atur'); S.aturTab = 'sim'; render(); })()"); q2.wait_for_timeout(200)
+        q2.screenshot(path=str(out / 'klik-14-lama.png')); q2.fill('[data-f="lamaAmbil"] input', 'salah12345'); q2.click('[data-f="lamaAmbil"] .btn'); q2.wait_for_timeout(700); s1 = q2.evaluate("(S.toast || {}).t || ''")
+        q2.fill('[data-f="lamaAmbil"] input', 'sandilama1'); q2.click('[data-f="lamaAmbil"] .btn'); q2.wait_for_timeout(900)
+        cek('Ambil dari versi uji: sandi salah ditolak; pilihan kategori, cadangan, gambar terambil; versi lama tidak dihapus', 'salah' in s1 and q2.evaluate("(async () => S.cfg.petaKat.ang.ZZ1 && S.cfg.cadTetap === 'cad:1' && !!(await SEC.ambil('cad:1')) && !!S.gbr.uji['logo:rekaan'].tunda && !adaLama() && !!localStorage.getItem('mz' + 'u.cfg'))()"), [s1, q2.evaluate("(S.toast || {}).t")])
+        q2.evaluate("""async () => { window.naik = []; localStorage.removeItem('mz6.gbrPindah'); S.gbr = { app: {}, uji: { 'logo:rekaan': { id: 'terhapus', mt: '1', d: 'data:image/png;base64,iVBORw0KGgo=' } } }; let ada = []; G.driveOk = () => true; G.daftarGambar = async () => ada; G.unggahGambar = async (b, j, k, id) => { naik.push([j, k, id || '']); ada = [{ id: 'baru', modifiedTime: '2', appProperties: { mz: 'gambar-uji', jenis: j, kunci: k } }]; return { id: 'baru', modifiedTime: '2' }; }; await syncGB(true); }""")
+        cek('Gambar yang foldernya dihapus dari Drive diunggah lagi sebagai berkas baru, tidak hilang dari perangkat', q2.evaluate("naik.length === 1 && naik[0][2] === '' && S.gbr.uji['logo:rekaan'].id === 'baru'"), q2.evaluate("JSON.stringify([naik, S.gbr])")); c2.close()
         # awal bulan ikut gaji (mode coba)
         ev("(() => { S.trx = null; S.rvD = null; S.raw = rekaanMZ(); hitung(); ANTRI.L = []; ke('atur'); S.aturTab = 'awal'; render(); })()"); page.wait_for_timeout(250); raw0 = ev("JSON.stringify(S.raw)"); bl0 = ev("S.D.trx.map((t) => t.bln).join()")
         page.locator('[data-a="aturAwal"][data-v="1"]').tap(); page.wait_for_timeout(300); page.screenshot(path=str(out / 'klik-13-awal.png'))

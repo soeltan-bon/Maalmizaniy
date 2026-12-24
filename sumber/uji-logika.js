@@ -6,8 +6,8 @@ vm.runInContext(sc[0]+'\n'+sc[1]+'\nthis.MZ=MZ;this.IMPOR=IMPOR;this.KV=KV;this.
 const {MZ,IMPOR,KV,KVB,KVC,KVT,KVA,KVP,KVS,KVO,IMPB,KVL,KVX,KVH,KVD,KVK,JALUR,ATURAN,XLS}=ctx; let ok=0,fail=0; const cek=(n,c,x)=>{if(c)ok++;else{fail++;console.log('GAGAL:',n,x||'');}};
 const H=(n)=>MZ.SCHEMA[n];
 /* ===== uji-logika · pelari =====
-   Berkas uji ada di uji/sumber/uji/NN-nama.js, dijalankan berurutan dalam SATU cakupan (berkas belakang boleh memakai data berkas depan).
-   Pakai: node uji/sumber/uji-logika.js uji/index.html [kata]
+   Berkas uji ada di sumber/uji/NN-nama.js, dijalankan berurutan dalam SATU cakupan (berkas belakang boleh memakai data berkas depan).
+   Pakai: node sumber/uji-logika.js app/index.html [kata]
    kata (opsional) = berhenti sesudah berkas pertama yang namanya mengandung kata itu (berkas sebelumnya ikut dijalankan karena datanya dipakai). */
 const path=require('path'), dirU=path.join(__dirname,'uji'), semua=fs.readdirSync(dirU).filter(f=>/^\d\d-.*\.js$/.test(f)).sort();
 const pilih=process.argv[3], sampai=pilih?semua.findIndex(f=>f.includes(pilih)):semua.length-1;

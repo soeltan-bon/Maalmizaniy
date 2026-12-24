@@ -1,8 +1,8 @@
-> **Sejak 21 Des 2026 `app/` = aplikasi harian hasil rakitan ini.** `build.py` menulis `uji/index.html` DAN `app/index.html` dari sumber yang sama (perbedaan app ada di daftar `APP` di akhir `build.py`: penyimpanan `mz6`, jalur aset, label). Spreadsheet harian = "Maalmizaniy_Dbase_UJI". v8.6 lama dipindah utuh ke `app/v86/` (penyimpanan `mz5`, spreadsheet asli) dan sumber intinya dibaca dari `app/v86/index.src.html`. Halaman `uji/` tetap ada untuk mencoba perubahan, dengan penyimpanan `mzu` — arahkan ke SALINAN spreadsheet sebelum menguji, karena spreadsheet UJI kini data harian.
+> **Sejak 24 Des 2026 halaman `uji/` tidak dipakai lagi.** `build.py` hanya menulis `app/index.html`; diuji di sini dengan data rekaan, lalu dikirim setelah disetujui. Sisa penanda `mzu`/`UJI` di sumber diganti oleh daftar APP di `build.py`.
 
 # Sumber halaman uji
 
-`uji/index.html` dirakit dari bagian-bagian ini, bukan ditulis tangan:
+`app/index.html` dirakit dari bagian-bagian ini, bukan ditulis tangan:
 
 - **v8.6 (`app/index.src.html`)** → `<head>`, CSS, dan inti MZ / IMPB / IMPOR / SEC / G, dengan perubahan kecil yang dicatat di `build.py` (bagian PATCH).
 - **`kv.js`** → logika Konversi-A (status koran, hapus/timpa, kunci per akun-bulan, pindah antar-koran — termasuk pasangan berbiaya, mis. top up GoPay 201.000 → 200.000).
@@ -40,18 +40,18 @@
 
 Merakit ulang (dari folder repo):
 
-    python3 uji/sumber/build.py . uji/sumber
+    python3 sumber/build.py . sumber
 
-Uji logika (Node) — berkas per modul di `uji/sumber/uji/NN-nama.js`, dijalankan berurutan dalam satu cakupan:
+Uji logika (Node) — berkas per modul di `sumber/uji/NN-nama.js`, dijalankan berurutan dalam satu cakupan:
 
-    node uji/sumber/uji-logika.js uji/index.html            # semua
-    node uji/sumber/uji-logika.js uji/index.html pinjaman   # sampai berkas yang namanya memuat "pinjaman"
+    node sumber/uji-logika.js app/index.html            # semua
+    node sumber/uji-logika.js app/index.html pinjaman   # sampai berkas yang namanya memuat "pinjaman"
 
-Potret & coba klik (Playwright + Chrome, data rekaan dari `uji/alat/rekaan.js`, tanpa jaringan & tanpa data asli):
+Potret & coba klik (Playwright + Chrome, data rekaan dari `alat/rekaan.js`, tanpa jaringan & tanpa data asli):
 
-    python3 uji/alat/potret.py OUT [beranda,transaksi,…] [--perangkat=laptop,ipad,hp] [--tema=gelap,terang]
-    python3 uji/alat/klik.py OUT
-    MZ_HAL=/jalur/build-lama.html python3 uji/alat/potret.py OUT_LAMA   # untuk dibandingkan piksel dengan build baru
+    python3 alat/potret.py OUT [beranda,transaksi,…] [--perangkat=laptop,ipad,hp] [--tema=gelap,terang]
+    python3 alat/klik.py OUT
+    MZ_HAL=/jalur/build-lama.html python3 alat/potret.py OUT_LAMA   # untuk dibandingkan piksel dengan build baru
 
 Header & bilah saringan (17 Des) mengikuti RTM DEU Report: menu di header, periode + saringan + cari di bilah kedua, keadaan FILTER AKTIF oranye (kelas `kvn-`).
 

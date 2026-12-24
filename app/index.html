@@ -2574,6 +2574,8 @@ html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,
 @media (max-width:369px){#app .kvn-menu button{font-size:12.5px}}
 @media (max-width:699px){#app .kvh-cepat>.btn.pri{grid-column:1/-1;justify-content:center}}
 @media (max-width:1499px) and (min-width:1366px){#app .kvn-menu button{padding:0 11px;gap:7px;font-size:15px}#app .kvn-brand .kv-sub{max-width:160px}}
+.kvk-lama{display:flex;align-items:center;gap:12px;margin:0;padding:12px 16px}.kvk-lama>span{flex:1;min-width:0}.kvk-lama small{display:block;font-size:12.5px;margin-top:2px}.kvk-lama input{width:230px;height:38px}
+@media (max-width:699px){.kvk-lama{flex-direction:column;align-items:stretch}.kvk-lama input{width:100%;height:44px}.kvk-lama .btn{min-height:44px;justify-content:center}}
 </style>
 </head>
 <body>
@@ -4575,7 +4577,7 @@ const G = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/spreadsheets openid email';
   const API = 'https://sheets.googleapis.com/v4/spreadsheets/';
   let token = null, exp = 0, client = null, scopes = '';
-  const SC_DRIVE = 'https://www.googleapis.com/auth/drive.file', DRIVE = 'https://www.googleapis.com/drive/v3/files', DIR_NAMA = 'Maalmizaniy · Bukti pembayaran · UJI';
+  const SC_DRIVE = 'https://www.googleapis.com/auth/drive.file', DRIVE = 'https://www.googleapis.com/drive/v3/files', DIR_NAMA = 'Maalmizaniy · Bukti pembayaran';
 
   function gis() {
     if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
@@ -4639,7 +4641,7 @@ const G = (() => {
   }
   /* Gambar (foto objek/orang & logo merchant) di folder Drive "Maalmizaniy · Gambar" — satu file per gambar, ditandai appProperties
      {mz:'gambar', jenis:'foto'|'logo', kunci:<nama>} sehingga perangkat lain menemukannya lewat daftar (izin drive.file: hanya file buatan aplikasi ini). */
-  const DIR_GBR = 'Maalmizaniy · Gambar · UJI';
+  const DIR_GBR = 'Maalmizaniy · Gambar';
   async function unggahGambar(blob, jenis, kunci, id) {
     const b = 'mzg' + Date.now().toString(36), meta = { name: jenis + ' · ' + kunci + (blob.type === 'image/png' ? '.png' : '.jpg'), appProperties: { mz: 'gambar-uji', jenis, kunci: String(kunci).slice(0, 100) } };
     if (!id) meta.parents = [await folder(DIR_GBR, 'mz6.gbrDir')];
@@ -8453,7 +8455,7 @@ JALUR.MAKS = 6;   // pengaman: langkah sesudah idempoten, jadi biasanya selesai 
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz6", localStorage "mz6.*". */
 'use strict';
-const BUILD = 'MZ:tahapD-20261224a';
+const BUILD = 'MZ:tahapD-20261224b';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -8747,7 +8749,7 @@ function vKunciLayar() {
 }
 function vSiap() {
   return '<div class="lock"><form class="card lockc" data-f="siap" style="text-align:left"><b style="font-size:var(--fs-title)">Hubungkan spreadsheet</b>' +
-    '<div class="sm">Tempel tautan spreadsheet harian Anda (Maalmizaniy_Dbase_UJI). Aplikasi hanya membaca, dan menulis saat Anda menyimpan.</div>' +
+    '<div class="sm">Tempel tautan spreadsheet harian Anda (Maalmizaniy_Dbase). Aplikasi hanya membaca, dan menulis saat Anda menyimpan.</div>' +
     '<input type="text" name="ss" placeholder="https://docs.google.com/spreadsheets/d/…" value="' + esc(S.cfg && S.cfg.ssId || '') + '" required style="letter-spacing:0;font-size:var(--fs-body);text-align:left;height:36px">' +
     (S.err ? '<div class="out">' + esc(S.err) + '</div>' : '') + '<button class="btn pri" style="justify-content:center;height:40px">Masuk Google &amp; hubungkan</button></form></div>';
 }
@@ -8961,7 +8963,7 @@ function render() {
     }
  } catch (e) { console.error(e); S.notif = false; S.lKoran = null; S.form = null; S.tU = null; S.catat = null; S.agL = null; S.lL = null; S.xL = null; S.agE = null; S.pk = null; h = '<main><div class="card pad out">Gagal menampilkan: ' + esc(e.message) + '</div></main>'; }
   if (ANTRI.err && S.scr === 'app') h += '<div class="antri-err" role="alert"><b>' + ANTRI.L.length + ' perubahan belum terkirim</b><span>' + esc(ANTRI.err) + '</span><button class="btn" data-a="antriCoba">Coba lagi</button><button class="btn" data-a="antriBuang" style="color:var(--color-danger)">Buang &amp; muat ulang</button></div>';
-  if (S.busy) h += '<div class="busy">' + esc(S.busy) + '</div>';
+  if (S.busy && !S.tanya) h += '<div class="busy">' + esc(S.busy) + '</div>';
   if (S.scr === 'app' && h.indexOf('<div class="dr-h">') >= 0) { const mt = S.mask ? 'Tampilkan nominal' : 'Samarkan nominal';
     h = h.split('<div class="dr-h">').join('<div class="dr-h kv-drh"><button class="ib kv-mata' + (S.mask ? ' on' : '') + '" data-a="mask" title="' + mt + '" aria-label="' + mt + '" aria-pressed="' + !!S.mask + '">' + SVG(S.mask ? '<path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7a12 12 0 0 1-2.4 3.4M6.6 6.6A12 12 0 0 0 2 12c1 2.5 5 7 10 7a9.7 9.7 0 0 0 4.5-1.1"/>' : '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', 17) + '</button>'); }
   if (S.sandiPdf) h += '<div class="modal-bg" style="z-index:95"><form class="modal" data-f="sandiPdf" role="dialog" aria-modal="true"><b style="font-size:var(--fs-card-title)">Password PDF</b><div class="sm" style="margin:6px 0 10px">' + esc(S.sandiPdf.nama) + (S.sandiPdf.salah ? ' — <b class="out">password salah, coba lagi</b>' : ' terkunci password (biasanya dari bank).') + '</div><input type="password" name="pw" autocomplete="off" autofocus required style="width:100%;height:40px"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button type="button" class="btn" data-a="sandiPdfBatal">Lewati file ini</button><button class="btn pri">Buka</button></div></form></div>';
@@ -9114,7 +9116,7 @@ const F = {
   },
   async pin(fd) {
     S.busy = 'Membuka…'; S.err = ''; render();
-    try { S.cfg = await SEC.buka(String(fd.get('p1') || '')); } catch (e) { S.busy = ''; return (S.err = 'Kata sandi salah. Sandi aplikasi ini terpisah dari alamat lain; cek juga isian otomatis browser.'); }
+    try { S.cfg = await SEC.buka(String(fd.get('p1') || '')); } catch (e) { S.busy = ''; return (S.err = 'Kata sandi salah. Cek juga isian otomatis browser: sandinya mungkin dari alamat lain.'); }
     try { await bukaIsi(); } catch (e) { console.error(e); pesan('Sebagian data di perangkat ini gagal dibuka: ' + e.message, true); S.scr = S.cfg.ssId ? 'app' : 'siap'; } finally { S.busy = ''; }
   },
   async siap(fd) {
@@ -9129,7 +9131,6 @@ const F = {
       const meta = await G.meta(id);
       const hilang = SHEETS.filter((n) => meta.sheets[n] == null && !MZ.OPSIONAL.includes(n));
       if (hilang.length) throw new Error('Sheet tidak ditemukan: ' + hilang.join(', '));
-      if (/dbase/i.test(meta.title) && !/uji/i.test(meta.title) && !await tanya('Ini spreadsheet asli?', 'Judulnya "' + meta.title + '". Versi sebaiknya memakai spreadsheet, bukan database harian. Tetap hubungkan?', 'Tetap hubungkan', true)) { S.busy = ''; return; }
       S.cfg = Object.assign({}, S.cfg, { ssId: id, email: em }); await SEC.simpanCfg(S.cfg);
       S.scr = 'app'; S.err = ''; await sinkron(); mulaiTimer();
     } catch (e) { S.err = e.message; } finally { S.busy = ''; }
@@ -11231,7 +11232,7 @@ function notifA() {
 
 /* ===== Maalmizaniy · UJI gambar — logo merchant/akun & foto objek =====
    Gambar v8.6 (folder Drive "Maalmizaniy · Gambar", mz='gambar') hanya DIBACA: langsung tampil di uji, tidak pernah diubah/dihapus dari sini.
-   Gambar yang dipasang di uji masuk folder "Maalmizaniy · Gambar · UJI" (mz='gambar-uji'), menang atas gambar v8.6, dan tidak terlihat oleh v8.6.
+   Gambar yang dipasang di sini masuk folder yang sama dengan tanda sendiri (mz='gambar-uji'), menang atas gambar v8.6, dan tidak terlihat oleh v8.6.
    S.gbr = { app: {kunci: {id, mt, d}}, uji: {kunci: {id, mt, d, tunda, hapus}} }, kunci = 'logo:<nama dinormalkan>' | 'foto:<objek>'; disimpan terenkripsi di perangkat. */
 const GB = { jalan: false, t: 0 };
 const kGbr = (j, nama) => j + ':' + (j === 'logo' ? kunciLogo(nama) : String(nama || '').trim()).slice(0, 100);
@@ -11256,8 +11257,12 @@ async function syncGB(paksa) {
   if (!S.cfg || GB.jalan || !G.driveOk() || (!paksa && Date.now() - GB.t < 5 * 60000)) return;
   GB.jalan = true; GB.err = ''; const P = petaGB(); let n = 0, gagal = 0;
   try {
-    for (const k of Object.keys(P.uji)) await kirimGB(k);
-    const L = await G.daftarGambar(), baru = { app: {}, uji: {} };
+    // 24 Des: folder gambar lama "· UJI" dihapus dari Drive → gambar yang masih ada di perangkat ini diunggah lagi ke "Maalmizaniy · Gambar" (sekali saja)
+    let L = await G.daftarGambar(); const lama = Object.keys(P.uji).filter((k) => P.uji[k].id && !P.uji[k].tunda && P.uji[k].d); let sudah = '1'; try { sudah = localStorage.getItem('mz6.gbrPindah') || ''; } catch (e) {}
+    if (!sudah && lama.length && !L.some((f) => (f.appProperties || {}).mz === 'gambar-uji')) { lama.forEach((k) => { P.uji[k] = { d: P.uji[k].d, tunda: 1 }; }); await simpanGB(); }
+    try { localStorage.setItem('mz6.gbrPindah', '1'); } catch (e) {}
+    const kirim = Object.keys(P.uji).filter((k) => P.uji[k].tunda); for (const k of kirim) await kirimGB(k); if (kirim.length) L = await G.daftarGambar();
+    const baru = { app: {}, uji: {} };
     L.forEach((f) => { const p = f.appProperties || {}; if (!p.kunci) return; const s = p.mz === 'gambar-uji' ? 'uji' : 'app', k = (p.jenis === 'logo' ? 'logo' : 'foto') + ':' + p.kunci; if (!baru[s][k] || f.modifiedTime > baru[s][k].modifiedTime) baru[s][k] = f; });
     ['app', 'uji'].forEach((s) => Object.keys(P[s]).forEach((k) => { if (!baru[s][k] && !P[s][k].tunda) { delete P[s][k]; n++; } }));   // dihapus dari perangkat lain
     const Q = []; ['app', 'uji'].forEach((s) => Object.keys(baru[s]).forEach((k) => { const f = baru[s][k], m = P[s][k]; if (!m || (!m.tunda && (m.id !== f.id || m.mt !== f.modifiedTime))) Q.push([s, k, f]); }));
@@ -11496,7 +11501,32 @@ async function kkTerapkan() {
 A.kkTerap = async () => { await tCoba(async () => { const H = KVK.rencana(S.D, kkP());
   if (!await tanya('Pakai kategori baru?', H.info.n0 + ' subjek lama jadi ' + H.info.n1 + ' subjek baru.\n' + H.info.nT + ' transaksi dan ' + H.info.merch + ' aturan merchant disesuaikan, termasuk di bulan yang dikunci.\n\nTanggal, nominal, akun, dan pasangan koran tidak berubah. Spreadsheet yang berubah: ' + ((S.meta && S.meta.title) || 'yang sedang dibuka') + '. Cadangan dibuat dulu dan disimpan di perangkat ini.', 'Pakai kategori baru')) return;
   await kkTerapkan(); }); };
-function vAturSim() {
+/* sisa aplikasi ini di perangkat ini (halamannya dihapus 24 Des): pilihan peta kategori, cadangan sebelum kategori baru, dan gambar bisa diambil sekali dengan kata sandi versi itu.
+   Hanya dibaca; penyimpanan lamanya tidak dihapus. */
+const LAMA = { cfg: 'mz' + 'u.cfg', db: 'mz-' + 'uji' };
+const adaLama = () => { try { return !(S.cfg || {}).ujiAmbil && !!localStorage.getItem(LAMA.cfg); } catch (e) { return false; } };
+async function bukaLama(sandi) {
+  const u8 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), c = JSON.parse(localStorage.getItem(LAMA.cfg)), dasar = await crypto.subtle.importKey('raw', new TextEncoder().encode(sandi), 'PBKDF2', false, ['deriveKey']);
+  const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u8(c.salt), iterations: 250000, hash: 'SHA-256' }, dasar, { name: 'AES-GCM', length: 256 }, false, ['decrypt']), buka = async (b) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8(b.iv) }, k, u8(b.ct))));
+  let cfg; try { cfg = await buka(c.box); } catch (e) { throw new Error('Kata sandi versi lama salah.'); }
+  const db = await new Promise((res, rej) => { const r = indexedDB.open(LAMA.db, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const ambil = async (n) => { const b = await new Promise((res, rej) => { const q = db.transaction('kv', 'readonly').objectStore('kv').get(n); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); return b ? buka(b) : null; };
+  return { cfg, ambil, tutup: () => db.close() };
+}
+F.lamaAmbil = async (fd) => { await tCoba(async () => {
+  const o = await bukaLama(String(fd.get('p1') || '')), hasil = []; try {
+    const P = o.cfg.petaKat, n = P ? Object.keys(P.ang || {}).length + Object.keys(P.merch || {}).length : 0, baru = { ujiAmbil: true }, P0 = kkP(), siap = KVK.siap(S.D);
+    if (n && !siap) { baru.petaKat = { ang: Object.assign({}, P0.ang, P.ang), merch: Object.assign({}, P0.merch, P.merch), tag: Object.assign({}, P0.tag, P.tag) }; hasil.push(n + ' pilihan kategori'); }
+    if (o.cfg.cadTetap && !(S.cfg || {}).cadTetap) { const c = await o.ambil(o.cfg.cadTetap); if (c) { await SEC.taruh(o.cfg.cadTetap, c); baru.cadTetap = o.cfg.cadTetap; hasil.push('cadangan sebelum kategori baru'); } }
+    const g = await o.ambil('gbr'), PG = petaGB(); let ng = 0; if (g) Object.keys(g.uji || {}).forEach((k) => { const m = g.uji[k]; if (m.d && !m.hapus && !PG.uji[k] && !PG.app[k]) { PG.uji[k] = { d: m.d, tunda: 1 }; ng++; } }); if (ng) { await simpanGB(); hasil.push(ng + ' logo & foto'); }
+    const a = (await o.ambil('antri')) || [];
+    S.cfg = Object.assign({}, S.cfg, baru); await SEC.simpanCfg(S.cfg);
+    if (a.length) await tanya('Ada perubahan yang belum terkirim', 'Versi lama masih menyimpan ' + a.length + ' perubahan yang belum sampai ke spreadsheet:\n· ' + a.map((j) => j.label).join('\n· ') + '\n\nPerubahan ini tidak ikut diambil. Ulangi di sini bila masih perlu.', 'Mengerti');
+    pesan(hasil.length ? 'Diambil dari versi lama: ' + hasil.join(', ') + '.' : 'Tidak ada yang perlu diambil dari versi lama.');
+  } finally { o.tutup(); } }); };
+const vLamaAmbil = () => (adaLama() ? '<form class="card kvk-lama" data-f="lamaAmbil"><span><b>Ambil pilihan dari versi uji</b><small class="t-muted">Peta kategori, cadangan, dan gambar yang tersimpan di perangkat ini. Isi kata sandi versi uji.</small></span><input type="password" name="p1" autocomplete="off" placeholder="Kata sandi versi uji" required><button class="btn">Ambil</button></form>' : '');
+function vAturSim() { return vLamaAmbil() + vAturSimIsi(); }
+function vAturSimIsi() {
   if (KVK.siap(S.D)) { const c = (S.cfg || {}).cadTetap; return '<section class="card kvo-kartu"><div class="kvo-kep"><b>Kategori baru sudah dipakai</b><span class="t-muted sm">' + S.D.ang.filter((a) => KVK.by[KVK.kunci(a)]).length + ' subjek' + (ANTRI.L.length ? ' · ' + ANTRI.L.length + ' bagian masih dikirim' : '') + '</span></div><p class="kvo-p t-muted">Ubah nama atau tambah subjek di menu Anggaran.' + (c ? ' Untuk kembali ke kategori lama: tab Cadangan & pemulihan, pilih cadangan ' + esc(waktuCad(c)) + '. Perubahan sesudahnya ikut hilang.' : '') + '</p></section>'; }
   const M = KVK.pratinjau(S.D, kkP()), s = S.kkS || (M.nPerlu ? 'perlu' : 'hasil'), n = 40 + (S.kkN || 0), L = s === 'perlu' ? M.L.filter((o) => o.perlu) : s === 'cek' ? M.L.filter((o) => !o.perlu && o.asal === 'cek') : M.L, pct = M.nT ? Math.floor((M.nT - M.belum) / M.nT * 100) : 100, ada = Object.values(kkP()).some((o) => o && Object.keys(o).length);
   const kpi = [['Subjek', '<b class="num">' + M.L.length + '</b> <span class="t-muted">→</span> <b class="num t-ok">' + M.nPakai + '</b>'], ['Transaksi terpetakan', '<b class="num">' + pct + '%</b>'], ['Perlu dipilih', '<b class="num' + (M.nPerlu ? ' t-warn' : '') + '">' + M.nPerlu + '</b>'], ['Tag dari objek', '<b class="num">' + M.tag.length + '</b>']];

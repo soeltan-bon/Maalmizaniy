@@ -1,4 +1,4 @@
-"""Rakit uji/index.html DAN app/index.html dari app/v86/index.src.html (v8.6) + kv.js + kvb.js + ui.js + ui-b.js.
+"""Rakit app/index.html dari app/v86/index.src.html (v8.6) + kv.js + kvb.js + ui.js + ui-b.js.
 Bagian v8.6 yang diambil: <head>, CSS, inti MZ, IMPB, IMPOR, SEC, G — dengan perubahan kecil yang dicatat di PATCH."""
 import sys, pathlib
 repo = pathlib.Path(sys.argv[1]); work = pathlib.Path(sys.argv[2])
@@ -18,13 +18,11 @@ PATCH = [
     ("appProperties: Object.assign({ mz: 'bukti' }, props || {}) };", "appProperties: Object.assign({ mz: 'bukti', mzUji: '1' }, props || {}) };"),
     # gambar: uji membaca gambar v8.6 tetapi menulis ke folder & tanda sendiri
     ("appProperties: { mz: 'gambar', jenis,", "appProperties: { mz: 'gambar-uji', jenis,"),
-    ("DIR_GBR = 'Maalmizaniy · Gambar';", "DIR_GBR = 'Maalmizaniy · Gambar · UJI';"),
     ("qq = \"appProperties has { key='mz' and value='gambar' } and trashed = false\"", "qq = \"(appProperties has { key='mz' and value='gambar' } or appProperties has { key='mz' and value='gambar-uji' }) and trashed = false\""),
     # izin Drive (hanya file buatan aplikasi ini) ikut diminta saat masuk: logo, foto, dan bukti tampil di semua perangkat
     ("client_id: CLIENT_ID, scope: SCOPE, login_hint: hint || undefined", "client_id: CLIENT_ID, scope: SCOPE + ' ' + SC_DRIVE, login_hint: hint || undefined"),
     # bulan anggaran 25-24: transaksi baru dari koran memakai KV.ymAng
     ("Object.assign({ Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': x.rekon, 'Bulan Transaksi': MZ.ymOfTgl(x.tgl),", "Object.assign({ Id: MZ.uid('T'), Tanggal: x.tgl, 'Bulan Rekon': x.rekon, 'Bulan Transaksi': KV.ymAng(x.tgl),"),
-    ("DIR_NAMA = 'Maalmizaniy · Bukti pembayaran'", "DIR_NAMA = 'Maalmizaniy · Bukti pembayaran · UJI'"),
     ("'?fields=id,name,mimeType')).json(); }", "'?fields=id,name,mimeType,appProperties')).json(); }"),
     # IMPOR.dokumen: opsi timpa + rantai ke bulan SESUDAHNYA + kunci per akun-bulan
     ("IMPOR.dokumen = function (D, doc, akun, sebelum) {",
@@ -93,23 +91,21 @@ assert head.rstrip().endswith('<script>'), head[-200:]
 js = lambda n: (work / n).read_text(encoding='utf-8')
 # urutan: inti v8.6 · logika Konversi-A (kv) · logika Konversi-B (kvb) | tampilan A (ui) + tampilan B (ui-b), lalu boot()
 out = head + '\n' + core + '\n</script>\n<script>\n' + js('aturan.js') + '\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n' + js('kvp.js') + '\n' + js('kvs.js') + '\n' + js('kvo.js') + '\n' + js('kvl.js') + '\n' + js('kvd.js') + '\n' + js('kvk.js') + '\n' + js('kvx.js') + '\n' + js('xlsx.js') + '\n' + js('kvh.js') + '\n' + js('jalur.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\n' + js('ui-p.js') + '\n' + js('ui-d.js') + '\n' + js('ui-o.js') + '\n' + js('ui-l.js') + '\n' + js('ui-x.js') + '\n' + js('ui-h.js') + '\nboot();\n</script>\n</body>\n</html>\n'
-(repo / 'uji/index.html').write_text(out, encoding='utf-8')
-print('uji/index.html', len(out), 'byte')
 
 # ===== app/ (aplikasi harian, sejak 21 Des 2026): rakitan yang SAMA dengan uji/, hanya berbeda di bawah ini =====
 # - penyimpanan perangkat sendiri 'mz6' (v8.6 lama di app/v86/ tetap 'mz5'; halaman uji/ tetap 'mzu') → PIN & tautan spreadsheet diisi sekali per perangkat
 # - jalur aset di folder yang sama; label UJI di kepala dihapus; judul & manifest aplikasi
-# - spreadsheet harian = spreadsheet "Maalmizaniy_Dbase_UJI" (keputusan pengguna 21 Des); folder Drive "· UJI" untuk bukti & gambar tetap dipakai
+# - 24 Des: halaman uji/ dihapus; spreadsheet harian "Maalmizaniy_Dbase"; folder Drive "Maalmizaniy · Bukti pembayaran" & "Maalmizaniy · Gambar" (tanpa "· UJI")
 APP = [
     ("LS = 'mzu.cfg'", "LS = 'mz6.cfg'"), ("indexedDB.open('mz-uji', 1)", "indexedDB.open('mz6', 1)"),
     ("'mzu.", "'mz6."), ("'../app/", "'./"), ('"../app/', '"./'),
     ('"mzu.', '"mz6.'), ('"mz-uji"', '"mz6"'), ('dari ../app/)', 'dari folder ini)'),
     ('<title>Maalmizaniy · UJI</title>\n<meta name="robots" content="noindex">', '<title>Maalmizaniy</title>'),
     ("Kata sandi khusus versi UJI di perangkat ini (terpisah dari aplikasi harian).", "Kata sandi aplikasi di perangkat ini (terpisah dari v8.6 lama)."),
-    ("Hubungkan spreadsheet UJI", "Hubungkan spreadsheet"), ("Tempel tautan spreadsheet UJI (bukan Maalmizaniy_Dbase asli).", "Tempel tautan spreadsheet harian Anda (Maalmizaniy_Dbase_UJI)."),
+    ("Hubungkan spreadsheet UJI", "Hubungkan spreadsheet"), ("Tempel tautan spreadsheet UJI (bukan Maalmizaniy_Dbase asli).", "Tempel tautan spreadsheet harian Anda (Maalmizaniy_Dbase)."),
     ("MZUJI:", "MZ:"), ("const UJI = '<span class=\"pill p-kuning\" style=\"margin-left:6px\">UJI</span>';", "const UJI = '';"),
     ('<span class="kvn-nama">Maalmizaniy</span> <span class="pill p-kuning">UJI</span>', '<span class="kvn-nama">Maalmizaniy</span>'),
-    ("Kata sandi versi UJI", "Kata sandi aplikasi"), ("versi UJI", "aplikasi ini"), ("Versi UJI", "Versi"), ("sandi UJI", "sandi"), ("database UJI", "database"), ("Database UJI", "Database"), ("spreadsheet UJI", "spreadsheet"), ("Spreadsheet UJI", "Spreadsheet"),
+    ("Kata sandi versi UJI", "Kata sandi aplikasi"), ("versi UJI", "aplikasi ini"), ("sandi UJI", "sandi"), ("database UJI", "database"), ("Database UJI", "Database"), ("spreadsheet UJI", "spreadsheet"), ("Spreadsheet UJI", "Spreadsheet"),
 ]
 outA = head0.replace('href="apple-touch-icon.png"', 'href="apple-touch-icon.png"') + out[len(head):]
 for a, b in APP:
