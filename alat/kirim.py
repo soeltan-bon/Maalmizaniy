@@ -31,6 +31,24 @@ def main():
             pg.wait_for_timeout(300); pg.screenshot(path=str(out / f'tercampur-{ke}.png')); a = r
             r = ev("const j=A.kkTerap();await new Promise(r=>setTimeout(r,300));klikYa();await j;await tg();await ulang();ke('atur');S.aturTab='sim';render();return [sisa(),GS.beda().length,ANTRI.L.length,S.D.ang.filter(x=>!KVK.tetap(x)).length,S.D.trx.filter(t=>!t.pindah&&!S.D.angBy[t.angId]).length]")
             cek(f'Putus sesudah {ke} kiriman, dibuang, lalu dirapikan: bersih', r == [0, 0, 0, 47, 0], [a, r]); pg.wait_for_timeout(200); pg.screenshot(path=str(out / f'rapi-{ke}.png')); c.close()
+        # anggaran 2027: kolom Tahun dibuat sekali, baris dasar (2026) tidak berubah; lalu tagihan & merchant yatim dirapikan
+        c, pg, ev = mulai()
+        r = ev("""const HA=GS.V.Anggaran[0].filter(h=>h!=='Tahun');GS.V.Anggaran[0]=HA;await ulang();const a=S.D.ang.find(x=>MZ.jenisAng(x)==='tagihan'),d0=JSON.stringify(a.bulan),n0=GS.V.Anggaran.length,k0=GS.V.Anggaran[0].length;await tulis(KVA.rencanaSel(S.D,a.id,2,77700000,true,'2027'),'Anggaran 2027');await tg();await ulang();
+const b=S.D.angBy[a.id],x=[JSON.stringify(b.bulan)===d0,MZ.anggaranBulan(b,'202702')===b.bulan[1],MZ.anggaranBulan(b,'202703'),MZ.anggaranBulan(b,'202812'),MZ.anggaranBulan(b,'202612')===b.bulan[11],GS.V.Anggaran.length-n0,GS.V.Anggaran[0].length-k0,GS.beda().length];
+await tulis(KVA.rencanaSel(S.D,a.id,0,11100000,false,'2027'),'Anggaran 2027');await tg();await ulang();return x.concat([MZ.anggaranBulan(S.D.angBy[a.id],'202701'),GS.V.Anggaran.length-n0,GS.V.Anggaran[0].length-k0,GS.beda().length])""")
+        cek('Anggaran 2027: satu kolom & satu baris baru, angka 2026 tetap, 2028 ikut 2027', r == [True, True, 77700000, 77700000, True, 1, 1, 0, 11100000, 1, 1, 0], r)
+        r = ev("""await kkTerapkan();await tg();await ulang();const th=S.D.ang.filter(a=>a.thn&&a.thn['2027']).length,H=GS.V.Tagihan[0],b=GS.V.Tagihan[1].slice();b[H.indexOf('Anggaran Id')]='ANGHILANG';GS.V.Tagihan.push(b);const m=GS.V.Merchant[1].slice();m[1]='ANGHILANG';m[0]='MX';GS.V.Merchant.push(m);await ulang();const L=S.D.paket[0].komp[0].angId,kk=KVK.kunci(S.D.angBy[L]);S.cfg.petaKat={ang:{ANGHILANG:kk}};const s=KVK.sisa(S.D,kkP()),n=S.D.paket[0].komp.length;ke('atur');S.aturTab='sim';render();return [th,s.tagih,s.merch,s.n,n]""")
+        pg.wait_for_timeout(300); pg.screenshot(path=str(out / 'yatim.png')); a = r
+        r = ev("const j=A.kkTerap();await new Promise(r=>setTimeout(r,300));const q=document.body.innerText.includes('baris Tagihan yang kategorinya sudah dihapus');klikYa();await j;await tg();await ulang();return [q,sisa(),GS.beda().length,S.D.paket.every(p=>p.komp.every(c=>S.D.angBy[c.angId])),S.D.merch.every(m=>S.D.angBy[m.angId])]")
+        cek('Tagihan & merchant ke kategori terhapus: dikenali, dirapikan lewat tombol', a[0] == 1 and a[1:4] == [1, 1, 2] and r == [True, 0, 0, True, True], [a, r]); c.close()
+        # pulihkan kategori dari salinan: isi salinan = sekarang, lalu satu subjek ditukar di spreadsheet
+        c, pg, ev = mulai('hp')
+        r = ev("""await kkTerapkan();await tg();await ulang();window.K2=kunci();GS.C=JSON.parse(JSON.stringify(GS.V));const c={};S.D.trx.forEach(t=>{const a=S.D.angBy[t.angId];if(!t.pindah&&!t.idPinjaman&&a&&a.pos==='Keluar'&&KVK.by[KVK.kunci(a)])c[a.id]=(c[a.id]||0)+1});const asal=Object.keys(c).sort((x,y)=>c[y]-c[x])[0],ke=S.D.ang.find(a=>a.pos==='Keluar'&&a.id!==asal&&KVK.by[KVK.kunci(a)]&&!c[a.id]&&a.kel==='Biasa');
+const T=GS.V.Transaksi,H=T[0],i=(h)=>H.indexOf(h);let n=0;T.slice(1).forEach(r=>{if(r[i('Anggaran Id')]===asal){r[i('Anggaran Id')]=ke.id;r[i('Kategori')]=ke.kat;r[i('Subjek')]=ke.subj;r[i('Kelompok')]=ke.kel;n++}});await ulang();window.N2=n;S.scr='app';window.ke('atur');S.aturTab='sim';render();return [n>5,kunci()===K2]""")
+        a = r; pg.fill('input[name=ss]', 'https://docs.google.com/spreadsheets/d/' + 'c' * 30 + '/edit'); pg.click('form[data-f=kkSalinan] button'); pg.wait_for_selector('.kvk-sls', timeout=8000); pg.wait_for_timeout(300); pg.screenshot(path=str(out / 'salinan.png'))
+        w = pg.evaluate("[document.documentElement.scrollWidth<=innerWidth,document.querySelectorAll('.kvk-sl.on').length,S.D.trx.length]")
+        pg.click('[data-a=ksPulih]'); pg.wait_for_timeout(400); pg.screenshot(path=str(out / 'salinan-tanya.png'))
+        r = ev("klikYa();await new Promise(r=>setTimeout(r,300));await tg();await ulang();return [kunci()===K2,GS.beda().length,ANTRI.L.length,!S.kkC]"); cek('Pulihkan kategori dari salinan (HP): lewat tombol, spreadsheet kembali benar', a == [True, False] and w[0] and w[1] == 1 and r == [True, 0, 0, True], [a, w, r]); c.close()
         b.close()
     g = [x for x in galat if 'ERR_' not in x]; cek('Tanpa galat halaman', not g, g[:3]); print('kirim: lulus', lulus, 'gagal', gagal)
 if __name__ == '__main__': main()

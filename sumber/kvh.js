@@ -78,7 +78,7 @@ KVH.koran = function (D, docs, kini) {
 KVH.cukup = function (D, real, ym, kas, kartu, AG, TG) {
   const sisaKat = AG.kat.reduce((s, k) => s + (k.ang > 0 ? Math.max(0, k.sisa) : 0), 0);
   const cic = (TG.L || []).filter((o) => o.cic && o.st !== 'lunas').reduce((s, o) => s + o.sisa, 0);
-  const m = +ym.slice(4) - 1, angM = D.ang.filter((a) => a.pos === 'Masuk' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a)).reduce((s, a) => s + (a.bulan[m] || 0), 0);
+  const angM = D.ang.filter((a) => a.pos === 'Masuk' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a)).reduce((s, a) => s + (MZ.anggaranBulan(a, ym) || 0), 0);
   const reM = D.ang.filter((a) => a.pos === 'Masuk' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a)).reduce((s, a) => s + ((real[a.id] || {})[ym] || 0), 0), tunggu = Math.max(0, angM - reM);
   const sisa = kas - kartu - sisaKat - cic + tunggu;
   return { kas, kartu, sisaKat, cic, tunggu, angM, sisa, cukup: sisa >= 0 };

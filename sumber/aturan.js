@@ -5,6 +5,7 @@
 const ATURAN = {
   /* ---------- bulan anggaran ---------- */
   AWAL_BULAN: 25,                 // bulan anggaran mulai tanggal 25: Desember = 25 Nov – 24 Des (Transaksi, Anggaran, Tagihan)
+  TAHUN_DASAR: 2026,              // Anggaran: baris tanpa Tahun berlaku s.d. tahun ini; mengubah tahun sesudahnya membuat baris bertahun sendiri
   HARI_GAJI: 7,                   // mode coba "ikut gaji": gaji dicari ±7 hari dari tanggal 25; tidak ketemu = tetap tanggal 25
 
   /* ---------- pindah antar akun ---------- */

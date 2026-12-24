@@ -9,6 +9,12 @@ head = seg(1, 1491)   # sampai <script> pembuka inti
 core = seg(1492, 3650)
 
 PATCH = [
+    # Anggaran per tahun: kolom opsional Tahun; baris bertahun digabung ke subjeknya (KVA.satukanTahun)
+    ("kel, diLuar: /di luar/i.test(kel), bulan:", "kel, diLuar: /di luar/i.test(kel), _thn: s(t, r, 'Tahun'), bulan:"),
+    ("kel: s(t, r, 'Kelompok') || 'Rutin', bulan:", "kel: s(t, r, 'Kelompok') || 'Rutin', _thn: s(t, r, 'Tahun'), bulan:"),
+    ("  T.Merchant.rows.forEach((r) => {", "  KVA.satukanTahun(D);\n  T.Merchant.rows.forEach((r) => {"),
+    ("k.flex = yms.reduce((s2, m) => s2 + (x.bulan[+m.slice(4) - 1] || 0), 0);", "k.flex = yms.reduce((s2, m) => s2 + (MZ.anggaranBulan(x, m) || 0), 0);"),
+    ("const ti = MZ.tahunanInfo(a); k.tahunan.push(", "const ti = MZ.tahunanInfo(a, (yms[yms.length - 1] || '').slice(0, 4)); k.tahunan.push("),
     # penyimpanan perangkat terpisah dari app/ (aturan kerja #3)
     ("LS = 'mz5.cfg'", "LS = 'mzu.cfg'"),
     ("indexedDB.open('mz5', 1)", "indexedDB.open('mz-uji', 1)"),

@@ -11,7 +11,7 @@ KVO.rencanaPulih = function (raw, cad, sheets) {
     if (!V || !V.length || !L || !L.length) return;
     const H = V[0].map((h) => String(h).trim()), H0 = L[0].map((h) => String(h).trim()), o = info[n] = { ubah: 0, tambah: 0, hapus: 0, tanpaId: 0, kolom: 0, contoh: [] };
     // Tagihan: satu Id Paket bisa berisi beberapa baris (satu per subjek), jadi kuncinya Id Paket + Anggaran Id + urutan kemunculan
-    const id0 = (r) => String(r && r[0] != null ? r[0] : '').trim(), pembuat = (HH) => { const c = HH.indexOf('Anggaran Id'), n = {}; return (r) => { const a = id0(r); if (n_ !== 'Tagihan' || !a) return a; const k = a + '|' + String(isi(r[c])).trim(); n[k] = (n[k] || 0) + 1; return k + '#' + n[k]; }; }, n_ = n, idK = pembuat(H), idC = pembuat(H0), kini = {};
+    const id0 = (r) => String(r && r[0] != null ? r[0] : '').trim(), pembuat = (HH) => { const c = HH.indexOf('Anggaran Id'), n = {}; return (r) => { const a = id0(r); if (n_ === 'Anggaran' && a) { const y = String(isi(r[HH.indexOf('Tahun')])).trim(); return y ? a + '|' + y : a; } if (n_ !== 'Tagihan' || !a) return a; const k = a + '|' + String(isi(r[c])).trim(); n[k] = (n[k] || 0) + 1; return k + '#' + n[k]; }; }, n_ = n, idK = pembuat(H), idC = pembuat(H0), kini = {};
     V.slice(1).forEach((r, i) => { const k = idK(r); if (!k) { if (r && r.some((x) => String(isi(x)).trim() !== '')) o.tanpaId++; return; } if (!kini[k]) kini[k] = { r, row: i + 2 }; });
     const ada = new Set(), kol = H0.map((h) => H.indexOf(h)); o.kolom = kol.filter((c) => c < 0).length;
     L.slice(1).forEach((r) => {
@@ -45,6 +45,7 @@ KVO.periksa = function (D) {
   add('jml', 'Jumlah kosong atau nol', T.filter((t) => !(t.jml > 0) && !t.pindah), 'Isi jumlahnya atau hapus barisnya.');
   const nP = {}; T.forEach((t) => { if (t.idPindah) nP[t.idPindah] = (nP[t.idPindah] || 0) + 1; }); add('pindah', 'Pindah tanpa pasangan', T.filter((t) => t.pindah && t.idPindah && nP[t.idPindah] === 1 && D.koranAkun[t.akunPindah]), 'Sisi lawannya belum ada padahal koran akun lawan sudah diimpor. Bereskan di halaman Pindah.');
   const mh = D.merch.filter((m) => m.angId && !D.angBy[m.angId]); if (mh.length) out.push({ k: 'merch', judul: 'Aturan merchant ke kategori yang hilang', n: mh.length, ket: mh.slice(0, 5).map((m) => m.nama).join(', ') + (mh.length > 5 ? ', …' : '') + ' — pilih kategorinya lagi di Merchant & aturan.', merch: mh.map((m) => m.id) });
+  const tg = D.paket.flatMap((p) => p.komp.filter((c) => !D.angBy[c.angId]).map(() => p.nama)); if (tg.length) out.push({ k: 'tagih', judul: 'Tagihan ke kategori yang hilang', n: tg.length, ket: [...new Set(tg)].join(', ') + ' — selama belum dibereskan, tagihannya tampak belum dibayar.' });
   return out;
 };
 KVO.rencanaPerbaiki = function (D, k) {

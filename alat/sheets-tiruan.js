@@ -9,7 +9,7 @@ window.fetch=async(url,opt)=>{url=decodeURIComponent(url);const J=(o,s)=>({ok:!s
  if(!/spreadsheets/.test(url))return J({files:[]});
  const b=opt.body&&JSON.parse(opt.body);
  if(GS.gagal&&opt.method==='POST'){const g=GS.gagal(url,b);if(g)return J({error:{message:g}},429)}
- if(/values:batchGet/.test(url)){return J({valueRanges:url.split('ranges=').slice(1).map(x=>{x=x.split('&')[0];const m=/^'(.*?)'(?:!(\d+):(\d+))?$/.exec(x),T=GS.V[m[1]]||[];return {values:(m[2]?[T[m[2]-1]]:T).map(pot)}})})}
+ if(/values:batchGet/.test(url)){return J({valueRanges:url.split('ranges=').slice(1).map(x=>{x=x.split('&')[0];const m=/^'(.*?)'(?:!(\d+):(\d+))?$/.exec(x),T=(/c{30}/.test(url)?GS.C:GS.V)[m[1]]||[];return {values:(m[2]?[T[m[2]-1]]:T).map(pot)}})})}
  if(/values:batchUpdate/.test(url)){b.data.forEach(d=>{const m=/^'(.*?)'!([A-Z]+)(\d+)$/.exec(d.range),T=GS.V[m[1]];while(T.length<+m[3])T.push([]);const r=T[m[3]-1],c=kolN(m[2]);while(r.length<=c)r.push('');r[c]=ue(d.values[0][0])});GS.log.push('ubah '+b.data.length);return J({})}
  if(/:append/.test(url)){const n=/values\/'(.*?)'!A1/.exec(url)[1],T=GS.V[n];while(T.length&&!pot(T[T.length-1]).length)T.pop();const at=T.length+1;b.values.forEach(r=>T.push(r.map(ue)));GS.log.push('tambah '+n+' '+b.values.length);return J({updates:{updatedRange:n+'!A'+at}})}
  if(/:batchUpdate/.test(url)){b.requests.forEach(q=>{const r=q.deleteDimension.range,n=Object.keys(GS.ids).find(k=>GS.ids[k]===r.sheetId);GS.V[n].splice(r.startIndex,1)});GS.log.push('hapus '+b.requests.length);return J({})}
