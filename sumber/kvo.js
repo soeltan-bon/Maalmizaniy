@@ -58,13 +58,24 @@ KVO.rencanaPerbaiki = function (D, k) {
 KVO.pakaiMerch = (D, m) => D.trx.filter((t) => (m.id && t.merchId === m.id) || (t.merch && MZ.norm(t.merch) === MZ.norm(m.nama)));
 KVO.rencanaMerchant = function (D, m, N) {
   const R = { ubah: [], tambah: [], hapusBaris: [] }, t = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), nama = t(N.nama);
-  if (!nama) throw new Error('Nama merchant wajib diisi.'); if (D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(nama))) throw new Error('Merchant ' + nama + ' sudah ada.');
+  if (!nama) throw new Error('Nama merchant wajib diisi.'); if (MZ.norm(nama) !== MZ.norm(m.nama) && D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(nama))) throw new Error('Merchant ' + nama + ' sudah ada.');
   const a = N.angId ? D.angBy[N.angId] : null; if (N.angId && !a) throw new Error('Kategorinya tidak ditemukan.');
   const u = (kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Merchant', row: m._r, kolom, lama, baru, alasan: 'merchant' }); };
   u('Merchant', m.nama, nama); u('Kata Kunci', m.kk, t(N.kk)); u('Anggaran Id', m.angId, N.angId || '');
   if (a) [['Kategori', m.kat, a.kat], ['Subkategori', m.sub, a.sub], ['Subjek', m.subj, a.subj], ['Objek', m.obj, a.obj]].forEach(([k, l, b]) => { if (l) u(k, l, b || ''); });
   let nT = 0; if (N.trx && nama !== m.nama) KVO.pakaiMerch(D, m).forEach((x) => { if (!KV.terkunci(D, x.akun, x.rekon)) { R.ubah.push({ sheet: 'Transaksi', row: x._r, kolom: 'Merchant', lama: x.merch, baru: nama, alasan: 'ganti nama merchant' }); nT++; } });
   return { R, nT };
+};
+/* aturan merchant yang kategorinya sudah dihapus. usul = kategori yang dipakai ≥ 80% transaksinya (searah); selain itu kosong, dipilih sendiri */
+KVO.merchHilang = function (D) {
+  const G = {}; D.trx.forEach((t) => { if (t.pindah || !t.merch || !D.angBy[t.angId]) return; const k = MZ.norm(t.merch) + '|' + t.pos, g = G[k] = G[k] || { n: 0, a: {} }; g.n++; g.a[t.angId] = (g.a[t.angId] || 0) + 1; });
+  return D.merch.filter((m) => m.angId && !D.angBy[m.angId]).map((m) => { const pos = m.arah || m.pos || 'Keluar', g = G[MZ.norm(m.nama) + '|' + pos], a = g && Object.keys(g.a).sort((x, y) => g.a[y] - g.a[x])[0]; return { m, pos, n: g ? g.n : 0, usul: a && g.a[a] >= g.n * 0.8 && D.angBy[a].kat !== KVC.DR.kat ? a : '' }; })
+    .sort((x, y) => x.m.nama.localeCompare(y.m.nama, 'id') || x.m._r - y.m._r);
+};
+KVO.rencanaMerchHilang = function (D, P) {   // P = { idMerchant: angId }
+  const R = { ubah: [], tambah: [], hapusBaris: [] }; let n = 0;
+  KVO.merchHilang(D).forEach((o) => { const v = P[o.m.id], a = v && D.angBy[v]; if (!a) return; if (a.pos !== o.pos) throw new Error(o.m.nama + ': arah kategorinya berbeda.'); R.ubah.push(...KVO.rencanaMerchant(D, o.m, { nama: o.m.nama, kk: o.m.kk, angId: v }).R.ubah); n++; });
+  return { R, n };
 };
 KVO.rencanaHapusMerchant = function (D, m) {
   const R = { ubah: [], tambah: [], hapusBaris: [{ sheet: 'Merchant', row: m._r, alasan: 'aturan merchant dihapus' }] };

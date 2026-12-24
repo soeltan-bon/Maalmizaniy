@@ -47,4 +47,11 @@
     cek('Y19 tagihan & anggarannya pulih, merchant ikut, salinan kelompok sama, nominal tetap',dr.paket[0].komp[0].angId===tk.id&&tk.kel==='Tagihan'&&MZ.anggaranBulan(tk,'202612')===160000&&dr.merch[0].angId===tk.id&&dr.trx.every(t=>t.kel===dr.angBy[t.angId].kel)&&!KVK.periksa(dc,dr,true).length&&!KVK.salinan(dr,MZ.bangun(k)).G.some(g=>g.on),JSON.stringify(KVK.periksa(dc,dr,true)));
     const c1=new Set(Rz.R.ubah.map(x=>x.sheet+x.row+x.kolom)); cek('Y20 tiap sel ditulis paling banyak sekali',c1.size===Rz.R.ubah.length);
   }
+  { // aturan merchant yang kategorinya hilang, termasuk nama kembar
+    const w=JSON.parse(JSON.stringify(y)); w.values.Merchant=[w.values.Merchant[0]]; const m=(id,a,n,k)=>w.values.Merchant.push(w.values.Merchant[0].map(h=>({'Merchant Id':id,'Anggaran Id':a,Merchant:n,'Kata Kunci':k})[h]||''));
+    m('A1','X9','Provider Rekaan','keluar-satu'); m('A2','X9','Provider Rekaan','keluar-dua'); m('A3','X9','Tak Dikenal','keluar-tiga'); m('A4',idN('Biaya Bank'),'Provider Rekaan','keluar-empat'); m('A5','X9','Provider Rekaan','masuk-lima');
+    const dw=MZ.bangun(w), L=KVO.merchHilang(dw), u=(i)=>L.find(o=>o.m.id===i).usul, H=KVO.rencanaMerchHilang(dw,{A1:u('A1'),A2:idN('Biaya Bank'),A3:''}), dx=MZ.bangun(MZ.terapkanSheet(w,H.R,null)), g=(i)=>dx.merch.find(o=>o.id===i).angId;
+    cek('Y21 aturan merchant hilang: usulan dari ≥ 80% transaksi searah, nama kembar bisa disimpan, yang kosong tidak disentuh',L.length===4&&u('A1')===idN('Internet')&&!u('A3')&&!u('A5')&&H.n===2&&g('A1')===idN('Internet')&&g('A2')===idN('Biaya Bank')&&g('A3')==='X9'&&g('A4')===idN('Biaya Bank')&&JSON.stringify(w.values.Transaksi)===JSON.stringify(MZ.terapkanSheet(w,H.R,null).values.Transaksi),JSON.stringify([L.map(o=>[o.m.id,o.usul]),H.n]));
+    cek('Y22 mengganti nama ke nama merchant lain tetap ditolak',(()=>{try{KVO.rencanaMerchant(dw,dw.merch[2],{nama:'Provider Rekaan',kk:'x',angId:''});return false;}catch(e){return /sudah ada/.test(e.message);}})());
+  }
 }

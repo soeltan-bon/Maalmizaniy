@@ -64,3 +64,5 @@ Header & bilah saringan (17 Des) mengikuti RTM DEU Report: menu di header, perio
 **Tagihan & merchant yatim** (`KVK.yatim`) — menunjuk subjek yang sudah dihapus. Hanya dibereskan bila tujuannya ada di peta perangkat; selain itu disebut di lonceng dan tidak pernah dihapus. `KVA.idBaru` tidak memakai ulang Id yang masih disebut transaksi, merchant, atau tagihan.
 
 **Pulihkan kategori dari salinan** (`KVK.salinan` / `KVK.rencanaSalinan`, layar `vSalinan` di ui-d.js) — salinan spreadsheet dibaca, transaksi dicocokkan lewat Id, dan tulisan kategorinya dibandingkan. Dipilih otomatis hanya bila ≥ separuh isi satu subjek ikut berpindah. Ditulis lewat `tulis()` dengan cadangan wajib sesudah `KVK.periksa` lolos.
+
+**Aturan merchant yang kategorinya hilang** (`KVO.merchHilang` / `KVO.rencanaMerchHilang`, layar `vMerchHilang` di ui-o.js) — dibetulkan sekaligus; usulan dari ≥ 80% transaksi searah, yang kosong tidak disentuh. Satu nama merchant boleh punya beberapa aturan (kata kunci berbeda).

@@ -76,15 +76,24 @@ Object.assign(A, {
 /* ---------- Merchant & aturan ---------- */
 const iniM = (n) => '<span class="kvo-ini">' + esc(String(n || '?').trim().charAt(0).toUpperCase()) + '</span>';
 const kartuO = (judul, sub, isi) => '<section class="card kvo-kartu"><div class="kvo-kep"><b>' + judul + '</b>' + (sub ? '<span class="t-muted sm">' + sub + '</span>' : '') + '</div>' + isi + '</section>';
+/* aturan yang kategorinya hilang: semua sekaligus, usulan bisa diganti; yang kosong dibiarkan */
+const mhP = (o) => { const P = S.aturMhP || {}; return P[o.m.id] != null ? P[o.m.id] : o.usul; };
+function vMerchHilang() {
+  const D = S.D, L = KVO.merchHilang(D); if (!L.length) return ''; const n = L.filter((o) => mhP(o)).length;
+  const ops = {}; ['Keluar', 'Masuk'].forEach((p) => { ops[p] = D.ang.filter((a) => a.pos === p && !MZ.isPindahKat(a.kat)).sort((a, b) => (a.kat + a.subj).localeCompare(b.kat + b.subj, 'id')); });
+  return '<section class="card kvo-kartu"><div class="kvo-kep"><b>Aturan yang kategorinya hilang</b><span class="t-muted sm">' + L.length + ' aturan · ' + n + ' sudah punya tujuan</span></div><p class="kvo-p t-muted">Usulan diambil dari kategori transaksinya. Yang dikosongkan tidak diubah. Transaksi tidak berubah.</p><div class="kvo-mh">' +
+    L.map((o) => { const v = mhP(o); return '<label><span><b class="ell">' + esc(o.m.nama) + '</b><small class="t-muted ell">' + esc(o.m.kk || '—') + ' · ' + o.n + ' transaksi</small></span><select data-i="aturMh" data-n="' + esc(o.m.id) + '" aria-label="Kategori ' + esc(o.m.nama + ' ' + (o.m.kk || '')) + '"' + (v ? '' : ' class="kosong"') + '><option value="">— biarkan —</option>' + ops[o.pos].map((a) => '<option value="' + esc(a.id) + '"' + (a.id === v ? ' selected' : '') + '>' + esc(a.kat + ' › ' + KVA.nama(a)) + '</option>').join('') + '</select></label>'; }).join('') +
+    '</div><div class="kvk-kaki"><button class="btn pri" data-a="aturMhSimpan"' + (n ? '' : ' disabled') + '>Betulkan ' + n + ' aturan…</button></div></section>';
+}
 function vAturMerch() {
   const D = S.D; if (!D) return kartuO('Merchant & aturan', '', '<div class="pad t-muted">Memuat…</div>');
   const q = MZ.norm(S.aturMq || ''), n = {}; D.trx.forEach((t) => { if (t.merchId) n[t.merchId] = (n[t.merchId] || 0) + 1; });
-  const L = D.merch.filter((m) => !q || MZ.norm(m.nama + ' ' + m.kk + ' ' + KVA.nama(D.angBy[m.angId])).indexOf(q) >= 0 || (S.aturMf && S.aturMf.includes(m.id))).sort((a, b) => a.nama.localeCompare(b.nama, 'id')), E = S.aturME;
+  const L = D.merch.filter((m) => (!q && !S.aturMf) || q && MZ.norm(m.nama + ' ' + m.kk + ' ' + KVA.nama(D.angBy[m.angId])).indexOf(q) >= 0 || (S.aturMf && S.aturMf.includes(m.id))).sort((a, b) => a.nama.localeCompare(b.nama, 'id')), E = S.aturME;
   const opsi = (v) => '<option value="">— tanpa kategori —</option>' + D.ang.filter((a) => !MZ.isPindahKat(a.kat)).sort((a, b) => (a.pos + a.kat + a.subj + a.obj).localeCompare(b.pos + b.kat + b.subj + b.obj, 'id')).map((a) => '<option value="' + esc(a.id) + '"' + (a.id === v ? ' selected' : '') + '>' + esc((a.pos === 'Masuk' ? '↓ ' : '') + a.kat + ' › ' + KVA.nama(a)) + '</option>').join('');
   const brs = L.slice(0, S.aturMsemua ? 5000 : 200).map((m) => { const a = D.angBy[m.angId], ed = E && E.id === m.id;
     if (ed) return '<tr class="kvo-med"><td>' + tblLogo(E.nama || m.nama, iniM(E.nama || m.nama), 28) + '</td><td><input type="text" data-i="aturM" data-n="nama" value="' + esc(E.nama) + '" aria-label="Nama merchant"></td><td><input type="text" data-i="aturM" data-n="kk" value="' + esc(E.kk) + '" placeholder="kata kunci catatan bank" aria-label="Kata kunci"></td><td><select data-i="aturM" data-n="angId" aria-label="Kategori">' + opsi(E.angId) + '</select>' + (E.nama !== m.nama && KVO.pakaiMerch(D, m).length ? '<label class="kv-cek sm"><input type="checkbox" data-i="aturM" data-n="trx"' + (E.trx ? ' checked' : '') + '> ganti juga di ' + KVO.pakaiMerch(D, m).length + ' transaksi</label>' : '') + '</td><td class="r num">' + (n[m.id] || 0) + '</td><td class="r"><span class="kvo-ma"><button class="btn kvt-bahaya" data-a="aturMHapus">Hapus</button><button class="btn" data-a="aturMBatal">Batal</button><button class="btn pri" data-a="aturMSimpan">Simpan</button></span></td></tr>';
     return '<tr class="click kvt-r" data-a="aturMUbah" data-v="' + esc(m.id || m._r) + '"><td>' + tblLogo(m.nama, iniM(m.nama), 28) + '</td><td><b class="ell">' + esc(m.nama) + '</b></td><td class="t-muted ell">' + esc(m.kk || '—') + '</td><td class="ell">' + (a ? esc(a.kat + ' › ' + KVA.nama(a)) : m.angId ? '<span class="t-err">kategori hilang</span>' : '<span class="t-faint">—</span>') + '</td><td class="r num">' + (n[m.id] || 0) + '</td><td class="r"><span class="t-faint sm">Ubah ›</span></td></tr>'; }).join('');
-  return kartuO('Merchant & aturan', D.merch.length + ' merchant · kata kunci catatan bank → merchant & kategori saat Kategorikan',
+  return vMerchHilang() + kartuO('Merchant & aturan', D.merch.length + ' merchant · kata kunci catatan bank → merchant & kategori saat Kategorikan',
     '<div class="kvo-mbar"><label class="kv-cari">' + SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15) + '<input type="text" data-i="aturMq" value="' + esc(S.aturMq || '') + '" placeholder="cari merchant, kata kunci, kategori" autocomplete="off" aria-label="Cari merchant"></label><span class="t-muted sm">Klik logo untuk mengganti. Logo mengikuti nama merchant.</span></div>' +
     '<div class="tbsc"><table class="tb kvo-mtb"><colgroup><col style="width:44px"><col style="width:22%"><col style="width:22%"><col><col style="width:70px"><col style="width:220px"></colgroup><thead><tr><th></th><th>Merchant</th><th>Kata kunci</th><th>Kategori</th><th class="r">Transaksi</th><th></th></tr></thead><tbody>' + (brs || '<tr><td colspan="6" class="empty">Tidak ada merchant' + (q ? ' yang cocok' : '') + '.</td></tr>') + '</tbody></table></div>' + (L.length > 200 && !S.aturMsemua ? '<button class="kv4-link kvo-semua" data-a="aturMsemua">Tampilkan semua ' + L.length + '</button>' : ''));
 }
@@ -97,6 +106,7 @@ function vAturPeriksa() {
 }
 function inputO(el, ketik) {
   const k = el.dataset.i; if (!/^aturM/.test(k)) return false;
+  if (k === 'aturMh') { if (!ketik) { S.aturMhP = Object.assign({}, S.aturMhP, { [el.dataset.n]: el.value }); render(); } return true; }
   if (k === 'aturMq') { S.aturMq = el.value; S.aturMf = null; if (ketik) cariNanti(); return true; }
   const E = S.aturME; if (!E) return true; E[el.dataset.n] = el.type === 'checkbox' ? el.checked : el.value; if (!ketik) gambarNanti(); return true;
 }
@@ -106,6 +116,8 @@ Object.assign(A, {
   cadSemua() { S.cadSemua = !S.cadSemua; },
   aturMsemua() { S.aturMsemua = true; },
   aturMUbah(el) { const m = S.D.merch.find((x) => String(x.id || x._r) === el.dataset.v); if (m) S.aturME = { id: m.id, _r: m._r, nama: m.nama, kk: m.kk, angId: m.angId, trx: true }; },
+  async aturMhSimpan() { await tCoba(async () => { const P = {}; KVO.merchHilang(S.D).forEach((o) => { const v = mhP(o); if (v) P[o.m.id] = v; }); const H = KVO.rencanaMerchHilang(S.D, P); if (!H.n) return pesan('Belum ada yang dipilih.');
+    if (await tanya('Betulkan ' + H.n + ' aturan merchant?', 'Hanya kategori di aturan pengenalnya yang diisi. Transaksi, nama, dan kata kunci tidak berubah. Cadangan dibuat dulu di perangkat ini.', 'Betulkan') && await tulis(H.R, H.n + ' aturan merchant dibetulkan', true)) S.aturMhP = null; }); },
   aturMBatal() { S.aturME = null; },
   async aturMSimpan() { const E = S.aturME, m = S.D.merch.find((x) => x._r === E._r); if (!m) return; await tCoba(async () => { const H = KVO.rencanaMerchant(S.D, m, E); if (H.nT && !await tanya('Ganti nama merchant?', m.nama + ' → ' + E.nama + '. Nama di ' + H.nT + ' transaksi ikut diganti (bulan terkunci dilewati). Logo mengikuti nama baru.', 'Simpan')) return; if (await tulis(H.R, 'Merchant ' + E.nama)) S.aturME = null; }); },
   async aturMHapus() { const E = S.aturME, m = S.D.merch.find((x) => x._r === E._r); if (!m || !await tanya('Hapus aturan ' + m.nama + '?', 'Transaksinya tetap; hanya aturan pengenal (kata kunci → merchant & kategori) yang dihapus.', 'Hapus', true)) return; if (await tulis(KVO.rencanaHapusMerchant(S.D, m), 'Hapus merchant ' + m.nama)) S.aturME = null; },

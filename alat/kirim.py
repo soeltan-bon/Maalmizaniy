@@ -49,6 +49,13 @@ const T=GS.V.Transaksi,H=T[0],i=(h)=>H.indexOf(h);let n=0;T.slice(1).forEach(r=>
         w = pg.evaluate("[document.documentElement.scrollWidth<=innerWidth,document.querySelectorAll('.kvk-sl.on').length,S.D.trx.length]")
         pg.click('[data-a=ksPulih]'); pg.wait_for_timeout(400); pg.screenshot(path=str(out / 'salinan-tanya.png'))
         r = ev("klikYa();await new Promise(r=>setTimeout(r,300));await tg();await ulang();return [kunci()===K2,GS.beda().length,ANTRI.L.length,!S.kkC]"); cek('Pulihkan kategori dari salinan (HP): lewat tombol, spreadsheet kembali benar', a == [True, False] and w[0] and w[1] == 1 and r == [True, 0, 0, True], [a, w, r]); c.close()
+        # aturan merchant yang kategorinya hilang: dibetulkan sekaligus dari Pengaturan › Merchant & aturan
+        c, pg, ev = mulai('hp')
+        r = ev("""const M=GS.V.Merchant,i=M[0].indexOf('Anggaran Id'),k=M[0].indexOf('Merchant Id');for(let n=0;n<3;n++){const r=M[1+n%2].slice();r[k]='HL'+n;r[i]='ANGHILANG';M.push(r)}await ulang();ke('atur');S.aturTab='merch';render();return KVO.merchHilang(S.D).length""")
+        pg.wait_for_timeout(300); pg.screenshot(path=str(out / 'merch-hilang.png')); w = pg.evaluate("document.documentElement.scrollWidth<=innerWidth"); v = pg.evaluate("S.D.ang.find(a=>a.pos==='Keluar'&&!MZ.isPindahKat(a.kat)).id")
+        for n in range(3): pg.select_option(f'select[data-n=HL{n}]', v if n else '')
+        pg.click('[data-a=aturMhSimpan]'); pg.wait_for_timeout(400)
+        s = ev("klikYa();await new Promise(r=>setTimeout(r,300));await tg();await ulang();return [KVO.merchHilang(S.D).map(o=>o.m.id).join(),GS.beda().length,ANTRI.L.length]"); cek('Aturan merchant hilang (HP): dipilih, disimpan sekaligus, yang kosong tetap', r == 3 and w and s == ['HL0', 0, 0], [r, w, s]); c.close()
         b.close()
     g = [x for x in galat if 'ERR_' not in x]; cek('Tanpa galat halaman', not g, g[:3]); print('kirim: lulus', lulus, 'gagal', gagal)
 if __name__ == '__main__': main()
