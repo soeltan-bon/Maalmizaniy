@@ -25,7 +25,7 @@ VIEWS = ['beranda', 'akun', 'transaksi', 'anggaran', 'pinjaman', 'impor']
 SIAP = """(o) => {
   const diam = async () => {};
   if (typeof SEC !== 'undefined') { SEC.taruh = diam; SEC.simpanCfg = diam; SEC.hapus = diam; SEC.ambil = async () => null; }
-  window.cadAsli = window.cadangan; window.cadangan = async () => true; if (typeof kirimAntri === 'function') window.kirimAntri = () => {};
+  window.cadAsli = window.cadangan; window.cadangan = async () => true; if (typeof kirimAntri === 'function') window.kirimAsli = window.kirimAntri; window.kirimAntri = () => {};
   S.cfg = { ssId: 'rekaan', email: 'rekaan@contoh.id', susun: 1, nama: 'Keluarga Rekaan' };
   S.raw = rekaanMZ(o.kini); S.meta = { title: 'Maalmizaniy_Dbase_REKAAN', sheets: {} }; S.waktu = new Date().toISOString();
   S.mask = false; S.scr = 'app'; hitung(); ke(o.view); render(); return true;

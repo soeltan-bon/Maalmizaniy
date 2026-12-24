@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20261224b';
+const BUILD = 'MZUJI:tahapD-20261224c';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -148,12 +148,14 @@ async function kirimAntri() {
         if (!info.ok) throw new Error(info.alasan);
         job.rebase = (job.rebase || 0) + 1; await simpanAntri(); continue;
       }
-      ANTRI.L.shift(); await simpanAntri();
+      ANTRI.L.shift(); ANTRI.coba = 0; await simpanAntri();
       const geser = Object.keys(h.posisi || {}).some((n) => h.posisi[n] && h.posisi[n] !== job.n0[n] + 1);
       if (geser || job.rebase || job.R.hapusBaris.length) verifikasiLatar(job.sheets);
     }
   } catch (e) {
-    if (e.message === 'SESI_HABIS') S.perluMasuk = true; else ANTRI.err = e.message;
+    if (e.message === 'SESI_HABIS') S.perluMasuk = true; else { ANTRI.err = e.message;
+      // batas permintaan Google / jaringan putus: dicoba lagi sendiri (paling banyak 8 kali), supaya penerapan yang dibagi beberapa bagian tidak berhenti di tengah
+      if (/quota|rate limit|\(429\)|\(5\d\d\)|failed to fetch|network|load failed|unavailable|internal error|timed? ?out/i.test(e.message) && (ANTRI.coba = (ANTRI.coba || 0) + 1) <= 8) { clearTimeout(ANTRI.tu); ANTRI.tu = setTimeout(() => kirimAntri(), 30000); } }
   } finally { ANTRI.jalan = false; render(); }
 }
 window.addEventListener('online', () => kirimAntri());
@@ -561,7 +563,7 @@ const A = {
   async masuk() { S.err = ''; if (S.scr === 'app' && S.raw) return perbaruiSesi(); try { await pastikanLogin(); S.scr = 'app'; await sinkron({ diam: true }); } catch (e) { S.err = e.message; if (S.scr !== 'app') S.scr = 'login'; } },
   lanjutLokal() { S.scr = 'app'; },
   async antriCoba() { if (!G.aktif()) return perbaruiSesi(); ANTRI.err = ''; await kirimAntri(); },
-  async antriBuang() { if (!await tanya('Buang perubahan yang belum terkirim', ANTRI.L.map((j) => j.label).join(', ') + ' dibuang, lalu data dibaca ulang dari spreadsheet UJI.', 'Buang & muat ulang', true)) return; ANTRI.L = []; ANTRI.err = ''; await simpanAntri(); await sinkron({}).catch(() => {}); },
+  async antriBuang() { if (ANTRI.L.some((j) => /^Kategori baru/.test(j.label)) && !await tanya('Penerapan kategori belum tuntas', 'Kalau dibuang, kategori lama dan baru tercampur sampai dirapikan lewat Pengaturan › Kategori baru. Lebih baik tekan Coba lagi.', 'Tetap buang', true)) return; if (!await tanya('Buang perubahan yang belum terkirim', ANTRI.L.map((j) => j.label).join(', ') + ' dibuang, lalu data dibaca ulang dari spreadsheet UJI.', 'Buang & muat ulang', true)) return; ANTRI.L = []; ANTRI.err = ''; await simpanAntri(); await sinkron({}).catch(() => {}); },
   tanyaBuka(el) { const t = S.tanya; S.tanya = null; if (t) t.res('T:' + el.dataset.v); },   // baris yang bisa diklik di dalam dialog → buka transaksinya
   tanyaJawab(el) { const t = S.tanya, v = +el.dataset.v; S.tanya = null; if (t) t.res(v >= 2 ? v : v === 1); },
   sandiPdfBatal() { const t = S.sandiPdf; S.sandiPdf = null; if (t) t.res(''); },
