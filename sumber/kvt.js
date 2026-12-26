@@ -350,7 +350,7 @@ KVT.cepat = function (D, q0, akunAwal) {
   if (ketemu.length) o.akun = ketemu[0].a.nama;
   const masuk = /\s(gaji|terima|diterima|masuk|refund|cashback|bonus|thr)\s/.test(s); let best = null;
   const nilai = (len, angId, merch) => { if (D.angBy[angId] && (!best || len > best.len)) best = { len, angId, merch }; };
-  D.merch.forEach((mc) => [mc.kata, MZ.norm(mc.nama)].filter((k) => k && k.length >= 3).forEach((k) => { if (sisa.indexOf(' ' + k + ' ') >= 0) nilai(k.length + 1, mc.angId, mc.nama); }));
+  D.merch.filter((mc) => !mc.batas).forEach((mc) => [mc.kata, MZ.norm(mc.nama)].filter((k) => k && k.length >= 3).forEach((k) => { if (sisa.indexOf(' ' + k + ' ') >= 0) nilai(k.length + 1, mc.angId, mc.nama); }));
   D.ang.filter((a) => !MZ.isPindahKat(a.kat)).forEach((a) => [a.subj, a.obj ? a.subj + ' ' + a.obj : ''].filter((k) => k && k.length >= 3).forEach((k) => { const n = MZ.norm(k); if (sisa.indexOf(' ' + n + ' ') >= 0) nilai(n.length + (a.pos === (masuk ? 'Masuk' : 'Keluar') ? 0.5 : 0), a.id, ''); }));
   if (!best) { const p = masuk ? 'Masuk' : 'Keluar', id = KVK.tebakAng(D, p, sisa); if (id) nilai(1, id, ''); }   // kategori baru: "bensin" → BBM · Charging
   const kata = sisa.trim().split(' ').filter((w) => w.length >= 3);

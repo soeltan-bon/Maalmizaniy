@@ -251,7 +251,7 @@ KV.petunjukAkun = function (D, k) {
   // panjang 4 atau 10–16 digit (nomor rekening/kartu), dan bukan stempel tanggal/waktu (diawali 20yy).
   const angka = (String(k.cb || '').match(/(?<![A-Za-z0-9])\d{4,16}(?![A-Za-z0-9])/g) || [])
     .filter((n) => (n.length === 4 || n.length >= 10) && !(n.length >= 8 && /^20[2-3]\d(0[1-9]|1[0-2])/.test(n)));
-  // nomor terkait (kolom Kartu & Nomor Terkait di sheet Akun): 4 digit = 4 digit terakhir; lebih panjang = 8 digit terakhir sama
+  // nomor terkait (kolom Nomor Terkait di sheet Akun; kolom Kartu lama bila masih ada): 4 digit = 4 digit terakhir; lebih panjang = 8 digit terakhir sama
   const sama = (r, n) => (r.length <= 4 ? n.slice(-4) === r.slice(-4) : n.length >= 8 && n.slice(-8) === r.slice(-8));
   return D.akun.filter((a) => a.nama !== k.akun && a.jenis !== 'aset').filter((a) => { const d4 = a.nama.replace(/\D/g, '').slice(-4); return (d4.length === 4 && angka.some((n) => n.slice(-4) === d4)) || (a.kartu || []).concat(a.nomor || []).some((r) => angka.some((n) => sama(r, n))); }).map((a) => a.nama);
 };

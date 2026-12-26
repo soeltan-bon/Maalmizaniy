@@ -38,7 +38,7 @@ KVB.rencanaHapusLama = function (D) {
 /* per dokumen: jumlah baris koran, yang sudah bertransaksi, yang belum */
 KVB.status = function (D) {
   const T = KVB.tertaut(D), o = {};
-  D.konv.forEach((k) => { const s = o[k.doc] = o[k.doc] || { baris: 0, sudah: 0, belum: 0, trx: 0 }; s.baris++; const n = (T[k.id] || []).length; if (n) { s.sudah++; s.trx += n; } else s.belum++; });
+  D.konv.forEach((k) => { const s = o[k.doc] = o[k.doc] || { baris: 0, sudah: 0, belum: 0, trx: 0 }; s.baris++; const n = (T[k.id] || []).length; if (n) { s.sudah++; s.trx += n; if (T[k.id].some((t) => KVM.tanpaKat(D, t)) && !KV.terkunci(D, k.akun, k.rekon)) s.belum++; } else s.belum++; });
   return o;
 };
 
@@ -79,7 +79,7 @@ KVB.LOKAPASAR = ATURAN.RE.LOKAPASAR;
 KVB.klasifikasi = function (D, L, pemilik) {
   IMPOR.pemilik = pemilik || [];
   // riwayat = transaksi sebelum koran pertama + transaksi buatan uji; salinan lama di periode koran tidak ikut (ujinya jujur, tidak "menyontek")
-  const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => (P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) && (t.pindah || !KVB.LOKAPASAR.test(t.cb || ''))) });
+  const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => (P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) && (t.pindah || !KVB.LOKAPASAR.test(t.cb || '')) && !KVM.tanpaKat(D, t)) });
   const PP = KVB.petaPindah(D), T = KVB.tertaut(D), diL = {}, pre = {}, pakaiT = {};
   L.forEach((x) => { diL[x.kvId] = x; });
   // sudah dicatat manual (menu Transaksi): akun, arah, nominal sama, ≤ 3 hari → ditautkan; kategori & keterangan pengguna tetap
@@ -124,6 +124,11 @@ KVB.klasifikasi = function (D, L, pemilik) {
   // belanja Shopee/Tokopedia dari kartu/bank: langsung pengeluaran, tidak lagi lewat akun tampungan tanpa koran (dulu: rinciannya tidak terbaca Pelengkap)
   L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && x.pos === 'Keluar' && u.jenis === 'Pindah' && KVC.TOKO_RE.test(x.cb) && !KVP.RE_MASUK.test(x.cb) && (D.akunBy[u.akunPindah] || {}).jenis === 'tampungan' && !D.koranAkun[u.akunPindah])
     U[x.n] = KVB.dr(D, x); });
+  // aturan berbatas nominal (mis. "ke 461 nama-<=20rb"): di dalam batas = menang atas riwayat & tebakan pindah yang belum punya pasangan; di luar batas = riwayat dari aturan itu tidak dipakai
+  const B = D.merch.filter((m) => m.batas && m.kata.length >= 3 && D.angBy[m.angId] && !MZ.isPindahKat(D.angBy[m.angId].kat)).sort((p, q) => q.kata.length - p.kata.length);
+  if (B.length) L.forEach((x) => { const u = U[x.n]; if (!u || u.tier === 'tautkan' || u.pas != null || u.idPindah) return; const C = B.filter((m) => (!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)); if (!C.length) return;
+    const m = C.find((z) => KVM.dalamBatas(z, x.jml)); if (m) U[x.n] = { tier: 'aturan', jenis: x.pos, angId: m.angId, merch: m.nama, merchId: m.id, why: 'aturan "' + m.kk + '"' };
+    else if (u.tier === 'riwayat' && C.some((z) => z.angId === u.angId)) U[x.n] = { tier: 'ragu', why: 'nominalnya di luar batas aturan "' + C[0].kk + '" — pilih kategorinya' }; });
   // tanpa riwayat & tanpa kata kunci: NAMA merchant sebagai kata kunci (kata utuh, ≥ 4 huruf), hanya bila merchant itu punya satu subjek yang ada
   const N = KVB.namaMerchant(D);
   L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || u.angId || u.jenis === 'Pindah') return;
@@ -135,7 +140,7 @@ KVB.klasifikasi = function (D, L, pemilik) {
 };
 /* nama merchant yang aman dipakai sebagai kata kunci: ≥ 4 huruf, satu subjek, subjeknya ada di Anggaran */
 KVB.namaMerchant = function (D) {
-  const by = {}; D.merch.forEach((m) => { const k = MZ.norm(m.nama || ''); if (k.length < 4) return; (by[k] = by[k] || []).push(m); });
+  const by = {}; D.merch.forEach((m) => { const k = MZ.norm(m.nama || ''); if (k.length < 4 || m.batas || /\d/.test(m.kata || '')) return; (by[k] = by[k] || []).push(m); });
   return Object.keys(by).map((k) => { const L = by[k], ids = [...new Set(L.map((m) => m.angId).filter(Boolean))];
     return ids.length === 1 && D.angBy[ids[0]] ? { kata: k, angId: ids[0], nama: L[0].nama, id: L[0].id, arah: L.every((m) => m.arah && m.arah === L[0].arah) ? L[0].arah : '' } : null; }).filter(Boolean);
 };

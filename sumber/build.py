@@ -9,6 +9,13 @@ head = seg(1, 1491)   # sampai <script> pembuka inti
 core = seg(1492, 3650)
 
 PATCH = [
+    # 26 Des: Akun Pindah terisi tetapi kategorinya kosong/tidak dikenal = tetap pindah (dulu tampil kosong lagi sesudah disimpan)
+    ("!!t.akunPindah && MZ.isPindahKat((D.angBy[t.angId] || {}).kat);", "!!t.akunPindah && (D.angBy[t.angId] ? MZ.isPindahKat(D.angBy[t.angId].kat) : !t.kat);"),
+    # kata kunci berangka ("ke 461 nama"): angkanya wajib ada di catatan bank; dan batas nominal ("-<=20rb") dari KVM
+    ("  const kb = IMPOR.bersih(k).trim();\n", "  if (/\\d/.test(k)) return KVM.cocokAngka(k, cb);\n  const kb = IMPOR.bersih(k).trim();\n"),
+    ("(!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)).sort((p, q) => q.kata.length - p.kata.length);", "(!m.arah || m.arah === x.pos) && KVM.dalamBatas(m, x.jml) && IMPOR.cocokKata(m.kata, x.cb)).sort((p, q) => q.kata.length - p.kata.length || (q.batas ? 1 : 0) - (p.batas ? 1 : 0));"),
+    ("const k = ar + '|' + m.kata; (by[k]", "const k = ar + '|' + KVM.kunciKata(m); (by[k]"),
+    ("!!(kw[m.kata] && kw[m.kata].some(", "!!(kw[KVM.kunciKata(m)] && kw[KVM.kunciKata(m)].some("),
     # Anggaran per tahun: kolom opsional Tahun; baris bertahun digabung ke subjeknya (KVA.satukanTahun)
     ("kel, diLuar: /di luar/i.test(kel), bulan:", "kel, diLuar: /di luar/i.test(kel), _thn: s(t, r, 'Tahun'), bulan:"),
     ("kel: s(t, r, 'Kelompok') || 'Rutin', bulan:", "kel: s(t, r, 'Kelompok') || 'Rutin', _thn: s(t, r, 'Tahun'), bulan:"),

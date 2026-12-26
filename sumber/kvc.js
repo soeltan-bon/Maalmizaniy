@@ -38,8 +38,15 @@ KVC.rencanaDr = function (D, ts) {
 };
 /* catatan pengeluaran manual di tampungan pada bulan yang sama: kalau itu rincian belanja yang sama, akan terhitung dua kali */
 KVC.manualTampung = (D, ts) => { const ak = new Set(ts.map((t) => t.akunPindah)), bl = new Set(ts.map((t) => MZ.ymOfTgl(t.tgl))); return D.trx.filter((t) => !t.kvId && !t.pindah && t.pos === 'Keluar' && ak.has(t.akun) && bl.has(MZ.ymOfTgl(t.tgl))); };
-/* kartu yang dicatat di sheet Akun (kolom Kartu, 4 digit terakhir) */
-KVC.akunKartu = (D, d4) => (D.akun.find((a) => (a.kartu || []).includes(d4)) || {}).nama || '';
+/* kartu yang dicatat di sheet Akun: kolom Nomor Terkait (4 digit, atau nomor kartu lengkap); kolom Kartu lama masih dibaca bila ada */
+KVC.rencanaKartu = function (D, d4, akun) {   // 4 digit kartu pindah ke Nomor Terkait akun yang dipilih; dilepas dari akun lain (juga dari kolom Kartu lama)
+  const R = { ubah: [], tambah: [], hapusBaris: [] }, kol = D.T.Akun.col, u = (a, kolom, lama, baru) => { if (lama !== baru) R.ubah.push({ sheet: 'Akun', row: a._r, kolom, lama, baru, alasan: 'kartu xx-' + d4 }); }, pecah = (a) => (a.nomorTeks || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+  D.akun.forEach((a) => { const L = pecah(a), ada = L.some((x) => x.replace(/\D/g, '') === d4), K = a.kartu || [];
+    if (a.nama === akun) { if (!ada) u(a, 'Nomor Terkait', a.nomorTeks || '', L.concat([d4]).join(', ')); } else if (ada) u(a, 'Nomor Terkait', a.nomorTeks || '', L.filter((x) => x.replace(/\D/g, '') !== d4).join(', '));
+    if (kol.Kartu != null && K.includes(d4) && a.nama !== akun) u(a, 'Kartu', K.join(', '), K.filter((x) => x !== d4).join(', ')); });
+  return R;
+};
+KVC.akunKartu = (D, d4) => (D.akun.find((a) => (a.kartu || []).concat(a.nomor || []).includes(d4)) || D.akun.find((a) => a.jenis !== 'tampungan' && (a.nomor || []).some((n) => n.length >= 12 && n.slice(-4) === d4)) || {}).nama || '';
 KVC.TOKO_RE = ATURAN.RE.TOKO;
 /* baris kartu/bank yang masih tercatat pindah ke tampungan padahal membayar langsung → per akun tampungan: jumlah & bulan yang perlu dilengkapi */
 KVC.menggantung = function (D, sudah) {   // sudah = Set Konversi Item Id yang rinciannya sudah ada di Pelengkap

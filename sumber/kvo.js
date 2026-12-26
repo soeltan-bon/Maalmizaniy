@@ -44,6 +44,8 @@ KVO.periksa = function (D) {
   add('akun', 'Akun tidak dikenal', T.filter((t) => t.akun && !D.akunBy[t.akun]), 'Nama akunnya tidak ada di sheet Akun (akun diganti nama di luar aplikasi?).');
   add('jml', 'Jumlah kosong atau nol', T.filter((t) => !(t.jml > 0) && !t.pindah), 'Isi jumlahnya atau hapus barisnya.');
   const nP = {}; T.forEach((t) => { if (t.idPindah) nP[t.idPindah] = (nP[t.idPindah] || 0) + 1; }); add('pindah', 'Pindah tanpa pasangan', T.filter((t) => t.pindah && t.idPindah && nP[t.idPindah] === 1 && D.koranAkun[t.akunPindah]), 'Sisi lawannya belum ada padahal koran akun lawan sudah diimpor. Bereskan di halaman Pindah.');
+  add('pindahKat', 'Pindah tanpa kategori', T.filter((t) => t.pindah && t.akunPindah && !D.angBy[t.angId]), 'Akun lawannya sudah terisi, tetapi Kategori & Subjek pindahnya kosong. Diisi menurut jenis akunnya (Bank ke Bank, Kartu Kredit, E-Wallet); nominal tidak berubah.', true);
+  add('kosong', 'Transaksi koran tanpa kategori', T.filter((t) => nyata(t) && t.kvId && !t.angId), 'Buka Impor › Kategorikan, lalu pilih kategorinya.');
   if (D.T) add('turunan', 'Kolom bantu di Transaksi belum sesuai', KVM.beda(D).map((o) => o.t), KVM.kolom(D).join(', ') + ' diisi aplikasi. Baris yang diisi di luar aplikasi bisa kosong atau tertinggal; nominal dan kategori tidak berubah.', true);
   const mh = D.merch.filter((m) => m.angId && !D.angBy[m.angId]); if (mh.length) out.push({ k: 'merch', judul: 'Aturan merchant ke kategori yang hilang', n: mh.length, ket: mh.slice(0, 5).map((m) => m.nama).join(', ') + (mh.length > 5 ? ', …' : '') + ' — pilih kategorinya lagi di Merchant & aturan.', merch: mh.map((m) => m.id) });
   const tg = D.paket.flatMap((p) => p.komp.filter((c) => !D.angBy[c.angId]).map(() => p.nama)); if (tg.length) out.push({ k: 'tagih', judul: 'Tagihan ke kategori yang hilang', n: tg.length, ket: [...new Set(tg)].join(', ') + ' — selama belum dibereskan, tagihannya tampak belum dibayar.' });
@@ -51,6 +53,7 @@ KVO.periksa = function (D) {
 };
 KVO.rencanaPerbaiki = function (D, k) {
   if (k === 'turunan') return KVM.rencana(D);
+  if (k === 'pindahKat') { const R = { ubah: [], tambah: [], hapusBaris: [] }; D.trx.forEach((t) => { if (!t.pindah || !t.akunPindah || D.angBy[t.angId]) return; const a = D.angBy[KVB.angPindah(D, t.pos, t.akun, t.akunPindah)]; if (a) KVT.set(R, t, KVT.isiAng(a), 'kategori pindah'); }); return R; }
   const R = { ubah: [], tambah: [], hapusBaris: [] }, set = (t, kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom, lama, baru, alasan: 'periksa data' }); };
   if (k === 'nama') D.trx.forEach((t) => { const a = !t.pindah && D.angBy[t.angId]; if (!a) return; set(t, 'Kategori', t.kat, a.kat); set(t, 'Subkategori', t.sub, a.sub || ''); set(t, 'Subjek', t.subj, a.subj); set(t, 'Objek', t.obj, a.obj || ''); });
   if (k === 'bln') D.trx.forEach((t) => { if (t.tgl && !t.bln) set(t, 'Bulan Transaksi', '', +KV.ymAng(t.tgl)); });
@@ -63,7 +66,7 @@ KVO.rencanaMerchant = function (D, m, N) {
   if (!nama) throw new Error('Nama merchant wajib diisi.'); if (MZ.norm(nama) !== MZ.norm(m.nama) && D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(nama))) throw new Error('Merchant ' + nama + ' sudah ada.');
   const a = N.angId ? D.angBy[N.angId] : null; if (N.angId && !a) throw new Error('Kategorinya tidak ditemukan.');
   const u = (kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Merchant', row: m._r, kolom, lama, baru, alasan: 'merchant' }); };
-  u('Merchant', m.nama, nama); u('Kata Kunci', m.kk, t(N.kk)); u('Anggaran Id', m.angId, N.angId || '');
+  u('Merchant', m.nama, nama); u('Kata Kunci', m.kk, KVM.cekKata(t(N.kk))); u('Anggaran Id', m.angId, N.angId || '');
   if (a) [['Kategori', m.kat, a.kat], ['Subkategori', m.sub, a.sub], ['Subjek', m.subj, a.subj], ['Objek', m.obj, a.obj]].forEach(([k, l, b]) => { if (l) u(k, l, b || ''); });
   let nT = 0; if (N.trx && nama !== m.nama) KVO.pakaiMerch(D, m).forEach((x) => { if (!KV.terkunci(D, x.akun, x.rekon)) { R.ubah.push({ sheet: 'Transaksi', row: x._r, kolom: 'Merchant', lama: x.merch, baru: nama, alasan: 'ganti nama merchant' }); nT++; } });
   return { R, nT };

@@ -47,7 +47,7 @@ function vPelengkap() {
   // nomor kartu di riwayat GoPay → akun
   const KT = M.kartu || {}, kt = Object.keys(KT).sort((x, y) => !!KT[x].akun - !!KT[y].akun || KT[y].n - KT[x].n), belumK = kt.filter((k) => !KT[k].akun), akK = D.akun.filter((a) => a.jenis !== 'tampungan' && a.aktif !== false), DR = { peta: 'pilihan Anda', nama: 'dari nama akun', cocok: 'dari nominal yang cocok' };
   if (kt.length) h += '<details class="card pad kvc-peta kvc-ptk"' + (belumK.length || C.kartuBuka ? ' open' : '') + '><summary data-a="kvcKartuBuka"><b>' + (belumK.length ? belumK.length + ' kartu belum dikenali' : 'Kartu') + '</b> <span class="sm t-muted">' + kt.map((k) => 'xx-' + k + ' → ' + esc(KT[k].akun || '?')).join(' · ') + '</span></summary>' +
-    '<div class="sm t-muted">Cukup dipilih sekali. Disimpan di sheet Akun (kolom Kartu), jadi berlaku di laptop dan HP.</div>' + kt.map((k) => '<div class="kvc-prow"><b>xx-' + k + '</b><span class="t-muted">' + KT[k].n + ' pembayaran' + (KT[k].dari ? ' · ' + DR[KT[k].dari] : '') + '</span><select data-i="kvcPeta" data-k="xx-' + k + '" aria-label="Akun kartu xx-' + k + '"' + (KT[k].akun ? '' : ' class="kvm-kosong"') + '><option value="">— pilih akun —</option>' + akK.map((a) => '<option value="' + esc(a.nama) + '"' + (a.nama === KT[k].akun ? ' selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '<option value="abaikan"' + (KT[k].akun === 'abaikan' ? ' selected' : '') + '>abaikan</option></select></div>').join('') + '</details>';
+    '<div class="sm t-muted">Cukup dipilih sekali. Disimpan di sheet Akun (kolom Nomor Terkait), jadi berlaku di laptop dan HP.</div>' + kt.map((k) => '<div class="kvc-prow"><b>xx-' + k + '</b><span class="t-muted">' + KT[k].n + ' pembayaran' + (KT[k].dari ? ' · ' + DR[KT[k].dari] : '') + '</span><select data-i="kvcPeta" data-k="xx-' + k + '" aria-label="Akun kartu xx-' + k + '"' + (KT[k].akun ? '' : ' class="kvm-kosong"') + '><option value="">— pilih akun —</option>' + akK.map((a) => '<option value="' + esc(a.nama) + '"' + (a.nama === KT[k].akun ? ' selected' : '') + '>' + esc(a.nama) + '</option>').join('') + '<option value="abaikan"' + (KT[k].akun === 'abaikan' ? ' selected' : '') + '>abaikan</option></select></div>').join('') + '</details>';
   if ((n.pilih || 0) > 1) h += '<section class="card pad kvm-semua"><span><b>' + n.pilih + ' belum ada kategorinya</b> <span class="t-muted">isi satu per satu di tabel, atau sekaligus:</span></span><span class="kvm-pil">' + pemilih('kvcSemua', '*', 'Keluar', '', '', 'full', '', 'Satu kategori untuk ' + n.pilih + ' baris') + '</span></section>';
   // peta metode bayar yang belum dikenali (sekali per perangkat)
   const lab = {}; M.forEach((o) => { if (o.st === 'peta') lab[o.r.bayar] = (lab[o.r.bayar] || 0) + 1; });
@@ -124,11 +124,11 @@ function kvcPilih(n, v) { if (S.kvc && v && v.startsWith('A:')) S.kvc.pil[n] = v
 async function kvcPeta(el) {
   const l = el.dataset.k, v = el.value; if (!v) return;
   const d4 = (/^xx-(\d{4})$/.exec(l) || [])[1];
-  if (d4 && v !== 'abaikan') {   // kartu → kolom Kartu di sheet Akun (sama di semua perangkat)
-    const D = S.D, R = { ubah: [], tambah: [], hapusBaris: [] }, tulisK = (a, L) => R.ubah.push({ sheet: 'Akun', row: a._r, kolom: 'Kartu', lama: (a.kartu || []).join(', '), baru: L.join(', '), alasan: 'kartu xx-' + d4 });
-    D.akun.forEach((a) => { const L = a.kartu || []; if (a.nama === v && !L.includes(d4)) tulisK(a, L.concat([d4])); else if (a.nama !== v && L.includes(d4)) tulisK(a, L.filter((x) => x !== d4)); });
+  if (d4 && v !== 'abaikan') {   // kartu → kolom Nomor Terkait di sheet Akun (sama di semua perangkat)
+    const D = S.D, R = KVC.rencanaKartu(D, d4, v);
     const p = Object.assign({}, petaBayar()); delete p[l]; S.cfg = Object.assign({}, S.cfg, { petaBayar: p }); await SEC.simpanCfg(S.cfg);
-    if (R.ubah.length && await tulis(R, 'Kartu xx-' + d4 + ' → ' + v)) pesan('Kartu xx-' + d4 + ' → ' + v + ' · disimpan di sheet Akun (kolom Kartu).'); return;
+    if (R.ubah.length && D.T.Akun.col['Nomor Terkait'] == null) { await pastikanLogin(); await G.tambahKolom(S.cfg.ssId, 'Akun', 'Nomor Terkait'); await sinkron({ diam: true }); }
+    if (R.ubah.length && await tulis(R, 'Kartu xx-' + d4 + ' → ' + v)) pesan('Kartu xx-' + d4 + ' → ' + v + ' · disimpan di sheet Akun (kolom Nomor Terkait).'); return;
   }
   S.cfg = Object.assign({}, S.cfg, { petaBayar: Object.assign({}, petaBayar(), { [l]: v }) }); await SEC.simpanCfg(S.cfg);
   pesan('"' + l + '" → ' + v + ' · disimpan di perangkat ini (terenkripsi).');

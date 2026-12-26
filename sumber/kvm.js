@@ -9,9 +9,47 @@ KVM.BUANG = ['Subkategori', 'Objek'];
 KVM.TURUNAN = ['Tahun', 'Nama Pinjaman', 'Kata Kunci', 'Sumber', 'Status'];
 if (typeof MZ !== 'undefined' && MZ.SCHEMA) {
   ['Anggaran', 'Transaksi'].forEach((n) => { const o = MZ.KOLOM_OPSIONAL[n] = MZ.KOLOM_OPSIONAL[n] || []; KVM.BUANG.forEach((h) => { if (!o.includes(h)) o.push(h); }); });
-  const b0 = MZ.bangun; MZ.bangun = function () { const D = b0.apply(this, arguments); if (KVM.x(D)) D.ang.forEach((a) => { a._x = 1; }); return D; };
+  const b0 = MZ.bangun; MZ.bangun = function () { const D = b0.apply(this, arguments); D.merch.forEach(KVM.pasangBatas); if (KVM.x(D)) { D.ang.forEach((a) => { a._x = 1; }); KVM.angPindah(D); } return D; };
 }
 KVM.x = (D) => { const t = D && D.T && D.T.Anggaran; return !!t && t.col['Anggaran Id'] != null && t.col.Subkategori == null; };
+
+/* ---------- kategori pindah ----------
+   Sheet Anggaran tanpa baris pindah (atau kurang salah satunya): disediakan di memori, lalu ditulis ke Anggaran saat pertama kali dipakai (KVM.lengkapi).
+   Dulu pindah tersimpan tanpa kategori, lalu tampil kosong lagi. */
+KVM.JENIS_PINDAH = [['Bank ke Bank', /bank ke bank/i], ['Kartu Kredit', /kartu kredit/i], ['E-Wallet', /e-?wallet/i]];
+KVM.angPindah = function (D) {
+  const no = (x) => +((/^ANG(\d+)$/.exec(String(x || '')) || [])[1] || 0); let n = 0; const P = D.ang.filter((a) => MZ.isPindahKat(a.kat));
+  D.ang.concat(D.pos).forEach((a) => { n = Math.max(n, no(a.id)); }); D.trx.forEach((t) => { n = Math.max(n, no(t.angId)); }); D.merch.forEach((m) => { n = Math.max(n, no(m.angId)); }); D.paket.forEach((p) => p.komp.forEach((c) => { n = Math.max(n, no(c.angId)); }));
+  ['Keluar', 'Masuk'].forEach((pos) => { const L = P.filter((a) => a.pos === pos), c = L[0] || P[0];
+    KVM.JENIS_PINDAH.forEach(([subj, re]) => { if (L.some((a) => re.test(a.subj))) return;
+      const a = { _x: 1, _baru: 1, _dr: 1, _pd: 1, id: 'ANG' + String(++n).padStart(3, '0'), pos, kat: L[0] ? L[0].kat : 'Pindah ' + pos, sub: '', subj, obj: '', kel: c ? c.kel : 'Di luar', bulan: MZ.MON.map(() => null) }; D.ang.push(a); D.angBy[a.id] = a; }); });
+};
+/* langkah pemilih: subjek pindah → akun lawan yang cocok jenisnya. lain = akun tampungan yang bukan e-wallet (tunai, titipan) */
+KVM.pilihanPindah = function (D, pos, sendiri) {
+  const G = [], by = {}, wl = (a) => /wallet|dompet digital/i.test(a.tipe || ''), adaW = D.akun.some(wl), tp = (D.akunBy[sendiri] || {}).jenis === 'tampungan';
+  D.akun.filter((a) => a.nama !== sendiri && a.aktif !== false && a.jenis !== 'aset').forEach((a) => { const s = D.angBy[KVB.angPindah(D, pos, sendiri, a.nama)], k = s ? s.subj : 'Pindah', g = by[k] = by[k] || { subj: k, akun: [], lain: [] }; if (!G.includes(g)) G.push(g); (a.jenis === 'tampungan' && adaW && !wl(a) && !tp ? g.lain : g.akun).push(a); });
+  const u = (g) => { const i = KVM.JENIS_PINDAH.findIndex(([, re]) => re.test(g.subj)); return i < 0 ? 9 : i; }; return G.sort((x, y) => u(x) - u(y));
+};
+/* transaksi tersimpan yang kategorinya kosong atau kodenya tidak ada di Anggaran (bukan pindah) */
+KVM.tanpaKat = (D, t) => !t.pindah && !D.angBy[t.angId];
+
+/* ---------- kata kunci merchant: angka & batas nominal ----------
+   "keluar-ke 461 nama orang-<=20rb" → arah keluar · kata "ke 461 nama orang" · hanya bila nominalnya ≤ Rp20.000. Tanda: <= < >= > = ; angka: 20rb, 20.000, 1,5jt */
+KVM.RE_BATAS = /\s*-\s*(<=|>=|<|>|=)\s*(\d[\d.,]*)\s*(rb|ribu|k|jt|juta)?\s*$/i;
+KVM.pisahKata = function (kk) {
+  const m = KVM.RE_BATAS.exec(String(kk || '')); if (!m) return { kata: MZ.norm(kk), batas: null };
+  const s = (m[3] || '').toLowerCase(), kali = /^(rb|ribu|k)$/.test(s) ? 1e3 : s ? 1e6 : 1, n = kali > 1 ? +m[2].replace(',', '.') : +m[2].replace(/[.,]/g, '');
+  return { kata: MZ.norm(String(kk).slice(0, m.index)), batas: isFinite(n) && n > 0 ? { op: m[1], sen: Math.round(n * kali * 100) } : null };
+};
+KVM.pasangBatas = (m) => { const o = KVM.pisahKata(m.kata); if (o.batas) { m.kata = o.kata; m.batas = o.batas; } };
+KVM.dalamBatas = (m, sen) => { const b = m.batas; if (!b) return true; if (sen == null) return false; return b.op === '<=' ? sen <= b.sen : b.op === '<' ? sen < b.sen : b.op === '>=' ? sen >= b.sen : b.op === '>' ? sen > b.sen : sen === b.sen; };
+KVM.kunciKata = (m) => m.kata + (m.batas ? '|' + m.batas.op + m.batas.sen : '');
+KVM.cekKata = function (kk) { const s = String(kk || '').trim(); if (/[<>=]/.test(s) && !KVM.pisahKata(s).batas) throw new Error('Batas nominalnya tidak terbaca. Tulis di ujung, misalnya: nama orang-<=20rb'); if (/[<>=]/.test(KVM.pisahKata(s).kata)) throw new Error('Hanya satu batas nominal per kata kunci.'); return s; };
+/* tiap angka di kata kunci wajib ada di catatan bank sebagai angka utuh (≥ 7 digit: cukup ujungnya); kata-katanya dicocokkan seperti biasa */
+KVM.cocokAngka = function (k, cb) {
+  const c = MZ.norm(cb).split(/[^a-z0-9]+/), w = k.split(/[^a-z0-9]+/).filter((x) => /\d/.test(x)); if (!w.every((x) => c.some((y) => y === x || (/^\d{7,}$/.test(x) && /^\d+$/.test(y) && y.endsWith(x))))) return false;
+  const kb = IMPOR.bersih(k).trim(); return !kb || IMPOR.bersih(cb).indexOf(' ' + kb + ' ') >= 0;
+};
 
 /* subjek yang dicari aplikasi dari nama bawaan ("Kafe · Resto") → subjek di sheet yang namanya paling mirip ("Kafe · Resto · Kantin").
    Seri = tidak ditebak, kecuali salah satunya di kategori yang sama. */
@@ -23,7 +61,7 @@ KVM.cari = function (D, k) {
 
 /* isi kolom turunan satu transaksi. Tahun = tahun bulan anggarannya (28 Des 2026 → Januari 2027 → 2027). undefined = tidak diketahui, dibiarkan */
 KVM.turunan = function (D, t) {
-  const st = KVT.status(D, t), L = t.merchId ? D.merch.filter((m) => m.id === t.merchId) : [], cb = MZ.norm(t.cb), m = L.find((x) => x.kata && cb.includes(x.kata)) || L[0], p = t.idPinjaman && D.pinj.find((x) => x.id === t.idPinjaman);
+  const st = KVT.status(D, t), L = t.merchId ? D.merch.filter((m) => m.id === t.merchId) : [], m = L.find((x) => x.kata && KVM.dalamBatas(x, t.jml) && IMPOR.cocokKata(x.kata, t.cb)) || L[0], p = t.idPinjaman && D.pinj.find((x) => x.id === t.idPinjaman);
   return { Tahun: /^\d{6}$/.test(t.bln) ? +t.bln.slice(0, 4) : '', 'Nama Pinjaman': !t.idPinjaman ? '' : p ? p.nama : undefined, 'Kata Kunci': !t.merchId ? '' : m ? m.kk : undefined,
     Sumber: t.kvId ? 'Koran' : t.akun === KVL.TLG ? 'Talangan' : 'Manual', Status: (KVT.STATUS[st] || [])[1] || '' };
 };
@@ -42,6 +80,9 @@ KVM.lengkapi = function (raw, R) {
   const buang = (s, k) => (s === 'Anggaran' || s === 'Transaksi' || s === 'Merchant') && KVM.BUANG.includes(k) && !ada(s, k);
   R.ubah = R.ubah.filter((u) => { if (ada(u.sheet, u.kolom)) return true; if (buang(u.sheet, u.kolom)) return false; return hilang(u.sheet, u.kolom); });
   R.tambah.forEach((t) => { Object.keys(t.values).forEach((k) => { if (isi(t.values[k]) && !ada(t.sheet, k) && !buang(t.sheet, k) && (MZ.SCHEMA[t.sheet] || []).includes(k) && !opsi(t.sheet, k)) hilang(t.sheet, k); }); });
+  // kategori pindah yang baru disediakan di memori: barisnya ikut ditulis saat dipakai
+  if (KVM.x({ T: { Anggaran: MZ.tabel('Anggaran', raw.values.Anggaran || [[]], null) } })) { const pk = new Set(R.tambah.map((t) => t.values['Anggaran Id']).concat(R.ubah.filter((u) => u.kolom === 'Anggaran Id').map((u) => u.baru)).filter(Boolean)), sdh = new Set(R.tambah.filter((t) => t.sheet === 'Anggaran').map((t) => t.values['Anggaran Id']));
+    if (pk.size) MZ.bangun(raw).ang.filter((a) => a._pd && pk.has(a.id) && !sdh.has(a.id)).forEach((a) => R.tambah.unshift({ sheet: 'Anggaran', alasan: 'kategori pindah', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subjek: a.subj, Kelompok: a.kel } })); }
   // Anggaran bertahun semua: baris baru tanpa tahun ikut tahun dasar
   const A = R.tambah.filter((t) => t.sheet === 'Anggaran' && !isi(t.values.Tahun));
   if (A.length && ada('Anggaran', 'Tahun')) { const V = raw.values.Anggaran, i = V[0].map((x) => String(x).trim()).indexOf('Tahun'), L = V.slice(1).filter((r) => isi(r[0])); if (L.length && L.every((r) => isi(r[i]))) A.forEach((t) => { t.values = Object.assign({}, t.values, { Tahun: ATURAN.TAHUN_DASAR }); }); }
