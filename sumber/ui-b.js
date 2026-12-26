@@ -56,19 +56,21 @@ function pohonPk(pos, akunSendiri, m) {
   return kats;
 }
 const KAT_PD = 'Pindah antar akun', katPk = (k) => (k === KAT_PD ? 'Pindah' : k), pdJalur = (kat, subj) => (/^pindah/i.test(kat) ? '' : 'Pindah › ') + kat + ' › ' + subj;
-function labelPk(pos, v, part, sendiri) {
+/* subjek pindah yang sudah dipilih untuk isian ini (bukan turunan jenis akun) */
+function pdDari(key, n) { const I = S.trx, k = key === 'rowPilih' && I ? I.K[n] : key === 'grpPilih' && I && I.G[+n] ? I.K[I.G[+n].rows[0]] : null; return key === 'tUbah' && S.tU ? S.tU.N.pd || '' : k && k.jenis === 'Pindah' ? k.angId || '' : ''; }
+function labelPk(pos, v, part, sendiri, pd) {
   if (v === 'L:') return 'Lewati dulu';
   if (v === 'S:') return '✂ <b>Dipecah</b> ke beberapa subjek';
   if (v === 'P:') return 'Pindah › <b class="t-warn">akun ' + (pos === 'Keluar' ? 'tujuan' : 'asal') + ' belum diisi</b>';
   if (v === 'T:') return 'Pindah › <b>tautkan catatan sementara</b>';
-  if (v && v.startsWith('P:')) { const s = sendiri && S.D.akunBy[sendiri] ? S.D.angBy[KVB.angPindah(S.D, pos, sendiri, v.slice(2))] : null; return (s ? esc(pdJalur(s.kat, s.subj)) : 'Pindah') + ' › <b>' + (pos === 'Keluar' ? 'ke ' : 'dari ') + esc(v.slice(2)) + '</b>'; }
+  if (v && v.startsWith('P:')) { const s = pd && S.D.angBy[pd] ? S.D.angBy[pd] : sendiri && S.D.akunBy[sendiri] ? S.D.angBy[KVB.angPindah(S.D, pos, sendiri, v.slice(2))] : null; return (s ? esc(pdJalur(s.kat, s.subj)) : 'Pindah') + ' › <b>' + (pos === 'Keluar' ? 'ke ' : 'dari ') + esc(v.slice(2)) + '</b>'; }
   const a = v && v.startsWith('A:') ? S.D.angBy[v.slice(2)] : null;
   if (a) return esc(a.kat) + ' › <b>' + esc(subDari(a)) + (rinNama(a) !== subDari(a) ? ' · ' + esc(rinNama(a)) : '') + '</b>';
   if (part) return esc(part.kat) + ' › <b>' + esc(part.sub) + '</b>';
   return '';
 }
 function pemilih(key, n, pos, pilih, akunSendiri, w, m, ph) {
-  const P = S.pk, buka = P && P.key === key && String(P.n) === String(n), part = !pilih || !pilih.startsWith('A:') ? (S.pkPart || {})[key + '|' + n] : null, lb = labelPk(pos, pilih, part, akunSendiri);
+  const P = S.pk, buka = P && P.key === key && String(P.n) === String(n), part = !pilih || !pilih.startsWith('A:') ? (S.pkPart || {})[key + '|' + n] : null, lb = labelPk(pos, pilih, part, akunSendiri, pdDari(key, n));
   return '<span class="pkw kv-pkw" style="width:' + (w === 'full' ? '100%' : (w || 300) + 'px') + '"><button type="button" class="pkb' + (lb ? '' : ' kosong') + '" data-a="pkBuka" data-k="' + key + '" data-n="' + n + '" data-pos="' + pos + '" data-akun="' + esc(akunSendiri || '') + '" data-m="' + (m || '') + '" aria-haspopup="dialog" aria-expanded="' + !!buka + '"><span class="ell">' + (lb || esc(ph || '— pilih kategori —')) + '</span><span aria-hidden="true">⌄</span></button>' +
     (buka ? (diHP2() ? (POP_HP = vPk(pos, pilih, akunSendiri, m), '') : vPk(pos, pilih, akunSendiri, m)) : '') + '</span>';
 }
@@ -131,6 +133,7 @@ function vPk(pos, pilih, akunSendiri, m) {
     '<div class="pkfoot" style="flex-wrap:wrap"><button type="button" data-a="pkBaru" data-k="' + esc(P.kat && P.mode !== 'kat' && !MZ.isPindahKat(P.kat) && P.kat !== 'Pindah antar akun' ? P.kat + '|' + (P.sub || '') : '') + '">+ Subjek baru…</button>' + (m === 'bisaPecah' || m === 'trxPecah' ? '<button type="button" data-a="pkPilih" data-v="S:">✂ Pecah…</button>' : '') + (m === 'pecah' || m === 'trx' || m === 'trxPecah' ? '' : '<button type="button" data-a="pkPilih" data-v="L:">⤼ Lewati dulu</button>') + '<span class="sm t-faint" style="margin-left:auto">Enter = pilih teratas · Esc = tutup</span></div></div>';
 }
 function vPkBaru(pos) {
+  if (S.pk.baru.pd) return '<div class="pkpop" role="dialog" aria-label="Subjek pindah baru"><div class="kv-pkbaru"><b style="grid-column:1/-1">Subjek baru · ' + esc(S.pk.katPd || 'Pindah ' + pos) + '</b><label class="kv-isi" style="grid-column:1/-1">Subjek<input type="text" data-i="pkBaru" data-n="subj" value="' + esc(S.pk.baru.subj || '') + '" placeholder="mis. Tarik Tunai" autocomplete="off"></label><div class="sm" style="grid-column:1/-1">Ditambahkan ke sheet <b>Anggaran</b> saat transaksinya disimpan. Berikutnya pilih akunnya.</div></div><div class="pkfoot"><button type="button" data-a="pkBaruBatal">‹ Kembali</button><button type="button" class="btn pri" style="margin-left:auto" data-a="pkBaruSimpan">Lanjut pilih akun</button></div></div>';
   const D = S.D, b = S.pk.baru, kats = [...new Set(D.ang.filter((a) => a.pos === pos && !MZ.isPindahKat(a.kat)).map((a) => a.kat))];
   const subs = [...new Set(D.ang.filter((a) => a.pos === pos && a.kat === b.kat && a.sub).map((a) => a.sub))];
   const f = (k, lab, ph, list) => '<label class="kv-isi">' + lab + '<input type="text" data-i="pkBaru" data-n="' + k + '" value="' + esc(b[k] || '') + '" placeholder="' + ph + '"' + (list ? ' list="pkdl-' + k + '"' : '') + ' autocomplete="off"></label>' + (list ? '<datalist id="pkdl-' + k + '">' + list.map((x) => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>' : '');
@@ -158,7 +161,7 @@ function kDari(v, x, dasar) {
   const D = S.D;
   if (!v) return null;
   if (v === 'L:') return { jenis: 'lewati' };
-  if (v.startsWith('P:')) { const tj = v.slice(2); return tj ? { jenis: 'Pindah', angId: KVB.angPindah(D, x.pos, x.akun, tj), akunPindah: tj } : null; }
+  if (v.startsWith('P:')) { const tj = v.slice(2); return tj ? { jenis: 'Pindah', angId: (S.pkPd && D.angBy[S.pkPd] && D.angBy[S.pkPd].id) || KVB.angPindah(D, x.pos, x.akun, tj), akunPindah: tj } : null; }
   return { jenis: x.pos, angId: v.slice(2), merch: (dasar && dasar.merch) || '', merchId: (dasar && dasar.merchId) || '' };
 }
 const pecahOk = (k, x) => k.bagian.length >= 2 && k.bagian.every((b) => b.angId && b.jml > 0) && k.bagian.reduce((s, b) => s + b.jml, 0) === x.jml;
@@ -208,7 +211,7 @@ Object.assign(A, {
     if (!K.akun && K.subs && K.subs.length === 1 && (K.subs[0].rin.length > 1 || K.subs[0].rin[0].sub || K.subs[0].rin[0].obj)) A.pkSub({ dataset: { v: K.subs[0].sub } });
   },
   pkPdKat(el) { Object.assign(S.pk, { katPd: el.dataset.v, q: '', mode: 'sub' }); },
-  pkPd(el) { Object.assign(S.pk, { sub: el.dataset.v, q: '', mode: 'akun', lain: false }); },
+  pkPd(el) { const P = S.pk, g = ((pohonPk(P.pos, P.akun, P.m).find((k) => k.akun) || {}).pd || []).find((x) => x.kat === P.katPd && x.subj === el.dataset.v) || {}; Object.assign(P, { pdId: g.id || '', sub: el.dataset.v, q: '', mode: 'akun', lain: false }); },
   pkLain() { S.pk.lain = true; },
   pkSub(el) {
     const P = S.pk; Object.assign(P, { sub: el.dataset.v, q: '', mode: 'subj' });
@@ -228,11 +231,12 @@ Object.assign(A, {
     else if (P.mode === 'subj') P.mode = satuSub ? 'kat' : 'sub';
     else P.mode = 'kat';
   },
-  pkPilih(el) { terapkanPilih(S.pk.key, S.pk.n, el.dataset.v); S.pk = null; },
-  pkBaru(el) { const P = S.pk, [k0, s0] = String(el.dataset.k || '|').split('|'), kat = k0 && !MZ.isPindahKat(k0) ? k0 : ''; P.baru = { kat, sub: kat ? s0 || '' : '', subj: P.q || '', obj: '', kel: 'Biasa' }; P.q = ''; },
+  pkPilih(el) { const P = S.pk; S.pkPd = P.mode === 'akun' && !P.q && P.pdId ? P.pdId : ''; try { terapkanPilih(P.key, P.n, el.dataset.v); } finally { S.pkPd = ''; } S.pk = null; },
+  pkBaru(el) { if (S.pk.kat === KAT_PD && S.pk.mode !== 'kat') { S.pk.baru = { pd: 1, kat: S.pk.katPd || '', subj: S.pk.q || '', kel: 'Di luar' }; S.pk.q = ''; return; } const P = S.pk, [k0, s0] = String(el.dataset.k || '|').split('|'), kat = k0 && !MZ.isPindahKat(k0) ? k0 : ''; P.baru = { kat, sub: kat ? s0 || '' : '', subj: P.q || '', obj: '', kel: 'Biasa' }; P.q = ''; },
   pkBaruBatal() { S.pk.baru = null; },
   pkBaruSimpan() {
     const P = S.pk, b = P.baru;
+    if (b.pd) { const nm = String(b.subj || '').replace(/\s+/g, ' ').trim(); if (!nm) return pesan('Isi nama subjeknya.', true); const B = KVM.barisPindah(S.D, P.pos), c = B.find((a) => a.kat === P.katPd) || B[0] || {}, a = B.find((x) => MZ.norm(x.subj) === MZ.norm(nm)) || angBuat(P.pos, { kat: c.kat || 'Pindah ' + P.pos, subj: nm, kel: c.kel }); Object.assign(P, { baru: null, katPd: a.kat, sub: a.subj, pdId: a.id, mode: 'akun', lain: false, q: '' }); return; }
     if (!String(b.kat || '').trim() || !String(b.subj || '').trim()) return pesan('Isi Kategori dan Subjek.', true);
     const a = angBuat(P.pos, { kat: b.kat, subj: b.subj, sub: b.sub, obj: b.obj, kel: b.kel }); terapkanPilih(P.key, P.n, 'A:' + a.id); S.pk = null;
   },

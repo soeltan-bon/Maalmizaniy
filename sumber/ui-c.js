@@ -134,6 +134,7 @@ async function kvcPeta(el) {
   pesan('"' + l + '" → ' + v + ' · disimpan di perangkat ini (terenkripsi).');
 }
 /* dari unggah(): file pelengkap masuk ke sesi Konversi-C. Mengembalikan jumlah pembayaran baru, atau -1 bila bukan pelengkap. */
+const kvcKenal = (d) => { const m = d.map; return !!(d.tabel && m && m.saldo == null && m.tgl != null && m.jumlah != null && (m.bayar != null || m.merch != null)); };
 function kvcTerima(d, nama) {
   if (d.rincian === 'gojek') return KVC.tambah(kvcSesi(), KVC.dariGojek(d, nama), nama);
   const m = d.map; if (d.tabel && m && m.saldo == null && m.tgl != null && m.jumlah != null && (m.bayar != null || m.merch != null)) return KVC.tambah(kvcSesi(), KVC.dariTabel(IMPB.dariTabel(d.tabel, m, nama, d.jenis), nama), nama);

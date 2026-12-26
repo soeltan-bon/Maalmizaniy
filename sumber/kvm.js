@@ -22,27 +22,77 @@ KVM.BUANG = ['Subkategori', 'Objek'];
 KVM.TURUNAN = ['Tahun', 'Nama Pinjaman', 'Kata Kunci', 'Sumber', 'Status'];
 if (typeof MZ !== 'undefined' && MZ.SCHEMA) {
   ['Anggaran', 'Transaksi'].forEach((n) => { const o = MZ.KOLOM_OPSIONAL[n] = MZ.KOLOM_OPSIONAL[n] || []; KVM.BUANG.forEach((h) => { if (!o.includes(h)) o.push(h); }); });
-  const b0 = MZ.bangun; MZ.bangun = function (raw) { const P = KVM.bacaPos(raw), D = b0.call(this, P.raw); D.ang.forEach((a) => { if (P.posS[a.id]) a.posS = P.posS[a.id]; if (P.dua[a.id]) a._dua = 1; }); D.merch.forEach(KVM.pasangBatas); if (KVM.x(D)) { D.ang.forEach((a) => { a._x = 1; }); KVM.angPindah(D); } return D; };
+  const b0 = MZ.bangun; MZ.bangun = function (raw) { const P = KVM.bacaPos(raw), D = b0.call(this, P.raw); D.ang.forEach((a) => { if (P.posS[a.id]) a.posS = P.posS[a.id]; if (P.dua[a.id]) a._dua = 1; }); D.merch.forEach(KVM.pasangBatas); KVM.pasangKoran(D); if (KVM.x(D)) { D.ang.forEach((a) => { a._x = 1; }); KVM.angPindah(D); } return D; };
 }
 KVM.x = (D) => { const t = D && D.T && D.T.Anggaran; return !!t && t.col['Anggaran Id'] != null && t.col.Subkategori == null; };
 
 /* ---------- kategori pindah ----------
    Sheet Anggaran tanpa baris pindah (atau kurang salah satunya): disediakan di memori, lalu ditulis ke Anggaran saat pertama kali dipakai (KVM.lengkapi).
    Dulu pindah tersimpan tanpa kategori, lalu tampil kosong lagi. */
-KVM.JENIS_PINDAH = [['Bank ke Bank', /bank ke bank/i], ['Kartu Kredit', /kartu kredit/i], ['E-Wallet', /e-?wallet/i]];
+KVM.JENIS_PINDAH = [['Bank ke Bank', 'bank'], ['Kartu Kredit', 'kartu'], ['E-Wallet', 'ewallet']];
+/* jenis subjek pindah dibaca dari namanya; '' = subjek bebas (berlaku untuk akun apa saja) */
+KVM.jenisSubjek = (s) => (/wallet|top ?-?up/i.test(s || '') ? 'ewallet' : /kartu/i.test(s || '') ? 'kartu' : /tunai|\batm\b|cash/i.test(s || '') ? 'tunai' : /bank ke bank|(antar|sesama) ?-?(bank|rekening)/i.test(s || '') ? 'bank' : '');
+KVM.ewallet = (a) => /wallet|dompet digital/i.test((a || {}).tipe || '');
+KVM.tipe = (a) => (!a ? '' : a.jenis === 'aset' ? 'aset' : KVM.ewallet(a) ? 'ewallet' : a.jenis === 'kartu' ? 'kartu' : /tunai|cash/i.test(a.tipe + ' ' + a.nama) ? 'tunai' : a.jenis === 'tampungan' ? 'tampung' : 'bank');
+/* bolehkah subjek jenis j dipakai untuk pindah antara akun x dan y (x boleh belum diketahui) */
+KVM.cocokPindah = function (j, x, y) { const L = [KVM.tipe(x), KVM.tipe(y)], a = L.includes('ewallet'); if (L.includes('aset')) return false;
+  return j === 'ewallet' ? a : j === 'kartu' ? L.includes('kartu') && !a : j === 'tunai' ? L.includes('tunai') : j === 'bank' ? L.every((t) => t === 'bank' || t === '') : true; };
+KVM.barisPindah = (D, pos) => D.ang.filter((a) => (!pos || a.pos === pos || a._dua) && MZ.isPindahKat(a.kat) && a.subj);
+/* subjek yang sama di arah sebaliknya (sisi lawan) */
+KVM.padanan = (D, a, pos) => (a.pos === pos || a._dua ? a : KVM.barisPindah(D, pos).find((b) => MZ.norm(b.subj) === MZ.norm(a.subj)) || null);
 KVM.angPindah = function (D) {
   const no = (x) => +((/^ANG(\d+)$/.exec(String(x || '')) || [])[1] || 0); let n = 0; const P = D.ang.filter((a) => MZ.isPindahKat(a.kat));
   D.ang.concat(D.pos).forEach((a) => { n = Math.max(n, no(a.id)); }); D.trx.forEach((t) => { n = Math.max(n, no(t.angId)); }); D.merch.forEach((m) => { n = Math.max(n, no(m.angId)); }); D.paket.forEach((p) => p.komp.forEach((c) => { n = Math.max(n, no(c.angId)); }));
   ['Keluar', 'Masuk'].forEach((pos) => { const L = P.filter((a) => a.pos === pos || a._dua), c = L[0] || P[0];
-    KVM.JENIS_PINDAH.forEach(([subj, re]) => { if (L.some((a) => re.test(a.subj))) return;
+    KVM.JENIS_PINDAH.forEach(([subj, j]) => { if (L.some((a) => KVM.jenisSubjek(a.subj) === j)) return;
       const a = { _x: 1, _baru: 1, _dr: 1, _pd: 1, id: 'ANG' + String(++n).padStart(3, '0'), pos, posS: c && /^pindah$/i.test(c.posS || '') ? c.posS : pos, kat: L[0] && !L[0]._dua ? L[0].kat : 'Pindah ' + pos, sub: '', subj, obj: '', kel: c ? c.kel : 'Di luar', bulan: MZ.MON.map(() => null) }; D.ang.push(a); D.angBy[a.id] = a; }); });
 };
-/* langkah pemilih: Pindah → kategori → subjek → akun lawan yang cocok jenisnya. lain = akun tampungan yang bukan e-wallet (tunai, titipan) */
+/* langkah pemilih: Pindah → kategori → subjek → akun lawan yang cocok. Semua subjek pindah di Anggaran ikut tampil, termasuk yang baru ditambah.
+   lain = akun yang tidak tercakup subjek mana pun (titipan, talangan), ditaruh di subjek e-Wallet */
 KVM.pilihanPindah = function (D, pos, sendiri) {
-  const G = [], by = {}, wl = (a) => /wallet|dompet digital/i.test(a.tipe || ''), adaW = D.akun.some(wl), tp = (D.akunBy[sendiri] || {}).jenis === 'tampungan';
-  D.akun.filter((a) => a.nama !== sendiri && a.aktif !== false && a.jenis !== 'aset').forEach((a) => { const s = D.angBy[KVB.angPindah(D, pos, sendiri, a.nama)], kat = s ? s.kat : 'Pindah ' + pos, k = s ? s.subj : 'Pindah', g = by[kat + '|' + k] = by[kat + '|' + k] || { kat, subj: k, akun: [], lain: [] }; if (!G.includes(g)) G.push(g); (a.jenis === 'tampungan' && adaW && !wl(a) && !tp ? g.lain : g.akun).push(a); });
-  const u = (g) => { const i = KVM.JENIS_PINDAH.findIndex(([, re]) => re.test(g.subj)); return i < 0 ? 9 : i; }; return G.sort((x, y) => u(x) - u(y));
+  const A = D.akun.filter((a) => a.nama !== sendiri && a.aktif !== false && a.jenis !== 'aset'), x = D.akunBy[sendiri], kena = new Set(), u = { bank: 0, kartu: 1, ewallet: 2, tunai: 3 };
+  const G = KVM.barisPindah(D, pos).map((a) => { const j = KVM.jenisSubjek(a.subj), L = A.filter((y) => KVM.cocokPindah(j, x, y)); if (j) L.forEach((y) => kena.add(y.nama)); return { id: a.id, kat: a.kat, subj: a.subj, j, akun: L, lain: [] }; });
+  const sisa = A.filter((y) => !kena.has(y.nama)), w = G.find((g) => g.j === 'ewallet') || G[0]; if (w) w.lain = sisa.filter((y) => !w.akun.includes(y));
+  return G.filter((g) => g.akun.length || g.lain.length).sort((p, q) => (u[p.j] == null ? 9 : u[p.j]) - (u[q.j] == null ? 9 : u[q.j]) || p.subj.localeCompare(q.subj, 'id'));
 };
+/* subjek yang dipilih pengguna dipasang ke rencana pindah: sisi yang searah memakai a, sisi lawan memakai padanannya. T = baris lama yang ikut jadi sisi pindah ini */
+KVM.pakaiSubjek = function (D, R, a, T) {
+  if (!a) return R; const dh = new Set(R.hapusBaris.filter((h) => h.sheet === 'Transaksi').map((h) => h.row));
+  R.tambah.forEach((t) => { if (t.sheet !== 'Transaksi' || !t.values['Akun Pindah']) return; const b = KVM.padanan(D, a, t.values.Pos); if (b) Object.assign(t.values, KVT.isiAng(b)); });
+  (T || []).forEach((t) => { const b = t && !dh.has(t._r) && KVM.padanan(D, a, t.pos); if (!b) return; const V = KVT.isiAng(b), L = R.ubah.filter((u) => u.sheet === 'Transaksi' && u.row === t._r && u.kolom in V); R.ubah = R.ubah.filter((u) => !L.includes(u)); KVT.set(R, t, V, 'subjek pindah'); });
+  const pk = new Set(R.tambah.filter((t) => t.sheet === 'Transaksi').map((t) => t.values['Anggaran Id']).concat(R.ubah.filter((u) => u.kolom === 'Anggaran Id').map((u) => u.baru)));
+  R.tambah = R.tambah.filter((t) => t.sheet !== 'Anggaran' || pk.has(t.values['Anggaran Id'])); const ada = new Set(R.tambah.filter((t) => t.sheet === 'Anggaran').map((t) => t.values['Anggaran Id']));
+  const R2 = KVT.angBaru(D, { ubah: R.ubah, tambah: R.tambah.filter((t) => t.sheet === 'Transaksi'), hapusBaris: [] }); R2.tambah.forEach((t) => { if (t.sheet === 'Anggaran' && !ada.has(t.values['Anggaran Id'])) R.tambah.unshift(t); });
+  return R;
+};
+/* subjek pindah baru: satu baris untuk Pindah Keluar dan satu untuk Pindah Masuk (satu saja bila sheet memakai kategori tanpa arah) */
+KVM.rencanaSubjek = function (D, nama) {
+  const R = { ubah: [], tambah: [], hapusBaris: [] }, subj = String(nama || '').replace(/\s+/g, ' ').trim(), id = KVA.idBaru(D); if (!subj) throw new Error('Isi nama subjeknya.');
+  const dua = D.ang.find((a) => a._dua && MZ.isPindahKat(a.kat)); (dua ? ['Keluar'] : ['Keluar', 'Masuk']).forEach((pos) => { const L = KVM.barisPindah(D, pos); if (L.some((a) => !a._pd && MZ.norm(a.subj) === MZ.norm(subj))) return; const c = L[0] || {};
+    R.tambah.push({ sheet: 'Anggaran', alasan: 'subjek pindah', values: { 'Anggaran Id': id(), Pos: c.posS || pos, Kategori: c.kat || 'Pindah ' + pos, Subjek: subj, Kelompok: c.kel || 'Di luar' } }); });
+  if (!R.tambah.length) throw new Error('Subjek pindah "' + subj + '" sudah ada.'); return R;
+};
+/* laci Catat › Pindah: pilihan Kategori › Subjek › Dari › Ke. C.pdKat, C.pdId, C.akun, C.akunPindah */
+KVM.formPindah = function (D, C) {
+  const B = KVM.barisPindah(D), kats = [...new Set(B.map((a) => a.kat))].sort((p, q) => (/masuk/i.test(p) ? 1 : 0) - (/masuk/i.test(q) ? 1 : 0)), kat = kats.includes(C.pdKat) ? C.pdKat : kats[0] || '', subs = B.filter((a) => a.kat === kat), a = subs.find((x) => x.id === C.pdId) || null, j = a ? KVM.jenisSubjek(a.subj) : '';
+  const A = D.akun.filter((x) => x.jenis !== 'aset' && x.aktif !== false).sort((x, y) => x.urutan - y.urutan), ke = (x) => A.filter((y) => y !== x && KVM.cocokPindah(j, x, y)), dari = A.filter((x) => ke(x).length);
+  return { kats, kat, subs, a, dari, ke: ke(D.akunBy[C.akun] || {}).filter((y) => y.nama !== C.akun) };
+};
+KVM.sesuaikanPindah = function (D, C, ubah) {
+  const F = KVM.formPindah(D, C); C.pdKat = F.kat; if (!F.a) C.pdId = ''; 
+  if (F.a && ubah !== 'akunPindah' && !F.dari.some((x) => x.nama === C.akun)) C.akun = (F.dari[0] || {}).nama || C.akun;
+  const K = KVM.formPindah(D, C).ke; if (C.akunPindah && !K.some((x) => x.nama === C.akunPindah)) C.akunPindah = ''; if (F.a && !C.akunPindah && K.length === 1) C.akunPindah = K[0].nama;
+  if (!C.pdId && C.akun && C.akunPindah) { const pos = /masuk/i.test(F.kat) ? 'Masuk' : 'Keluar', d = D.angBy[KVB.angPindah(D, pos, C.akun, C.akunPindah)]; if (d && F.subs.includes(d)) C.pdId = d.id; }
+  return C;
+};
+
+/* ---------- akun: pakai koran atau tidak ----------
+   Kolom opsional "Pakai Koran" (Ya/Tidak) di sheet Akun. Kosong = menurut tipe: Bank, Kartu Kredit, e-Wallet memakai koran; Tampungan, tunai, Aset tidak.
+   Akun yang korannya sudah pernah diimpor selalu memakai koran. */
+if (typeof MZ !== 'undefined' && MZ.SCHEMA && !MZ.SCHEMA.Akun.includes('Pakai Koran')) { MZ.SCHEMA.Akun.push('Pakai Koran'); (MZ.KOLOM_OPSIONAL.Akun = MZ.KOLOM_OPSIONAL.Akun || []).push('Pakai Koran'); }
+KVM.koranBawaan = (tipe, nama) => ['bank', 'kartu', 'ewallet'].includes(KVM.tipe({ tipe: tipe || '', nama: nama || '', jenis: MZ.tipeAkun(tipe || '') }));
+KVM.pasangKoran = function (D) { const t = D.T.Akun, by = {}; t.rows.forEach((r) => { by[r._r] = r; });
+  D.akun.forEach((a) => { const v = a._r && by[a._r] ? MZ.str(t, by[a._r], 'Pakai Koran') : ''; a.koranTeks = v; a.koran = !!D.koranAkun[a.nama] || (/^(tidak|false|0|no)$/i.test(v) ? false : /^(ya|true|1|yes)$/i.test(v) ? true : KVM.koranBawaan(a.tipe, a.nama)); }); };
 /* keterangan pindah di daftar transaksi: "Pindah Keluar · Top Up e-Wallet". Nama dari Anggaran; subjek "E-Wallet" polos ditulis Top Up bila uangnya menuju e-wallet */
 KVM.remarkPindah = function (D, t) {
   const a = D.angBy[t.angId] || D.angBy[KVB.angPindah(D, t.pos, t.akun, t.akunPindah)] || {}, kat = a.kat || t.kat || '', subj = a.subj || t.subj || '', ke = D.akunBy[t.pos === 'Keluar' ? t.akunPindah : t.akun] || {};
@@ -142,4 +192,10 @@ KVM.banding = function (A, B) {
   }
   return { stop, awas, n: { trx: B.trx.length, konv: B.konv.length, ang: B.ang.length, merch: B.merch.length }, n0: A ? { trx: A.trx.length, konv: A.konv.length, ang: A.ang.length, merch: A.merch.length } : null };
 };
+/* subjek pilihan pengguna (N.pd / C.pdId) menang atas subjek yang diturunkan dari jenis akun */
+if (typeof KVT !== 'undefined') {
+  const u0 = KVT.rencanaUbah; KVT.rencanaUbah = function (D, t, N) { const H = u0.apply(this, arguments), a = N && N.v && N.v.startsWith('P:') && N.pd && D.angBy[N.pd]; if (a && MZ.isPindahKat(a.kat)) KVM.pakaiSubjek(D, H.R, a, [t].concat(t.akunPindah === N.v.slice(2) ? KVT.lawan(D, t) : [])); return H; };
+  const c0 = KVT.rencanaCatat; KVT.rencanaCatat = function (D, C) { const H = c0.apply(this, arguments); if (C.pos === 'Pindah' && C.pdId && D.angBy[C.pdId]) KVM.pakaiSubjek(D, H.R, D.angBy[C.pdId], H.ada); return H; };
+}
+if (typeof KVA !== 'undefined') { const b2 = KVA.rencanaBaru; KVA.rencanaBaru = function (D, N) { return N.pos === 'Pindah' ? KVM.rencanaSubjek(D, N.subj) : b2.apply(this, arguments); }; }
 if (typeof module !== 'undefined') module.exports = KVM;

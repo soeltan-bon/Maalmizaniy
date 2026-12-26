@@ -218,7 +218,7 @@ function ke(view, ekstra) {
 function adaPerubahanRv() { const I = S.trx; return !!I && S.view === 'review' && I.L.some((x) => x.ada ? tandaK(I.K[x.n]) !== tandaK(I.K0[x.n]) : putus(I, x) && (I.U[x.n] || {}).tier === 'ragu'); }
 
 /* ---------- halaman Akun: seperti "Akun & saldo" v8.6 ---------- */
-const JNS_GRUP = [['bank', 'Bank'], ['kartu', 'Kartu kredit'], ['tampungan', 'Tampungan'], ['aset', 'Aset']];
+const JNS_GRUP = [['bank', 'Bank'], ['kartu', 'Kartu kredit'], ['ewallet', 'e-Wallet'], ['tampungan', 'Tampungan'], ['aset', 'Aset']], jgA = (a) => (KVM.ewallet(a) ? 'ewallet' : a.jenis || 'bank');
 /* saldo akun per akhir bulan m; bulan tanpa data (mis. bulan berjalan) memakai saldo bulan terakhir sebelumnya */
 function saldoPer(nama, m) { const P = (X.saldo[nama] || {}).per || {}; if (P[m] != null) return P[m]; const k = Object.keys(P).filter((x) => x <= m).sort().pop(); return k ? P[k] : undefined; }
 const sparkline = (v) => { if (S.mask || v.length < 2) return ''; const mn = Math.min(...v), mx = Math.max(...v), w = 64, hh = 20, d = mx - mn || 1; return '<svg class="spark" width="' + w + '" height="' + hh + '" viewBox="0 0 ' + w + ' ' + hh + '"><polyline fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" points="' + v.map((x, i) => (i * w / (v.length - 1)).toFixed(1) + ',' + (hh - 2 - (x - mn) / d * (hh - 4)).toFixed(1)).join(' ') + '"/></svg>'; };
@@ -237,14 +237,14 @@ function vAkun() {
     '<thead><tr><th>Akun</th>' + (sp ? '' : '<th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Pindah bersih</th>') + '<th class="r">Saldo akhir</th><th class="r" title="bank: saldo akhir dikurangi saldo minimum · kartu kredit: limit dikurangi tagihan">Bisa dipakai / tersedia</th><th class="r">Koran ' + esc(lbl) + '</th>' + (sp ? '' : '<th>Tren 6 bln</th>') + '<th>Rekon ' + esc(lbl) + '</th>' + (sp ? '' : '<th title="transaksi terakhir">Akhir</th>') + '<th>Kunci · koran</th></tr></thead>';
   let ada = 0;
   JNS_GRUP.forEach(([j, nm]) => {
-    const L = D.akun.filter((a) => ((a.jenis || 'bank') === j || (j === 'bank' && !JNS_GRUP.some((g) => g[0] === a.jenis))) && (!q || a.nama.toLowerCase().includes(q))).sort((x, y) => x.urutan - y.urutan); if (!L.length) return; ada += L.length;
+    const L = D.akun.filter((a) => (jgA(a) === j || (j === 'bank' && !JNS_GRUP.some((g) => g[0] === jgA(a)))) && (!q || a.nama.toLowerCase().includes(q))).sort((x, y) => x.urutan - y.urutan); if (!L.length) return; ada += L.length;
     const tot = L.reduce((x, a) => x + (per(a, ya) || 0), 0), totB = j === 'kartu' ? L.reduce((x, a) => x + (a.limit ? a.limit + (per(a, ya) || 0) : 0), 0) : L.reduce((x, a) => x + (per(a, ya) || 0) - (a.saldoMin > 0 ? a.saldoMin : 0), 0);
-    h += '<tbody><tr class="kv3-grp"><td><b>' + nm + '</b> <span>' + L.length + ' akun' + (j === 'kartu' ? ' · terpisah dari saldo' : j === 'tampungan' ? ' · tidak dihitung ke total saldo' : '') + '</span></td>' + (sp ? '' : '<td colspan="3"></td>') +
+    h += '<tbody><tr class="kv3-grp"><td><b>' + nm + '</b> <span>' + L.length + ' akun' + (j === 'kartu' ? ' · terpisah dari saldo' : j === 'tampungan' || j === 'ewallet' ? ' · tidak dihitung ke total saldo' : '') + '</span></td>' + (sp ? '' : '<td colspan="3"></td>') +
       '<td class="r num"><b>' + (j === 'kartu' && tot < 0 ? 'tagihan ' + rp(-tot) : rp(tot)) + '</b></td><td class="r num"><b>' + rp(totB) + '</b></td><td colspan="' + sisa + '"></td></tr>';
     L.forEach((a) => {
       const o = ar[a.nama], v = per(a, ya), sd = X.saldo[a.nama] || {}, d = X.docs.find((x) => x.akun === a.nama && x.rekon === ya), adaKoran = X.docs.some((x) => x.akun === a.nama), sem = sd.adj && sd.adj.ym === ya && sd.adj.v ? sd.adj.v : 0;
-      const kor = !adaKoran ? '<span class="t-faint">—</span>' : !d ? '<span class="t-faint">belum ada</span>' : d.tanpaSaldo ? '<span class="t-faint" title="Riwayat GoPay tidak memuat saldo — yang dicek hanya jumlah barisnya">tanpa saldo · ' + d.baris + ' baris</span>' : v != null && d.saldoAkhir === v - sem ? '<span class="num">' + rp(d.saldoAkhir) + '</span> <span class="in" title="sama dengan hitungan">✓</span>' : '<span class="num t-err" title="selisih ' + MZ.rp((v || 0) - d.saldoAkhir) + '">' + rp(d.saldoAkhir) + '</span>';
-      const rek = j === 'aset' ? '<span class="t-faint">nilai taksiran</span>' : !adaKoran ? '<span class="t-faint">tanpa koran</span>' : !d ? badge('○', 'Belum ada koran', 'abu', '', '', 1) : pillAkun(a.nama, langkah(d, a.nama, ya));
+      const kor = !adaKoran ? '<span class="t-faint">' + (a.koran ? 'belum ada' : '—') + '</span>' : !d ? '<span class="t-faint">belum ada</span>' : d.tanpaSaldo ? '<span class="t-faint" title="Riwayat GoPay tidak memuat saldo — yang dicek hanya jumlah barisnya">tanpa saldo · ' + d.baris + ' baris</span>' : v != null && d.saldoAkhir === v - sem ? '<span class="num">' + rp(d.saldoAkhir) + '</span> <span class="in" title="sama dengan hitungan">✓</span>' : '<span class="num t-err" title="selisih ' + MZ.rp((v || 0) - d.saldoAkhir) + '">' + rp(d.saldoAkhir) + '</span>';
+      const rek = j === 'aset' ? '<span class="t-faint">nilai taksiran</span>' : !adaKoran && !a.koran ? '<span class="t-faint">tanpa koran</span>' : !d ? badge('○', 'Belum ada koran', 'abu', '', '', 1) : pillAkun(a.nama, langkah(d, a.nama, ya));
       const tren = ms6.map((m) => per(a, m) || 0), naik = tren.length > 1 && tren[tren.length - 1] >= tren[0];
       const bisa = j === 'kartu' ? (a.limit ? rp(a.limit + (v || 0)) + '<span class="t-muted kv3-kecil">dari limit ' + rp(a.limit) + '</span>' : '<span class="t-faint">limit kosong</span>') : a.saldoMin > 0 ? rp((v || 0) - a.saldoMin) + '<span class="t-muted kv3-kecil">min ' + rp(a.saldoMin) + '</span>' : '<span class="t-muted">' + rp(v || 0) + '</span>';
       h += '<tr class="click' + (a.aktif === false ? ' kv3-redup' : '') + '" data-a="akunForm" data-v="' + esc(a.nama) + '"><td><span class="kv-kak">' + logoAkun(a.nama, 40) + '<span style="min-width:0"><b>' + esc(a.nama) + '</b>' + (a.aktif === false ? ' ' + pill('nonaktif') : '') + '<span class="t-muted kv3-kecil">' + esc(a.tipe || nm) + ' · ' + o.n + ' transaksi</span></span></span></td>' +
@@ -313,7 +313,7 @@ function kDariTrx(tt, x) {
   return { jenis: x.pos, angId: t.angId, merch: t.merch || '', merchId: t.merchId || '' };
 }
 const kosK = (x) => !!x.ada && x.ada.some((t) => KVM.tanpaKat(S.D, t));
-const tandaK = (k) => (!k ? '' : nilaiK(k) + '|' + MZ.norm(k.merch || '') + (k.jenis === 'pecah' ? '|' + k.bagian.map((b) => b.angId + ':' + b.jml).join(',') : '') + (k.ulang ? '|ulang' : ''));
+const tandaK = (k) => (!k ? '' : nilaiK(k) + (k.jenis === 'Pindah' ? '~' + (k.angId || '') : '') + '|' + MZ.norm(k.merch || '') + (k.jenis === 'pecah' ? '|' + k.bagian.map((b) => b.angId + ':' + b.jml).join(',') : '') + (k.ulang ? '|ulang' : ''));
 function rvMulai(ids, opsi) {
   const D = S.D; ids = [...new Set(ids)].filter((id) => D.konv.some((k) => k.doc === id)); if (!ids.length) { pesan('Koran tidak ditemukan.', true); return false; }
   const T = KVB.tertaut(D), L = [];

@@ -1,0 +1,20 @@
+/* ===== 27 Des: subjek pindah dipilih sendiri · akun pakai koran · e-wallet ===== */
+{
+  const sal=(o)=>JSON.parse(JSON.stringify(o)), x=ctx.keStrukturX(ctx.rekaanMZ('2026-12-26')), Hk=x.values.Akun[0], ka=(o)=>x.values.Akun.push(Hk.map(h=>o[h]??'')), Ha=x.values.Anggaran[0];
+  x.values.Akun.find(r=>r[Hk.indexOf('Akun')]==='Dompet Rekaan')[Hk.indexOf('Tipe')]='e-Wallet'; ka({Akun:'Ditalangi',Tipe:'Tampungan',Aktif:true,Urutan:9}); const D=MZ.bangun(x);
+  cek('W1 bawaan Pakai Koran menurut tipe',['BCA 1001','KK 3003','Dompet Rekaan'].every(n=>D.akunBy[n].koran)&&['Tunai','Ditalangi'].every(n=>!D.akunBy[n].koran));
+  const y=sal(x); y.values.Akun[0]=Hk.filter(h=>h!=='Pakai Koran').concat('Pakai Koran'); const ik=Hk.indexOf('Pakai Koran'); y.values.Akun.slice(1).forEach(r=>{while(r.length<Hk.length)r.push('');r.splice(ik,1);r.push({'Dompet Rekaan':'Tidak','BCA 1001':'Tidak','Ditalangi':true}[r[0]]??'');}); const Y=MZ.bangun(y); cek('W2 pilihan di sheet menang, kecuali korannya sudah ada',!Y.akunBy['Dompet Rekaan'].koran&&Y.akunBy['BCA 1001'].koran&&Y.akunBy['Ditalangi'].koran);
+  // subjek baru
+  const R=KVM.rencanaSubjek(D,'Tarik  Tunai'); KVM.lengkapi(x,R); const x2=MZ.terapkanSheet(x,R,null), E=MZ.bangun(x2), idT=(pos)=>KVM.barisPindah(E,pos).find(a=>a.subj==='Tarik Tunai').id; cek('W3 subjek pindah baru dibuat dua arah, bertahun, Id berbeda',R.tambah.length===2&&idT('Keluar')!==idT('Masuk')&&R.tambah.every(t=>t.values.Tahun===2026)&&(()=>{try{KVM.rencanaSubjek(E,'tarik tunai');return false}catch(e){return true}})());
+  const G=KVM.pilihanPindah(E,'Keluar','BCA 1001'); cek('W4 langsung tampil di pemilih, akunnya hanya tunai',G.some(g=>g.subj==='Tarik Tunai'&&g.akun.map(a=>a.nama).join()==='Tunai')&&G.find(g=>g.j==='ewallet').lain.map(a=>a.nama).join()==='Ditalangi'&&E.angBy[KVB.angPindah(E,'Keluar','BCA 1001','Tunai')].subj==='Tarik Tunai',JSON.stringify(G.map(g=>[g.subj,g.akun.map(a=>a.nama),g.lain.map(a=>a.nama)])));
+  // form Catat
+  const C={pos:'Pindah',akun:'BCA 1001',akunPindah:'',pdId:''}, F=()=>KVM.formPindah(E,C); KVM.sesuaikanPindah(E,C,''); const kats=F().kats; C.pdId=F().subs.find(a=>KVM.jenisSubjek(a.subj)==='kartu').id; KVM.sesuaikanPindah(E,C,'pdId'); cek('W5 form: kategori dari sheet, subjek kartu → tujuan kartu terisi',kats.length>=1&&C.akunPindah==='KK 3003'&&F().ke.every(a=>a.jenis==='kartu'),JSON.stringify([kats,C]));
+  C.pdId=idT('Keluar'); KVM.sesuaikanPindah(E,C,'pdId'); cek('W6 ganti subjek: tujuan ikut berganti',C.akunPindah==='Tunai');
+  C.pdId=''; C.akunPindah='Dompet Rekaan'; KVM.sesuaikanPindah(E,C,'akunPindah'); cek('W7 akun dipilih dulu: subjeknya terisi sendiri',KVM.jenisSubjek(E.angBy[C.pdId].subj)==='ewallet');
+  // subjek bebas menang atas turunan, di kedua sisi
+  const R2=KVM.rencanaSubjek(E,'Dana Darurat'); KVM.lengkapi(x2,R2); const x3=MZ.terapkanSheet(x2,R2,null), Q=MZ.bangun(x3), dd=KVM.barisPindah(Q,'Keluar').find(a=>a.subj==='Dana Darurat'), H=KVT.rencanaCatat(Q,{pos:'Pindah',tgl:'2026-12-28',akun:'BCA 1001',akunPindah:'BCA 2002',jml:100000,biaya:0,pdId:dd.id}); const S1=H.R.tambah.filter(t=>t.sheet==='Transaksi');
+  cek('W8 catat pindah memakai subjek pilihan di dua sisi',S1.length>=1&&S1.every(t=>t.values.Subjek==='Dana Darurat')&&new Set(S1.map(t=>t.values['Anggaran Id'])).size===S1.length&&!H.R.tambah.some(t=>t.sheet==='Anggaran'),JSON.stringify(H.R.tambah.map(t=>[t.sheet,t.values.Pos,t.values.Subjek])));
+  const t=Q.trx.find(z=>z.pindah&&z.pos==='Keluar'&&z.akun==='BCA 1001'&&/^BCA/.test(z.akunPindah)&&KVT.lawan(Q,z).length), H2=KVT.rencanaUbah(Q,t,{v:'P:'+t.akunPindah,pd:dd.id,merch:'',ket:t.ket,biaya:t.biaya}), Z=MZ.bangun(MZ.terapkanSheet(x3,H2.R,null)), z=Z.trx.find(q=>q.id===t.id);
+  cek('W9 ubah hanya subjeknya: pasangan & nominal tetap, sisi lawan ikut',z.subj==='Dana Darurat'&&z.idPindah===t.idPindah&&z.jml===t.jml&&KVT.lawan(Z,z).every(q=>q.subj==='Dana Darurat'&&q.pos==='Masuk'));
+  cek('W10 nama subjek dikenali jenisnya',['Top Up e-Wallet','Pembayaran Kartu Kredit','Tarik Tunai ATM','Transfer Antar Bank','Dana Darurat'].map(KVM.jenisSubjek).join()==='ewallet,kartu,tunai,bank,');
+}

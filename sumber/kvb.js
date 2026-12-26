@@ -62,8 +62,8 @@ KVB.antrean = function (D, f) {
 /* angka tanpa "Rp" untuk teks alasan (keputusan tampilan Konversi-A) */
 KVB.angka = (sen) => MZ.rp(sen).replace(/^-?Rp\s?/, (m) => (m[0] === '-' ? '−' : ''));
 KVB.angPindah = function (D, pos, a1, a2) {
-  const j = [a1, a2].map((n) => (D.akunBy[n] || {}).jenis), re = j.includes('tampungan') ? /e-?wallet/i : j.includes('kartu') ? /kartu kredit/i : /bank ke bank/i;
-  return (D.ang.find((a) => (a.pos === pos || a._dua) && MZ.isPindahKat(a.kat) && re.test(a.subj)) || D.ang.find((a) => (a.pos === pos || a._dua) && MZ.isPindahKat(a.kat)) || {}).id || '';
+  const T = [a1, a2].map((n) => KVM.tipe(D.akunBy[n])), L = D.ang.filter((a) => (a.pos === pos || a._dua) && MZ.isPindahKat(a.kat)), cari = (j) => L.find((a) => KVM.jenisSubjek(a.subj) === j);
+  return ((T.includes('ewallet') && cari('ewallet')) || (T.includes('tunai') && cari('tunai')) || (T.some((t) => ['tunai', 'tampung', 'ewallet'].includes(t)) && cari('ewallet')) || (T.includes('kartu') && cari('kartu')) || (!T.some((t) => ['kartu', 'tunai', 'tampung', 'ewallet'].includes(t)) && cari('bank')) || L[0] || {}).id || '';
 };
 
 /* peta Konversi Item Id → pasangan pindah dari KV.pindah */
