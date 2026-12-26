@@ -40,7 +40,7 @@ const pillSt = (st, w) => { const x = KVT.STATUS[st]; return badge(x[0], x[1], x
 const pindahDua = (o) => { const t = o.t, k = t.pos === 'Keluar'; return [k ? t.akun : t.akunPindah || '?', k ? t.akunPindah || '?' : t.akun]; };
 function judulT(o) {
   const D = S.D, t = o.t, k = KVT.katDi(D, t);
-  if (t.pindah) { const [a, b] = pindahDua(o); return { ik: '<span class="ico l" style="background:var(--color-text-muted)">⇄</span>', j: esc(a) + ' → ' + esc(b), s: 'Pindah antar akun' + (t.biaya ? ' · biaya ' + rp(t.biaya) : ''), ik2: '' }; }
+  if (t.pindah) { const [a, b] = pindahDua(o); return { ik: '<span class="ico l" style="background:var(--color-text-muted)">⇄</span>', j: esc(a) + ' → ' + esc(b), s: esc(KVM.remarkPindah(D, t)) + (t.biaya ? ' · biaya ' + rp(t.biaya) : ''), ik2: '' }; }
   if (o.parts) { const kats = [...new Set(o.parts.map((x) => KVT.katDi(D, x).kat))]; return { ik: ikLogo(t, 36) || ico(kats.length === 1 ? kats[0] : '').replace('class="ico"', 'class="ico l"'), j: kats.length === 1 ? esc(kats[0]) : 'Beberapa kategori', s: 'dipecah ' + o.parts.length + ' · ' + esc([...new Set(o.parts.map((x) => KVT.katDi(D, x).subj))].join(', ')) }; }
   return { ik: ikLogo(t, 36) || ico(k.kat).replace('class="ico"', 'class="ico l"'), j: k.subj ? esc(k.subj + (k.obj ? ' · ' + k.obj : '')) : '<span class="t-err">Tanpa subjek</span>', s: esc([k.kat, k.sub && k.sub !== k.subj ? k.sub : ''].filter(Boolean).join(' › ')) };
 }

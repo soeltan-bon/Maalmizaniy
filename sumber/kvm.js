@@ -43,6 +43,11 @@ KVM.pilihanPindah = function (D, pos, sendiri) {
   D.akun.filter((a) => a.nama !== sendiri && a.aktif !== false && a.jenis !== 'aset').forEach((a) => { const s = D.angBy[KVB.angPindah(D, pos, sendiri, a.nama)], kat = s ? s.kat : 'Pindah ' + pos, k = s ? s.subj : 'Pindah', g = by[kat + '|' + k] = by[kat + '|' + k] || { kat, subj: k, akun: [], lain: [] }; if (!G.includes(g)) G.push(g); (a.jenis === 'tampungan' && adaW && !wl(a) && !tp ? g.lain : g.akun).push(a); });
   const u = (g) => { const i = KVM.JENIS_PINDAH.findIndex(([, re]) => re.test(g.subj)); return i < 0 ? 9 : i; }; return G.sort((x, y) => u(x) - u(y));
 };
+/* keterangan pindah di daftar transaksi: "Pindah Keluar · Top Up e-Wallet". Nama dari Anggaran; subjek "E-Wallet" polos ditulis Top Up bila uangnya menuju e-wallet */
+KVM.remarkPindah = function (D, t) {
+  const a = D.angBy[t.angId] || D.angBy[KVB.angPindah(D, t.pos, t.akun, t.akunPindah)] || {}, kat = a.kat || t.kat || '', subj = a.subj || t.subj || '', ke = D.akunBy[t.pos === 'Keluar' ? t.akunPindah : t.akun] || {};
+  return [/keluar|masuk/i.test(kat) || (kat && !/^pindah/i.test(kat)) ? kat : 'Pindah ' + t.pos, /^e-?wallet$/i.test(subj) && ke.jenis === 'tampungan' ? 'Top Up e-Wallet' : subj].filter(Boolean).join(' · ');
+};
 /* transaksi tersimpan yang kategorinya kosong atau kodenya tidak ada di Anggaran (bukan pindah) */
 KVM.tanpaKat = (D, t) => !t.pindah && !D.angBy[t.angId];
 
