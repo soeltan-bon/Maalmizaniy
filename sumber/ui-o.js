@@ -7,6 +7,8 @@ async function muatCad() {
     S.cadL = L; } catch (e) { S.cadL = []; pesan('Daftar cadangan tidak bisa dibaca: ' + e.message, true); }
   render();
 }
+/* cadangan dari sebelum ganti spreadsheet: kodenya bisa berbeda, jadi tidak boleh dipulihkan ke spreadsheet yang sekarang */
+const cadLama = (k) => +String(k).slice(4) < ((S.cfg || {}).ssSejak || 0);
 function vAtur() {
   const hp = diHP2(), seg = (a, pil, now) => '<span class="kv-seg kvo-seg">' + pil.map(([v, l]) => '<button data-a="' + a + '" data-v="' + v + '"' + (String(now) === String(v) ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + l + '</button>').join('') + '</span>';
   const baris = (lab, isi, cat) => '<div class="kvo-br"><div class="kvo-lab">' + lab + (cat ? '<small>' + cat + '</small>' : '') + '</div><div class="kvo-isi">' + isi + '</div></div>';
@@ -20,7 +22,7 @@ function vAturIsi(hp, seg) {
   const L = S.cadL;
   const cad = L == null ? '<div class="pad t-muted">Memuat…</div>' : !L.length ? '<div class="pad t-muted">Belum ada cadangan di perangkat ini. Cadangan dibuat otomatis sebelum perubahan (paling sering 10 menit sekali, dan selalu sebelum perubahan besar).</div>' :
     '<div class="kvo-cad">' + (S.cadSemua ? L : L.slice(0, 3)).map((c, i) => '<div class="kvo-cr"><div class="kvo-cw"><b>' + esc(waktuCad(c.k)) + (i === 0 ? ' <span class="pill p-biru">terbaru</span>' : '') + '</b><small class="ell">' + esc(c.label.replace(/^sebelum /, 'sebelum: ')) + '</small><small class="t-muted">' + esc(n(c.n)) + '</small></div>' +
-      '<div class="kvo-ca"><button class="btn" data-a="cadPulih" data-v="' + esc(c.k) + '"' + (ANTRI.L.length ? ' disabled title="Tunggu perubahan terkirim dulu"' : '') + '>Pulihkan…</button>' + (hp ? '' : '<button class="btn" data-a="cadUnduh" data-v="' + esc(c.k) + '">Unduh</button>') + '</div></div>').join('') + '</div>';
+      '<div class="kvo-ca"><button class="btn" data-a="cadPulih" data-v="' + esc(c.k) + '"' + (cadLama(c.k) ? ' disabled title="Milik spreadsheet sebelumnya"' : ANTRI.L.length ? ' disabled title="Tunggu perubahan terkirim dulu"' : '') + '>Pulihkan…</button>' + (hp ? '' : '<button class="btn" data-a="cadUnduh" data-v="' + esc(c.k) + '">Unduh</button>') + '</div></div>').join('') + '</div>';
   const sek = {}; let h = '';
   sek.cad = kartu('Cadangan & pemulihan', 'Salinan spreadsheet UJI yang disimpan terenkripsi di perangkat ini · ' + (L && L.length > 3 && !S.cadSemua ? '3 terbaru dari ' + L.length : '10 terakhir'),
     '<p class="kvo-p t-muted">Tiap cadangan = keadaan <b>sebelum</b> perubahan yang tertulis di bawahnya. Memulihkan mengembalikan semua sheet ke keadaan itu (baris dicocokkan lewat Id), dengan pratinjau dulu. Keadaan sekarang dicadangkan lebih dulu, jadi pemulihan juga bisa dibatalkan.</p>' +
@@ -42,6 +44,7 @@ function vAturIsi(hp, seg) {
   // 4. spreadsheet & versi
   sek.versi = kartu('Spreadsheet & versi', '',
     baris('Spreadsheet UJI', '<span>' + esc((S.meta && S.meta.title) || '—') + (S.cfg && S.cfg.ssId ? ' <a class="kvo-link" href="https://docs.google.com/spreadsheets/d/' + encodeURIComponent(S.cfg.ssId) + '" target="_blank" rel="noopener">Buka ↗</a>' : '') + '</span>') +
+    baris('Ganti spreadsheet', '<form class="kvo-in" data-f="ssGanti"><input type="text" name="ss" placeholder="tempel tautan spreadsheet" autocomplete="off" required aria-label="Tautan spreadsheet baru"><button class="btn"' + (ANTRI.L.length ? ' disabled title="Tunggu perubahan terkirim dulu"' : '') + '>Periksa…</button></form>', 'diperiksa dulu, baru dipakai · berlaku di perangkat ini') +
     baris('Akun Google', esc(cfg.email || '—'), 'akun lain ditolak') +
     baris('Terakhir dibaca', '<span>' + esc(S.waktu ? new Date(S.waktu).toLocaleString('id-ID') : '—') + ' <button class="btn" data-a="sinkron" style="margin-left:8px">Sinkron</button></span>') +
     baris('Versi', '<code>' + esc(BUILD.replace(/^MZ[A-Z]*:/, '')) + '</code>') +
@@ -57,6 +60,7 @@ Object.assign(A, {
   async cadBuat() { if (await cadangan('dibuat manual', S.raw)) { pesan('Cadangan dibuat.'); muatCad(); } else pesan('Cadangan gagal dibuat.', true); },
   async cadUnduh(el) { const c = await SEC.ambil(el.dataset.v); if (!c) return pesan('Cadangan tidak ditemukan.', true); const b = new Blob([JSON.stringify(c)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'maalmizaniy-uji-cadangan-' + el.dataset.v.slice(4) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); },
   async cadPulih(el) {
+    if (cadLama(el.dataset.v)) return pesan('Cadangan ini milik spreadsheet sebelumnya, jadi tidak bisa dipulihkan ke yang sekarang.', true);
     if (ANTRI.L.length) return pesan('Masih ada ' + ANTRI.L.length + ' perubahan yang belum terkirim. Tunggu terkirim dulu.', true);
     const c = await SEC.ambil(el.dataset.v); if (!c || !c.raw) return pesan('Cadangan tidak ditemukan.', true);
     const P = KVO.rencanaPulih(S.raw, c.raw); if (P.kosong) return pesan('Isi cadangan ini sama dengan keadaan sekarang.');
@@ -72,6 +76,22 @@ Object.assign(A, {
   async aturKvcAbaiHapus() { S.cfg = Object.assign({}, S.cfg, { kvcAbai: {} }); await SEC.simpanCfg(S.cfg); pesan('Pesanan yang diabaikan akan tampil lagi di Pelengkap.'); },
   async aturAbaiHapus() { S.cfg = Object.assign({}, S.cfg, { abaiGeser: {} }); await SEC.simpanCfg(S.cfg); pesan('Tagihan dua kali akan ditanyakan lagi.'); }
 });
+
+/* ---------- ganti spreadsheet: tujuan dibaca & dibandingkan dulu, tidak ada yang ditulis ke spreadsheet mana pun ---------- */
+F.ssGanti = async (fd) => { await tCoba(async () => {
+  const s = String(fd.get('ss') || '').trim(), id = (/\/d\/([\w-]{20,})/.exec(s) || /^([\w-]{20,})$/.exec(s) || [])[1]; if (!id) throw new Error('Tautan spreadsheet tidak dikenali.'); if (id === S.cfg.ssId) throw new Error('Spreadsheet itu sedang dipakai.');
+  const tunggu = () => { if (ANTRI.L.length || ANTRI.jalan) throw new Error('Masih ada perubahan yang belum terkirim. Tunggu terkirim dulu.'); }; tunggu();
+  await pastikanLogin(); S.busy = 'Memeriksa spreadsheet…'; render(); let m, raw, waktu; try { m = await G.meta(id); const hl = SHEETS.filter((n) => m.sheets[n] == null && !MZ.OPSIONAL.includes(n)); if (hl.length) throw new Error('Sheet tidak ditemukan: ' + hl.join(', '));
+    raw = await G.baca(id, SHEETS.filter((n) => m.sheets[n] != null), ['Transaksi']); waktu = new Date().toISOString(); SHEETS.forEach((n) => { if (!raw.values[n]) raw.values[n] = [[]]; }); } finally { S.busy = ''; render(); }
+  const H = KVM.banding(S.raw ? MZ.bangun(S.raw) : null, MZ.bangun(raw)), n = (x) => x.toLocaleString('id-ID'), br = [['trx', 'transaksi'], ['konv', 'baris koran'], ['ang', 'subjek'], ['merch', 'merchant']].map(([k, l]) => '· ' + n(H.n[k]) + ' ' + l + (H.n0 ? ' (sekarang ' + n(H.n0[k]) + ')' : '')).join('\n');
+  if (H.stop.length) { await tanya('Belum bisa dipakai', m.title + '\n\n· ' + H.stop.join('\n· ') + '\n\nAplikasi tetap memakai spreadsheet yang sekarang.', 'Mengerti'); return; }
+  if (!await tanya('Pakai ' + m.title + '?', br + (H.awas.length ? '\n\nPerlu diperhatikan:\n· ' + H.awas.join('\n· ') : '\n\nSemua kode dan nominal cocok.') + '\n\nSpreadsheet lama tidak diubah. Cadangan lama tidak bisa dipulihkan ke spreadsheet ini. Ganti juga di perangkat lain, supaya catatan tidak terpecah.', 'Pakai spreadsheet ini', H.awas.length > 0)) return;
+  tunggu(); clearTimeout(simpanSnap.t); simpanSnap.t = null;
+  const cfg = Object.assign({}, S.cfg, { ssId: id, ssSejak: Date.now(), petaKat: null, petaLama: null, cadTetap: null }); await SEC.simpanCfg(cfg);
+  Object.assign(S, { cfg, raw, meta: m, waktu, imp: null, trx: null, form: null, tU: null, catat: null, kkC: null, tf: null, tSel: null, tM: null, ag: null, agL: null, agE: null, intip: null, kvc: null, rvD: null, susunCad: null, aturME: null, aturMhP: null }); cadangan.t = 0;
+  await SEC.hapus('kvc').catch(() => {}); await SEC.hapus('rvd').catch(() => {}); await SEC.hapus('susunCad').catch(() => {});
+  hitung(); simpanSnap(); pesan('Sekarang memakai ' + m.title + '.');
+}); };
 
 /* ---------- Merchant & aturan ---------- */
 const iniM = (n) => '<span class="kvo-ini">' + esc(String(n || '?').trim().charAt(0).toUpperCase()) + '</span>';

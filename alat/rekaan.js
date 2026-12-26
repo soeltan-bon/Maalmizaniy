@@ -106,3 +106,11 @@ function dobelRekaan() {
   const bl = MZ.ymAdd(a.bln, -1), tg = bl.slice(0, 4) + '-' + bl.slice(4) + '-10'; catat(c.angId, { tgl: tg, rekon: bl, bln: bl, merch: c.merch }, 12300000, { Id: 'TLG-r3-K', 'Id Pinjaman': pj.id, Tag: 'jajan' });
   hitung(); S.raw = MZ.terapkanLokal(S.raw, KVL.susunTalangan(S.D, { ubah: [], tambah: [], hapusBaris: [] })); hitung(); return a.kvId;
 }
+/* data rekaan → struktur X (tanpa Subkategori/Objek; kolom turunan kosong; Tahun 2026 di Anggaran; satu kategori berganti nama) */
+function keStrukturX(r) {
+  const H = { Anggaran: ['Anggaran Id', 'Pos', 'Kategori', 'Subjek', 'Kelompok', 'Tahun'].concat(MZ.MON),
+    Transaksi: ['Id', 'Tanggal', 'Tahun', 'Bulan Transaksi', 'Bulan Rekon', 'Akun', 'Anggaran Id', 'Pos', 'Kategori', 'Subjek', 'Kelompok', 'Tag', 'Id Pindah', 'Akun Pindah', 'Id Pinjaman', 'Nama Pinjaman', 'Kata Kunci', 'Merchant Id', 'Merchant', 'Jumlah', 'Biaya Transfer', 'Jumlah Bersih', 'Keterangan', 'Sumber', 'Status', 'Konversi Item Id', 'Catatan Bank', 'Bukti'] };
+  const o = { values: Object.assign({}, r.values), formulas: {} };
+  Object.keys(H).forEach((n) => { const h = r.values[n][0]; o.values[n] = [H[n].slice()].concat(r.values[n].slice(1).map((b) => H[n].map((k) => { const i = h.indexOf(k); return n === 'Anggaran' && k === 'Tahun' ? 2026 : i < 0 || b[i] == null ? '' : b[i]; }))); });
+  return o;
+}

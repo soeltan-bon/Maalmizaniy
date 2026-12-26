@@ -1,0 +1,86 @@
+/* ===== KVM · struktur "X" (26 Des 2026) — logika murni =====
+   Struktur X = sheet Anggaran & Transaksi tanpa kolom Subkategori/Objek, daftar kategori milik sheet Anggaran sendiri, dan kolom turunan di
+   Transaksi yang DIISI APLIKASI: Tahun, Nama Pinjaman, Kata Kunci, Sumber, Status. Struktur lama tetap terbaca; yang menentukan hanya baris judulnya.
+   - KVM.lengkapi  : satu gerbang sebelum ditulis (tulisSatu): kolom yang dibuang dilewati, kolom turunan ikut diisi, kolom wajib yang hilang = galat
+   - KVM.beda      : baris yang kolom turunannya kosong/basi (Periksa data)
+   - KVM.banding   : pemeriksaan sebelum ganti spreadsheet */
+const KVM = {};
+KVM.BUANG = ['Subkategori', 'Objek'];
+KVM.TURUNAN = ['Tahun', 'Nama Pinjaman', 'Kata Kunci', 'Sumber', 'Status'];
+if (typeof MZ !== 'undefined' && MZ.SCHEMA) {
+  ['Anggaran', 'Transaksi'].forEach((n) => { const o = MZ.KOLOM_OPSIONAL[n] = MZ.KOLOM_OPSIONAL[n] || []; KVM.BUANG.forEach((h) => { if (!o.includes(h)) o.push(h); }); });
+  const b0 = MZ.bangun; MZ.bangun = function () { const D = b0.apply(this, arguments); if (KVM.x(D)) D.ang.forEach((a) => { a._x = 1; }); return D; };
+}
+KVM.x = (D) => { const t = D && D.T && D.T.Anggaran; return !!t && t.col['Anggaran Id'] != null && t.col.Subkategori == null; };
+
+/* subjek yang dicari aplikasi dari nama bawaan ("Kafe · Resto") → subjek di sheet yang namanya paling mirip ("Kafe · Resto · Kantin").
+   Seri = tidak ditebak, kecuali salah satunya di kategori yang sama. */
+KVM.cari = function (D, k) {
+  const p = KVK.ang(D, k); if (p || !KVM.x(D)) return p; const [pos, kat, subj] = k.split('|'), kata = (s) => String(s || '').split(/\s*·\s*/).map(MZ.norm).filter(Boolean), W = kata(subj);
+  const L = D.ang.filter((a) => a.pos === pos && !MZ.isPindahKat(a.kat)).map((a) => { const A = kata(a.subj); return { a, n: W.filter((w) => A.includes(w)).length, s: MZ.norm(a.kat) === MZ.norm(kat) ? 1 : 0 }; }).filter((o) => o.n).sort((x, y) => y.n - x.n || y.s - x.s);
+  return L.length && (L.length === 1 || L[0].n > L[1].n || L[0].s > L[1].s) ? L[0].a : null;
+};
+
+/* isi kolom turunan satu transaksi. Tahun = tahun bulan anggarannya (28 Des 2026 → Januari 2027 → 2027). undefined = tidak diketahui, dibiarkan */
+KVM.turunan = function (D, t) {
+  const st = KVT.status(D, t), L = t.merchId ? D.merch.filter((m) => m.id === t.merchId) : [], cb = MZ.norm(t.cb), m = L.find((x) => x.kata && cb.includes(x.kata)) || L[0], p = t.idPinjaman && D.pinj.find((x) => x.id === t.idPinjaman);
+  return { Tahun: /^\d{6}$/.test(t.bln) ? +t.bln.slice(0, 4) : '', 'Nama Pinjaman': !t.idPinjaman ? '' : p ? p.nama : undefined, 'Kata Kunci': !t.merchId ? '' : m ? m.kk : undefined,
+    Sumber: t.kvId ? 'Koran' : t.akun === KVL.TLG ? 'Talangan' : 'Manual', Status: (KVT.STATUS[st] || [])[1] || '' };
+};
+KVM.kolom = (D) => { const c = D.T.Transaksi.col; return KVM.TURUNAN.filter((h) => c[h] != null); };
+const kvmNilai = (D, t) => { const T = D.T.Transaksi, v = (D._kvmV = D._kvmV || Object.fromEntries(T.rows.map((r) => [r._r, r])))[t._r]; return (h) => (v ? String(MZ.cell(T, v, h)).trim() : ''); };
+KVM.beda = function (D) {
+  const K = KVM.kolom(D), out = []; if (!K.length) return out;
+  D.trx.forEach((t) => { const v = KVM.turunan(D, t), n = kvmNilai(D, t), B = K.filter((h) => v[h] !== undefined && String(v[h]) !== n(h)); if (B.length) out.push({ t, B, v, n }); }); return out;
+};
+KVM.rencana = (D) => ({ ubah: KVM.beda(D).flatMap(({ t, B, v, n }) => B.map((h) => ({ sheet: 'Transaksi', row: t._r, kolom: h, lama: n(h), baru: v[h], alasan: 'kolom turunan' }))), tambah: [], hapusBaris: [] });
+
+/* R diubah di tempat. raw = keadaan sebelum R */
+KVM.lengkapi = function (raw, R) {
+  const H = {}, ada = (s, k) => { const h = H[s] = H[s] || new Set((((raw.values || {})[s] || [[]])[0] || []).map((x) => String(x).trim())); return h.has(k); }, isi = (v) => v !== '' && v != null;
+  const opsi = (s, k) => ((MZ.KOLOM_OPSIONAL || {})[s] || []).includes(k), hilang = (s, k) => { throw new Error('Kolom "' + k + '" tidak ada di sheet ' + s + '. Tidak ada yang disimpan; tambahkan kolomnya dulu, lalu Sinkron.'); };
+  const buang = (s, k) => (s === 'Anggaran' || s === 'Transaksi' || s === 'Merchant') && KVM.BUANG.includes(k) && !ada(s, k);
+  R.ubah = R.ubah.filter((u) => { if (ada(u.sheet, u.kolom)) return true; if (buang(u.sheet, u.kolom)) return false; return hilang(u.sheet, u.kolom); });
+  R.tambah.forEach((t) => { Object.keys(t.values).forEach((k) => { if (isi(t.values[k]) && !ada(t.sheet, k) && !buang(t.sheet, k) && (MZ.SCHEMA[t.sheet] || []).includes(k) && !opsi(t.sheet, k)) hilang(t.sheet, k); }); });
+  // Anggaran bertahun semua: baris baru tanpa tahun ikut tahun dasar
+  const A = R.tambah.filter((t) => t.sheet === 'Anggaran' && !isi(t.values.Tahun));
+  if (A.length && ada('Anggaran', 'Tahun')) { const V = raw.values.Anggaran, i = V[0].map((x) => String(x).trim()).indexOf('Tahun'), L = V.slice(1).filter((r) => isi(r[0])); if (L.length && L.every((r) => isi(r[i]))) A.forEach((t) => { t.values = Object.assign({}, t.values, { Tahun: ATURAN.TAHUN_DASAR }); }); }
+  // kolom turunan: transaksi yang ditambah/diubah, dan transaksi milik pinjaman atau merchant yang barisnya diubah
+  if (!KVM.TURUNAN.some((h) => ada('Transaksi', h))) return R;
+  const barT = new Set(R.ubah.filter((u) => u.sheet === 'Transaksi').map((u) => u.row)), hap = new Set(R.hapusBaris.filter((x) => x.sheet === 'Transaksi').map((x) => x.row)), tb = R.tambah.filter((t) => t.sheet === 'Transaksi');
+  const idUbah = (s) => new Set(R.ubah.filter((u) => u.sheet === s).map((u) => String((raw.values[s][u.row - 1] || [])[raw.values[s][0].indexOf(s === 'Merchant' ? 'Merchant Id' : 'Id Pinjaman')] || '').trim()).filter(Boolean)), mU = idUbah('Merchant'), pU = idUbah('Pinjaman');
+  if (!barT.size && !tb.length && !mU.size && !pU.size) return R;
+  const D1 = MZ.bangun(MZ.terapkanSheet(raw, R, null)), T0 = MZ.tabel('Transaksi', raw.values.Transaksi, null), barId = {}, dobel = new Set(); T0.rows.forEach((r) => { const id = MZ.str(T0, r, 'Id'); if (barId[id]) dobel.add(id); barId[id] = r._r; });
+  const tbId = {}; tb.forEach((t) => { tbId[t.values.Id] = t; }); const K = KVM.kolom(D1), sudah = new Set(R.ubah.filter((u) => u.sheet === 'Transaksi').map((u) => u.row + '|' + u.kolom));
+  D1.trx.forEach((t) => {
+    if (!t.id || dobel.has(t.id)) return; const baru = tbId[t.id], row = barId[t.id];
+    if (!baru && !(row && !hap.has(row) && (barT.has(row) || mU.has(t.merchId) || pU.has(t.idPinjaman)))) return;
+    const v = KVM.turunan(D1, t); if (baru) { baru.values = Object.assign({}, baru.values, Object.fromEntries(K.filter((h) => v[h] !== undefined).map((h) => [h, v[h]]))); return; }
+    const n = kvmNilai(D1, t); K.forEach((h) => { if (v[h] === undefined || String(v[h]) === n(h) || sudah.has(row + '|' + h)) return; R.ubah.push({ sheet: 'Transaksi', row, kolom: h, lama: n(h), baru: v[h], alasan: 'kolom turunan' }); });
+  });
+  return R;
+};
+
+/* ---------- ganti spreadsheet: tujuan (B) diperiksa sendiri dan dibandingkan dengan yang sedang dipakai (A, boleh kosong) ----------
+   stop = tidak bisa dipakai; awas = bisa, tetapi perlu diketahui */
+KVM.banding = function (A, B) {
+  const stop = [], awas = [], n = (x) => x.toLocaleString('id-ID');
+  Object.keys(B.T).forEach((s) => { if (B.T[s].missing.length) stop.push('Kolom hilang di sheet ' + s + ': ' + B.T[s].missing.join(', ')); });
+  if (!B.akun.length) stop.push('Sheet Akun kosong'); if (!B.ang.length) stop.push('Sheet Anggaran kosong');
+  const w = (L, t) => { if (L.length) awas.push(n(L.length) + ' ' + t); }, idA = {}, idT = {}; B.ang.concat(B.pos).forEach((a) => { idA[a.id] = (idA[a.id] || 0) + 1; }); B.trx.forEach((t) => { idT[t.id] = (idT[t.id] || 0) + 1; });
+  w(B.trx.filter((t) => !t.pindah && t.angId && !B.angBy[t.angId]), 'transaksi memakai kode kategori yang tidak ada di Anggaran');
+  w(B.trx.filter((t) => { const a = !t.pindah && B.angBy[t.angId]; return a && (a.kat !== t.kat || a.subj !== t.subj); }), 'transaksi yang nama kategorinya beda dengan Anggaran');
+  w(B.merch.filter((m) => m.angId && !B.angBy[m.angId]), 'aturan merchant memakai kode kategori yang tidak ada');
+  w(B.paket.flatMap((p) => p.komp).filter((c) => !B.angBy[c.angId]), 'baris tagihan memakai kode kategori yang tidak ada');
+  const mb = new Set(B.merch.map((m) => m.id)), pb = new Set(B.pinj.map((p) => p.id)), kb = new Set(B.konv.map((k) => k.id));
+  w(B.trx.filter((t) => t.merchId && !mb.has(t.merchId)), 'transaksi memakai kode merchant yang tidak ada'); w(B.trx.filter((t) => t.idPinjaman && !pb.has(t.idPinjaman)), 'transaksi memakai kode pinjaman yang tidak ada');
+  w(B.trx.filter((t) => t.kvId && !kb.has(t.kvId)), 'transaksi yang baris korannya tidak ada'); w(B.trx.filter((t) => t.akun && !B.akunBy[t.akun]), 'transaksi memakai nama akun yang tidak ada'); w(Object.keys(idA).filter((i) => idA[i] > 1), 'kode kategori tercatat dua kali'); w(Object.keys(idT).filter((i) => i && idT[i] > 1), 'Id transaksi tercatat dua kali');
+  if (A) {
+    const by = Object.fromEntries(B.trx.map((t) => [t.id, t])), beda = (f) => A.trx.filter((t) => by[t.id] && f(t, by[t.id])), ia = new Set(A.trx.map((t) => t.id));
+    w(A.trx.filter((t) => !by[t.id]), 'transaksi di spreadsheet sekarang tidak ada di tujuan'); const tb = B.trx.filter((t) => !ia.has(t.id)).length; if (tb && tb < B.trx.length) awas.push(n(tb) + ' transaksi hanya ada di tujuan');
+    w(beda((x, y) => x.jml !== y.jml || x.bersih !== y.bersih || x.biaya !== y.biaya), 'transaksi nominalnya beda'); w(beda((x, y) => x.tgl !== y.tgl || x.bln !== y.bln || x.akun !== y.akun || x.pos !== y.pos), 'transaksi tanggal, bulan, akun, atau arahnya beda'); w(beda((x, y) => !!x.pindah !== !!y.pindah), 'transaksi yang status pindahnya beda');
+    w(A.konv.filter((k) => !kb.has(k.id)), 'baris koran tidak ada di tujuan'); w(A.akun.filter((a) => { const b = B.akunBy[a.nama]; return !b || b.saldoAwal !== a.saldoAwal || b.tglAwal !== a.tglAwal; }), 'akun hilang atau saldo awalnya beda'); w(A.pinj.filter((p) => !pb.has(p.id)), 'pinjaman tidak ada di tujuan');
+  }
+  return { stop, awas, n: { trx: B.trx.length, konv: B.konv.length, ang: B.ang.length, merch: B.merch.length }, n0: A ? { trx: A.trx.length, konv: A.konv.length, ang: A.ang.length, merch: A.merch.length } : null };
+};
+if (typeof module !== 'undefined') module.exports = KVM;

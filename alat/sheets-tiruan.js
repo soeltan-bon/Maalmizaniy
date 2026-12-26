@@ -5,7 +5,7 @@ const ser=(s)=>Math.round((Date.parse(s+'T00:00:00Z')-Date.UTC(1899,11,30))/864e
 const ue=(v)=>{if(typeof v!=='string')return v==null?'':v;if(v[0]==="'")return v.slice(1);if(/^\d{4}-\d{2}-\d{2}$/.test(v))return ser(v);if(/^-?\d+(\.\d+)?$/.test(v))return +v;return v};
 const pot=(r)=>{r=(r||[]).slice();while(r.length&&(r[r.length-1]===''||r[r.length-1]==null))r.pop();return r};
 const kolN=(s)=>[...s].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1;
-window.fetch=async(url,opt)=>{url=decodeURIComponent(url);const J=(o,s)=>({ok:!s,status:s||200,json:async()=>o});opt=opt||{};GS.n++;await new Promise(r=>setTimeout(r,2));
+window.fetch=async(url,opt)=>{url=decodeURIComponent(url);const kedua=/x{30}/.test(url);if(GS.X&&kedua!==!!GS.diX){GS.diX=kedua;[GS.V,GS.W]=[GS.W||GS.X,GS.V]}const J=(o,s)=>({ok:!s,status:s||200,json:async()=>o});opt=opt||{};GS.n++;await new Promise(r=>setTimeout(r,2));
  if(!/spreadsheets/.test(url))return J({files:[]});
  const b=opt.body&&JSON.parse(opt.body);
  if(GS.gagal&&opt.method==='POST'){const g=GS.gagal(url,b);if(g)return J({error:{message:g}},429)}
@@ -15,5 +15,5 @@ window.fetch=async(url,opt)=>{url=decodeURIComponent(url);const J=(o,s)=>({ok:!s
  if(/:batchUpdate/.test(url)){b.requests.forEach(q=>{const r=q.deleteDimension.range,n=Object.keys(GS.ids).find(k=>GS.ids[k]===r.sheetId);GS.V[n].splice(r.startIndex,1)});GS.log.push('hapus '+b.requests.length);return J({})}
  if(/values\/.*1:1/.test(url)){return J({values:[GS.V[/'(.*?)'/.exec(url)[1]][0]]})}
  if(opt.method==='PUT'){const m=/'(.*?)'!([A-Z]+)1/.exec(url);GS.V[m[1]][0][kolN(m[2])]=b.values[0][0];return J({})}
- return J({properties:{title:'Maalmizaniy_Dbase'},sheets:Object.keys(GS.ids).map(k=>({properties:{title:k,sheetId:GS.ids[k]}}))})};
+ return J({properties:{title:GS.diX?'Maalmizaniy_X':'Maalmizaniy_Dbase'},sheets:Object.keys(GS.ids).map(k=>({properties:{title:k,sheetId:GS.ids[k]}}))})};
 GS.beda=()=>{const o=[];Object.keys(S.raw.values).forEach(n=>{const a=(S.raw.values[n]||[]).map(pot),b=(GS.V[n]||[]).map(pot);while(a.length&&!a[a.length-1].length)a.pop();while(b.length&&!b[b.length-1].length)b.pop();if(a.length!==b.length)o.push(n+' baris '+a.length+' vs '+b.length);let k=0;a.forEach((r,i)=>{if(JSON.stringify(r)!==JSON.stringify(b[i]||[])){if(k++<2)o.push(n+' '+(i+1)+': '+JSON.stringify(r).slice(0,170)+' <> '+JSON.stringify(b[i]).slice(0,170))}});if(k)o.push(n+' beda '+k)});return o};

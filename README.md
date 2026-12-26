@@ -4,7 +4,7 @@ Keuangan keluarga — satu file HTML di GitHub Pages, database di Google Spreads
 
 | Folder | Isi |
 |---|---|
-| `app/` | Aplikasi yang dipakai sehari-hari. `index.html` dirakit dari `sumber/` oleh `sumber/build.py`; spreadsheet harian "Maalmizaniy_Dbase". |
+| `app/` | Aplikasi yang dipakai sehari-hari. `index.html` dirakit dari `sumber/` oleh `sumber/build.py`; spreadsheet harian "Maalmizaniy_X". |
 | `sumber/` | Kode sumber & uji logika (`sumber/uji/`). |
 | `alat/` | Uji klik & potret layar dengan data rekaan. |
 | `app/v86/` | v8.6 lama, utuh. `index.src.html` = sumber inti yang ikut dirakit. |

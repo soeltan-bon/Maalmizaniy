@@ -96,19 +96,19 @@ assert head.rstrip().endswith('<script>'), head[-200:]
 
 js = lambda n: (work / n).read_text(encoding='utf-8')
 # urutan: inti v8.6 · logika Konversi-A (kv) · logika Konversi-B (kvb) | tampilan A (ui) + tampilan B (ui-b), lalu boot()
-out = head + '\n' + core + '\n</script>\n<script>\n' + js('aturan.js') + '\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n' + js('kvp.js') + '\n' + js('kvs.js') + '\n' + js('kvo.js') + '\n' + js('kvl.js') + '\n' + js('kvd.js') + '\n' + js('kvk.js') + '\n' + js('kvx.js') + '\n' + js('xlsx.js') + '\n' + js('kvh.js') + '\n' + js('jalur.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\n' + js('ui-p.js') + '\n' + js('ui-d.js') + '\n' + js('ui-o.js') + '\n' + js('ui-l.js') + '\n' + js('ui-x.js') + '\n' + js('ui-h.js') + '\nboot();\n</script>\n</body>\n</html>\n'
+out = head + '\n' + core + '\n</script>\n<script>\n' + js('aturan.js') + '\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n' + js('kvp.js') + '\n' + js('kvs.js') + '\n' + js('kvo.js') + '\n' + js('kvl.js') + '\n' + js('kvd.js') + '\n' + js('kvk.js') + '\n' + js('kvm.js') + '\n' + js('kvx.js') + '\n' + js('xlsx.js') + '\n' + js('kvh.js') + '\n' + js('jalur.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\n' + js('ui-p.js') + '\n' + js('ui-d.js') + '\n' + js('ui-o.js') + '\n' + js('ui-l.js') + '\n' + js('ui-x.js') + '\n' + js('ui-h.js') + '\nboot();\n</script>\n</body>\n</html>\n'
 
 # ===== app/ (aplikasi harian, sejak 21 Des 2026): rakitan yang SAMA dengan uji/, hanya berbeda di bawah ini =====
 # - penyimpanan perangkat sendiri 'mz6' (v8.6 lama di app/v86/ tetap 'mz5'; halaman uji/ tetap 'mzu') → PIN & tautan spreadsheet diisi sekali per perangkat
 # - jalur aset di folder yang sama; label UJI di kepala dihapus; judul & manifest aplikasi
-# - 24 Des: halaman uji/ dihapus; spreadsheet harian "Maalmizaniy_Dbase"; folder Drive "Maalmizaniy · Bukti pembayaran" & "Maalmizaniy · Gambar" (tanpa "· UJI")
+# - 24 Des: halaman uji/ dihapus; spreadsheet harian "Maalmizaniy_X" (sejak 26 Des, sebelumnya "Maalmizaniy_Dbase"); folder Drive "Maalmizaniy · Bukti pembayaran" & "Maalmizaniy · Gambar" (tanpa "· UJI")
 APP = [
     ("LS = 'mzu.cfg'", "LS = 'mz6.cfg'"), ("indexedDB.open('mz-uji', 1)", "indexedDB.open('mz6', 1)"),
     ("'mzu.", "'mz6."), ("'../app/", "'./"), ('"../app/', '"./'),
     ('"mzu.', '"mz6.'), ('"mz-uji"', '"mz6"'), ('dari ../app/)', 'dari folder ini)'),
     ('<title>Maalmizaniy · UJI</title>\n<meta name="robots" content="noindex">', '<title>Maalmizaniy</title>'),
     ("Kata sandi khusus versi UJI di perangkat ini (terpisah dari aplikasi harian).", "Kata sandi aplikasi di perangkat ini (terpisah dari v8.6 lama)."),
-    ("Hubungkan spreadsheet UJI", "Hubungkan spreadsheet"), ("Tempel tautan spreadsheet UJI (bukan Maalmizaniy_Dbase asli).", "Tempel tautan spreadsheet harian Anda (Maalmizaniy_Dbase)."),
+    ("Hubungkan spreadsheet UJI", "Hubungkan spreadsheet"), ("Tempel tautan spreadsheet UJI (bukan Maalmizaniy_Dbase asli).", "Tempel tautan spreadsheet harian Anda (Maalmizaniy_X)."),
     ("MZUJI:", "MZ:"), ("const UJI = '<span class=\"pill p-kuning\" style=\"margin-left:6px\">UJI</span>';", "const UJI = '';"),
     ('<span class="kvn-nama">Maalmizaniy</span> <span class="pill p-kuning">UJI</span>', '<span class="kvn-nama">Maalmizaniy</span>'),
     ("Kata sandi versi UJI", "Kata sandi aplikasi"), ("versi UJI", "aplikasi ini"), ("sandi UJI", "sandi"), ("database UJI", "database"), ("Database UJI", "Database"), ("spreadsheet UJI", "spreadsheet"), ("Spreadsheet UJI", "Spreadsheet"),

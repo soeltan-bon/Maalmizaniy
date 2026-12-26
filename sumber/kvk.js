@@ -87,7 +87,7 @@ KVK.pratinjau = function (D, P, kini) {
    Yang tetap: Pindah, "Belum dirinci", dan "Biaya transfer" (dikenali aplikasi dari namanya: memotong saldo, bukan pengeluaran). */
 KVK.tetap = (a) => MZ.isPindahKat(a.kat) || a.kat === KVC.DR.kat || /biaya transfer/i.test(a.subj);
 KVK.kunci = (a) => [a.pos, a.kat, a.subj].join('|');
-KVK.baruKah = (a) => !!KVK.by[KVK.kunci(a)] && !a.sub && !a.obj;   // sudah salah satu dari 47 subjek baru
+KVK.baruKah = (a) => !!a._x || !!KVK.by[KVK.kunci(a)] && !a.sub && !a.obj;   // sudah salah satu dari 47 subjek baru
 /* baris Tagihan & Merchant yang menunjuk subjek yang sudah dihapus (pengiriman putus sesudah Anggaran terhapus). Tujuannya HANYA dari pilihan di peta
    perangkat; tidak ditebak dari transaksi (transaksinya bisa ikut salah kategori) dan tidak dihapus begitu saja (bisa jadi satu-satunya catatan tagihan itu).
    Tagihan: tujuan belum tercatat → dialihkan; sudah tercatat dan anggarannya memuat nominal ini → digabung (baris dihapus).
@@ -103,6 +103,7 @@ KVK.yatim = function (D, P) {
 };
 /* sisa yang belum rapi SESUDAH kategori baru dipakai (mis. pengiriman putus di tengah, atau perangkat lain masih menulis kategori lama) */
 KVK.sisa = function (D, P) {
+  if (KVM.x(D)) return { lama: [], label: 0, hilang: 0, dobel: 0, tagih: 0, merch: 0, yatim: KVK.yatim(D, {}), nLama: 0, n: 0 };   // struktur X: nama beda & kode hilang dilaporkan di Periksa data
   const M = KVK.pratinjau(D, P), lama = M.L.filter((o) => o.asal !== 'baru' && o.k !== '='), c = {}; let label = 0, hilang = 0;
   D.ang.forEach((a) => { if (KVK.baruKah(a)) c[KVK.kunci(a)] = (c[KVK.kunci(a)] || 0) + 1; });
   D.trx.forEach((t) => { if (t.pindah || !t.angId) return; const a = D.angBy[t.angId]; if (!a) hilang++; else if (KVK.baruKah(a) && (t.kat !== a.kat || t.subj !== a.subj || t.sub || t.obj)) label++; });
@@ -110,17 +111,19 @@ KVK.sisa = function (D, P) {
 };
 /* kategori baru sudah dipakai: semua subjek (selain yang tetap) ada di daftar, tanpa Subkategori & Objek */
 KVK.siap = function (D) {
-  if (D._kvkS != null) return D._kvkS; const L = D.ang.filter((a) => !a._baru && !KVK.tetap(a)), k = L.filter(KVK.baruKah).length;
+  if (D._kvkS != null) return D._kvkS; if (KVM.x(D)) return (D._kvkS = true);   // struktur X: daftar kategori = sheet Anggaran
+  const L = D.ang.filter((a) => !a._baru && !KVK.tetap(a)), k = L.filter(KVK.baruKah).length;
   // setengah terkirim (47 subjek baru sudah ada, yang lama belum terhapus) juga dihitung "sudah dipakai": yang kurang diselesaikan lewat KVK.sisa
   return (D._kvkS = k >= 40 || (L.length > 0 && k >= L.length * 0.8 && k >= 5));
 };
 KVK.ang = (D, k) => D.ang.find((a) => KVK.kunci(a) === k && !a.sub && !a.obj) || null;
-KVK.tebakAng = (D, pos, teks) => { const k = KVK.siap(D) && KVK.tebak(pos, teks), a = k && KVK.ang(D, k); return a ? a.id : ''; };
+KVK.tebakAng = (D, pos, teks) => { const k = KVK.siap(D) && KVK.tebak(pos, teks), a = k && KVM.cari(D, k); return a ? a.id : ''; };
 KVK.LUAR = ['Pembelian Kendaraan · Rumah', 'Investasi', 'Cicilan Hutang', 'Memberi Pinjaman', 'Titipan · Talangan', 'Piutang di Bayar', 'Terima Hutang'];   // Kelompok "Di luar": tidak ikut biaya hidup bulanan
 /* → { P: [{ nama, R }], info } — bagian dikirim berurutan (kvk tidak menggeser baris Transaksi):
    1 Anggaran (ubah nama + baris baru) · 2… Transaksi per KVK.POTONG baris · terakhir Merchant, Tagihan, Penerima, lalu baris Anggaran lama dihapus */
 KVK.POTONG = 700;
 KVK.rencana = function (D, P0, kini) {
+  if (KVM.x(D)) throw new Error('Spreadsheet ini memakai daftar kategorinya sendiri. Ubah kategori di menu Anggaran.');
   const M = KVK.pratinjau(D, P0, kini), kv = () => ({ ubah: [], tambah: [], hapusBaris: [] }), RA = kv(), RZ = kv(), T = [], baru = KVA.idBaru(D);
   const ulang = KVK.siap(D);   // melanjutkan / merapikan: subjek & anggaran yang sudah baru dipertahankan
   if (M.nPerlu) throw new Error(M.nPerlu + ' subjek belum dipilih tempatnya.');
@@ -185,7 +188,7 @@ KVK.petaId = function (C) {   // Id subjek di salinan → kunci kategori (dari A
   Object.keys(x).forEach((i) => delete o[i]); C.ang.forEach((a) => { o[a.id] = KVK.kunci(a); }); return o;
 };
 KVK.salinan = function (D, C) {
-  const by = Object.fromEntries(C.trx.map((t) => [t.id, t])), kt = (t) => [t.pos, t.kat, t.subj].join('|'), sah = (k) => !!KVK.by[k] && !!KVK.ang(D, k), G = {}, nA = {}, nP = {}; let nSama = 0;
+  const by = Object.fromEntries(C.trx.map((t) => [t.id, t])), kt = (t) => [t.pos, t.kat, t.subj].join('|'), sah = (k) => (KVM.x(D) || !!KVK.by[k]) && !!KVK.ang(D, k), G = {}, nA = {}, nP = {}; let nSama = 0;
   const kini = (t) => { const a = D.angBy[t.angId]; return a ? KVK.kunci(a) : kt(t); };
   D.trx.forEach((t) => { const o = by[t.id]; if (!o) return; nSama++; if (t.pindah || o.pindah || o.pos !== t.pos) return; const a = kt(o), b = kini(t); nA[a] = (nA[a] || 0) + 1; if (a === b) return; nP[a] = (nP[a] || 0) + 1; const g = G[a + '>' + b] = G[a + '>' + b] || { k: a + '>' + b, asal: a, kini: b, tuju: a, L: [], ikut: false }; g.L.push(t); });
   let L = Object.values(G).filter((g) => sah(g.tuju)); L.forEach((g) => { g.on = nP[g.asal] >= 5 && nP[g.asal] >= nA[g.asal] * 0.5; });

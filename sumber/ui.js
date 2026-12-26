@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20261224e';
+const BUILD = 'MZUJI:tahapD-20261226a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -45,7 +45,7 @@ async function sinkron(opsi) {
     const raw = await G.baca(S.cfg.ssId, ada, ['Transaksi'].filter((n) => ada.includes(n)));
     SHEETS.forEach((n) => { if (!raw.values[n]) raw.values[n] = [[]]; });
     S.raw = raw; S.waktu = new Date().toISOString();
-    await SEC.taruh('snap', { raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets });
+    await SEC.taruh('snap', { ss: S.cfg.ssId, raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets });
     hitung(); syncGB().catch(() => {});
     setTimeout(() => sesudahSimpan().catch(() => {}), 0);   // jalur sesudah simpan juga dijalankan sesudah membaca ulang (transaksi ganda dari perangkat lain)
     if (!(opsi && opsi.diam)) pesan('Data terbaru dimuat · ' + S.D.konv.length + ' baris koran, ' + S.D.dok.length + ' dokumen');
@@ -93,7 +93,7 @@ async function tulisSatu(rencana, label, paksaCad) {
   try {
     const kalah = KV.simpanTetap(S.D, rencana), pra = JALUR.sebelum(S.D, rencana); KV.simpanTetap(S.D, rencana); if (kalah) setTimeout(() => pesan('Mode coba "ikut gaji": pilihan bulan itu tidak bisa disimpan, transaksinya tetap ikut tanggal gaji.', true), 600); if (pra.kosong) { pesan(pra.kosong); return false; }
     const nJaga = pra.info.jagaDobel; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
-    await pastikanTag(rencana); await pastikanTahun(rencana);
+    await pastikanTag(rencana); await pastikanTahun(rencana); KVM.lengkapi(S.raw, rencana); if (JALUR.kosong(rencana)) { pesan('Tidak ada yang perlu diubah.'); return false; }
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
@@ -171,7 +171,7 @@ async function cekSegar(paksa) {
   if (!paksa && cekSegar.t && Date.now() - cekSegar.t < 20000) return; cekSegar.jalan = true; cekSegar.t = Date.now();
   try {
     const n = ['Transaksi', 'Konversi', 'Dokumen'].filter((x) => S.meta && S.meta.sheets[x] != null), r = await G.baca(S.cfg.ssId, n, n.filter((x) => x === 'Transaksi'));
-    if (ANTRI.L.length || !n.some((x) => JSON.stringify(r.values[x]) !== JSON.stringify(S.raw.values[x]))) return;
+    if (S.busy || S.tanya || ANTRI.L.length || !n.some((x) => JSON.stringify(r.values[x]) !== JSON.stringify(S.raw.values[x]))) return;
     if (typeof rvDraf === 'function') rvDraf();
     await sinkron({ diam: true }); if (typeof rvSegar === 'function') rvSegar();
     pesan('Data diperbarui — ada perubahan dari perangkat lain.');
@@ -197,13 +197,13 @@ async function cadangan(label, raw) {
   } catch (e) { console.warn('cadangan gagal', e); return false; }
 }
 function simpanSnap() { clearTimeout(simpanSnap.t); simpanSnap.t = setTimeout(simpanSnapNow, 1500); }
-function simpanSnapNow() { simpanSnap.t = null; if (!S.raw || !S.meta) return Promise.resolve(); return SEC.taruh('snap', { raw: S.raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets }).catch(() => {}); }
+function simpanSnapNow() { simpanSnap.t = null; if (!S.raw || !S.meta) return Promise.resolve(); return SEC.taruh('snap', { ss: (S.cfg || {}).ssId, raw: S.raw, waktu: S.waktu, title: S.meta.title, sheets: S.meta.sheets }).catch(() => {}); }
 function verifikasiLatar(sheets) {
-  const raw0 = S.raw; if (ANTRI.L.length) return;
+  const raw0 = S.raw, ss0 = S.cfg.ssId; if (ANTRI.L.length) return;
   (async () => {
     try {
       const r = await G.baca(S.cfg.ssId, sheets, sheets.filter((n) => n === 'Transaksi'));
-      if (S.raw !== raw0 || ANTRI.L.length) return;
+      if (S.raw !== raw0 || ANTRI.L.length || !S.cfg || S.cfg.ssId !== ss0) return;
       if (sheets.some((n) => JSON.stringify(r.values[n]) !== JSON.stringify(S.raw.values[n]))) { S.raw = { values: Object.assign({}, S.raw.values, r.values), formulas: Object.assign({}, S.raw.formulas, r.formulas) }; hitung(); simpanSnap(); render(); }
     } catch (e) { console.warn('verifikasi latar gagal', e); }
   })();
@@ -650,7 +650,7 @@ async function bukaIsi() {
     try { G.pakai(await SEC.ambil('tok')); } catch (e) {}
     try { S.logo = (await SEC.ambil('logo')) || {}; } catch (e) { S.logo = {}; }
     try { S.gbr = await SEC.ambil('gbr'); } catch (e) { S.gbr = null; } GB.t = 0; await pindahLogoLama();
-    const snap = await SEC.ambil('snap');
+    let snap = await SEC.ambil('snap'); if (snap && snap.ss && snap.ss !== S.cfg.ssId) snap = null;   // salinan milik spreadsheet sebelumnya
     if (snap) { S.raw = snap.raw; S.waktu = snap.waktu; S.meta = { title: snap.title, sheets: snap.sheets };
       // mode coba tidak boleh menghalangi membuka aplikasi: bila gagal dihitung, dibuka dengan bulan mulai tanggal 25
       try { hitung(); } catch (e) { console.error(e); const g = S.cfg.awalGaji; if (g) S.cfg = Object.assign({}, S.cfg, { awalGaji: false });
