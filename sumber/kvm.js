@@ -5,11 +5,24 @@
    - KVM.beda      : baris yang kolom turunannya kosong/basi (Periksa data)
    - KVM.banding   : pemeriksaan sebelum ganti spreadsheet */
 const KVM = {};
+/* Pos "Pindah" (atau "Pindah Keluar"/"Pindah Masuk") di sheet → arah Keluar/Masuk yang dipakai perhitungan. Hanya salinan di memori; sheet tidak diubah.
+   Arah dibaca dari Pos, lalu Kategori, lalu Subjek; transaksi: juga dari baris korannya. Baris Anggaran tanpa arah berlaku untuk dua arah (_dua). */
+KVM.katPindah = new Set();
+KVM.bacaPos = function (raw) {
+  KVM.katPindah = new Set(); const V = (raw && raw.values) || {}, dua = {}, posS = {}, out = {}, re = /^pindah/i, hd = (n) => (V[n] && V[n][0] ? V[n][0].map((x) => String(x == null ? '' : x).trim()) : []), st = (r, i) => (i < 0 || r[i] == null ? '' : String(r[i]).trim());
+  const arah = (L) => { for (const s of L) { if (/masuk/i.test(s)) return 'Masuk'; if (/keluar/i.test(s)) return 'Keluar'; } return ''; };
+  const A = hd('Anggaran'), ap = A.indexOf('Pos'), ak = A.indexOf('Kategori'), as = A.indexOf('Subjek'), ai = A.indexOf('Anggaran Id');
+  if (ap >= 0 && V.Anggaran.some((r, i) => i && re.test(st(r, ap)))) out.Anggaran = V.Anggaran.map((r, i) => { const p = st(r, ap); if (!i || !re.test(p)) return r; if (st(r, ak)) KVM.katPindah.add(MZ.norm(st(r, ak))); const a = arah([p, st(r, ak), st(r, as)]), b = r.slice(); b[ap] = a || 'Keluar'; if (!a) dua[st(r, ai)] = 1; posS[st(r, ai)] = p; return b; });
+  const T = hd('Transaksi'), tp = T.indexOf('Pos'), tk = T.indexOf('Kategori'), ts = T.indexOf('Subjek'), tv = T.indexOf('Konversi Item Id');
+  if (tp >= 0 && V.Transaksi.some((r, i) => i && re.test(st(r, tp)))) { const K = hd('Konversi'), ki = K.indexOf('Konversi Item Id'), kr = K.indexOf('Kredit'), kv = {}; if (ki >= 0) V.Konversi.slice(1).forEach((r) => { kv[st(r, ki)] = MZ.sen(r[kr]) > 0 ? 'Masuk' : 'Keluar'; });
+    out.Transaksi = V.Transaksi.map((r, i) => { const p = st(r, tp); if (!i || !re.test(p)) return r; const b = r.slice(); b[tp] = kv[st(r, tv)] || arah([p, st(r, tk), st(r, ts)]) || 'Keluar'; return b; }); }
+  return { raw: Object.keys(out).length ? Object.assign({}, raw, { values: Object.assign({}, V, out) }) : raw, dua, posS };
+};
 KVM.BUANG = ['Subkategori', 'Objek'];
 KVM.TURUNAN = ['Tahun', 'Nama Pinjaman', 'Kata Kunci', 'Sumber', 'Status'];
 if (typeof MZ !== 'undefined' && MZ.SCHEMA) {
   ['Anggaran', 'Transaksi'].forEach((n) => { const o = MZ.KOLOM_OPSIONAL[n] = MZ.KOLOM_OPSIONAL[n] || []; KVM.BUANG.forEach((h) => { if (!o.includes(h)) o.push(h); }); });
-  const b0 = MZ.bangun; MZ.bangun = function () { const D = b0.apply(this, arguments); D.merch.forEach(KVM.pasangBatas); if (KVM.x(D)) { D.ang.forEach((a) => { a._x = 1; }); KVM.angPindah(D); } return D; };
+  const b0 = MZ.bangun; MZ.bangun = function (raw) { const P = KVM.bacaPos(raw), D = b0.call(this, P.raw); D.ang.forEach((a) => { if (P.posS[a.id]) a.posS = P.posS[a.id]; if (P.dua[a.id]) a._dua = 1; }); D.merch.forEach(KVM.pasangBatas); if (KVM.x(D)) { D.ang.forEach((a) => { a._x = 1; }); KVM.angPindah(D); } return D; };
 }
 KVM.x = (D) => { const t = D && D.T && D.T.Anggaran; return !!t && t.col['Anggaran Id'] != null && t.col.Subkategori == null; };
 
@@ -20,14 +33,14 @@ KVM.JENIS_PINDAH = [['Bank ke Bank', /bank ke bank/i], ['Kartu Kredit', /kartu k
 KVM.angPindah = function (D) {
   const no = (x) => +((/^ANG(\d+)$/.exec(String(x || '')) || [])[1] || 0); let n = 0; const P = D.ang.filter((a) => MZ.isPindahKat(a.kat));
   D.ang.concat(D.pos).forEach((a) => { n = Math.max(n, no(a.id)); }); D.trx.forEach((t) => { n = Math.max(n, no(t.angId)); }); D.merch.forEach((m) => { n = Math.max(n, no(m.angId)); }); D.paket.forEach((p) => p.komp.forEach((c) => { n = Math.max(n, no(c.angId)); }));
-  ['Keluar', 'Masuk'].forEach((pos) => { const L = P.filter((a) => a.pos === pos), c = L[0] || P[0];
+  ['Keluar', 'Masuk'].forEach((pos) => { const L = P.filter((a) => a.pos === pos || a._dua), c = L[0] || P[0];
     KVM.JENIS_PINDAH.forEach(([subj, re]) => { if (L.some((a) => re.test(a.subj))) return;
-      const a = { _x: 1, _baru: 1, _dr: 1, _pd: 1, id: 'ANG' + String(++n).padStart(3, '0'), pos, kat: L[0] ? L[0].kat : 'Pindah ' + pos, sub: '', subj, obj: '', kel: c ? c.kel : 'Di luar', bulan: MZ.MON.map(() => null) }; D.ang.push(a); D.angBy[a.id] = a; }); });
+      const a = { _x: 1, _baru: 1, _dr: 1, _pd: 1, id: 'ANG' + String(++n).padStart(3, '0'), pos, posS: c && /^pindah$/i.test(c.posS || '') ? c.posS : pos, kat: L[0] && !L[0]._dua ? L[0].kat : 'Pindah ' + pos, sub: '', subj, obj: '', kel: c ? c.kel : 'Di luar', bulan: MZ.MON.map(() => null) }; D.ang.push(a); D.angBy[a.id] = a; }); });
 };
-/* langkah pemilih: subjek pindah → akun lawan yang cocok jenisnya. lain = akun tampungan yang bukan e-wallet (tunai, titipan) */
+/* langkah pemilih: Pindah → kategori → subjek → akun lawan yang cocok jenisnya. lain = akun tampungan yang bukan e-wallet (tunai, titipan) */
 KVM.pilihanPindah = function (D, pos, sendiri) {
   const G = [], by = {}, wl = (a) => /wallet|dompet digital/i.test(a.tipe || ''), adaW = D.akun.some(wl), tp = (D.akunBy[sendiri] || {}).jenis === 'tampungan';
-  D.akun.filter((a) => a.nama !== sendiri && a.aktif !== false && a.jenis !== 'aset').forEach((a) => { const s = D.angBy[KVB.angPindah(D, pos, sendiri, a.nama)], k = s ? s.subj : 'Pindah', g = by[k] = by[k] || { subj: k, akun: [], lain: [] }; if (!G.includes(g)) G.push(g); (a.jenis === 'tampungan' && adaW && !wl(a) && !tp ? g.lain : g.akun).push(a); });
+  D.akun.filter((a) => a.nama !== sendiri && a.aktif !== false && a.jenis !== 'aset').forEach((a) => { const s = D.angBy[KVB.angPindah(D, pos, sendiri, a.nama)], kat = s ? s.kat : 'Pindah ' + pos, k = s ? s.subj : 'Pindah', g = by[kat + '|' + k] = by[kat + '|' + k] || { kat, subj: k, akun: [], lain: [] }; if (!G.includes(g)) G.push(g); (a.jenis === 'tampungan' && adaW && !wl(a) && !tp ? g.lain : g.akun).push(a); });
   const u = (g) => { const i = KVM.JENIS_PINDAH.findIndex(([, re]) => re.test(g.subj)); return i < 0 ? 9 : i; }; return G.sort((x, y) => u(x) - u(y));
 };
 /* transaksi tersimpan yang kategorinya kosong atau kodenya tidak ada di Anggaran (bukan pindah) */
@@ -82,7 +95,7 @@ KVM.lengkapi = function (raw, R) {
   R.tambah.forEach((t) => { Object.keys(t.values).forEach((k) => { if (isi(t.values[k]) && !ada(t.sheet, k) && !buang(t.sheet, k) && (MZ.SCHEMA[t.sheet] || []).includes(k) && !opsi(t.sheet, k)) hilang(t.sheet, k); }); });
   // kategori pindah yang baru disediakan di memori: barisnya ikut ditulis saat dipakai
   if (KVM.x({ T: { Anggaran: MZ.tabel('Anggaran', raw.values.Anggaran || [[]], null) } })) { const pk = new Set(R.tambah.map((t) => t.values['Anggaran Id']).concat(R.ubah.filter((u) => u.kolom === 'Anggaran Id').map((u) => u.baru)).filter(Boolean)), sdh = new Set(R.tambah.filter((t) => t.sheet === 'Anggaran').map((t) => t.values['Anggaran Id']));
-    if (pk.size) MZ.bangun(raw).ang.filter((a) => a._pd && pk.has(a.id) && !sdh.has(a.id)).forEach((a) => R.tambah.unshift({ sheet: 'Anggaran', alasan: 'kategori pindah', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subjek: a.subj, Kelompok: a.kel } })); }
+    if (pk.size) MZ.bangun(raw).ang.filter((a) => a._pd && pk.has(a.id) && !sdh.has(a.id)).forEach((a) => R.tambah.unshift({ sheet: 'Anggaran', alasan: 'kategori pindah', values: { 'Anggaran Id': a.id, Pos: a.posS || a.pos, Kategori: a.kat, Subjek: a.subj, Kelompok: a.kel } })); }
   // Anggaran bertahun semua: baris baru tanpa tahun ikut tahun dasar
   const A = R.tambah.filter((t) => t.sheet === 'Anggaran' && !isi(t.values.Tahun));
   if (A.length && ada('Anggaran', 'Tahun')) { const V = raw.values.Anggaran, i = V[0].map((x) => String(x).trim()).indexOf('Tahun'), L = V.slice(1).filter((r) => isi(r[0])); if (L.length && L.every((r) => isi(r[i]))) A.forEach((t) => { t.values = Object.assign({}, t.values, { Tahun: ATURAN.TAHUN_DASAR }); }); }

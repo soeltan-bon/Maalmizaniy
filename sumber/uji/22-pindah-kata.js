@@ -22,4 +22,11 @@
   // kartu
   const D=MZ.bangun(tp), Rk=KVC.rencanaKartu(D,'4321','KK 3003'); KVM.lengkapi(tp,Rk); const raw2=MZ.terapkanSheet(tp,Rk,null), D2=MZ.bangun(raw2); cek('Z12 kartu disimpan di Nomor Terkait, tidak menyentuh kolom Kartu',Rk.ubah.length===1&&Rk.ubah[0].kolom==='Nomor Terkait'&&KVC.akunKartu(D2,'4321')==='KK 3003');
   const R3=KVC.rencanaKartu(D2,'4321','BCA 1001'), D3=MZ.bangun(MZ.terapkanSheet(raw2,R3,null)); cek('Z13 dipindah ke akun lain: dilepas dari akun lama',KVC.akunKartu(D3,'4321')==='BCA 1001'&&!(D3.akunBy['KK 3003'].nomor||[]).includes('4321'));
+  // Pos "Pindah" di Anggaran & Transaksi: Pindah › Kategori › Subjek
+  const f=sal(x), iP=Ha.indexOf('Pos'), iK=Ha.indexOf('Kategori'); f.values.Anggaran.slice(1).forEach(r=>{if(/^pindah/i.test(r[iK])){r[iK]='Pindah '+r[iP];r[iP]='Pindah';}}); const X0=MZ.bangun(x), pinT=new Set(X0.trx.filter(q=>q.pindah).map(q=>q.id)); f.values.Transaksi.slice(1).forEach(r=>{if(pinT.has(r[0])){r[ik('Kategori')]='Pindah '+r[ik('Pos')];r[ik('Pos')]='Pindah';}});
+  const F=MZ.bangun(f), si=(D)=>JSON.stringify(D.trx.map(q=>[q.id,q.pos,q.pindah,q.bersih])); cek('Z14 Pos "Pindah": arah, pindah, dan nominal tetap sama; tidak ada baris tambahan',pinT.size>0&&si(F)===si(X0)&&!F.ang.some(a=>a._pd)&&f.values.Anggaran.some(r=>r[iP]==='Pindah'));
+  const Gf=KVM.pilihanPindah(F,'Keluar','BCA 1001'); cek('Z15 langkah Kategori › Subjek dari sheet',Gf.every(g=>g.kat==='Pindah Keluar')&&Gf.map(g=>g.subj).join()==='Bank ke Bank,Kartu Kredit,E-Wallet',JSON.stringify(Gf.map(g=>[g.kat,g.subj])));
+  const e=sal(tp); [['Q1','Antar Akun','Bank ke Bank'],['Q2','Bayar Kartu','Kartu Kredit']].forEach(([i,k0,s])=>e.values.Anggaran.push(Ha.map(h=>({'Anggaran Id':i,Pos:'Pindah',Kategori:k0,Subjek:s,Kelompok:'Di luar',Tahun:2026})[h]??''))); const E=MZ.bangun(e), Ge=KVM.pilihanPindah(E,'Masuk','BCA 1001');
+  cek('Z16 kategori pindah bernama bebas & tanpa arah: dipakai dua arah, bukan pengeluaran',E.angBy[KVB.angPindah(E,'Keluar','BCA 1001','KK 3003')].id==='Q2'&&E.angBy[KVB.angPindah(E,'Masuk','BCA 1001','BCA 2002')].id==='Q1'&&MZ.isPindahKat('Antar Akun')&&Ge.some(g=>g.kat==='Bayar Kartu')&&E.ang.filter(a=>a._pd).every(a=>a.posS==='Pindah'&&a.subj==='E-Wallet'),JSON.stringify(Ge.map(g=>[g.kat,g.subj])));
+  MZ.bangun(x); cek('Z17 nama itu tidak terbawa ke spreadsheet lain',!MZ.isPindahKat('Antar Akun'));
 }

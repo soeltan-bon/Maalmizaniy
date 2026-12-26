@@ -9,6 +9,9 @@ head = seg(1, 1491)   # sampai <script> pembuka inti
 core = seg(1492, 3650)
 
 PATCH = [
+    # 26 Des: Pos "Pindah" di Anggaran (Pindah › Kategori › Subjek): nama kategorinya bebas, dan satu baris boleh berlaku dua arah
+    ("MZ.isPindahKat = (k) => /^pindah/i.test(k || '');", "MZ.isPindahKat = (k) => /^pindah/i.test(k || '') || (!!k && KVM.katPindah.has(MZ.norm(k)));"),
+    ("const pindahAng = (pos, re) => D.ang.find((a) => a.pos === pos && MZ.isPindahKat(a.kat) && re.test(a.subj)) || D.ang.find((a) => a.pos === pos && MZ.isPindahKat(a.kat));", "const pindahAng = (pos, re) => D.ang.find((a) => (a.pos === pos || a._dua) && MZ.isPindahKat(a.kat) && re.test(a.subj)) || D.ang.find((a) => (a.pos === pos || a._dua) && MZ.isPindahKat(a.kat));"),
     # 26 Des: Akun Pindah terisi tetapi kategorinya kosong/tidak dikenal = tetap pindah (dulu tampil kosong lagi sesudah disimpan)
     ("!!t.akunPindah && MZ.isPindahKat((D.angBy[t.angId] || {}).kat);", "!!t.akunPindah && (D.angBy[t.angId] ? MZ.isPindahKat(D.angBy[t.angId].kat) : !t.kat);"),
     # kata kunci berangka ("ke 461 nama"): angkanya wajib ada di catatan bank; dan batas nominal ("-<=20rb") dari KVM

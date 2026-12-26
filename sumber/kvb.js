@@ -63,7 +63,7 @@ KVB.antrean = function (D, f) {
 KVB.angka = (sen) => MZ.rp(sen).replace(/^-?Rp\s?/, (m) => (m[0] === '-' ? '−' : ''));
 KVB.angPindah = function (D, pos, a1, a2) {
   const j = [a1, a2].map((n) => (D.akunBy[n] || {}).jenis), re = j.includes('tampungan') ? /e-?wallet/i : j.includes('kartu') ? /kartu kredit/i : /bank ke bank/i;
-  return (D.ang.find((a) => a.pos === pos && MZ.isPindahKat(a.kat) && re.test(a.subj)) || D.ang.find((a) => a.pos === pos && MZ.isPindahKat(a.kat)) || {}).id || '';
+  return (D.ang.find((a) => (a.pos === pos || a._dua) && MZ.isPindahKat(a.kat) && re.test(a.subj)) || D.ang.find((a) => (a.pos === pos || a._dua) && MZ.isPindahKat(a.kat)) || {}).id || '';
 };
 
 /* peta Konversi Item Id → pasangan pindah dari KV.pindah */

@@ -55,13 +55,13 @@ function pohonPk(pos, akunSendiri, m) {
   if (m !== 'pecah') kats.push({ kat: 'Pindah antar akun', pd: KVM.pilihanPindah(D, pos, akunSendiri), akun: D.akun.filter((a) => a.nama !== akunSendiri && a.aktif !== false && a.jenis !== 'aset') });
   return kats;
 }
-const pdNama = (pos) => 'Pindah ' + (pos === 'Masuk' ? 'Masuk' : 'Keluar'), KAT_PD = 'Pindah antar akun', katPk = (k, pos) => (k === KAT_PD ? pdNama(pos) : k);
+const KAT_PD = 'Pindah antar akun', katPk = (k) => (k === KAT_PD ? 'Pindah' : k), pdJalur = (kat, subj) => (/^pindah/i.test(kat) ? '' : 'Pindah › ') + kat + ' › ' + subj;
 function labelPk(pos, v, part, sendiri) {
   if (v === 'L:') return 'Lewati dulu';
   if (v === 'S:') return '✂ <b>Dipecah</b> ke beberapa subjek';
   if (v === 'P:') return 'Pindah › <b class="t-warn">akun ' + (pos === 'Keluar' ? 'tujuan' : 'asal') + ' belum diisi</b>';
   if (v === 'T:') return 'Pindah › <b>tautkan catatan sementara</b>';
-  if (v && v.startsWith('P:')) { const s = sendiri && S.D.akunBy[sendiri] ? S.D.angBy[KVB.angPindah(S.D, pos, sendiri, v.slice(2))] : null; return pdNama(pos) + ' › ' + (s ? esc(s.subj) + ' › ' : '') + '<b>' + (pos === 'Keluar' ? 'ke ' : 'dari ') + esc(v.slice(2)) + '</b>'; }
+  if (v && v.startsWith('P:')) { const s = sendiri && S.D.akunBy[sendiri] ? S.D.angBy[KVB.angPindah(S.D, pos, sendiri, v.slice(2))] : null; return (s ? esc(pdJalur(s.kat, s.subj)) : 'Pindah') + ' › <b>' + (pos === 'Keluar' ? 'ke ' : 'dari ') + esc(v.slice(2)) + '</b>'; }
   const a = v && v.startsWith('A:') ? S.D.angBy[v.slice(2)] : null;
   if (a) return esc(a.kat) + ' › <b>' + esc(subDari(a)) + (rinNama(a) !== subDari(a) ? ' · ' + esc(rinNama(a)) : '') + '</b>';
   if (part) return esc(part.kat) + ' › <b>' + esc(part.sub) + '</b>';
@@ -95,19 +95,22 @@ function vPk(pos, pilih, akunSendiri, m) {
   if (q) {
     const hasil = [];
     T.forEach((k) => (k.subs || []).forEach((s) => s.rin.forEach((a) => { if (MZ.norm(k.kat + ' ' + s.sub + ' ' + rinNama(a)).indexOf(q) >= 0) hasil.push({ v: 'A:' + a.id, j: rinNama(a), s: k.kat + ' › ' + s.sub, n: c[a.id] || 0 }); })));
-    T.filter((k) => k.akun).forEach((k) => k.akun.forEach((x) => { if (MZ.norm('pindah ' + x.nama).indexOf(q) >= 0) hasil.push({ v: 'P:' + x.nama, j: (pos === 'Keluar' ? 'Ke ' : 'Dari ') + x.nama, s: pdNama(pos) + ' › ' + esc((k.pd.find((g) => g.akun.concat(g.lain).includes(x)) || {}).subj || ''), n: 0 }); }));
+    T.filter((k) => k.akun).forEach((k) => k.akun.forEach((x) => { if (MZ.norm('pindah ' + x.nama).indexOf(q) >= 0) hasil.push({ v: 'P:' + x.nama, j: (pos === 'Keluar' ? 'Ke ' : 'Dari ') + x.nama, s: ((g) => (g ? esc(pdJalur(g.kat, g.subj)) : 'Pindah'))(k.pd.find((g) => g.akun.concat(g.lain).includes(x))), n: 0 }); }));
     hasil.sort((x, y) => y.n - x.n); P.pertama = hasil[0] ? hasil[0].v : ''; kol = 2;
     jalur = ['Hasil cari (' + hasil.length + ')'];
     isi = hasil.slice(0, 12).map((h) => ubin('pkPilih', h.v, esc(h.j), esc(h.s), h.n, h.v === pilih)).join('') || '<div class="empty">Tidak ada yang cocok.</div>';
   } else if (P.mode === 'kat') {
-    isi = T.map((k) => ubin('pkKat', k.kat, esc(katPk(k.kat, pos)), k.akun ? k.pd.length + ' subjek' : k.subs.length + (k.subs.some((s) => s.rin.some((a) => a.sub)) ? ' subkategori' : ' subjek'), 0, a0 ? a0.kat === k.kat : pilih && pilih.startsWith('P:') && !!k.akun, ikPk(k.kat))).join('');
+    isi = T.map((k) => ubin('pkKat', k.kat, esc(katPk(k.kat)), k.akun ? [...new Set(k.pd.map((g) => g.kat))].length + ' kategori' : k.subs.length + (k.subs.some((s) => s.rin.some((a) => a.sub)) ? ' subkategori' : ' subjek'), 0, a0 ? a0.kat === k.kat : pilih && pilih.startsWith('P:') && !!k.akun, ikPk(k.kat))).join('');
   } else if (P.mode === 'sub') {
-    const K = T.find((k) => k.kat === P.kat) || {}; jalur = [katPk(P.kat, pos)]; kol = 2;
-    isi = K.akun ? K.pd.map((g) => ubin('pkPd', g.subj, esc(g.subj), g.akun.length + g.lain.length + ' akun', 0, g.akun.concat(g.lain).some((x) => pilih === 'P:' + x.nama), IKPD)).join('')
+    const K = T.find((k) => k.kat === P.kat) || {}; jalur = K.akun ? ['Pindah', P.katPd] : [P.kat]; kol = 2;
+    isi = K.akun ? K.pd.filter((g) => g.kat === P.katPd).map((g) => ubin('pkPd', g.subj, esc(g.subj), g.akun.length + g.lain.length + ' akun', 0, g.akun.concat(g.lain).some((x) => pilih === 'P:' + x.nama), IKPD)).join('')
       : (K.subs || []).map((s) => s.rin.length === 1 && !s.rin[0].sub && !s.rin[0].obj ? ubin('pkPilih', 'A:' + s.rin[0].id, esc(s.rin[0].subj), '', s.n, a0 && a0.id === s.rin[0].id) : ubin('pkSub', s.sub, esc(s.sub), [...new Set(s.rin.map((a) => a.subj))].length + ' subjek', s.n, a0 && a0.kat === s.kat && subDari(a0) === s.sub)).join('');
+  } else if (P.mode === 'pdkat') {
+    const pd = (T.find((k) => k.akun) || {}).pd || []; jalur = ['Pindah']; kol = 2;
+    isi = [...new Set(pd.map((g) => g.kat))].map((k) => { const G = pd.filter((g) => g.kat === k); return ubin('pkPdKat', k, esc(k), G.length + ' subjek', 0, G.some((g) => g.akun.concat(g.lain).some((x) => pilih === 'P:' + x.nama)), IKPD); }).join('');
   } else if (P.mode === 'akun') {
-    const g = ((T.find((k) => k.akun) || {}).pd || []).find((x) => x.subj === P.sub) || { akun: [], lain: [] }, t = (x) => ubin('pkPilih', 'P:' + x.nama, (pos === 'Keluar' ? 'Ke ' : 'Dari ') + esc(x.nama), esc(x.tipe || JENIS_AKUN[x.jenis] || ''), 0, pilih === 'P:' + x.nama, IKPD);
-    jalur = [katPk(P.kat, pos), P.sub]; kol = 2; isi = g.akun.map(t).join('') + (g.lain.length ? (P.lain || !g.akun.length ? g.lain.map(t).join('') : ubin('pkLain', '', 'Akun lain', 'tunai, titipan · ' + g.lain.length + ' akun', 0, false)) : '');
+    const g = ((T.find((k) => k.akun) || {}).pd || []).find((x) => x.kat === P.katPd && x.subj === P.sub) || { akun: [], lain: [] }, t = (x) => ubin('pkPilih', 'P:' + x.nama, (pos === 'Keluar' ? 'Ke ' : 'Dari ') + esc(x.nama), esc(x.tipe || JENIS_AKUN[x.jenis] || ''), 0, pilih === 'P:' + x.nama, IKPD);
+    jalur = ['Pindah', P.katPd, P.sub]; kol = 2; isi = g.akun.map(t).join('') + (g.lain.length ? (P.lain || !g.akun.length ? g.lain.map(t).join('') : ubin('pkLain', '', 'Akun lain', 'tunai, titipan · ' + g.lain.length + ' akun', 0, false)) : '');
   } else if (P.mode === 'subj') {
     const rin = subjDi(pos, P.kat, P.sub), sj = {}; rin.forEach((a) => { const z = sj[a.subj] = sj[a.subj] || { n: 0, obj: 0, kel: a.kel }; z.n += c[a.id] || 0; if (a.obj) z.obj++; });
     jalur = [P.kat, P.sub]; kol = 2;
@@ -120,7 +123,7 @@ function vPk(pos, pilih, akunSendiri, m) {
       // hanya objek yang memang ada di Anggaran untuk subjek ini; objek lain lewat "Tambah objek" (membuat baris Anggaran baru), nama lama jadi saran ketik
       '<div class="kv4-objbaru"><datalist id="kv4-dlobj">' + objekLain(pos, P.kat, punya).map((o) => '<option value="' + esc(o) + '"></option>').join('') + '</datalist><input type="text" data-i="pkObjBaru" list="kv4-dlobj" placeholder="Objek lain, mis. Anak 3" aria-label="Tambah objek"><button type="button" class="btn" data-a="pkObj">+ Tambah objek</button></div>';
   }
-  const lng = { kat: 'Kategori', akun: 'Akun ' + (pos === 'Keluar' ? 'tujuan' : 'asal'), sub: KVK.siap(D) || P.kat === KAT_PD ? 'Subjek' : 'Subkategori', subj: 'Subjek', obj: 'Objek' }[P.mode];
+  const lng = { kat: 'Kategori', pdkat: 'Kategori', akun: 'Akun ' + (pos === 'Keluar' ? 'tujuan' : 'asal'), sub: KVK.siap(D) || P.kat === KAT_PD ? 'Subjek' : 'Subkategori', subj: 'Subjek', obj: 'Objek' }[P.mode];
   return '<div class="pkpop kv4-pk" role="dialog" aria-label="Pilih kategori"><div class="kv4-pkh">' + (P.mode !== 'kat' && !q ? '<button type="button" class="ib" data-a="pkKembali" aria-label="Kembali">‹</button>' : '') +
     '<div class="kv4-jalur">' + (q ? esc(jalur[0]) : '<b>' + lng + '</b>' + (jalur.length ? '<span>' + jalur.map(esc).join(' › ') + '</span>' : '')) + '</div>' +
     '<input type="text" data-i="pkCari" value="' + esc(P.q || '') + '" placeholder="' + (diHP2() ? 'Cari subjek / akun…' : 'Cari subjek, objek, akun…') + '" ' + (diHP2() ? '' : 'autofocus ') + 'enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Cari"></div>' +
@@ -201,9 +204,10 @@ Object.assign(A, {
   pecahBatal(el) { const I = S.trx, n = +el.dataset.v; delete I.K[n]; },
   pkBuka(el) { const d = el.dataset; S.pk = S.pk && S.pk.key === d.k && String(S.pk.n) === d.n ? null : { key: d.k, n: d.n, pos: d.pos, akun: d.akun, m: d.m, mode: 'kat', q: '', kat: '', sub: '', subj: '' }; },
   pkKat(el) {
-    const P = S.pk, K = pohonPk(P.pos, P.akun, P.m).find((k) => k.kat === el.dataset.v) || {}; Object.assign(P, { kat: el.dataset.v, q: '', mode: 'sub' });
+    const P = S.pk, K = pohonPk(P.pos, P.akun, P.m).find((k) => k.kat === el.dataset.v) || {}; Object.assign(P, { kat: el.dataset.v, q: '', mode: K.akun ? 'pdkat' : 'sub' });
     if (!K.akun && K.subs && K.subs.length === 1 && (K.subs[0].rin.length > 1 || K.subs[0].rin[0].sub || K.subs[0].rin[0].obj)) A.pkSub({ dataset: { v: K.subs[0].sub } });
   },
+  pkPdKat(el) { Object.assign(S.pk, { katPd: el.dataset.v, q: '', mode: 'sub' }); },
   pkPd(el) { Object.assign(S.pk, { sub: el.dataset.v, q: '', mode: 'akun', lain: false }); },
   pkLain() { S.pk.lain = true; },
   pkSub(el) {
@@ -219,7 +223,7 @@ Object.assign(A, {
   },
   pkKembali() {
     const P = S.pk, K = pohonPk(P.pos, P.akun, P.m).find((k) => k.kat === P.kat) || {}, satuSub = !K.akun && (K.subs || []).length === 1;
-    P.q = ''; if (P.mode === 'akun') { P.mode = 'sub'; return; }
+    P.q = ''; if (P.mode === 'akun') { P.mode = 'sub'; return; } if (P.mode === 'sub' && P.kat === KAT_PD) { P.mode = 'pdkat'; return; }
     if (P.mode === 'obj') P.mode = [...new Set(subjDi(P.pos, P.kat, P.sub).map((a) => a.subj))].length > 1 ? 'subj' : satuSub ? 'kat' : 'sub';
     else if (P.mode === 'subj') P.mode = satuSub ? 'kat' : 'sub';
     else P.mode = 'kat';
