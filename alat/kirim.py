@@ -95,6 +95,9 @@ const t=S.D.trx.find(t=>t.kvId&&!t.pindah&&t.pos==='Keluar'&&t.akun==='BCA 1001'
                 r = ev("A.tabPakai({dataset:{v:'0'}});await new Promise(r=>setTimeout(r,300));render();return S.imp.dok.map(d=>[d.akun,d.rows.length,d.status,(d.masalah||[]).join('; ')])"); pg.wait_for_timeout(200); pg.screenshot(path=str(out / 'ew-2.png')); print('   dok', r)
                 cek('CSV tanpa saldo: ditanya dulu, dipakai sebagai koran e-Wallet', a == ['File ini koran atau pelengkap?', 1, 'Dompet Rekaan', 0, 'impor'] and len(r) == 1 and r[0][:2] == ['Dompet Rekaan', 3], [a, r])
             c.close()
+        # urutan subjek di pemilih = urutan sheet Anggaran, tidak bergeser karena jumlah pemakaian
+        c, pg, ev = mulai(); r = ev("""const f=()=>JSON.stringify(pohonPk('Keluar','','pecah').map(k=>[k.kat,k.subs.map(s=>s.sub)])),a=f(),A=S.D.ang.filter(x=>x.pos==='Keluar'&&!MZ.isPindahKat(x.kat)),h=JSON.stringify([...new Set(A.map(x=>x.kat))].map(k=>[k,[...new Set(A.filter(x=>x.kat===k).map(subDari))]]));
+const z=A[A.length-1],n=S.D.trx.length;for(let i=0;i<99;i++)S.D.trx.push({angId:z.id});PAKAI=null;const b=f(),c=pakaiAng()[z.id];S.D.trx.length=n;PAKAI=null;return [a===h,a===b,c>=99]"""); cek('Pemilih: urutan subjek tetap menurut sheet Anggaran', r == [True, True, True], r); c.close()
         # Kategorikan: tag, keterangan, pinjaman, merchant (juga Pindah) untuk baris TERSIMPAN, satuan & banyak; baris kosong dengan merchant yang sudah dikenal terisi dari riwayat
         c, pg, ev = mulai()
         r = ev("""for(let i=0,n=0;i<9&&n!==S.D.trx.length;i++){n=S.D.trx.length;await ulang()}const X=keStrukturX({values:JSON.parse(JSON.stringify(GS.V))}).values,T=X.Transaksi,H=T[0],i=(h)=>H.indexOf(h);

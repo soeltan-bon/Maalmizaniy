@@ -51,7 +51,7 @@ function pohonPk(pos, akunSendiri, m) {
     const k = K[a.kat] = K[a.kat] || {}, s = k[subDari(a)] = k[subDari(a)] || { kat: a.kat, sub: subDari(a), rin: [], n: 0 };
     s.rin.push(a); s.n += c[a.id] || 0;
   });
-  const kats = Object.keys(K).map((k) => ({ kat: k, subs: Object.values(K[k]).sort((x, y) => y.n - x.n || x.sub.localeCompare(y.sub)) }));
+  const kats = Object.keys(K).map((k) => ({ kat: k, subs: Object.values(K[k]) }));   // urutan tetap = urutan baris di sheet Anggaran; jumlah pemakaian hanya ditampilkan
   if (m !== 'pecah') kats.push({ kat: 'Pindah antar akun', pd: KVM.pilihanPindah(D, pos, akunSendiri), akun: D.akun.filter((a) => a.nama !== akunSendiri && a.aktif !== false && a.jenis !== 'aset') });
   return kats;
 }
@@ -117,9 +117,9 @@ function vPk(pos, pilih, akunSendiri, m) {
   } else if (P.mode === 'subj') {
     const rin = subjDi(pos, P.kat, P.sub), sj = {}; rin.forEach((a) => { const z = sj[a.subj] = sj[a.subj] || { n: 0, obj: 0, kel: a.kel }; z.n += c[a.id] || 0; if (a.obj) z.obj++; });
     jalur = [P.kat, P.sub]; kol = 2;
-    isi = Object.keys(sj).sort((x, y) => sj[y].n - sj[x].n || x.localeCompare(y)).map((s) => ubin('pkSubj', s, esc(s), sj[s].obj ? sj[s].obj + ' objek' : esc(sj[s].kel || ''), sj[s].n, a0 && a0.subj === s && subDari(a0) === P.sub)).join('');
+    isi = Object.keys(sj).map((s) => ubin('pkSubj', s, esc(s), sj[s].obj ? sj[s].obj + ' objek' : esc(sj[s].kel || ''), sj[s].n, a0 && a0.subj === s && subDari(a0) === P.sub)).join('');
   } else {
-    const rin = subjDi(pos, P.kat, P.sub).filter((a) => a.subj === P.subj).sort((x, y) => (x.obj ? 1 : 0) - (y.obj ? 1 : 0) || (c[y.id] || 0) - (c[x.id] || 0)), punya = new Set(rin.map((a) => MZ.norm(a.obj || '')));
+    const rin = subjDi(pos, P.kat, P.sub).filter((a) => a.subj === P.subj).sort((x, y) => (x.obj ? 1 : 0) - (y.obj ? 1 : 0)), punya = new Set(rin.map((a) => MZ.norm(a.obj || '')));
     jalur = [P.kat, P.sub, P.subj].filter(Boolean); kol = 3; P.pertama = rin[0] ? 'A:' + rin[0].id : '';
     isi = rin.map((a) => ubin('pkPilih', 'A:' + a.id, a.obj ? esc(a.obj) : '<span class="t-muted">Tanpa objek</span>', esc(a.kel || ''), c[a.id] || 0, pilih === 'A:' + a.id)).join('') +
       (punya.has('') ? '' : ubin('pkObj', '', '<span class="t-muted">Tanpa objek</span>', 'baris baru', 0, false)) +
