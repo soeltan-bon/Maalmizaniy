@@ -311,7 +311,7 @@ KVT.rencanaMassal = function (D, L, aksi, v) {
     if (aksi === 'ket') { const teks = String(v.teks || '').trim(), k0 = KVT.polos(t.ket), ak = (KVT.RE_PECAH.exec(t.ket || '') || [''])[0].trim(), k = v.tambah ? (!k0 ? teks : k0.indexOf(teks) >= 0 ? k0 : k0 + ' · ' + teks) : teks; V.Keterangan = [k, ak].filter(Boolean).join(' '); }
     else if (aksi === 'tag') V.Tag = v.tambah ? KVT.gabungTag(t.tag, v.teks) : KVT.rapiTag(v.teks);
     else {
-      if (t.pindah) { LW.pindah.add(it(t)); return; }
+      if (t.pindah && aksi !== 'merch') { LW.pindah.add(it(t)); return; }
       if (aksi === 'merch') Object.assign(V, { Merchant: merch, 'Merchant Id': KVT.idMerch(D, merch, t.angId) });
       else if (aksi === 'pinj') {   // tautkan ke pinjaman: subjek ikut jadi subjek pinjaman (Terima/Bayar sesuai arah); '' = lepas tautan
         if (typeof KVL !== 'undefined' && t.akun === KVL.TLG) { LW.subjek.add(it(t)); return; }   // biaya talangan diatur dari laci Terima/pinjaman

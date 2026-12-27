@@ -314,7 +314,7 @@ def main():
         # tag di Kategorikan
         ev("(() => { S.tU = null; S.tf.q = ''; S.raw = rekaanMZ(); hitung(); const q = KVB.antrean(S.D, {}).L; ke('review'); rvMulai([...new Set(q.map((x) => x.doc))]); render(); })()"); page.wait_for_timeout(400)
         # Kategorikan = satu daftar seperti Transaksi: laci, isu di barisnya, pilih banyak, kelompok, saring, draf
-        page.locator('.kvq-hr, .kvq-tb tr.kvt-r').filter(has_text='Biaya admin').first.locator('.kvt-hj, .kvt-tgl').first.click(); page.wait_for_timeout(300); it = page.locator('[data-i="rvTag"]')
+        page.locator('.kvq-hr, .kvq-tb tr.kvt-r').filter(has_text='Biaya admin').first.locator('.kvt-hj, .kvt-tgl').first.click(); page.wait_for_timeout(300); it = page.locator('[data-i="rvIsi"][data-k="tag"]')
         cek('Kategorikan: klik baris membuka laci dengan isian tag', it.count() == 1)
         if it.count():
             kv = it.first.get_attribute('data-n'); it.first.fill('Reviu2026'); it.first.evaluate("e => e.dispatchEvent(new Event('change', {bubbles: true}))"); ev("A.rvLaciTutup(); rvSimpan()"); page.wait_for_timeout(900)

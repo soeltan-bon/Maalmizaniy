@@ -98,6 +98,53 @@ KVM.remarkPindah = function (D, t) {
   const a = D.angBy[t.angId] || D.angBy[KVB.angPindah(D, t.pos, t.akun, t.akunPindah)] || {}, kat = a.kat || t.kat || '', subj = a.subj || t.subj || '', ke = D.akunBy[t.pos === 'Keluar' ? t.akunPindah : t.akun] || {};
   return [/keluar|masuk/i.test(kat) || (kat && !/^pindah/i.test(kat)) ? kat : 'Pindah ' + t.pos, /^e-?wallet$/i.test(subj) && ke.jenis === 'tampungan' ? 'Top Up e-Wallet' : subj].filter(Boolean).join(' · ');
 };
+/* ---------- kategori dari NAMA merchant ----------
+   Riwayat di mesin lama dicari lewat catatan bank, jadi merchant yang sama dengan catatan bank berbeda ditanyakan lagi.
+   1) keputusan terdahulu untuk nama merchant itu · 2) nama yang sama dengan salah satu kata subjek · 3) jenis usaha (kamus). 2 & 3 = tier 'tebak': diisi, tapi ditandai untuk dicek. */
+KVM.nmKey = (s) => MZ.norm(s).replace(/[^a-z0-9&]+/g, ' ').trim();
+KVM.merchSuara = function (D) {
+  if (D._kvmM) return D._kvmM; const by = {}; D.trx.forEach((t) => { if (t.pindah || !t.merch || !D.angBy[t.angId] || KVB.LOKAPASAR.test(t.merch) || KVB.LOKAPASAR.test(t.cb || '')) return; const k = KVM.nmKey(t.merch); if (k.length < 3 || /belum dirinci/i.test(t.kat)) return;
+    const o = by[t.pos + '|' + k] = by[t.pos + '|' + k] || { k, pos: t.pos, nama: t.merch, merchId: t.merchId, n: {}, tot: 0, akhir: '' }; o.n[t.angId] = (o.n[t.angId] || 0) + 1; o.tot++; if (t.tgl >= o.akhir) { o.akhir = t.tgl; o.nama = t.merch; o.vAkhir = t.angId; } });
+  Object.values(by).forEach((o) => { const L = Object.keys(o.n).sort((p, q) => o.n[q] - o.n[p] || (q === o.vAkhir ? 1 : 0) - (p === o.vAkhir ? 1 : 0)); o.angId = L[0]; o.kuat = o.n[L[0]] / o.tot >= 2 / 3; });
+  return (D._kvmM = by);
+};
+/* hasil { angId, nama, merchId, n, tot, kuat } atau null; cb = juga cari nama merchant lama di dalam catatan bank */
+KVM.dariMerchant = function (D, nama, pos, cb) {
+  const by = KVM.merchSuara(D), o = nama && by[pos + '|' + KVM.nmKey(nama)]; if (o) return Object.assign({}, o, { n: o.n[o.angId] });
+  if (!cb) return null; const c = ' ' + KVM.nmKey(cb) + ' ', L = Object.values(by).filter((q) => q.pos === pos && q.k.length >= 5 && !KVM.UMUM_N.test(q.k) && c.includes(' ' + q.k + ' ')).sort((p, q) => q.k.length - p.k.length)[0];
+  return L ? Object.assign({}, L, { n: L.n[L.angId] }) : null;
+};
+KVM.UMUM_N = /^(bank|biaya|transfer|kartu|debit|kredit|payment|pembayaran|jakarta|indonesia|bandung|surabaya|medan|semarang|bekasi|depok|bogor|tangerang|cirebon|makassar|online|store|merchant)$/;
+/* jenis usaha → kata yang dicari di nama subjek (urutan = prioritas). Umum, tanpa data pribadi */
+KVM.USAHA = [
+  [/\b(finance charges?|bea m[ae]terai|biaya adm\w*|admin fee|stamp duty|annual fee|late charge|interest charge)\b/, ['biaya bank', 'admin', 'bank']],
+  [/\b(spbu|pertamina|mypertamina|shell|vivo energy|bensin|pertamax)\b/, ['bensin', 'bbm']], [/\b(parkir|parking|tol|toll|jasa ?marga|e ?toll)\b/, ['tol', 'parkir']],
+  [/\b(bengkel|auto ?care|auto ?2000|service (mobil|motor)|servis|car ?wash|cuci mobil|shop ?and ?drive|planet ban)\b/, ['servis', 'bengkel']],
+  [/\b(taksi|taxi|blue ?bird|mrt|krl|transjakarta|commuter|damri)\b/, ['taksi', 'ojek', 'transport umum', 'angkutan']],
+  [/\b(apotek|apotik|kimia farma|guardian|watsons?|century healthcare|k 24|pharmacy|optik|optic)\b/, ['apotek', 'obat', 'optik']],
+  [/\b(rs|rsu|rsia|rsud|rumah sakit|hospital|klinik|clinic|siloam|hermina|mayapada|dokter|dental|prodia|laboratorium)\b/, ['dokter', 'rumah sakit', 'rs', 'klinik', 'berobat']],
+  [/\b(gramedia|periplus|toko buku|books?)\b/, ['buku']], [/\b(cinema|cinepolis|xxi|cgv|bioskop|netflix|spotify|youtube|disney|steam ?games?|playstation|nintendo|google play)\b/, ['film', 'bioskop', 'streaming', 'langganan', 'game']],
+  [/\b(uniqlo|zara|matahari|shoes|sepatu|fashion|batik|busana)\b/, ['pakaian', 'baju', 'sepatu']], [/\b(barber\w*|pangkas|salon|sociolla|kosmetik|parfum|perfume|skincare)\b/, ['barber', 'kosmetik', 'salon', 'parfum']],
+  [/\b(hotel|resort|villa|airbnb|agoda)\b/, ['hotel', 'penginapan']], [/\b(garuda indonesia|citilink|lion air|batik air|airasia|airlines?|kai access|kereta api)\b/, ['tiket', 'pesawat', 'kereta']],
+  [/\b(pln|listrik)\b/, ['listrik', 'pln']], [/\b(pdam|palyja|aetra)\b/, ['air', 'pdam']], [/\b(indihome|first ?media|biznet|myrepublic|wifi|internet)\b/, ['internet', 'wifi']], [/\b(telkomsel|indosat|smartfren|pulsa|paket data)\b/, ['pulsa', 'telepon', 'internet']],
+  [/\b(erafone|ibox|digimap|electronic|elektronik)\b/, ['elektronik', 'gawai']], [/\b(ace hardware|azko|ikea|informa|mitra ?10|krisbow)\b/, ['perabot', 'perlengkapan rumah']], [/\b(zakat|infaq|infak|sedekah|masjid|donasi|baznas|kitabisa)\b/, ['sedekah', 'zakat', 'infaq', 'infak', 'donasi']],
+  [/\b(indomaret|indomart|klikindomaret|alfamart|alfamidi|lawson|family ?mart|circle k|super ?indo|hypermart|transmart|carrefour|hero|lotte ?mart|ranch market|farmers market|aeon|\w*mart|minimarket|supermarket|swalayan)\b/, ['minimarket', 'supermarket', 'swalayan', 'spm', 'belanja bulanan']],
+  [/\b(resto\w*|restaurant|cafe|kafe|coffee|kopi|sushi|ramen|bakso|bakmi|mie|noodles?|soto|sate|ayam|bebek|pizza|burger|steak|grill|bbq|kitchen|dapur|warung|warteg|kantin|bakery|bread\w*|roti|donuts?|donat|\w*dough\w*|dimsum|seafood|chatime|kfc|mcd|mcdonalds?|starbucks|solaria|hokben|yoshinoya|wingstop|gelato|mixue|eatery|bistro|martabak|nasi|food ?court)\b/, ['kafe', 'resto', 'restoran', 'kantin', 'makan']]
+];
+KVM.tebakNama = function (D, nama, cb, pos) {
+  const A = D._kvmA = D._kvmA || D.ang.filter((a) => !MZ.isPindahKat(a.kat) && a.subj && !/belum dirinci/i.test(a.kat)).map((a) => ({ a, s: ' ' + KVM.nmKey(a.subj) + ' ' })), L = A.filter((o) => o.a.pos === pos), teks = KVM.nmKey(nama + ' ' + IMPOR.bersih(cb || '')), W = new Set(teks.split(' '));
+  if (pos === 'Keluar') { const t2 = KVM.nmKey(nama + ' ' + (cb || '')); for (const [re, kata] of KVM.USAHA) { if (!re.test(t2)) continue; for (const k of kata) { const H = L.filter((o) => o.s.includes(' ' + k + ' ')); if (H.length === 1) return { angId: H[0].a.id, kata: (re.exec(t2) || [''])[0] }; if (H.length) break; } } }
+  // kata merchant = kata di nama subjek (≥ 5 huruf, hanya ada di satu subjek)
+  const n = {}; L.forEach((o) => new Set(o.s.trim().split(' ')).forEach((w) => { if (w.length >= 5 && !KVM.UMUM_N.test(w) && !/^(belanja|bulanan|lainnya|perawatan|pinjaman|bayar|terima|tambahan)$/.test(w)) (n[w] = n[w] || []).push(o.a); }));
+  const w = [...W].find((x) => n[x] && n[x].length === 1); return w ? { angId: n[w][0].id, kata: w } : null;
+};
+/* baris yang masih ragu sesudah semua aturan: nama merchant, lalu tebakan. x.nm = merchant yang sudah tersimpan di baris itu */
+KVM.lengkapiUsul = function (D, L, U, pre) {
+  L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || pre[x.n] || u.jenis === 'Pindah' || u.jenis === 'tautkan' || KVB.LOKAPASAR.test(x.cb) || KVC.TOKO_RE.test(x.cb) || KVC.GOJ_RE.test(x.cb) || KV.TOPUP_GOPAY.test(x.cb) || /nominalnya di luar batas/.test(u.why || '')) { if (u && x.nm && !u.merch) u.merch = x.nm; return; }
+    const nm = x.nm || u.merch || '', o = KVM.dariMerchant(D, nm, x.pos, x.cb);
+    if (o && (o.kuat || !u.angId)) { const dulu = 'merchant ' + o.nama + ' sebelumnya ' + (D.angBy[o.angId] || {}).subj + ' ' + o.n + (o.n === o.tot ? '×' : ' dari ' + o.tot + '×'); if (o.kuat) Object.assign(u, { tier: 'riwayat', jenis: x.pos, angId: o.angId, merch: x.nm || o.nama, merchId: o.merchId || '', why: dulu }); else Object.assign(u, { angId: o.angId, merch: nm || o.nama, why: dulu + ' — pilih kategorinya' }); return; }
+    if (x.nm) u.merch = x.nm; if (u.angId) return; const t = KVM.tebakNama(D, nm, x.cb, x.pos); if (t) Object.assign(u, { tier: 'tebak', jenis: x.pos, angId: t.angId, merch: nm, merchId: KVT.idMerch(D, nm, t.angId), why: 'tebakan dari "' + t.kata + '"' }); });
+};
 /* transaksi tersimpan yang kategorinya kosong atau kodenya tidak ada di Anggaran (bukan pindah) */
 KVM.tanpaKat = (D, t) => !t.pindah && !D.angBy[t.angId];
 
@@ -195,7 +242,9 @@ KVM.banding = function (A, B) {
 /* subjek pilihan pengguna (N.pd / C.pdId) menang atas subjek yang diturunkan dari jenis akun */
 if (typeof KVT !== 'undefined') {
   const u0 = KVT.rencanaUbah; KVT.rencanaUbah = function (D, t, N) { const H = u0.apply(this, arguments), a = N && N.v && N.v.startsWith('P:') && N.pd && D.angBy[N.pd]; if (a && MZ.isPindahKat(a.kat)) KVM.pakaiSubjek(D, H.R, a, [t].concat(t.akunPindah === N.v.slice(2) ? KVT.lawan(D, t) : [])); return H; };
-  const c0 = KVT.rencanaCatat; KVT.rencanaCatat = function (D, C) { const H = c0.apply(this, arguments); if (C.pos === 'Pindah' && C.pdId && D.angBy[C.pdId]) KVM.pakaiSubjek(D, H.R, D.angBy[C.pdId], H.ada); return H; };
+  const c0 = KVT.rencanaCatat; KVT.rencanaCatat = function (D, C) { const H = c0.apply(this, arguments); if (C.pos === 'Pindah' && C.pdId && D.angBy[C.pdId]) KVM.pakaiSubjek(D, H.R, D.angBy[C.pdId], H.ada);
+    if (C.pos === 'Pindah' && (C.merch || C.tag)) { const m = KVT.namaMerch(D, C.merch), V = Object.assign({}, m ? { Merchant: m, 'Merchant Id': KVT.idMerch(D, m, '') } : {}, C.tag ? { Tag: KVT.rapiTag(C.tag) } : {}); H.R.tambah.forEach((t) => { if (t.sheet === 'Transaksi') Object.assign(t.values, V); }); (H.ada || []).forEach((t) => KVT.set(H.R, t, Object.assign({}, V, C.tag ? { Tag: KVT.gabungTag(t.tag, C.tag) } : {}), 'catat pindah')); }
+    return H; };
 }
 if (typeof KVA !== 'undefined') { const b2 = KVA.rencanaBaru; KVA.rencanaBaru = function (D, N) { return N.pos === 'Pindah' ? KVM.rencanaSubjek(D, N.subj) : b2.apply(this, arguments); }; }
 if (typeof module !== 'undefined') module.exports = KVM;
