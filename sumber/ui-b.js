@@ -69,9 +69,10 @@ function labelPk(pos, v, part, sendiri, pd) {
   if (part) return esc(part.kat) + ' › <b>' + esc(part.sub) + '</b>';
   return '';
 }
-function pemilih(key, n, pos, pilih, akunSendiri, w, m, ph) {
+/* judul (opsional) = isi tombol sendiri, dipakai baris Kategorikan yang judulnya sekaligus tombol */
+function pemilih(key, n, pos, pilih, akunSendiri, w, m, ph, judul) {
   const P = S.pk, buka = P && P.key === key && String(P.n) === String(n), part = !pilih || !pilih.startsWith('A:') ? (S.pkPart || {})[key + '|' + n] : null, lb = labelPk(pos, pilih, part, akunSendiri, pdDari(key, n));
-  return '<span class="pkw kv-pkw" style="width:' + (w === 'full' ? '100%' : (w || 300) + 'px') + '"><button type="button" class="pkb' + (lb ? '' : ' kosong') + '" data-a="pkBuka" data-k="' + key + '" data-n="' + n + '" data-pos="' + pos + '" data-akun="' + esc(akunSendiri || '') + '" data-m="' + (m || '') + '" aria-haspopup="dialog" aria-expanded="' + !!buka + '"><span class="ell">' + (lb || esc(ph || '— pilih kategori —')) + '</span><span aria-hidden="true">⌄</span></button>' +
+  return '<span class="pkw kv-pkw" style="width:' + (w === 'full' ? '100%' : (w || 300) + 'px') + '"><button type="button" class="' + (judul ? 'pkb kvq-j' : 'pkb') + (lb ? '' : ' kosong') + '" data-a="pkBuka" data-k="' + key + '" data-n="' + n + '" data-pos="' + pos + '" data-akun="' + esc(akunSendiri || '') + '" data-m="' + (m || '') + '" aria-haspopup="dialog" aria-expanded="' + !!buka + '">' + (judul || '<span class="ell">' + (lb || esc(ph || '— pilih kategori —')) + '</span>') + '<span aria-hidden="true">⌄</span></button>' +
     (buka ? (diHP2() ? (POP_HP = vPk(pos, pilih, akunSendiri, m), '') : vPk(pos, pilih, akunSendiri, m)) : '') + '</span>';
 }
 /* pemilih bertahap (callout): Kategori → Subkategori → Subjek → Objek, tiap langkah ubin tanpa gulir, ‹ kembali */
@@ -176,24 +177,27 @@ function terapkanPilih(key, n, v) {
   if (brPilih(key, n, v)) return;
   const I = S.trx; if (!I) return;
   if (key === 'pecahSub') { const [rn, i] = String(n).split('_'), b = I.K[rn].bagian[+i], a = v && v.startsWith('A:') ? v.slice(2) : ''; if (b.angId !== a) delete b.pinj; b.angId = a; return; }
+  if (key === 'rvKel') { rvKelTerap(n, v); return; }
   if (key === 'grpPilih') { grpTerap(I, I.G[+n], v); return; }
   if (key !== 'rowPilih') return;
+  if (rvSetKat(I, I.L[+n], v)) return;
   const x = I.L[+n], lama = I.K[x.n], merch = lama && lama.merch != null ? lama.merch : (I.U[x.n] || {}).merch || '';
-  if (v === 'S:') { const a0 = lama && lama.angId && lama.jenis !== 'Pindah' ? lama.angId : ''; I.K[x.n] = { jenis: 'pecah', pos: x.pos, merch, merchId: (lama || {}).merchId || '', bagian: [{ angId: a0, jml: x.jml }, { angId: '', jml: 0 }] }; return; }
+  if (v === 'S:') { const a0 = lama && lama.angId && lama.jenis !== 'Pindah' ? lama.angId : ''; I.K[x.n] = { jenis: 'pecah', pos: x.pos, merch, merchId: (lama || {}).merchId || '', bagian: [{ angId: a0, jml: x.jml }, { angId: '', jml: 0 }] }; if (diHP2()) S.rU = x.n; return; }
   const kk = kDari(v, x, { merch, merchId: (lama || {}).merchId || '' }); if (kk) I.K[x.n] = kk; else delete I.K[x.n];
 }
 
 /* ---------- tinjau ---------- */
 const tglPendek = (t) => esc(MZ.tglLabel(t).replace(/ \d{2}(\d{2})$/, ' $1'));   // 24 Jan 26: tahun 2 digit di semua baris
 const jmlSel = (x) => '<td class="r num ' + (x.pos === 'Masuk' ? 'in' : '') + '">' + (x.pos === 'Masuk' ? '+' : '−') + rp(x.jml) + '</td>';
-function vPecahB(x) {
+const vPecahB = (x) => '<tr class="kv-pecah"><td></td><td colspan="' + (S.trx._kol || 7) + '">' + isiPecahB(x) + '</td></tr>';
+function isiPecahB(x) {
   const I = S.trx, k = I.K[x.n], tot = k.bagian.reduce((s, b) => s + b.jml, 0), sisa = x.jml - tot;
-  return '<tr class="kv-pecah"><td></td><td colspan="' + (I._kol || 7) + '"><div class="t-muted" style="margin-bottom:6px">✂ Pecah <b>' + rp(x.jml) + '</b> · ' + esc(KV.rapi(x.cb)) + ' — semua pecahan tetap tertaut ke baris koran yang sama</div>' +
-    k.bagian.map((b, i) => '<div class="kv-pbar"><span class="t-muted">' + (i + 1) + '.</span>' + pemilih('pecahSub', x.n + '_' + i, x.pos, b.angId ? 'A:' + b.angId : '', x.akun, 340, 'pecah') +
+  return '<div class="t-muted" style="margin-bottom:6px">✂ Pecah <b>' + rp(x.jml) + '</b> · ' + esc(KV.rapi(x.cb)) + ' — semua pecahan tetap tertaut ke baris koran yang sama</div>' +
+    k.bagian.map((b, i) => '<div class="kv-pbar"><span class="t-muted">' + (i + 1) + '.</span>' + pemilih('pecahSub', x.n + '_' + i, x.pos, b.angId ? 'A:' + b.angId : '', x.akun, diHP2() ? 'full' : 340, 'pecah') +
       '<input type="text" inputmode="decimal" data-i="pecahJml" data-n="' + x.n + '_' + i + '" value="' + (b.jml ? (b.jml / 100).toLocaleString('id-ID') : '') + '" placeholder="jumlah" class="kv-nom kvt-nom" aria-label="Jumlah pecahan ' + (i + 1) + '">' +
       (k.bagian.length > 2 ? '<button class="ib" data-a="pecahHapus" data-v="' + x.n + '_' + i + '" aria-label="Hapus pecahan">✕</button>' : '') + pilihPinjB(b, 'pecahPj', x.n + '_' + i, KVT.pinjPecahan(S.D, b, null, k.merch, x.cb)) + '</div>').join('') +
     '<div class="kv-pbar"><button class="btn" data-a="pecahTambah" data-v="' + x.n + '">+ Pecahan</button>' + (sisa ? '<button class="btn" data-a="pecahSisa" data-v="' + x.n + '">Isi sisa ke pecahan terakhir</button>' : '') +
-    '<b class="' + (sisa ? 't-err' : pecahOk(k, x) ? 't-ok' : 't-warn') + '">' + (sisa ? (sisa > 0 ? 'Sisa ' + rp(sisa) : 'Kelebihan ' + rp(-sisa)) : pecahOk(k, x) ? '✓ Pas' : 'Lengkapi subjek tiap pecahan') + '</b><button class="btn" data-a="pecahBatal" data-v="' + x.n + '" style="margin-left:auto">Batal pecah</button></div></td></tr>';
+    '<b class="' + (sisa ? 't-err' : pecahOk(k, x) ? 't-ok' : 't-warn') + '">' + (sisa ? (sisa > 0 ? 'Sisa ' + rp(sisa) : 'Kelebihan ' + rp(-sisa)) : pecahOk(k, x) ? '✓ Pas' : 'Lengkapi subjek tiap pecahan') + '</b><button class="btn" data-a="pecahBatal" data-v="' + x.n + '" style="margin-left:auto">Batal pecah</button></div>';
 }
 
 /* ---------- halaman Cek uji ---------- */

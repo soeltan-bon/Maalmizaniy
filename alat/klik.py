@@ -10,6 +10,12 @@ from potret import buka, tema, tunggu, PERANGKAT, HAL, REKAAN  # noqa: E402
 from playwright.sync_api import sync_playwright
 import os
 
+# Kategorikan dengan kasus sulit: 1 pindah salah pasangan + 2 baris yang kategorinya tidak dikenal
+RV_SULIT = """function rvSulit() { S.tU = null; S.raw = rekaanMZ(); hitung(); const q = KVB.antrean(S.D, {}).L, ym = q[0].rekon, V = S.raw.values.Transaksi, h = V[0], i = (n) => h.indexOf(n), t = S.D.trx.find((z) => z.kvId && z.rekon === ym && /INTERNET/i.test(z.cb)), r = V.find((z) => z[0] === t.id), a = S.D.ang.find((z) => z.id === 'P01');
+  Object.assign(r, { [i('Anggaran Id')]: a.id, [i('Kategori')]: a.kat, [i('Subkategori')]: a.sub, [i('Subjek')]: a.subj, [i('Akun Pindah')]: 'BCA 2002', [i('Merchant')]: '', [i('Id Pindah')]: '' });
+  const kd = q.map((x) => x.kvId), C = S.raw.values.Konversi, ck = C[0].indexOf('Catatan Bank'), ci = C[0].indexOf('Konversi Item Id') >= 0 ? C[0].indexOf('Konversi Item Id') : 0; S.raw = Object.assign({}, S.raw); C.forEach((z, j) => { if (kd.includes(z[ci])) z[ck] = 'QRIS ' + ['ZETA MAKMUR', 'OMEGA JAYA'][kd.indexOf(z[ci]) % 2]; });
+  hitung(); ke('review'); rvMulai([q[0].doc]); render(); }"""
+
 hasil = []
 def cek(nama, ok, info=''):
     hasil.append((nama, bool(ok))); print(('LULUS ' if ok else 'GAGAL ') + nama + ('' if ok else '  ' + str(info)))
@@ -307,11 +313,43 @@ def main():
         cek('Tag: cari #uji menemukan 1 transaksi', ev("tSaring({}).length") == 1, ev("tSaring({}).length"))
         # tag di Kategorikan
         ev("(() => { S.tU = null; S.tf.q = ''; S.raw = rekaanMZ(); hitung(); const q = KVB.antrean(S.D, {}).L; ke('review'); rvMulai([...new Set(q.map((x) => x.doc))]); render(); })()"); page.wait_for_timeout(400)
-        it = page.locator('[data-i="rvTag"]')
+        # Kategorikan = satu daftar seperti Transaksi: laci, isu di barisnya, pilih banyak, kelompok, saring, draf
+        page.locator('.kvq-hr, .kvq-tb tr.kvt-r').filter(has_text='Biaya admin').first.locator('.kvt-hj, .kvt-tgl').first.click(); page.wait_for_timeout(300); it = page.locator('[data-i="rvTag"]')
+        cek('Kategorikan: klik baris membuka laci dengan isian tag', it.count() == 1)
         if it.count():
-            kv = it.first.get_attribute('data-n'); it.first.fill('Reviu2026'); it.first.evaluate("e => e.dispatchEvent(new Event('change', {bubbles: true}))"); ev("rvSimpan()"); page.wait_for_timeout(900)
+            kv = it.first.get_attribute('data-n'); it.first.fill('Reviu2026'); it.first.evaluate("e => e.dispatchEvent(new Event('change', {bubbles: true}))"); ev("A.rvLaciTutup(); rvSimpan()"); page.wait_for_timeout(900)
             cek('Kategorikan: tag ikut tersimpan di transaksinya', ev("(S.D.trx.find((t) => t.kvId === %r) || {}).tag" % kv) == 'reviu2026', ev("(S.D.trx.find((t) => t.kvId === %r) || {}).tag" % kv))
-        else: cek('Kategorikan: isian tag tampil', False)
+        c3, q3 = buka(browser, 'laptop', galat, None); e3 = q3.evaluate; q3.add_script_tag(content=RV_SULIT); e3("rvSulit()"); q3.wait_for_timeout(400); q3.screenshot(path=str(out / 'klik-rv-1.png'))
+        cek('Kategorikan: satu tombol Perlu dicek = belum berkategori + isu pindah', 'Perlu dicek 3' in q3.locator('.kvq-perlu').inner_text(), q3.locator('.kvq-perlu').inner_text())
+        cek('Kategorikan: isu pindah & tindakannya tepat di bawah barisnya', q3.locator('tr.kvq-ada + tr.kvq-tr').count() == 1)
+        q3.click('.kvq-perlu'); q3.wait_for_timeout(250); cek('Perlu dicek: hanya baris itu yang tampil', q3.locator('.kvq-tb tr.kvt-r').count() == 3, q3.locator('.kvq-tb tr.kvt-r').count())
+        q3.locator('.kvq-tb tr.kvt-r', has_text='Pilih kategori').first.locator('.kvq-j').click(); q3.wait_for_timeout(200); q3.click('[data-i="pkCari"]'); q3.keyboard.type('apotek'); q3.wait_for_timeout(400); q3.keyboard.press('Enter'); q3.wait_for_timeout(300)
+        cek('Pilih kategori langsung di baris; barisnya tidak menghilang, laci tidak terbuka', q3.locator('.kvq-tb tr.kvt-r').count() == 3 and 'Perlu dicek 2' in q3.locator('.kvq-perlu').inner_text() and e3("S.rU == null"), q3.locator('.kvq-perlu').inner_text())
+        q3.click('.kvq-perlu'); q3.wait_for_timeout(250); q3.locator('.kvq-tb tr.kvt-r', has_text='Pilih kategori').locator('.cbx').click(); q3.wait_for_timeout(150); q3.click('[data-a="tmAksi"][data-v="merch"]'); q3.fill('[data-i="tmTeks"]', 'Toko Massal'); q3.click('[data-a="rmJalan"]'); q3.wait_for_timeout(250)
+        cek('Pilih banyak: merchant diterapkan ke draf', e3("S.trx.L.some((x) => merchDi(S.trx, x.n) === 'Toko Massal')") and e3("!tSel().size"))
+        e3("S.tf = Object.assign(KVT.F0(), { q: 'x' }); render()"); q3.fill('[data-i="tCari"]', 'listrik'); q3.wait_for_timeout(450); cek('Cari di Kategorikan terpisah dari Transaksi', q3.locator('.kvq-tb tr.kvt-r').count() == 1 and e3("S.tf.q") == 'x'); q3.fill('[data-i="tCari"]', ''); q3.wait_for_timeout(400)
+        for g in ('', 'tgl', 'akun', 'kat', 'subj', 'orang', 'merch'):
+            q3.click('[data-a="tGrupPop"]'); q3.locator(f'[data-a="tGrupPilih"][data-v="{g}"]').click(); q3.wait_for_timeout(120); n = q3.locator('.kvq-tb tr.kvt-r').count(); cek('Kelompok "' + g + '": semua baris tetap tampil', n == e3("S.trx.L.length"), n)
+        q3.click('.kvt-sw > [data-a="tDim"]'); q3.locator('[data-a="tDim"][data-v="status"]').click(); q3.wait_for_timeout(150); cek('Saring › Status memakai status Kategorikan', q3.locator('.kvt-vals', has_text='Pindah isu').count() == 1); q3.keyboard.press('Escape'); q3.wait_for_timeout(150)
+        e3("S.rGrup = 'kat'; render()"); q3.wait_for_timeout(150); kp = q3.locator('tr.kvt-mg', has_text='Rumah'); q3.screenshot(path=str(out / 'klik-rv-3.png')); kp.locator('.pkb').click(); q3.wait_for_timeout(150); q3.click('[data-i="pkCari"]'); q3.keyboard.type('bbm'); q3.wait_for_timeout(400); q3.keyboard.press('Enter'); q3.wait_for_timeout(250)
+        cek('Kelompok kategori: ganti sekaligus dari judulnya, jadi draf', e3("S.trx.L.some((x) => /LISTRIK/i.test(x.cb) && S.trx.K[x.n].angId === 'A07') && !S.D.trx.some((t) => /LISTRIK/i.test(t.cb) && t.angId === 'A07')")); e3("S.rGrup = null; render()")
+        dr = e3("(() => { const I = S.trx; return I.L.filter((x) => tandaK(I.K[x.n]) !== tandaK(I.K1[x.n])).map((x) => x.kvId); })()"); e3("ke('beranda'); render(); rvLanjut(); render()"); cek('Draf tetap ada sesudah pindah menu', dr and e3("(L) => L.every((k) => { const I = S.trx, x = I.L.find((z) => z.kvId === k); return x && tandaK(I.K[x.n]) !== tandaK(I.K1[x.n]); })", dr), dr)
+        n1 = e3("S.D.trx.length"); q3.click('[data-a="rvSimpan"]'); q3.wait_for_timeout(1200); cek('Simpan menulis pilihan di baris', e3("S.D.trx.some((t) => t.angId === 'A08' && t.kvId && t.akun === 'BCA 1001')") and e3("S.D.trx.length") >= n1, e3("[S.toast && S.toast.t, S.tanya && S.tanya.judul]"))
+        q3.locator('.kvq-tb tr.kvt-r', has_text='Listrik').first.locator('.kvt-tgl').click(); q3.wait_for_timeout(250); q3.screenshot(path=str(out / 'klik-rv-2.png')); q3.keyboard.press('Escape'); q3.wait_for_timeout(200); cek('Esc menutup laci baris', e3("S.rU == null")); c3.close()
+        # Pelengkap menempel di Kategorikan
+        c4, q4 = buka(browser, 'laptop', galat, None); e4 = q4.evaluate
+        e4("pelengkapRekaanBMZ(); rvDariPelengkap(); render()"); q4.wait_for_timeout(400); q4.screenshot(path=str(out / 'klik-pl-1.png'))
+        cek('Pelengkap: langsung terbuka di Kategorikan, rincian di barisnya', e4("S.view") == 'review' and e4("rvPelN(S.trx) + S.trx.L.filter((x) => rvPelL(S.trx, x).some((o) => rvPelSt(o) === 'pilih')).length") >= 2, e4("S.trx && S.trx.L.map((x) => rvStatus(S.trx, x))"))
+        cek('Pelengkap: 2 pesanan dibayar sekali tampil di satu baris', q4.locator('.kvq-o').count() == 2, q4.locator('.kvq-o').count())
+        cek('Pelengkap: pesanan tanpa koran ada di bawah daftar', q4.locator('.kvq-t [data-a="kvcCari"]').count() == 3, q4.locator('.kvq-t [data-a="kvcCari"]').count())
+        for i, w in ((0, 'makan di luar'), (1, 'belanja harian')):
+            q4.locator('.kvq-o .pkb').nth(i).click(); q4.wait_for_timeout(150); q4.click('[data-i="pkCari"]'); q4.keyboard.type(w); q4.wait_for_timeout(400); q4.keyboard.press('Enter'); q4.wait_for_timeout(250)
+        q4.locator('[data-a="kvcAbai"][data-v="1"]').last.click(); q4.wait_for_timeout(300); cek('Pelengkap: Abaikan langsung dari daftar', q4.locator('.kvq-t [data-a="kvcCari"]').count() == 2)
+        st0 = e4("S.D.trx.filter((t) => t.kvId).reduce((s, t) => s + (t.pos === 'Masuk' ? 1 : -1) * t.jml, 0)"); q4.click('[data-a="rvSimpan"]'); q4.wait_for_timeout(500)
+        if e4("!!S.tanya"): q4.click('[data-a="tanyaJawab"][data-v="1"]')
+        q4.wait_for_timeout(1500); q4.screenshot(path=str(out / 'klik-pl-2.png'))
+        cek('Pelengkap: satu Simpan melengkapi transaksi & memecah per pesanan, total uang koran tetap', e4("S.D.trx.some((t) => /Nasi Rekaan/.test(t.ket) && t.angId === 'A03') && S.D.trx.some((t) => /Es Teh Rekaan/.test(t.ket) && t.angId === 'A02')") and e4("S.D.trx.filter((t) => t.kvId).reduce((s, t) => s + (t.pos === 'Masuk' ? 1 : -1) * t.jml, 0)") == st0, e4("[S.toast && S.toast.t, S.D.trx.filter((t) => /Rekaan/.test(t.ket)).map((t) => [t.ket, t.angId, t.jml])]"))
+        cek('Pelengkap: baris yang sudah lengkap tidak minta disimpan lagi', e4("rvPelN(S.trx)") == 0, e4("S.trx.L.map((x) => rvStatus(S.trx, x))")); c4.close()
         # buka kunci sungguhan (penyimpanan asli, tanpa tiruan): sandi salah → pesan; sandi benar → terbuka, juga saat mode ikut gaji menyala
         for gaji in (False, True):
             c2 = browser.new_context(); q2 = c2.new_page(); q2.route('**/*', lambda r: r.continue_() if r.request.url.startswith('file:') else r.abort()); q2.goto(HAL); tunggu(q2, "typeof S !== 'undefined' && S.scr === 'buatpin'"); q2.add_script_tag(content=REKAAN)

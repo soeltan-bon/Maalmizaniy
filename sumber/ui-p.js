@@ -101,7 +101,7 @@ Object.assign(A, {
   brLihat() { S.brSemua = !S.brSemua; },
   brCari(el) { S.brCari = el.dataset.v || null; S.brPil = []; },
   brCo(el) { const id = el.dataset.v, p = S.brPil = S.brPil || []; const i = p.indexOf(id); if (i >= 0) p.splice(i, 1); else p.push(id); },
-  async brCariOk(el) { if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran ini, baru pasangkan.', true); await tCoba(async () => {
+  async brCariOk(el) { if (rvTahan()) return pesan('Simpan dulu perubahan kategori di koran ini, baru pasangkan.', true); await tCoba(async () => {
     const D = S.D, x = KVT.cari(D, el.dataset.v), ms = (S.brPil || []).map((id) => KVT.cari(D, id)).filter(Boolean); if (!x || !ms.length) return;
     const tot = ms.reduce((a, m) => a + m.jml, 0), sel = x.pos === 'Keluar' ? x.jml - tot : 0;
     const R = ms.length === 1 ? KVS.pasangkan(D, x.kvId, ms[0].kvId).R : KVS.rencana(D, [{ jenis: 'pecah', x, ms, tgl: x.tgl }]).R;
@@ -116,8 +116,8 @@ Object.assign(A, {
   async brBalik() { await tCoba(async () => { const c = await SEC.ambil('susunCad'); if (!c) { S.susunCad = null; return pesan('Salinan sebelum susun tidak ada lagi.', true); } const R = KVS.balik(S.raw, c.nilai), n = R.ubah.length + R.tambah.length + R.hapusBaris.length; if (!n) return pesan('Sudah sama dengan sebelum susun.');
     if (!await tanya('Kembalikan ke sebelum susun (' + c.waktu + ')?', 'Sheet Transaksi dikembalikan: ' + R.tambah.length + ' baris dikembalikan, ' + R.hapusBaris.length + ' baris dihapus, ' + new Set(R.ubah.map((u) => u.row)).size + ' baris diubah.\nPerubahan transaksi lain sesudah ' + c.waktu + ' ikut kembali.', 'Kembalikan', true)) return;
     if (await tulis(R, 'Kembalikan susun ulang', true)) { await SEC.hapus('susunCad').catch(() => {}); S.susunCad = null; S.cfg = Object.assign({}, S.cfg, { susun: 0 }); await SEC.simpanCfg(S.cfg).catch(() => {}); rvSegar(); } }); },
-  async brSatu() { if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran ini, baru sambungkan.', true); await tCoba(async () => { if (S.tU && !await tTinggalkan()) return; const id = S.tU && S.tU.id; await sesudahSimpan(); if (id) { if (KVT.cari(S.D, id)) tMulai(id); else S.tU = null; } }); },
-  async brPasang(el) { if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran ini, baru pasangkan.', true); await tCoba(async () => { const [a, b] = el.dataset.v.split('~'), H = KVS.pasangkan(S.D, a, b); if (!await tanya('Pasangkan dua baris ini?', ['Keduanya menjadi satu pindah antar akun.'].concat(H.info).join('\n'), 'Pasangkan')) return; const id = S.tU && S.tU.id; if (await tulis(H.R, 'Pindah dipasangkan')) { rvSegar(); if (id) { if (KVT.cari(S.D, id)) tMulai(id); else S.tU = null; } } }); }
+  async brSatu() { if (rvTahan()) return pesan('Simpan dulu perubahan kategori di koran ini, baru sambungkan.', true); await tCoba(async () => { if (S.tU && !await tTinggalkan()) return; const id = S.tU && S.tU.id; await sesudahSimpan(); rvSegar(); if (id) { if (KVT.cari(S.D, id)) tMulai(id); else S.tU = null; } }); },
+  async brPasang(el) { if (rvTahan()) return pesan('Simpan dulu perubahan kategori di koran ini, baru pasangkan.', true); await tCoba(async () => { const [a, b] = el.dataset.v.split('~'), H = KVS.pasangkan(S.D, a, b); if (!await tanya('Pasangkan dua baris ini?', ['Keduanya menjadi satu pindah antar akun.'].concat(H.info).join('\n'), 'Pasangkan')) return; const id = S.tU && S.tU.id; if (await tulis(H.R, 'Pindah dipasangkan')) { rvSegar(); if (id) { if (KVT.cari(S.D, id)) tMulai(id); else S.tU = null; } } }); }
 });
 
 /* pindah yang menunggu koran akun lawan: daftar lengkap, catatan bank utuh, klik = buka transaksinya */

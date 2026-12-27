@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20261227a';
+const BUILD = 'MZUJI:tahapD-20261227b';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -273,7 +273,7 @@ async function unggah(files, timpaId) {
   S.busy = ''; susunImpor();
   // hanya pelengkap (tanpa koran baru): kembali / langsung ke Pelengkap, juga bila file-nya sudah pernah diunggah
   const korBaru = S.imp.docs.length > nDok0 || S.imp.tabel.length > nTab0;
-  if (!korBaru && (nC || dari === 'pelengkap')) { ke('pelengkap'); if (S.kvc) { const p = kvcPerhatian(); if (p) pesan((nC ? nC + ' pembayaran baru. ' : '') + p + ' perlu perhatian — lihat saringan Perlu perhatian.'); } }
+  if (!korBaru && (nC || dari === 'pelengkap')) { if (dari !== 'pelengkap' && rvDariPelengkap()) return; ke('pelengkap'); if (S.kvc) { const p = kvcPerhatian(); if (p) pesan((nC ? nC + ' pembayaran baru. ' : '') + p + ' perlu perhatian — lihat saringan Perlu perhatian.'); } }
   else if (nC) pesan(nC + ' pembayaran pelengkap siap. Simpan korannya, kategorinya ikut terisi.');
 }
 function susunImpor() {
@@ -461,7 +461,7 @@ function vForm() {
 
 /* kotak cari: saat diketik layar diperbarui di sekelilingnya, kotaknya sendiri tidak pernah diganti.
    (Dulu seluruh layar ditulis ulang tiap huruf: di HP keyboard kehilangan huruf dan terasa tersendat.) */
-const KOTAK_CARI = new Set(['fcari', 'tCari', 'aCari', 'rvCari', 'pkCari', 'tDimCari', 'lCari', 'lN', 'lBag']);
+const KOTAK_CARI = new Set(['fcari', 'tCari', 'aCari', 'pkCari', 'tDimCari', 'lCari', 'lN', 'lBag']);
 function cariNanti() { clearTimeout(cariNanti.h); cariNanti.h = setTimeout(() => { if (S.scr === 'app') render(); }, diHP2() ? 280 : 160); }
 function tambal(a, b) {
   if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
@@ -516,15 +516,15 @@ function render() {
     else if (!S.D) h = '<main><div class="card empty">Belum ada data UJI di perangkat ini. <button class="btn pri" data-a="sinkron">Masuk Google &amp; buka spreadsheet UJI</button></div></main>';
     else h = vBar() + '<main class="pg' + (S.anim.view ? ' kv-masuk' : '') + (diHP2() ? ' kv2-hp' : '') + '">' + ({ beranda: vBeranda, akun: vAkun, impor: vImporHal, review: vReview, transaksi: vTransaksi, anggaran: vAnggaran, pinjaman: vPinjamanL, pindah: vPindah, atur: vAtur, pelengkap: () => (diHP2() ? '<section class="card pad">Pelengkap dibuka di laptop atau iPad.</section>' : vPelengkap()) }[S.view] || vBeranda)() + '</main>';
     // laci: satu yang tampil (paling atas); menutupnya memperlihatkan yang di bawahnya → kembali ke tempat semula
-    const kunciLaci = S.notif ? 'n' : S.catat ? 'c' : S.tU ? 'u' : S.agL ? 'a:' + S.agL.j + (S.agL.id || S.agL.kat || '') : S.lL ? 'l:' + S.lL.j + (S.lL.id || '') : S.xL ? 'x:' + S.xL.file : S.kvc && S.kvc.cari ? 'kc:' + S.kvc.cari.id : S.form ? 'f:' + S.form.nama : S.lKoran ? 'k:' + S.lKoran : '';
+    const kunciLaci = S.notif ? 'n' : S.catat ? 'c' : S.tU ? 'u' : S.rU != null ? 'r' : S.agL ? 'a:' + S.agL.j + (S.agL.id || S.agL.kat || '') : S.lL ? 'l:' + S.lL.j + (S.lL.id || '') : S.xL ? 'x:' + S.xL.file : S.kvc && S.kvc.cari ? 'kc:' + S.kvc.cari.id : S.form ? 'f:' + S.form.nama : S.lKoran ? 'k:' + S.lKoran : '';
     S.drAnim = kunciLaci && kunciLaci !== S.drKey ? ' anim' : ''; S.drSama = !!kunciLaci && kunciLaci === S.drKey; S.drKey = kunciLaci;
     if (S.scr === 'app' && S.D) {
-      if (S.notif) h += vNotif(); else if (S.xL) h += vLaciX(); else if (S.catat) h += vLaciCatat(); else if (S.kvc && S.kvc.cari) h += vLaciCari(); else if (S.tU) h += vLaciT(); else if (S.agL) h += vLaciA(); else if (S.lL) h += vLaciL(); else if (S.form) h += vForm(); else if (S.lKoran) h += vLaciKoran();
+      if (S.notif) h += vNotif(); else if (S.xL) h += vLaciX(); else if (S.catat) h += vLaciCatat(); else if (S.kvc && S.kvc.cari) h += vLaciCari(); else if (S.tU) h += vLaciT(); else if (S.rU != null) h += vLaciR(); else if (S.agL) h += vLaciA(); else if (S.lL) h += vLaciL(); else if (S.form) h += vForm(); else if (S.lKoran) h += vLaciKoran();
       if (S.intip && !S.notif && !S.catat && (!S.tU || S.intip.atas)) h += vIntip();
       if (S.bkL) h += vBuktiLihat();
       if (diHP2() && !S.notif && !S.catat && !S.tU && !S.agL && !S.lL && !S.xL && !(S.kvc && S.kvc.cari) && !S.tDim && !(S.tSel && S.tSel.size) && S.view !== 'review') h += '<button class="kvt-fab" data-a="cBuka"' + (S.form && S.form.nama ? ' data-v="' + esc(S.form.nama) + '"' : S.lKoran ? ' data-v="' + esc(S.lKoran) + '"' : '') + ' aria-label="Catat transaksi">' + SVG('<path d="M12 5v14M5 12h14"/>', 24) + '</button>';
     }
- } catch (e) { console.error(e); S.notif = false; S.lKoran = null; S.form = null; S.tU = null; S.catat = null; S.agL = null; S.lL = null; S.xL = null; S.agE = null; S.pk = null; h = '<main><div class="card pad out">Gagal menampilkan: ' + esc(e.message) + '</div></main>'; }
+ } catch (e) { console.error(e); S.notif = false; S.lKoran = null; S.form = null; S.tU = null; S.rU = null; S.catat = null; S.agL = null; S.lL = null; S.xL = null; S.agE = null; S.pk = null; h = '<main><div class="card pad out">Gagal menampilkan: ' + esc(e.message) + '</div></main>'; }
   if (ANTRI.err && S.scr === 'app') h += '<div class="antri-err" role="alert"><b>' + ANTRI.L.length + ' perubahan belum terkirim</b><span>' + esc(ANTRI.err) + '</span><button class="btn" data-a="antriCoba">Coba lagi</button><button class="btn" data-a="antriBuang" style="color:var(--color-danger)">Buang &amp; muat ulang</button></div>';
   if (S.busy && !S.tanya) h += '<div class="busy">' + esc(S.busy) + '</div>';
   if (S.scr === 'app' && h.indexOf('<div class="dr-h">') >= 0) { const mt = S.mask ? 'Tampilkan nominal' : 'Samarkan nominal';
@@ -776,9 +776,9 @@ const PENGATUR = {
   isian(el, ketik) {
     const k = el.dataset && el.dataset.i;
     if (ketik && el.classList && el.classList.contains('kvt-nom')) NOM.ketik(el);   // titik ribuan & kalkulator dulu, baru nilainya dibaca
-    if (!k || (!ketik && (k === 'pkCari' || k === 'rvCari'))) return;
+    if (!k || (!ketik && k === 'pkCari')) return;
     if (inputT(el, ketik) || inputA(el, ketik) || inputL(el, ketik) || inputC(el, ketik) || inputO(el, ketik) || kkInput(el, ketik)) return;
-    if (ketik) { if (k === 'hCepat') inputH(el); else if (k === 'fcari') inputFilter(el); else if (k === 'rvCari') inputRv(el, true); else if (k === 'pkCari' || k === 'pkBaru') inputB(el, true); return; }
+    if (ketik) { if (k === 'hCepat') inputH(el); else if (k === 'fcari') inputFilter(el); else if (k === 'pkCari' || k === 'pkBaru') inputB(el, true); return; }
     if (k === 'aTrAksi') { aG().trAksi = el.value; render(); return; }
     if (inputX(el)) return;
     if (k === 'kvcPeta') { kvcPeta(el).then(render); return; }
@@ -815,7 +815,7 @@ const PENGATUR = {
   esc(ev) {
     const l = PENGATUR.LAPIS.find((x) => !x.escRantai && x.buka()); if (l) { ev.stopPropagation(); l.tutup(); render(); return; }
     if (S.tanya) return;
-    if (S.dokLagi) S.dokLagi = false; else if (S.intip && !S.notif && !S.catat && (!S.tU || S.intip.atas)) S.intip = null; else if (S.notif) A.notifTutup(); else if (S.bkL) S.bkL = null; else if (S.tDim) S.tDim = null; else if (S.catat) { A.cTutup().then(render); return; } else if (S.tU) { A.tTutup().then(render); return; } else if (S.agL) { A.aTutup().then(render); return; } else if (S.lL) { A.lTutup().then(render); return; } else if (S.xL) { S.xL = null; render(); return; } else if (S.kvc && S.kvc.cari) S.kvc.cari = null; else if (S.form) S.form = null; else if (S.lKoran) S.lKoran = null; else return; render();
+    if (S.dokLagi) S.dokLagi = false; else if (S.intip && !S.notif && !S.catat && (!S.tU || S.intip.atas)) S.intip = null; else if (S.notif) A.notifTutup(); else if (S.bkL) S.bkL = null; else if (S.tDim) S.tDim = null; else if (S.catat) { A.cTutup().then(render); return; } else if (S.tU) { A.tTutup().then(render); return; } else if (S.rU != null) S.rU = null; else if (S.agL) { A.aTutup().then(render); return; } else if (S.lL) { A.lTutup().then(render); return; } else if (S.xL) { S.xL = null; render(); return; } else if (S.kvc && S.kvc.cari) S.kvc.cari = null; else if (S.form) S.form = null; else if (S.lKoran) S.lKoran = null; else return; render();
   },
 };
 /* gambar ulang setelah isian selesai — ditunda sampai klik yang sedang berlangsung selesai, supaya tombol yang diklik tidak terganti di tengah klik;

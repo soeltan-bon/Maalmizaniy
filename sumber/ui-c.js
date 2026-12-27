@@ -120,7 +120,7 @@ Object.assign(A, {
   async kvcBuang() { if (await tanya('Buang pelengkap?', 'Daftar pembayaran dari file pelengkap dikosongkan. Transaksi yang sudah dilengkapi tidak berubah.', 'Buang', true)) { S.kvc = null; buangAngBaru(); ke('impor'); } }
 });
 /* pilihan subjek dari pemilih bertahap */
-function kvcPilih(n, v) { if (S.kvc && v && v.startsWith('A:')) S.kvc.pil[n] = v.slice(2); }
+function kvcPilih(n, v) { if (S.kvc && v && v.startsWith('A:')) rvPilO(n, v); }
 async function kvcPeta(el) {
   const l = el.dataset.k, v = el.value; if (!v) return;
   const d4 = (/^xx-(\d{4})$/.exec(l) || [])[1];
