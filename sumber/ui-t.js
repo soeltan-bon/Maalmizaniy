@@ -223,7 +223,7 @@ function vLaciT() {
     h += '<div class="kv2-info kvk-info">' + IK.kunci + ' <span>' + esc(B.map((k) => k.split('|')[0] + ' ' + MZ.ymLabel(k.split('|')[1], 1)).join(', ')) + ' dikunci — transaksi ini hanya bisa dilihat.</span><button class="btn" data-a="kunciBuka" data-v="' + esc(B.join('~')) + '">' + IK.buka + ' Buka kunci</button></div>'; }
   if (bl) h += bl; else if (o.st === 'takada' && !t.kvId && !lw.some((s) => s.kvId)) { const C = D.trx.filter((x) => x !== t && x.kvId && x.akun === t.akun && x.pos === t.pos && Math.abs(MZ.hariSelisih(x.tgl, t.tgl)) <= 4).sort((x, y) => Math.abs(x.jml - t.jml) - Math.abs(y.jml - t.jml)).slice(0, 3);
     h += '<div class="kv2-info kvt-awas"><span><b>Tidak ditemukan di koran ' + esc(t.akun) + '.</b> Cek tanggal, jumlah, atau akunnya. Kalau memang tidak terjadi, atau sudah ada di bawah ini, hapus catatan ini.' + C.map((x) => '<br>' + tglPendek(x.tgl) + ' · ' + rp(x.jml) + ' · ' + esc(KV.rapi(x.cb || x.subj))).join('') + '</span></div>'; }
-  if (t.cb) h += '<div class="kvt-cb"><span>Catatan bank</span>' + esc(KV.rapi(t.cb)) + '</div>';
+  if (t.cb) { const kw = t.merchId ? KVM.turunan(D, t)['Kata Kunci'] : ''; h += '<div class="kvt-cb"><span>Catatan bank</span>' + esc(KV.rapi(t.cb)) + (kw ? '<br><small class="t-muted">kata kunci: ' + esc(kw) + '</small>' : '') + '</div>'; }
   h += vTlgLaci(t, kunci);
   // kategori
   h += '<section class="kv4-kartu"><h3>' + (N.bagian ? 'Pecahan' : 'Kategori') + '</h3>' + (kunci ? '<b>' + (o.parts ? o.parts.map((x) => esc(KVT.katDi(D, x).subj) + ' ' + rp(x.jml)).join('<br>') : J.j) + '</b>' : N.bagian ? vBagianT(N, t, tot) : pemilih('tUbah', 0, t.pos, N.v, t.akun, 'full', t.pindah || P ? 'trx' : 'trxPecah')) +

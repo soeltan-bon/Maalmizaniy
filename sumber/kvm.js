@@ -16,13 +16,15 @@ KVM.bacaPos = function (raw) {
   const T = hd('Transaksi'), tp = T.indexOf('Pos'), tk = T.indexOf('Kategori'), ts = T.indexOf('Subjek'), tv = T.indexOf('Konversi Item Id');
   if (tp >= 0 && V.Transaksi.some((r, i) => i && re.test(st(r, tp)))) { const K = hd('Konversi'), ki = K.indexOf('Konversi Item Id'), kr = K.indexOf('Kredit'), kv = {}; if (ki >= 0) V.Konversi.slice(1).forEach((r) => { kv[st(r, ki)] = MZ.sen(r[kr]) > 0 ? 'Masuk' : 'Keluar'; });
     out.Transaksi = V.Transaksi.map((r, i) => { const p = st(r, tp); if (!i || !re.test(p)) return r; const b = r.slice(); b[tp] = kv[st(r, tv)] || arah([p, st(r, tk), st(r, ts)]) || 'Keluar'; return b; }); }
-  return { raw: Object.keys(out).length ? Object.assign({}, raw, { values: Object.assign({}, V, out) }) : raw, dua, posS };
+  return { posT: KVM._pos(V, out, 'Transaksi'), posA: KVM._pos(V, out, 'Anggaran'), raw: Object.keys(out).length ? Object.assign({}, raw, { values: Object.assign({}, V, out) }) : raw, dua, posS };
 };
+/* Pos asli di sheet untuk baris Transaksi yang salinannya diganti arah (nomor baris → isi sel) */
+KVM._pos = function (V, out, n0) { if (!out[n0]) return null; const i = V[n0][0].map((x) => String(x == null ? '' : x).trim()).indexOf('Pos'), o = {}; V[n0].forEach((r, n) => { if (n && out[n0][n] !== r) o[n + 1] = String(r[i]).trim(); }); return o; };
 KVM.BUANG = ['Subkategori', 'Objek'];
 KVM.TURUNAN = ['Tahun', 'Nama Pinjaman', 'Kata Kunci', 'Sumber', 'Status'];
 if (typeof MZ !== 'undefined' && MZ.SCHEMA) {
   ['Anggaran', 'Transaksi'].forEach((n) => { const o = MZ.KOLOM_OPSIONAL[n] = MZ.KOLOM_OPSIONAL[n] || []; KVM.BUANG.forEach((h) => { if (!o.includes(h)) o.push(h); }); });
-  const b0 = MZ.bangun; MZ.bangun = function (raw) { const P = KVM.bacaPos(raw), D = b0.call(this, P.raw); D.ang.forEach((a) => { if (P.posS[a.id]) a.posS = P.posS[a.id]; if (P.dua[a.id]) a._dua = 1; }); D.merch.forEach(KVM.pasangBatas); KVM.pasangKoran(D); if (KVM.x(D)) { D.ang.forEach((a) => { a._x = 1; }); KVM.angPindah(D); } return D; };
+  const b0 = MZ.bangun; MZ.bangun = function (raw) { const P = KVM.bacaPos(raw), D = b0.call(this, P.raw); D._posT = P.posT; D._posA = P.posA; D.ang.forEach((a) => { if (P.posS[a.id]) a.posS = P.posS[a.id]; if (P.dua[a.id]) a._dua = 1; }); D.merch.forEach(KVM.pasangBatas); KVM.pasangKoran(D); if (KVM.x(D)) { D.ang.forEach((a) => { a._x = 1; }); KVM.angPindah(D); } return D; };
 }
 KVM.x = (D) => { const t = D && D.T && D.T.Anggaran; return !!t && t.col['Anggaran Id'] != null && t.col.Subkategori == null; };
 
@@ -156,10 +158,56 @@ KVM.pisahKata = function (kk) {
   const s = (m[3] || '').toLowerCase(), kali = /^(rb|ribu|k)$/.test(s) ? 1e3 : s ? 1e6 : 1, n = kali > 1 ? +m[2].replace(',', '.') : +m[2].replace(/[.,]/g, '');
   return { kata: MZ.norm(String(kk).slice(0, m.index)), batas: isFinite(n) && n > 0 ? { op: m[1], sen: Math.round(n * kali * 100) } : null };
 };
-KVM.pasangBatas = (m) => { const o = KVM.pisahKata(m.kata); if (o.batas) { m.kata = o.kata; m.batas = o.batas; } };
+/* ";" = ATAU: tiap pilihan berdiri sendiri, boleh punya arah & batas nominal sendiri. "+" = DAN: semua bagiannya harus ada di catatan bank, urutan bebas.
+   "keluar-ke 461 nama-<=20rb; toko nama + cirebon" → dua aturan untuk merchant yang sama. m.alt hanya ada bila pilihannya lebih dari satu */
+KVM.atau = (s) => String(s || '').split(';').map((x) => x.trim()).filter(Boolean);
+KVM.dan = (s) => String(s || '').split('+').map((x) => x.trim()).filter(Boolean);
+KVM.pasangBatas = function (m) {
+  const L = KVM.atau(m.kata), satu = (s) => { const a = /^(keluar|masuk)-(.*)$/.exec(s), o = KVM.pisahKata(a ? a[2] : s); return { kata: o.kata, batas: o.batas || undefined, arah: a ? (a[1] === 'keluar' ? 'Keluar' : 'Masuk') : m.arah }; };
+  if (L.length > 1) { m.alt = L.map((s) => Object.assign({}, m, satu(s))); m.batas = (m.alt.find((z) => z.batas) || {}).batas; return; }
+  if (L.length === 1 && L[0] !== m.kata) m.kata = L[0]; const o = KVM.pisahKata(m.kata); if (o.batas) { m.kata = o.kata; m.batas = o.batas; }
+};
+/* semua aturan kata kunci, satu baris per pilihan */
+KVM.aturan = (D) => D.merch.flatMap((m) => m.alt || [m]);
+KVM.cocokAturan = (m, pos, jml, cb) => !!m.kata && m.kata.length >= 3 && (!m.arah || m.arah === pos) && KVM.dalamBatas(m, jml) && IMPOR.cocokKata(m.kata, cb);
+/* merchant dari kata kunci untuk satu baris. t = { cb, pos, jml, angId, pindah }. Beberapa merchant cocok → yang kategorinya sama, lalu kata kunci terpanjang; seri = tidak diisi */
+KVM.merchantDari = function (D, t) {
+  if (!t.cb || KVB.LOKAPASAR.test(t.cb) || KVC.TOKO_RE.test(t.cb) || KVC.GOJ_RE.test(t.cb)) return null; D._kvmK = D._kvmK || KVM.aturan(D).filter((m) => m.kata && m.nama).map((m) => Object.assign({}, m, { _w: m.kata.split(/[^a-z0-9]+/).filter((w) => w.length > 1) }));
+  const c0 = MZ.norm(t.cb), c1 = c0 + ' ' + c0.replace(/[^a-z0-9 ]+/g, ''), ada = (m) => !m._w.length || m._w.some((w) => c1.includes(w));   // saringan murah sebelum pencocokan penuh
+  const pd = (m) => { const a = D.angBy[m.angId]; return !!a && MZ.isPindahKat(a.kat); }, L = D._kvmK.filter((m) => ada(m) && (t.pindah ? pd(m) || !m.angId : !pd(m)) && KVM.cocokAturan(m, t.pos, t.jml, t.cb)); if (!L.length) return null;
+  const S = L.filter((m) => t.angId && m.angId === t.angId), K = (S.length ? S : L).sort((p, q) => q.kata.length - p.kata.length || (q.batas ? 1 : 0) - (p.batas ? 1 : 0)), n = K.filter((m) => m.kata.length === K[0].kata.length && !!m.batas === !!K[0].batas);
+  return new Set(n.map((m) => MZ.norm(m.nama))).size > 1 ? null : K[0];
+};
+/* nilai Merchant & Merchant Id yang seharusnya ikut kata kunci; {} = sudah sesuai. Merchant yang sudah diisi tidak pernah diganti, hanya kodenya yang dilengkapi */
+KVM.isiMerchant = function (D, t) {
+  if (t.merch) { if (t.merchId) return {}; const id = KVT.idMerch(D, t.merch, t.angId); return id ? { 'Merchant Id': id } : {}; }
+  const m = !t.merchId && !/belum dirinci/i.test(t.kat || '') && KVM.merchantDari(D, t); return m ? { Merchant: m.nama, 'Merchant Id': m.id } : {};
+};
+KVM.merchKosong = (D) => (D._kvmMK = D._kvmMK || D.trx.filter((t) => t.cb && !KV.terkunci(D, t.akun, t.rekon) && Object.keys(KVM.isiMerchant(D, t)).length));
+/* saat menyimpan: transaksi yang ditulis di rencana ini ikut mendapat merchant & kodenya, termasuk dari aturan yang baru dibuat di rencana yang sama */
+KVM.tautMerchant = function (raw, R) {
+  const D1 = MZ.bangun(MZ.terapkanSheet(raw, R, null)), dh = new Set(R.hapusBaris.filter((h) => h.sheet === 'Transaksi').map((h) => h.row)), by = {}, tb = {}; D1.trx.forEach((t) => { by[t.id] = t; }); R.tambah.forEach((t) => { if (t.sheet === 'Transaksi') tb[t.values.Id] = t; });
+  Object.keys(tb).forEach((id) => { if (by[id]) Object.assign(tb[id].values, KVM.isiMerchant(D1, by[id])); });
+  const T = MZ.tabel('Transaksi', raw.values.Transaksi, null), row = new Set(R.ubah.filter((u) => u.sheet === 'Transaksi' && !dh.has(u.row)).map((u) => u.row));
+  T.rows.forEach((r) => { if (!row.has(r._r)) return; const t = by[MZ.str(T, r, 'Id')]; if (!t || R.ubah.some((u) => u.sheet === 'Transaksi' && u.row === r._r && u.kolom === 'Merchant' && !u.baru)) return; const V = KVM.isiMerchant(D1, t); Object.keys(V).forEach((k) => { R.ubah = R.ubah.filter((u) => !(u.sheet === 'Transaksi' && u.row === r._r && u.kolom === k)); R.ubah.push({ sheet: 'Transaksi', row: r._r, kolom: k, lama: MZ.str(T, r, k), baru: V[k], alasan: 'dari kata kunci' }); }); });
+  return R;
+};
+/* ---------- Pos "Pindah" di sheet ----------
+   Saklarnya = sheet Anggaran sendiri: begitu baris pindahnya ber-Pos "Pindah", transaksi pindah juga ditulis "Pindah". Arah tetap harus terbaca:
+   dari Kategori/Subjek (Pindah Keluar/Masuk); kalau nama itu tidak memuat arah, arahnya ditulis di Pos. */
+KVM.posPakai = (D) => D.ang.some((a) => !a._pd && /^pindah/i.test(a.posS || ''));
+KVM.posTulis = (pos, kat, subj) => { for (const s of [kat, subj]) { const m = /masuk|keluar/i.exec(s || ''); if (m) return m[0].toLowerCase() === String(pos).toLowerCase() ? 'Pindah' : 'Pindah ' + pos; } return 'Pindah ' + pos; };
+/* semua baris pindah lama → Pos "Pindah", di Anggaran dan Transaksi sekaligus */
+KVM.rencanaPos = function (D) {
+  const R = { ubah: [], tambah: [], hapusBaris: [] }, A = D.T.Anggaran, u = (sheet, row, lama, baru) => { if (lama !== baru) R.ubah.push({ sheet, row, kolom: 'Pos', lama, baru, alasan: 'Pos pindah' }); };
+  A.rows.forEach((r) => { const p = MZ.str(A, r, 'Pos'), k = MZ.str(A, r, 'Kategori'), s = MZ.str(A, r, 'Subjek'); if (/^(keluar|masuk)$/i.test(p) && s && MZ.isPindahKat(k) && !(D._posA && D._posA[r._r])) u('Anggaran', r._r, p, KVM.posTulis(p, k, s)); });
+  D.trx.forEach((t) => { if (!t.pindah || !/^(Keluar|Masuk)$/.test(t.pos)) return; const n = kvmNilai(D, t)('Pos'); if (/^(keluar|masuk)$/i.test(KVM.posAsli(D, t, n))) u('Transaksi', t._r, t.pos, KVM.posTulis(t.pos, t.kat, t.subj)); }); return R;
+};
+KVM.posAsli = (D, t, n) => (D._posT && D._posT[t._r]) || n;
 KVM.dalamBatas = (m, sen) => { const b = m.batas; if (!b) return true; if (sen == null) return false; return b.op === '<=' ? sen <= b.sen : b.op === '<' ? sen < b.sen : b.op === '>=' ? sen >= b.sen : b.op === '>' ? sen > b.sen : sen === b.sen; };
 KVM.kunciKata = (m) => m.kata + (m.batas ? '|' + m.batas.op + m.batas.sen : '');
-KVM.cekKata = function (kk) { const s = String(kk || '').trim(); if (/[<>=]/.test(s) && !KVM.pisahKata(s).batas) throw new Error('Batas nominalnya tidak terbaca. Tulis di ujung, misalnya: nama orang-<=20rb'); if (/[<>=]/.test(KVM.pisahKata(s).kata)) throw new Error('Hanya satu batas nominal per kata kunci.'); return s; };
+KVM.cekKata = function (kk) { const L = KVM.atau(kk); L.forEach((s, i) => { KVM.cekSatu(s); const k = KVM.pisahKata(i ? s.replace(/^\s*(keluar|masuk)-/i, '') : s.replace(/^\s*(keluar|masuk)-/i, '')).kata, P = KVM.dan(k); if (!P.length || P.some((p) => p.length < 3)) throw new Error('"' + s + '" terlalu pendek. Tiap kata di antara ; dan + minimal 3 huruf atau angka.'); }); return L.join('; '); };
+KVM.cekSatu = function (kk) { const s = String(kk || '').trim(); if (/[<>=]/.test(s) && !KVM.pisahKata(s).batas) throw new Error('Batas nominalnya tidak terbaca. Tulis di ujung, misalnya: nama orang-<=20rb'); if (/[<>=]/.test(KVM.pisahKata(s).kata)) throw new Error('Hanya satu batas nominal per kata kunci.'); return s; };
 /* tiap angka di kata kunci wajib ada di catatan bank sebagai angka utuh (≥ 7 digit: cukup ujungnya); kata-katanya dicocokkan seperti biasa */
 KVM.cocokAngka = function (k, cb) {
   const c = MZ.norm(cb).split(/[^a-z0-9]+/), w = k.split(/[^a-z0-9]+/).filter((x) => /\d/.test(x)); if (!w.every((x) => c.some((y) => y === x || (/^\d{7,}$/.test(x) && /^\d+$/.test(y) && y.endsWith(x))))) return false;
@@ -176,7 +224,7 @@ KVM.cari = function (D, k) {
 
 /* isi kolom turunan satu transaksi. Tahun = tahun bulan anggarannya (28 Des 2026 → Januari 2027 → 2027). undefined = tidak diketahui, dibiarkan */
 KVM.turunan = function (D, t) {
-  const st = KVT.status(D, t), L = t.merchId ? D.merch.filter((m) => m.id === t.merchId) : [], m = L.find((x) => x.kata && KVM.dalamBatas(x, t.jml) && IMPOR.cocokKata(x.kata, t.cb)) || L[0], p = t.idPinjaman && D.pinj.find((x) => x.id === t.idPinjaman);
+  const st = KVT.status(D, t), L = t.merchId ? D.merch.filter((m) => m.id === t.merchId) : [], m = L.find((x) => (x.alt || [x]).some((z) => z.kata && KVM.dalamBatas(z, t.jml) && IMPOR.cocokKata(z.kata, t.cb))) || L[0], p = t.idPinjaman && D.pinj.find((x) => x.id === t.idPinjaman);
   return { Tahun: /^\d{6}$/.test(t.bln) ? +t.bln.slice(0, 4) : '', 'Nama Pinjaman': !t.idPinjaman ? '' : p ? p.nama : undefined, 'Kata Kunci': !t.merchId ? '' : m ? m.kk : undefined,
     Sumber: t.kvId ? 'Koran' : t.akun === KVL.TLG ? 'Talangan' : 'Manual', Status: (KVT.STATUS[st] || [])[1] || '' };
 };
@@ -205,7 +253,7 @@ KVM.lengkapi = function (raw, R) {
   if (!KVM.TURUNAN.some((h) => ada('Transaksi', h))) return R;
   const barT = new Set(R.ubah.filter((u) => u.sheet === 'Transaksi').map((u) => u.row)), hap = new Set(R.hapusBaris.filter((x) => x.sheet === 'Transaksi').map((x) => x.row)), tb = R.tambah.filter((t) => t.sheet === 'Transaksi');
   const idUbah = (s) => new Set(R.ubah.filter((u) => u.sheet === s).map((u) => String((raw.values[s][u.row - 1] || [])[raw.values[s][0].indexOf(s === 'Merchant' ? 'Merchant Id' : 'Id Pinjaman')] || '').trim()).filter(Boolean)), mU = idUbah('Merchant'), pU = idUbah('Pinjaman');
-  if (!barT.size && !tb.length && !mU.size && !pU.size) return R;
+  if (!barT.size && !tb.length && !mU.size && !pU.size) return KVM.lengkapiPos(raw, R, null);
   const D1 = MZ.bangun(MZ.terapkanSheet(raw, R, null)), T0 = MZ.tabel('Transaksi', raw.values.Transaksi, null), barId = {}, dobel = new Set(); T0.rows.forEach((r) => { const id = MZ.str(T0, r, 'Id'); if (barId[id]) dobel.add(id); barId[id] = r._r; });
   const tbId = {}; tb.forEach((t) => { tbId[t.values.Id] = t; }); const K = KVM.kolom(D1), sudah = new Set(R.ubah.filter((u) => u.sheet === 'Transaksi').map((u) => u.row + '|' + u.kolom));
   D1.trx.forEach((t) => {
@@ -214,6 +262,18 @@ KVM.lengkapi = function (raw, R) {
     const v = KVM.turunan(D1, t); if (baru) { baru.values = Object.assign({}, baru.values, Object.fromEntries(K.filter((h) => v[h] !== undefined).map((h) => [h, v[h]]))); return; }
     const n = kvmNilai(D1, t); K.forEach((h) => { if (v[h] === undefined || String(v[h]) === n(h) || sudah.has(row + '|' + h)) return; R.ubah.push({ sheet: 'Transaksi', row, kolom: h, lama: n(h), baru: v[h], alasan: 'kolom turunan' }); });
   });
+  return KVM.lengkapiPos(raw, R, D1);
+};
+/* Pos di baris yang ditulis: "Pindah" bila sheet Anggaran memakainya; baris yang berhenti jadi pindah kembali ke Keluar/Masuk */
+KVM.lengkapiPos = function (raw, R, D1) {
+  const D0 = MZ.bangun(raw), pk = KVM.posPakai(D0), V = raw.values.Transaksi || [[]], ip = V[0].map((x) => String(x).trim()).indexOf('Pos'); if (ip < 0 || (!pk && !D0._posT)) return R;
+  if (pk) R.tambah.forEach((t) => { if (t.sheet === 'Anggaran' && /^(Keluar|Masuk)$/.test(t.values.Pos || '') && t.values.Subjek && MZ.isPindahKat(t.values.Kategori)) t.values = Object.assign({}, t.values, { Pos: KVM.posTulis(t.values.Pos, t.values.Kategori, t.values.Subjek) }); });
+  if (!D1) return R; const by = {}, dh = new Set(R.hapusBaris.filter((h) => h.sheet === 'Transaksi').map((h) => h.row)); D1.trx.forEach((t) => { by[t.id] = t; });
+  if (pk) R.tambah.forEach((t) => { const z = t.sheet === 'Transaksi' && by[t.values.Id]; if (z && z.pindah && /^(Keluar|Masuk)$/.test(t.values.Pos)) t.values = Object.assign({}, t.values, { Pos: KVM.posTulis(t.values.Pos, z.kat, z.subj) }); });
+  const bar = new Set(R.ubah.filter((u) => u.sheet === 'Transaksi' && !dh.has(u.row)).map((u) => u.row));
+  D0.trx.forEach((t0) => { if (!bar.has(t0._r)) return; const t = by[t0.id], asli = String((V[t0._r - 1] || [])[ip] || '').trim(), i = R.ubah.findIndex((u) => u.sheet === 'Transaksi' && u.row === t0._r && u.kolom === 'Pos'); if (!t) return;
+    if (i >= 0 && /^pindah/i.test(R.ubah[i].baru)) return; const pos = i >= 0 ? R.ubah[i].baru : t0.pos, mau = t.pindah ? (pk || /^pindah/i.test(asli) ? KVM.posTulis(pos, t.kat, t.subj) : pos) : pos;
+    if (i >= 0) { if (mau === asli) R.ubah.splice(i, 1); else R.ubah[i] = Object.assign({}, R.ubah[i], { lama: asli, baru: mau }); } else if (mau !== asli) R.ubah.push({ sheet: 'Transaksi', row: t0._r, kolom: 'Pos', lama: asli, baru: mau, alasan: 'Pos pindah' }); });
   return R;
 };
 

@@ -18,6 +18,10 @@ PATCH = [
     ("  const kb = IMPOR.bersih(k).trim();\n", "  if (/\\d/.test(k)) return KVM.cocokAngka(k, cb);\n  const kb = IMPOR.bersih(k).trim();\n"),
     ("(!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)).sort((p, q) => q.kata.length - p.kata.length);", "(!m.arah || m.arah === x.pos) && KVM.dalamBatas(m, x.jml) && IMPOR.cocokKata(m.kata, x.cb)).sort((p, q) => q.kata.length - p.kata.length || (q.batas ? 1 : 0) - (p.batas ? 1 : 0));"),
     ("const k = ar + '|' + m.kata; (by[k]", "const k = ar + '|' + KVM.kunciKata(m); (by[k]"),
+    # 29 Des: satu merchant boleh punya beberapa pilihan kata (";" = atau) dan syarat gabungan ("+" = dan)
+    ("  const by = {};\n  D.merch.forEach((m) => { if (m.kata) (m.arah", "  const by = {};\n  KVM.aturan(D).forEach((m) => { if (m.kata) (m.arah"),
+    ("const hit = D.merch.filter((m) => m.kata && m.kata.length >= 3", "const hit = KVM.aturan(D).filter((m) => m.kata && m.kata.length >= 3"),
+    ("  // kata utuh (bukan potongan kata: \"band\" tidak cocok dengan \"bandung\")\n", "  if (k.includes('+')) { const P = KVM.dan(k); if (P.length > 1 || P[0] !== k) return P.length > 0 && P.every((p) => IMPOR.cocokKata(p, cb)); }\n  // kata utuh (bukan potongan kata: \"band\" tidak cocok dengan \"bandung\")\n"),
     ("!!(kw[m.kata] && kw[m.kata].some(", "!!(kw[KVM.kunciKata(m)] && kw[KVM.kunciKata(m)].some("),
     # Anggaran per tahun: kolom opsional Tahun; baris bertahun digabung ke subjeknya (KVA.satukanTahun)
     ("kel, diLuar: /di luar/i.test(kel), bulan:", "kel, diLuar: /di luar/i.test(kel), _thn: s(t, r, 'Tahun'), bulan:"),

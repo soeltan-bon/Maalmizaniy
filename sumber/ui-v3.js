@@ -419,7 +419,7 @@ async function rvSimpan() {
   I.G.forEach((g) => { if (g.rows.length < 2 || !I.sentuh[g.i] || I.aturanOff['g' + g.i]) return; const v = grpNilai(I, g); if (!v.startsWith('A:')) return; calon.push({ kata: kataGrp(I, g), angId: v.slice(2), pos: g.pos, merch: grpMerch(I, g) || g.nama }); });
   I.L.forEach((x) => { const k = I.K[x.n]; if (!I.merchBaru[x.n] || I.aturanOff['r' + x.n] || !k || !k.angId || k.jenis === 'Pindah' || k.jenis === 'pecah') return; calon.push({ kata: I.kata['r' + x.n] != null ? I.kata['r' + x.n] : IMPOR.kataUsul(x.cb), angId: k.angId, pos: x.pos, merch: k.merch || '' }); });
   calon.forEach((r) => { r.kata = String(r.kata || '').replace(/^\s*(keluar|masuk)-/i, ''); });   // arah ditambahkan sendiri saat disimpan
-  const sdh = {}, aturan = calon.filter((r) => { if (!r || MZ.norm(r.kata).length < 3 || !r.angId) return false; const kk = r.pos + '|' + MZ.norm(r.kata); if (sdh[kk] || D.merch.some((m) => KVM.kunciKata(m) === KVM.kunciKata(KVM.pisahKata(r.kata)) && (!m.arah || m.arah === r.pos))) return false; sdh[kk] = 1; return true; });
+  const sdh = {}, aturan = calon.filter((r) => { if (!r || MZ.norm(r.kata).length < 3 || !r.angId) return false; const kk = r.pos + '|' + MZ.norm(r.kata); const kn = KVM.aturan(D); if (sdh[kk] || KVM.atau(r.kata).every((s) => kn.some((m) => KVM.kunciKata(m) === KVM.kunciKata(KVM.pisahKata(s)) && (!m.arah || m.arah === r.pos)))) return false; sdh[kk] = 1; return true; });
   let R;
   try { aturan.forEach((r) => KVM.cekKata(r.kata)); R = baru.length || aturan.length ? KVB.rencana(D, baru, Kb, I.U, aturan, waktuKini()) : { ubah: [], tambah: [], hapusBaris: [] }; } catch (e) { return pesan(e.message, true); }
   R.ubah.push(...R0);
@@ -433,7 +433,7 @@ async function rvSimpan() {
   D.ang.filter((a) => a._baru && !a._dr && dipakai[a.id]).forEach((a) => R.tambah.unshift({ sheet: 'Anggaran', alasan: 'subjek baru', values: { 'Anggaran Id': a.id, Pos: a.pos, Kategori: a.kat, Subkategori: a.sub, Subjek: a.subj, Objek: a.obj, Kelompok: a.kel } }));
   const nb = baru.filter((x) => !x.ada), otomatis = nb.filter((x) => { const u = I.U[x.n]; return u && u.tier !== 'ragu' && nilaiK(Kb[x.n]) === nilaiK(u); }).length, nU = new Set(R0.map((u) => u.row)).size + hapusKv.length;
   const stat = { lingkup: I.ids.map((id) => id.replace(/^KV-/, '')).join(', '), total: nb.length, trx: R.tambah.filter((t) => t.sheet === 'Transaksi').length, otomatis, ubah: nU, tinjau: nb.filter((x) => (I.U[x.n] || {}).tier === 'ragu').length, aturan: R.tambah.filter((t) => t.sheet === 'Merchant').length, sem: R.tambah.filter((t) => t.sheet === 'Transaksi' && !t.values['Konversi Item Id']).length };
-  const kenaM = rvTulisIsi(I, R, new Set(hapusKv), Kb);
+  const kenaM = rvTulisIsi(I, R, new Set(hapusKv), Kb); KVM.tautMerchant(S.raw, R);
   const sesi = { ids: I.ids, doc: I.doc }, sr = I.saring;
   if (await tulis(R, 'Review ' + stat.lingkup)) { kenaM.kv.forEach((kv) => { delete S.rvM[kv]; }); S.statB = stat; if (PH) PH.ids.forEach((id) => { delete S.kvc.pil[id]; delete (S.kvc.pilU || {})[id]; }); S.rU = null; if (rvMulai(sesi.ids, sesi)) S.trx.saring = sr; pesan([stat.total ? stat.total + ' baris disimpan (' + Math.round(stat.otomatis / stat.total * 100) + '% otomatis)' : '', nU + kenaM.n ? nU + kenaM.n + ' diperbarui' : '', PH ? PH.n + ' dilengkapi' : '', PH && PH.gagal.length ? PH.gagal.length + ' rincian dilewati: ' + PH.gagal[0] : '', stat.aturan ? stat.aturan + ' aturan baru' : ''].filter(Boolean).join(' · ')); }
 }

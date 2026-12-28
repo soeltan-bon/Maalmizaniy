@@ -47,12 +47,16 @@ KVO.periksa = function (D) {
   add('pindahKat', 'Pindah tanpa kategori', T.filter((t) => t.pindah && t.akunPindah && !D.angBy[t.angId]), 'Akun lawannya sudah terisi, tetapi Kategori & Subjek pindahnya kosong. Diisi menurut jenis akunnya (Bank ke Bank, Kartu Kredit, E-Wallet); nominal tidak berubah.', true);
   add('kosong', 'Transaksi koran tanpa kategori', T.filter((t) => nyata(t) && t.kvId && !t.angId), 'Buka Impor › Kategorikan, lalu pilih kategorinya.');
   if (D.T) add('turunan', 'Kolom bantu di Transaksi belum sesuai', KVM.beda(D).map((o) => o.t), KVM.kolom(D).join(', ') + ' diisi aplikasi. Baris yang diisi di luar aplikasi bisa kosong atau tertinggal; nominal dan kategori tidak berubah.', true);
+  if (D.T) { add('merchKata', 'Merchant belum diisi dari kata kunci', KVM.merchKosong(D), 'Catatan banknya cocok dengan kata kunci di Merchant & aturan, tetapi kolom Merchant, Merchant Id, dan Kata Kunci belum lengkap. Merchant yang sudah terisi tidak diganti; kategori dan nominal tidak berubah; bulan terkunci dilewati.', true);
+    if (KVM.x(D)) { const RP = KVM.rencanaPos(D), rt = new Set(RP.ubah.filter((u) => u.sheet === 'Transaksi').map((u) => u.row)); if (RP.ubah.length) out.push({ k: 'posPindah', judul: 'Pos pindah masih Keluar/Masuk', n: RP.ubah.length, ids: T.filter((t) => rt.has(t._r)).map((t) => t.id), perbaiki: true, opsi: true, ket: 'Opsional. Kolom Pos ditulis "Pindah" di sheet Anggaran dan Transaksi, dan seterusnya begitu. Arahnya tetap terbaca dari Kategori (Pindah Keluar / Pindah Masuk); saldo di aplikasi tidak berubah.' }); } }
   const mh = D.merch.filter((m) => m.angId && !D.angBy[m.angId]); if (mh.length) out.push({ k: 'merch', judul: 'Aturan merchant ke kategori yang hilang', n: mh.length, ket: mh.slice(0, 5).map((m) => m.nama).join(', ') + (mh.length > 5 ? ', …' : '') + ' — pilih kategorinya lagi di Merchant & aturan.', merch: mh.map((m) => m.id) });
   const tg = D.paket.flatMap((p) => p.komp.filter((c) => !D.angBy[c.angId]).map(() => p.nama)); if (tg.length) out.push({ k: 'tagih', judul: 'Tagihan ke kategori yang hilang', n: tg.length, ket: [...new Set(tg)].join(', ') + ' — selama belum dibereskan, tagihannya tampak belum dibayar.' });
   return out;
 };
 KVO.rencanaPerbaiki = function (D, k) {
   if (k === 'turunan') return KVM.rencana(D);
+  if (k === 'posPindah') return KVM.rencanaPos(D);
+  if (k === 'merchKata') { const R = { ubah: [], tambah: [], hapusBaris: [] }; KVM.merchKosong(D).forEach((t) => KVT.set(R, t, KVM.isiMerchant(D, t), 'dari kata kunci')); return R; }
   if (k === 'pindahKat') { const R = { ubah: [], tambah: [], hapusBaris: [] }; D.trx.forEach((t) => { if (!t.pindah || !t.akunPindah || D.angBy[t.angId]) return; const a = D.angBy[KVB.angPindah(D, t.pos, t.akun, t.akunPindah)]; if (a) KVT.set(R, t, KVT.isiAng(a), 'kategori pindah'); }); return R; }
   const R = { ubah: [], tambah: [], hapusBaris: [] }, set = (t, kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom, lama, baru, alasan: 'periksa data' }); };
   if (k === 'nama') D.trx.forEach((t) => { const a = !t.pindah && D.angBy[t.angId]; if (!a) return; set(t, 'Kategori', t.kat, a.kat); set(t, 'Subkategori', t.sub, a.sub || ''); set(t, 'Subjek', t.subj, a.subj); set(t, 'Objek', t.obj, a.obj || ''); });

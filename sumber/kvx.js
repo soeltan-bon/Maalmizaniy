@@ -92,7 +92,7 @@ KVX.tebak = function (D, merch, ket, pos) {
   const ok = (a) => a && a.pos === pos && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a), m = MZ.norm(merch), k = MZ.norm(ket);
   if (m) { const r = D.merch.find((x) => MZ.norm(x.nama) === m && ok(D.angBy[x.angId])); if (r) return D.angBy[r.angId];
     const n = {}; D.trx.forEach((t) => { if (MZ.norm(t.merch) === m && ok(D.angBy[t.angId])) n[t.angId] = (n[t.angId] || 0) + 1; }); const b = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; if (b) return D.angBy[b[0]]; }
-  const teks = [merch, ket].filter(Boolean).join(' '); if (teks) { const h = D.merch.filter((x) => x.kata && !x.batas && x.kata.length >= 3 && ok(D.angBy[x.angId]) && IMPOR.cocokKata(x.kata, teks)).sort((x, y) => y.kata.length - x.kata.length)[0]; if (h) return D.angBy[h.angId]; }
+  const teks = [merch, ket].filter(Boolean).join(' '); if (teks) { const h = KVM.aturan(D).filter((x) => x.kata && !x.batas && x.kata.length >= 3 && ok(D.angBy[x.angId]) && IMPOR.cocokKata(x.kata, teks)).sort((x, y) => y.kata.length - x.kata.length)[0]; if (h) return D.angBy[h.angId]; }
   if (k) { const n = {}; D.trx.forEach((t) => { if (t.ket && MZ.norm(KVT.polos(t.ket)) === k && ok(D.angBy[t.angId])) n[t.angId] = (n[t.angId] || 0) + 1; }); const b = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; if (b) return D.angBy[b[0]]; }
   return null;
 };
