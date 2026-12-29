@@ -832,3 +832,5 @@ html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,
 #app tr:has(.pkpop)>td{z-index:60}#app .kvq-hh:has(.pkpop){z-index:60}
 #app .pkpop .pkfoot{flex-wrap:wrap}#app .pkpop .pkfoot>.t-faint{min-width:0;white-space:normal}#app .pkpop .kv4-pkh input{flex:0 1 210px;min-width:0}
 #app .kv3-lktb .btn.kvk-btn{width:auto;min-width:0;padding:0 10px;margin-right:0;white-space:nowrap}
+#app .kvp-ht{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600}#app .kvp-ht i{font-style:normal;opacity:.6}#app .kvp-hb{font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+#app .kvp-tunggu .kvp-hr>div:last-child>*{width:auto!important;max-width:100%!important;display:inline-flex}#app section.kvp-tunggu:not(.card){margin-top:20px}#app section.kvp-tunggu:not(.card)>.kvp-p{margin:4px 0 12px}

@@ -312,7 +312,7 @@ function kDariTrx(tt, x) {
   if (KVM.tanpaKat(S.D, t)) return null;   // tersimpan tanpa kategori = belum dikategorikan
   return { jenis: x.pos, angId: t.angId, merch: t.merch || '', merchId: t.merchId || '' };
 }
-const kosK = (x) => !!x.ada && x.ada.some((t) => KVM.tanpaKat(S.D, t));
+const kosK = (x) => !!x.ada && !!x.ulang || !!x.ada && x.ada.some((t) => KVM.tanpaKat(S.D, t));
 const tandaK = (k) => (!k ? '' : nilaiK(k) + (k.jenis === 'Pindah' ? '~' + (k.angId || '') : '') + '|' + MZ.norm(k.merch || '') + (k.jenis === 'pecah' ? '|' + k.bagian.map((b) => b.angId + ':' + b.jml).join(',') : '') + (k.ulang ? '|ulang' : ''));
 function rvMulai(ids, opsi) {
   const D = S.D; ids = [...new Set(ids)].filter((id) => D.konv.some((k) => k.doc === id)); if (!ids.length) { pesan('Koran tidak ditemukan.', true); return false; }
@@ -323,8 +323,8 @@ function rvMulai(ids, opsi) {
   const K = {}, K0 = {}, U = {};
   L.forEach((x) => { const tt = T[x.kvId] || []; if (!tt.length) return; x.ada = tt; K0[x.n] = kDariTrx(tt, x); K[x.n] = JSON.parse(JSON.stringify(K0[x.n])); U[x.n] = { tier: 'ada', merch: (K0[x.n] ? K0[x.n].merch : tt[0].merch) || '' }; });
   // tersimpan tanpa kategori: usulannya langsung dipasang (belum disimpan), seperti baris baru
-  const Lk = L.filter((x) => x.ada && x.ada.length === 1 && !K0[x.n] && !KV.terkunci(D, x.akun, x.rekon));
-  if (Lk.length) { const Uk = KVB.klasifikasi(D, Lk.map((x) => Object.assign({}, x, { ada: undefined, nm: x.ada && x.ada[0] ? x.ada[0].merch || '' : '' })), pemilikCfg()); Lk.forEach((x) => { const u = Uk[x.n]; if (!u || u.tier === 'ragu' || u.tier === 'tautkan') return; U[x.n] = u; K[x.n] = Object.assign({}, u); }); }
+  const NY = (opsi || {}).ulang ? KVB.nyasar(D) : new Set(), Lk = L.filter((x) => x.ada && x.ada.length === 1 && (!K0[x.n] || NY.has(x.kvId)) && !KV.terkunci(D, x.akun, x.rekon));
+  if (Lk.length) { const Uk = KVB.klasifikasi(D, Lk.map((x) => Object.assign({}, x, { ada: undefined, nm: x.ada && x.ada[0] ? x.ada[0].merch || '' : '' })), pemilikCfg()); Lk.forEach((x) => { const u = Uk[x.n]; if (K0[x.n]) { x.ulang = 1; K[x.n] = null; if (u) U[x.n] = u; } if (!u || u.tier === 'ragu' || u.tier === 'tautkan') return; U[x.n] = u; K[x.n] = Object.assign({}, u); }); }
   L.forEach((x) => { if (x.ada && !K[x.n]) delete K[x.n]; });
   const Lb = L.filter((x) => !x.ada && !KV.terkunci(D, x.akun, x.rekon));
   if (Lb.length) { const Ub = KVB.klasifikasi(D, Lb, pemilikCfg()); Lb.forEach((x) => { U[x.n] = Ub[x.n]; if (Ub[x.n].tier !== 'ragu') K[x.n] = Object.assign({}, Ub[x.n]); }); }
@@ -338,7 +338,7 @@ function rvMulai(ids, opsi) {
   G.forEach((g) => { g.pd = g.rows.every((n) => K[n] && (K[n].jenis === 'Pindah' || K[n].jenis === 'tautkan')); });
   G.forEach((g) => g.rows.sort((p, q) => L[p].tgl.localeCompare(L[q].tgl) || p - q));
   const o = opsi || {};
-  S.trx = { L, U, K, K0, G, ids, doc: o.doc && (ids.includes(o.doc) || (o.doc === '*' && ids.length > 1)) ? o.doc : ids[0], saring: '', sentuh: {}, kata: {}, aturanOff: {}, merchBaru: {}, D, kvcV: kvcVer(), K1: JSON.parse(JSON.stringify(K)) };
+  S.trx = { L, U, K, K0, G, ids, doc: o.doc && (ids.includes(o.doc) || (o.doc === '*' && ids.length > 1)) ? o.doc : ids[0], saring: '', ulang: !!o.ulang, sentuh: {}, kata: {}, aturanOff: {}, merchBaru: {}, D, kvcV: kvcVer(), K1: JSON.parse(JSON.stringify(K)) };
   rvPasangDraf(S.trx);
   if (S.rfIds !== ids.join()) { S.rfIds = ids.join(); S.rf = null; } S.tSelR = new Set(); S.tM = null; if (S.rU != null && !L.some((x) => x.n === S.rU)) S.rU = null;   // koran lain = saringan mulai dari awal
   S.dokLagi = false; S.pk = null; rvPeriode();
@@ -382,7 +382,7 @@ const pillStatus = (a, k, o, w) => badge(k === 'kunci' ? IK.kunci : STK[k][0], S
 function vStatusKoran() { const R = statusKoran(''), K = ['kat', 'pindah', 'koran', 'tunggu', 'siap'].filter((k) => R[k]); return K.length ? '<section class="kvi-stk"><span>Semua bulan</span>' + K.map((k) => pillStatus('', k, R[k])).join('') + '</section>' : ''; }
 const vTabDok = (I, hit) => { const satu = new Set(I.ids.map((id) => (X.docs.find((z) => z.id === id) || {}).akun)).size === 1; return '<span class="kv-seg kv3-docs"><button class="' + (I.doc === '*' ? 'on' : '') + '" data-a="rvDoc" data-v="*">Semua bulan</button>' + I.ids.map((id) => { const x = X.docs.find((z) => z.id === id) || {}, nb = hit(id); return '<button class="' + (id === I.doc ? 'on' : '') + '" data-a="rvDoc" data-v="' + esc(id) + '">' + esc((satu ? '' : (x.akun || id) + ' · ') + MZ.ymLabel(x.rekon || '', 1)) + (nb ? ' <b class="t-warn">' + nb + '</b>' : '') + '</button>'; }).join('') + '</span>'; };
 function vSimpanRv(I) {
-  const nBaru = I.L.filter((x) => !x.ada && putus(I, x) && I.K[x.n].jenis !== 'lewati').length, nUbah = I.L.filter((x) => x.ada && (tandaK(I.K[x.n]) !== tandaK(I.K0[x.n]) || rvUbahM(x))).length, nBelum = I.L.filter((x) => (!x.ada || kosK(x)) && !putus(I, x) && I.U[x.n].tier !== 'kunci').length; const nL = rvPelN(I), ada = nBaru || nUbah || nL; if (!ada && (diHP2() || I.doc === '*')) return '';
+  const nBaru = I.L.filter((x) => !x.ada && putus(I, x) && I.K[x.n].jenis !== 'lewati').length, nUbah = I.L.filter((x) => x.ada && ((putus(I, x) && tandaK(I.K[x.n]) !== tandaK(I.K0[x.n])) || rvUbahM(x))).length, nBelum = I.L.filter((x) => (!x.ada || kosK(x)) && !putus(I, x) && I.U[x.n].tier !== 'kunci').length; const nL = rvPelN(I), ada = nBaru || nUbah || nL; if (!ada && (diHP2() || I.doc === '*')) return '';
   return '<section class="card pad kv-simpan"><span>' + (ada ? '<b>' + [nBaru && nBaru + ' baru', nUbah && nUbah + ' diubah', nL && nL + ' dilengkapi'].filter(Boolean).join(' · ') + '</b>' : '<b class="t-muted">Belum ada perubahan</b>') + '<span class="t-muted"> · ' + nBelum + ' baris perlu dipilih kategorinya' + (I.ids.length > 1 ? ' (semua koran di sesi ini)' : '') + '</span></span>' +
     '<span class="kv-kanan"><button class="btn" data-a="rvBatal"' + (nBaru || nUbah ? '' : ' disabled') + '>Batalkan perubahan</button><button class="btn pri" data-a="rvSimpan"' + (ada ? '' : ' disabled') + '>✓ ' + (nUbah && !nBaru && !nL ? 'Update ' + nUbah : ada ? 'Simpan ' + (nBaru + nUbah + nL) : 'Simpan') + '</button></span></section>';
 }

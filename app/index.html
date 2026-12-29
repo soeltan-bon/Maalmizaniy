@@ -2601,6 +2601,8 @@ html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,
 #app tr:has(.pkpop)>td{z-index:60}#app .kvq-hh:has(.pkpop){z-index:60}
 #app .pkpop .pkfoot{flex-wrap:wrap}#app .pkpop .pkfoot>.t-faint{min-width:0;white-space:normal}#app .pkpop .kv4-pkh input{flex:0 1 210px;min-width:0}
 #app .kv3-lktb .btn.kvk-btn{width:auto;min-width:0;padding:0 10px;margin-right:0;white-space:nowrap}
+#app .kvp-ht{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600}#app .kvp-ht i{font-style:normal;opacity:.6}#app .kvp-hb{font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+#app .kvp-tunggu .kvp-hr>div:last-child>*{width:auto!important;max-width:100%!important;display:inline-flex}#app section.kvp-tunggu:not(.card){margin-top:20px}#app section.kvp-tunggu:not(.card)>.kvp-p{margin:4px 0 12px}
 </style>
 </head>
 <body>
@@ -5299,11 +5301,19 @@ KVB.petaPindah = function (D) {
 /* lokapasar: satu catatan bank ("SHOPEE …") dipakai untuk barang apa saja → keputusan lama TIDAK boleh menular ke belanja berikutnya.
    Aturan kata kunci di sheet Merchant (dibuat sadar oleh pengguna) tetap berlaku. */
 KVB.LOKAPASAR = ATURAN.RE.LOKAPASAR;
+/* belanja kartu yang tercatat pindah ke rekening bank/kartu, padahal koran rekening itu sudah mencakup tanggalnya dan tidak punya baris masuk yang pas.
+   Biasanya menular dari riwayat catatan bank yang mirip. Hasil: Set kvId. Tidak dipakai mengajari klasifikasi. */
+KVB.lawanLengkap = (D, akun, tgl) => { const a = D.akunBy[akun], s = new Date(Date.parse(tgl + 'T00:00:00Z') + 4 * 864e5).toISOString().slice(0, 10); return !!a && ['bank', 'kartu'].includes(a.jenis) && KVT.tercakup(D, akun, tgl) && KVT.tercakup(D, akun, s); };
+KVB.nyasar = function (D) {
+  if (D._kvbNy) return D._kvbNy; const PP = KVB.petaPindah(D), T = KVB.tertaut(D), S = new Set();
+  D.trx.forEach((t) => { if (!t.pindah || !t.kvId || t.pos !== 'Keluar' || (D.akunBy[t.akun] || {}).jenis !== 'kartu' || (T[t.kvId] || []).length !== 1) return; const p = PP[t.kvId]; if ((!p || p.status === 'tidak-ketemu') && KVB.lawanLengkap(D, t.akunPindah, t.tgl)) S.add(t.kvId); });
+  return (D._kvbNy = S);
+};
 /* klasifikasi: keputusan pindah dari KV.pindah dipasang lebih dulu, sisanya oleh mesin v8.6 */
 KVB.klasifikasi = function (D, L, pemilik) {
   IMPOR.pemilik = pemilik || [];
   // riwayat = transaksi sebelum koran pertama + transaksi buatan uji; salinan lama di periode koran tidak ikut (ujinya jujur, tidak "menyontek")
-  const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => (P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) && (t.pindah || !KVB.LOKAPASAR.test(t.cb || '')) && !KVM.tanpaKat(D, t)) });
+  const P0 = KVB.pisah(D), NY = KVB.nyasar(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => !(t.kvId && NY.has(t.kvId)) && (P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) && (t.pindah || !KVB.LOKAPASAR.test(t.cb || '')) && !KVM.tanpaKat(D, t)) });
   const PP = KVB.petaPindah(D), T = KVB.tertaut(D), diL = {}, pre = {}, pakaiT = {};
   L.forEach((x) => { diL[x.kvId] = x; });
   // sudah dicatat manual (menu Transaksi): akun, arah, nominal sama, ≤ 3 hari → ditautkan; kategori & keterangan pengguna tetap
@@ -5337,6 +5347,10 @@ KVB.klasifikasi = function (D, L, pemilik) {
     else pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'catatan bank menyebut ' + lawan + ', tetapi barisnya tidak ada di koran ' + lawan });
   });
   const U = IMPOR.klasifikasi(Dk, L, pre);
+  // riwayat berkata "pindah ke X", tetapi koran X sudah lengkap di tanggal itu dan pasangannya tidak ada: jangan diputuskan sendiri. Baris keluar di kartu = belanja, kategorinya dipilih
+  L.forEach((x) => { const u = U[x.n]; if (!u || pre[x.n] || u.jenis !== 'Pindah' || !['riwayat', 'ragu'].includes(u.tier) || !u.akunPindah || PP[x.kvId] || !KVB.lawanLengkap(D, u.akunPindah, x.tgl)) return;
+    const why = 'catatan bank yang mirip pernah dicatat pindah ' + (x.pos === 'Keluar' ? 'ke ' : 'dari ') + u.akunPindah + ', tetapi di koran ' + u.akunPindah + ' tidak ada baris yang pas';
+    if (x.pos === 'Keluar' && (D.akunBy[x.akun] || {}).jenis === 'kartu') U[x.n] = { tier: 'ragu', jenis: x.pos, angId: '', merch: MZ.kanonMerchant(D, IMPOR.namaTebak(x.cb)), why }; else Object.assign(u, { tier: 'ragu', why }); });
   L.forEach((x) => { const u = U[x.n]; if (u && u.tier === 'ragu' && !u.angId && u.jenis !== 'Pindah' && KVB.LOKAPASAR.test(x.cb)) u.why = 'belanja online: isinya berbeda-beda — pilih subjeknya, lalu lengkapi dari CSV'; });
   // top up GoPay ke nomor orang lain = pengeluaran, bukan pindah ke GoPay sendiri (v8.6: "keluarga")
   const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(D.konv, G) : '';
@@ -6899,6 +6913,7 @@ KVS.ringkas = function (D, s) {
     'pindah dari koran: lengkap ' + P.filter((p) => p.status === 'lengkap').length + ' · menunggu ' + P.filter((p) => p.status === 'menunggu').length + ' · tidak ketemu ' + P.filter((p) => p.status === 'tidak-ketemu').length,
     'susun: sementara dibuang ' + s.info.sem + (s.info.semKunci ? ' (+' + s.info.semKunci + ' di bulan terkunci)' : '') + ' · disambungkan ' + s.info.pasang + ' (diubah jadi pindah ' + s.info.ganti + ') · dibayar terpisah ' + (s.info.pecah || 0) + ' · gabungan ' + (s.info.gabung || 0) + ' · sisi tampungan ' + s.info.sisi + ' · samakan ' + s.info.samakan,
     'perlu diputuskan: ' + s.sisa.length + (s.sisa.length ? ' (' + Object.entries(sb).map(([k, v]) => k + ' ' + v).join(', ') + ')' : ''),
+    'belanja kartu tercatat pindah (tanpa pasangan): ' + KVB.nyasar(D).size,
     'kartu bayar langsung tapi tercatat pindah: gojek/gopay ' + (kt.gojek || 0) + ' · toko online ' + (kt.toko || 0),
     (() => { const q = KVB.antrean(D, {}), U = q.L.length ? KVB.klasifikasi(D, q.L, []) : {}, n = {}, al = {}; q.L.forEach((x) => { const u = U[x.n] || {}; n[u.tier || '?'] = (n[u.tier || '?'] || 0) + 1; if (u.tier === 'ragu') { const k = KVC.GOJ_RE.test(x.cb) ? 'gojek' : KVC.TOKO_RE.test(x.cb) ? 'toko' : /koran|pindah|pasangan/i.test(u.why || '') ? 'pindah' : /riwayat|baru|kata kunci/i.test(u.why || '') ? 'merchant baru' : 'lain'; al[k] = (al[k] || 0) + 1; } });
       return 'belum dikategorikan per alasan: ' + (Object.entries(n).map(([k, v]) => k + ' ' + v).join(', ') || '-') + (Object.keys(al).length ? ' · ragu: ' + Object.entries(al).map(([k, v]) => k + ' ' + v).join(', ') : '') + ' · bulan: ' + new Set(q.L.map((x) => x.rekon)).size; })(),
@@ -8940,7 +8955,7 @@ JALUR.MAKS = 6;   // pengaman: langkah sesudah idempoten, jadi biasanya selesai 
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz6", localStorage "mz6.*". */
 'use strict';
-const BUILD = 'MZ:tahapD-20261229a';
+const BUILD = 'MZ:tahapD-20261229b';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -10374,7 +10389,7 @@ function kDariTrx(tt, x) {
   if (KVM.tanpaKat(S.D, t)) return null;   // tersimpan tanpa kategori = belum dikategorikan
   return { jenis: x.pos, angId: t.angId, merch: t.merch || '', merchId: t.merchId || '' };
 }
-const kosK = (x) => !!x.ada && x.ada.some((t) => KVM.tanpaKat(S.D, t));
+const kosK = (x) => !!x.ada && !!x.ulang || !!x.ada && x.ada.some((t) => KVM.tanpaKat(S.D, t));
 const tandaK = (k) => (!k ? '' : nilaiK(k) + (k.jenis === 'Pindah' ? '~' + (k.angId || '') : '') + '|' + MZ.norm(k.merch || '') + (k.jenis === 'pecah' ? '|' + k.bagian.map((b) => b.angId + ':' + b.jml).join(',') : '') + (k.ulang ? '|ulang' : ''));
 function rvMulai(ids, opsi) {
   const D = S.D; ids = [...new Set(ids)].filter((id) => D.konv.some((k) => k.doc === id)); if (!ids.length) { pesan('Koran tidak ditemukan.', true); return false; }
@@ -10385,8 +10400,8 @@ function rvMulai(ids, opsi) {
   const K = {}, K0 = {}, U = {};
   L.forEach((x) => { const tt = T[x.kvId] || []; if (!tt.length) return; x.ada = tt; K0[x.n] = kDariTrx(tt, x); K[x.n] = JSON.parse(JSON.stringify(K0[x.n])); U[x.n] = { tier: 'ada', merch: (K0[x.n] ? K0[x.n].merch : tt[0].merch) || '' }; });
   // tersimpan tanpa kategori: usulannya langsung dipasang (belum disimpan), seperti baris baru
-  const Lk = L.filter((x) => x.ada && x.ada.length === 1 && !K0[x.n] && !KV.terkunci(D, x.akun, x.rekon));
-  if (Lk.length) { const Uk = KVB.klasifikasi(D, Lk.map((x) => Object.assign({}, x, { ada: undefined, nm: x.ada && x.ada[0] ? x.ada[0].merch || '' : '' })), pemilikCfg()); Lk.forEach((x) => { const u = Uk[x.n]; if (!u || u.tier === 'ragu' || u.tier === 'tautkan') return; U[x.n] = u; K[x.n] = Object.assign({}, u); }); }
+  const NY = (opsi || {}).ulang ? KVB.nyasar(D) : new Set(), Lk = L.filter((x) => x.ada && x.ada.length === 1 && (!K0[x.n] || NY.has(x.kvId)) && !KV.terkunci(D, x.akun, x.rekon));
+  if (Lk.length) { const Uk = KVB.klasifikasi(D, Lk.map((x) => Object.assign({}, x, { ada: undefined, nm: x.ada && x.ada[0] ? x.ada[0].merch || '' : '' })), pemilikCfg()); Lk.forEach((x) => { const u = Uk[x.n]; if (K0[x.n]) { x.ulang = 1; K[x.n] = null; if (u) U[x.n] = u; } if (!u || u.tier === 'ragu' || u.tier === 'tautkan') return; U[x.n] = u; K[x.n] = Object.assign({}, u); }); }
   L.forEach((x) => { if (x.ada && !K[x.n]) delete K[x.n]; });
   const Lb = L.filter((x) => !x.ada && !KV.terkunci(D, x.akun, x.rekon));
   if (Lb.length) { const Ub = KVB.klasifikasi(D, Lb, pemilikCfg()); Lb.forEach((x) => { U[x.n] = Ub[x.n]; if (Ub[x.n].tier !== 'ragu') K[x.n] = Object.assign({}, Ub[x.n]); }); }
@@ -10400,7 +10415,7 @@ function rvMulai(ids, opsi) {
   G.forEach((g) => { g.pd = g.rows.every((n) => K[n] && (K[n].jenis === 'Pindah' || K[n].jenis === 'tautkan')); });
   G.forEach((g) => g.rows.sort((p, q) => L[p].tgl.localeCompare(L[q].tgl) || p - q));
   const o = opsi || {};
-  S.trx = { L, U, K, K0, G, ids, doc: o.doc && (ids.includes(o.doc) || (o.doc === '*' && ids.length > 1)) ? o.doc : ids[0], saring: '', sentuh: {}, kata: {}, aturanOff: {}, merchBaru: {}, D, kvcV: kvcVer(), K1: JSON.parse(JSON.stringify(K)) };
+  S.trx = { L, U, K, K0, G, ids, doc: o.doc && (ids.includes(o.doc) || (o.doc === '*' && ids.length > 1)) ? o.doc : ids[0], saring: '', ulang: !!o.ulang, sentuh: {}, kata: {}, aturanOff: {}, merchBaru: {}, D, kvcV: kvcVer(), K1: JSON.parse(JSON.stringify(K)) };
   rvPasangDraf(S.trx);
   if (S.rfIds !== ids.join()) { S.rfIds = ids.join(); S.rf = null; } S.tSelR = new Set(); S.tM = null; if (S.rU != null && !L.some((x) => x.n === S.rU)) S.rU = null;   // koran lain = saringan mulai dari awal
   S.dokLagi = false; S.pk = null; rvPeriode();
@@ -10444,7 +10459,7 @@ const pillStatus = (a, k, o, w) => badge(k === 'kunci' ? IK.kunci : STK[k][0], S
 function vStatusKoran() { const R = statusKoran(''), K = ['kat', 'pindah', 'koran', 'tunggu', 'siap'].filter((k) => R[k]); return K.length ? '<section class="kvi-stk"><span>Semua bulan</span>' + K.map((k) => pillStatus('', k, R[k])).join('') + '</section>' : ''; }
 const vTabDok = (I, hit) => { const satu = new Set(I.ids.map((id) => (X.docs.find((z) => z.id === id) || {}).akun)).size === 1; return '<span class="kv-seg kv3-docs"><button class="' + (I.doc === '*' ? 'on' : '') + '" data-a="rvDoc" data-v="*">Semua bulan</button>' + I.ids.map((id) => { const x = X.docs.find((z) => z.id === id) || {}, nb = hit(id); return '<button class="' + (id === I.doc ? 'on' : '') + '" data-a="rvDoc" data-v="' + esc(id) + '">' + esc((satu ? '' : (x.akun || id) + ' · ') + MZ.ymLabel(x.rekon || '', 1)) + (nb ? ' <b class="t-warn">' + nb + '</b>' : '') + '</button>'; }).join('') + '</span>'; };
 function vSimpanRv(I) {
-  const nBaru = I.L.filter((x) => !x.ada && putus(I, x) && I.K[x.n].jenis !== 'lewati').length, nUbah = I.L.filter((x) => x.ada && (tandaK(I.K[x.n]) !== tandaK(I.K0[x.n]) || rvUbahM(x))).length, nBelum = I.L.filter((x) => (!x.ada || kosK(x)) && !putus(I, x) && I.U[x.n].tier !== 'kunci').length; const nL = rvPelN(I), ada = nBaru || nUbah || nL; if (!ada && (diHP2() || I.doc === '*')) return '';
+  const nBaru = I.L.filter((x) => !x.ada && putus(I, x) && I.K[x.n].jenis !== 'lewati').length, nUbah = I.L.filter((x) => x.ada && ((putus(I, x) && tandaK(I.K[x.n]) !== tandaK(I.K0[x.n])) || rvUbahM(x))).length, nBelum = I.L.filter((x) => (!x.ada || kosK(x)) && !putus(I, x) && I.U[x.n].tier !== 'kunci').length; const nL = rvPelN(I), ada = nBaru || nUbah || nL; if (!ada && (diHP2() || I.doc === '*')) return '';
   return '<section class="card pad kv-simpan"><span>' + (ada ? '<b>' + [nBaru && nBaru + ' baru', nUbah && nUbah + ' diubah', nL && nL + ' dilengkapi'].filter(Boolean).join(' · ') + '</b>' : '<b class="t-muted">Belum ada perubahan</b>') + '<span class="t-muted"> · ' + nBelum + ' baris perlu dipilih kategorinya' + (I.ids.length > 1 ? ' (semua koran di sesi ini)' : '') + '</span></span>' +
     '<span class="kv-kanan"><button class="btn" data-a="rvBatal"' + (nBaru || nUbah ? '' : ' disabled') + '>Batalkan perubahan</button><button class="btn pri" data-a="rvSimpan"' + (ada ? '' : ' disabled') + '>✓ ' + (nUbah && !nBaru && !nL ? 'Update ' + nUbah : ada ? 'Simpan ' + (nBaru + nUbah + nL) : 'Simpan') + '</button></span></section>';
 }
@@ -12083,7 +12098,7 @@ function vPindah() {
     B.sisa.forEach((s) => { const t = s.t, k = brGk(s); (G[k] = G[k] || []).push(s); });
     h += '<h2 class="kvp-j">' + B.sisa.length + ' pindah belum ketemu pasangannya</h2><p class="kvp-p t-muted kvp-jp">Kalau memang pindah: pasangkan dengan baris di koran lawannya (boleh lebih dari satu baris). Kalau ternyata bukan pindah: pilih kategorinya.</p>';
     Object.entries(G).forEach(([k, L]) => { const t = L[0].t, bisa = L.filter((s) => !s.kunci), um = L.find((s) => brUmum(s)), umum = um ? um.sebab : '';
-      h += '<section class="kvp-g"><div class="kvp-gh">' + logoAkun(t.akun, 28) + '<b>' + brArah(t) + '</b><span class="t-muted">' + L.length + ' baris' + (L[0].sebab === 'nomor' ? ' · ke ' + esc(S.mask ? '•••' : L[0].nomorLain) : L[0].sebab === 'kartu' ? ' · GoPay/Gojek dibayar langsung' : '') + '</span></div>' + (um ? '<p class="kvp-p t-muted">' + brUmum(um) + (umum === 'kartu' ? ' Kalau punya PDF riwayat Gojek, kategori dan keterangannya bisa diisi otomatis' + (diHP2() ? ' di Pelengkap (laptop/iPad).' : ': <button class="kv4-link kvt-link" data-a="ke" data-v="pelengkap">buka Pelengkap ›</button>') : '') + '</p>' : '') + (umum === 'kartu' && bisa.length ? '<div class="kvp-gp"><button class="btn pri" data-a="drSemua" data-v="' + esc(bisa.map((z) => z.t.kvId).join('|')) + '">Catat ' + bisa.length + ' sebagai Belum dirinci</button></div>' : '') + (bisa.length > 1 ? '<div class="kvp-gp">' + pemilih('brGrup', k, t.pos, '', t.akun, 'full', 'pecah', 'Satu kategori untuk semua ' + bisa.length + ' baris') + '</div>' : '') + brDaftar(L, umum) + '</section>'; });
+      h += '<section class="kvp-g"><div class="kvp-gh">' + logoAkun(t.akun, 28) + '<b>' + brArah(t) + '</b><span class="t-muted">' + L.length + ' baris' + (L[0].sebab === 'nomor' ? ' · ke ' + esc(S.mask ? '•••' : L[0].nomorLain) : L[0].sebab === 'kartu' ? ' · GoPay/Gojek dibayar langsung' : '') + '</span></div>' + (um ? '<p class="kvp-p t-muted">' + brUmum(um) + (umum === 'kartu' ? ' Kalau punya PDF riwayat Gojek, kategori dan keterangannya bisa diisi otomatis' + (diHP2() ? ' di Pelengkap (laptop/iPad).' : ': <button class="kv4-link kvt-link" data-a="ke" data-v="pelengkap">buka Pelengkap ›</button>') : '') + '</p>' : '') + (umum === 'kartu' && bisa.length ? '<div class="kvp-gp"><button class="btn pri" data-a="drSemua" data-v="' + esc(bisa.map((z) => z.t.kvId).join('|')) + '">Catat ' + bisa.length + ' sebagai Belum dirinci</button></div>' : '') + (() => { const NY = KVB.nyasar(S.D), U = bisa.filter((z) => NY.has(z.t.kvId)); return U.length ? '<p class="kvp-p t-muted">Uang keluar di kartu biasanya belanja. Kemungkinan baris ini ikut tercatat pindah karena catatan banknya mirip.</p><div class="kvp-gp"><button class="btn pri" data-a="brUlang" data-v="' + esc(k) + '">Kategorikan ulang ' + U.length + ' baris</button></div>' : ''; })() + (bisa.length > 1 ? '<div class="kvp-gp">' + pemilih('brGrup', k, t.pos, '', t.akun, 'full', 'pecah', 'Satu kategori untuk semua ' + bisa.length + ' baris') + '</div>' : '') + brDaftar(L, umum) + '</section>'; });
   }
   return h + vTungguP(tunggu) + '<div class="kvp-kaki">' + salin + '</div></div>';
 }
@@ -12107,6 +12122,9 @@ function brPilih(key, n, v) {
 }
 Object.assign(A, {
   async brBuka() { rvDraf(); if (S.tU && !await tTinggalkan()) return; ke('pindah'); window.scrollTo(0, 0); },
+  /* buka barisnya di Kategorikan dengan usulan kategori baru; belum ada yang tersimpan sampai Simpan */
+  brUlang(el) { if (rvTahan()) return pesan('Simpan dulu perubahan kategori di koran yang terbuka.', true); const NY = KVB.nyasar(S.D), kv = new Set(brs().sisa.filter((s) => !s.kunci && brGk(s) === el.dataset.v && NY.has(s.t.kvId)).map((s) => s.t.kvId)), ids = [...new Set([...kv].map((id) => (S.D.konvBy[id] || {}).doc).filter(Boolean))].sort();
+    if (!ids.length || !rvMulai(ids, { doc: ids.length > 1 ? '*' : ids[0], ulang: true })) return; const I = S.trx; I.saring = 'perlu'; I._sar = new Set(I.L.filter((x) => kv.has(x.kvId)).map((x) => x.n)); ke('review'); window.scrollTo(0, 0); const n = [...I._sar].filter((i) => I.K[i]).length; pesan(n + ' dari ' + kv.size + ' baris sudah ada usulan kategorinya. Cek, lengkapi sisanya, lalu Simpan.'); },
   brLihat() { S.brSemua = !S.brSemua; },
   brCari(el) { S.brCari = el.dataset.v || null; S.brPil = []; },
   brCo(el) { const id = el.dataset.v, p = S.brPil = S.brPil || []; const i = p.indexOf(id); if (i >= 0) p.splice(i, 1); else p.push(id); },
@@ -12133,6 +12151,8 @@ Object.assign(A, {
 function vTungguP(L) {
   if (!L.length) return ''; const D = S.D;
   const R = L.map((p) => { const k = p.kKeluar || p.kMasuk, t = k && D.trx.find((x) => x.kvId === k.id), lawan = p.kKeluar ? p.ke : p.dari; return { p, k, t, lawan }; }).sort((a, b) => (a.k ? a.k.tgl : '').localeCompare(b.k ? b.k.tgl : ''));
+  // HP: kartu bertumpuk seperti daftar di atasnya; tabel lima kolom tidak muat
+  if (diHP2()) return '<section class="kvp-tunggu"><h2 class="kvp-j">' + L.length + ' pindah menunggu koran</h2><p class="kvp-p t-muted">Tersambung sendiri saat koran akun lawannya diimpor.</p><div class="card kvp-hl">' + R.map(({ p, k, t, lawan }) => '<div class="kvp-hr"' + (t ? ' data-a="tBuka" data-v="' + esc(t.id) + '" role="button" tabindex="0"' : '') + '><div class="kvr-a"><span class="t-muted">' + (k ? esc(MZ.tglLabel(k.tgl)) : '—') + '</span><b class="num">' + rp(p.jml) + '</b></div><div class="kvp-ht">' + logoAkun(p.dari, 22) + '<span>' + esc(p.dari) + '</span><i>→</i>' + logoAkun(p.ke, 22) + '<span>' + esc(p.ke) + '</span></div><div class="kvp-hb t-muted">' + esc(k ? KV.rapi(k.cb) : '') + '</div><div>' + badge('◷', 'koran ' + lawan, 'kuning', '', '', 1) + '</div></div>').join('') + '</div></section>';
   return '<section class="card kvp-tunggu"><div class="ch kv-ch"><b>Menunggu koran</b><span class="t-muted">' + L.length + ' pindah · tersambung sendiri saat koran akun lawannya diimpor</span></div><div class="tbsc"><table class="tb kv3-ktb"><colgroup><col style="width:96px"><col style="width:26%"><col style="width:150px"><col><col style="width:190px"></colgroup><thead><tr><th>Tgl</th><th>Dari → ke</th><th class="r">Jumlah</th><th>Catatan bank</th><th>Menunggu</th></tr></thead><tbody>' +
     R.map(({ p, k, t, lawan }) => '<tr class="' + (t ? 'click ' : '') + 'kvt-r"' + (t ? ' data-a="tBuka" data-v="' + esc(t.id) + '"' : '') + '><td>' + (k ? tglPendek(k.tgl) : '—') + '</td><td><span class="kvt-ak">' + logoAkun(p.dari, 22) + '<span>' + esc(p.dari) + '</span><i>→</i>' + logoAkun(p.ke, 22) + '<span>' + esc(p.ke) + '</span></span></td><td class="r num">' + rp(p.jml) + '</td><td class="kvp-cbw">' + esc(k ? KV.rapi(k.cb) : '') + '</td><td>' + badge('◷', 'koran ' + lawan, 'kuning', '', '', 1) + '</td></tr>').join('') + '</tbody></table></div></section>';
 }

@@ -75,11 +75,19 @@ KVB.petaPindah = function (D) {
 /* lokapasar: satu catatan bank ("SHOPEE …") dipakai untuk barang apa saja → keputusan lama TIDAK boleh menular ke belanja berikutnya.
    Aturan kata kunci di sheet Merchant (dibuat sadar oleh pengguna) tetap berlaku. */
 KVB.LOKAPASAR = ATURAN.RE.LOKAPASAR;
+/* belanja kartu yang tercatat pindah ke rekening bank/kartu, padahal koran rekening itu sudah mencakup tanggalnya dan tidak punya baris masuk yang pas.
+   Biasanya menular dari riwayat catatan bank yang mirip. Hasil: Set kvId. Tidak dipakai mengajari klasifikasi. */
+KVB.lawanLengkap = (D, akun, tgl) => { const a = D.akunBy[akun], s = new Date(Date.parse(tgl + 'T00:00:00Z') + 4 * 864e5).toISOString().slice(0, 10); return !!a && ['bank', 'kartu'].includes(a.jenis) && KVT.tercakup(D, akun, tgl) && KVT.tercakup(D, akun, s); };
+KVB.nyasar = function (D) {
+  if (D._kvbNy) return D._kvbNy; const PP = KVB.petaPindah(D), T = KVB.tertaut(D), S = new Set();
+  D.trx.forEach((t) => { if (!t.pindah || !t.kvId || t.pos !== 'Keluar' || (D.akunBy[t.akun] || {}).jenis !== 'kartu' || (T[t.kvId] || []).length !== 1) return; const p = PP[t.kvId]; if ((!p || p.status === 'tidak-ketemu') && KVB.lawanLengkap(D, t.akunPindah, t.tgl)) S.add(t.kvId); });
+  return (D._kvbNy = S);
+};
 /* klasifikasi: keputusan pindah dari KV.pindah dipasang lebih dulu, sisanya oleh mesin v8.6 */
 KVB.klasifikasi = function (D, L, pemilik) {
   IMPOR.pemilik = pemilik || [];
   // riwayat = transaksi sebelum koran pertama + transaksi buatan uji; salinan lama di periode koran tidak ikut (ujinya jujur, tidak "menyontek")
-  const P0 = KVB.pisah(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => (P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) && (t.pindah || !KVB.LOKAPASAR.test(t.cb || '')) && !KVM.tanpaKat(D, t)) });
+  const P0 = KVB.pisah(D), NY = KVB.nyasar(D), Dk = Object.assign({}, D, { trx: D.trx.filter((t) => !(t.kvId && NY.has(t.kvId)) && (P0.uji.has(t.id) || (P0.batas && t.tgl && t.tgl < P0.batas)) && (t.pindah || !KVB.LOKAPASAR.test(t.cb || '')) && !KVM.tanpaKat(D, t)) });
   const PP = KVB.petaPindah(D), T = KVB.tertaut(D), diL = {}, pre = {}, pakaiT = {};
   L.forEach((x) => { diL[x.kvId] = x; });
   // sudah dicatat manual (menu Transaksi): akun, arah, nominal sama, ≤ 3 hari → ditautkan; kategori & keterangan pengguna tetap
@@ -113,6 +121,10 @@ KVB.klasifikasi = function (D, L, pemilik) {
     else pre[x.n] = Object.assign(dasar, { tier: 'ragu', why: 'catatan bank menyebut ' + lawan + ', tetapi barisnya tidak ada di koran ' + lawan });
   });
   const U = IMPOR.klasifikasi(Dk, L, pre);
+  // riwayat berkata "pindah ke X", tetapi koran X sudah lengkap di tanggal itu dan pasangannya tidak ada: jangan diputuskan sendiri. Baris keluar di kartu = belanja, kategorinya dipilih
+  L.forEach((x) => { const u = U[x.n]; if (!u || pre[x.n] || u.jenis !== 'Pindah' || !['riwayat', 'ragu'].includes(u.tier) || !u.akunPindah || PP[x.kvId] || !KVB.lawanLengkap(D, u.akunPindah, x.tgl)) return;
+    const why = 'catatan bank yang mirip pernah dicatat pindah ' + (x.pos === 'Keluar' ? 'ke ' : 'dari ') + u.akunPindah + ', tetapi di koran ' + u.akunPindah + ' tidak ada baris yang pas';
+    if (x.pos === 'Keluar' && (D.akunBy[x.akun] || {}).jenis === 'kartu') U[x.n] = { tier: 'ragu', jenis: x.pos, angId: '', merch: MZ.kanonMerchant(D, IMPOR.namaTebak(x.cb)), why }; else Object.assign(u, { tier: 'ragu', why }); });
   L.forEach((x) => { const u = U[x.n]; if (u && u.tier === 'ragu' && !u.angId && u.jenis !== 'Pindah' && KVB.LOKAPASAR.test(x.cb)) u.why = 'belanja online: isinya berbeda-beda — pilih subjeknya, lalu lengkapi dari CSV'; });
   // top up GoPay ke nomor orang lain = pengeluaran, bukan pindah ke GoPay sendiri (v8.6: "keluarga")
   const G = KV.akunGopay(D), nomG = G ? KV.nomorGopay(D.konv, G) : '';
