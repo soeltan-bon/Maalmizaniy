@@ -114,3 +114,13 @@ function keStrukturX(r) {
   Object.keys(H).forEach((n) => { const h = r.values[n][0]; o.values[n] = [H[n].slice()].concat(r.values[n].slice(1).map((b) => H[n].map((k) => { const i = h.indexOf(k); return n === 'Anggaran' && k === 'Tahun' ? 2026 : i < 0 || b[i] == null ? '' : b[i]; }))); });
   return o;
 }
+/* Transaksi › Rincian: belanja Shopee rekaan (kartu) di bulan anggaran berjalan & bulan sebelumnya; sebagian sudah berkategori */
+function rincianRekaan() {
+  S.raw = rekaanMZ(); hitung(); const V = S.raw.values.Transaksi, K = S.raw.values.Konversi, ht = V[0], hk = K[0], t0 = S.D.trx.find((t) => t.kvId && /GOJEK/.test(t.cb)), ym = KV.ymAng(MZ.hariIni()), dr = KVC.angDr(S.D, 'toko');
+  const A = S.raw.values.Anggaran; if (!A.some((r) => r[0] === dr.id)) A.push(A[0].map((h) => ({ 'Anggaran Id': dr.id, Pos: 'Keluar', Kategori: dr.kat, Subkategori: dr.sub, Subjek: dr.subj, Kelompok: 'Biasa' })[h] || ''));
+  const b0 = V.find((r) => r[0] === t0.id), k0 = K.find((r) => r.includes(t0.kvId)), isi = (ang, n, h, jml, m) => { const tgl = MZ.ymAdd(m, 0), g = ang ? S.D.angBy[ang] : dr, id = 'SHP-' + n, kv = t0.kvId.replace(/-[^-]*$/, '') + '-S' + n, d = tgl.slice(0, 4) + '-' + tgl.slice(4) + '-' + String(h).padStart(2, '0');
+    const o = { Id: id, Tanggal: d, 'Bulan Rekon': MZ.ymOfTgl(d), 'Bulan Transaksi': KV.ymTetap(d), 'Anggaran Id': g.id, Pos: 'Keluar', Kategori: g.kat, Subkategori: g.sub, Subjek: g.subj, Objek: g.obj || '', Kelompok: g.kel, Merchant: '', 'Merchant Id': '', Keterangan: ang ? 'sudah dirinci rekaan' : '', Jumlah: jml, 'Jumlah Bersih': jml, 'Biaya Transfer': 0, 'Konversi Item Id': kv, 'Catatan Bank': 'SHOPEE.CO.ID JAKARTA ID' };
+    V.push(ht.map((x, i) => (o[x] != null ? o[x] : b0[i]))); K.push(hk.map((x, i) => (k0[i] === t0.kvId ? kv : x === 'Tanggal' ? d : x === 'Debet' ? jml : x === 'Kredit' ? 0 : x === 'Catatan Bank' ? o['Catatan Bank'] : k0[i]))); };
+  [['', 1, 3, 101500], ['', 2, 7, 350000], ['A08', 3, 12, 189000], ['', 4, 15, 400000], ['', 5, 16, 75000], ['', 6, 17, 75000]].forEach((x) => isi(...x, ym)); isi('', 7, 9, 52000, MZ.ymAdd(ym, -1)); isi('A02', 8, 11, 61000, MZ.ymAdd(ym, -1));
+  S.raw = Object.assign({}, S.raw); S.rin = null; hitung(); keRincian(ym); render(); return ym;
+}

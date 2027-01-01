@@ -143,9 +143,10 @@ KVM.tebakNama = function (D, nama, cb, pos) {
 /* baris yang masih ragu sesudah semua aturan: nama merchant, lalu tebakan. x.nm = merchant yang sudah tersimpan di baris itu */
 KVM.lengkapiUsul = function (D, L, U, pre) {
   L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || pre[x.n] || u.jenis === 'Pindah' || u.jenis === 'tautkan' || KVB.LOKAPASAR.test(x.cb) || KVC.TOKO_RE.test(x.cb) || KVC.GOJ_RE.test(x.cb) || KV.TOPUP_GOPAY.test(x.cb) || /nominalnya di luar batas/.test(u.why || '')) { if (u && x.nm && !u.merch) u.merch = x.nm; return; }
-    const nm = x.nm || u.merch || '', o = KVM.dariMerchant(D, nm, x.pos, x.cb);
-    if (o && (o.kuat || !u.angId)) { const dulu = 'merchant ' + o.nama + ' sebelumnya ' + (D.angBy[o.angId] || {}).subj + ' ' + o.n + (o.n === o.tot ? '×' : ' dari ' + o.tot + '×'); if (o.kuat) Object.assign(u, { tier: 'riwayat', jenis: x.pos, angId: o.angId, merch: x.nm || o.nama, merchId: o.merchId || '', why: dulu }); else Object.assign(u, { angId: o.angId, merch: nm || o.nama, why: dulu + ' — pilih kategorinya' }); return; }
-    if (x.nm) u.merch = x.nm; if (u.angId) return; const t = KVM.tebakNama(D, nm, x.cb, x.pos); if (t) Object.assign(u, { tier: 'tebak', jenis: x.pos, angId: t.angId, merch: nm, merchId: KVT.idMerch(D, nm, t.angId), why: 'tebakan dari "' + t.kata + '"' }); });
+    const nm = x.nm || u.merch || '', us = KVM.tebakNama(D, nm, x.cb, x.pos); if (us && !u.angId) { Object.assign(u, { tier: 'tebak', jenis: x.pos, angId: us.angId, merch: nm, merchId: KVT.idMerch(D, nm, us.angId), why: 'tebakan dari "' + us.kata + '"' }); return; }   // jenis usahanya sendiri dulu, baru kebiasaan
+    const o = KVM.dariMerchant(D, nm, x.pos, x.cb);
+    if (o && (o.kuat || !u.angId)) { const dulu = 'merchant ' + o.nama + ' sebelumnya ' + (D.angBy[o.angId] || {}).subj + ' ' + o.n + (o.n === o.tot ? '×' : ' dari ' + o.tot + '×'); if (o.kuat && o.n === o.tot) Object.assign(u, { tier: 'riwayat', jenis: x.pos, angId: o.angId, merch: x.nm || o.nama, merchId: o.merchId || '', why: dulu }); else Object.assign(u, { angId: o.angId, merch: nm || o.nama, why: dulu + ' — pilih kategorinya' }); return; }
+    if (x.nm) u.merch = x.nm; });
 };
 /* transaksi tersimpan yang kategorinya kosong atau kodenya tidak ada di Anggaran (bukan pindah) */
 KVM.tanpaKat = (D, t) => !t.pindah && !D.angBy[t.angId];

@@ -137,8 +137,8 @@ KVB.klasifikasi = function (D, L, pemilik) {
   L.forEach((x) => { const u = U[x.n]; if (u && !pre[x.n] && x.pos === 'Keluar' && u.jenis === 'Pindah' && KVC.TOKO_RE.test(x.cb) && !KVP.RE_MASUK.test(x.cb) && (D.akunBy[u.akunPindah] || {}).jenis === 'tampungan' && !D.koranAkun[u.akunPindah])
     U[x.n] = KVB.dr(D, x); });
   // aturan berbatas nominal (mis. "ke 461 nama-<=20rb"): di dalam batas = menang atas riwayat & tebakan pindah yang belum punya pasangan; di luar batas = riwayat dari aturan itu tidak dipakai
-  const B = KVM.aturan(D).filter((m) => m.batas && m.kata.length >= 3 && D.angBy[m.angId] && !MZ.isPindahKat(D.angBy[m.angId].kat)).sort((p, q) => q.kata.length - p.kata.length);
-  if (B.length) L.forEach((x) => { const u = U[x.n]; if (!u || u.tier === 'tautkan' || u.pas != null || u.idPindah) return; const C = B.filter((m) => (!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)); if (!C.length) return;
+  const B = KVM.aturan(D).filter((m) => m.batas && m.kata.length >= 3 && KVR.jelas(m) && D.angBy[m.angId] && !MZ.isPindahKat(D.angBy[m.angId].kat)).sort((p, q) => q.kata.length - p.kata.length);
+  if (B.length) L.forEach((x) => { const u = U[x.n]; if (!u || u.tier === 'tautkan' || u.pas != null || u.idPindah || /^aturan bawaan/.test(u.why || '')) return; const C = B.filter((m) => (!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)); if (!C.length) return;
     const m = C.find((z) => KVM.dalamBatas(z, x.jml)); if (m) U[x.n] = { tier: 'aturan', jenis: x.pos, angId: m.angId, merch: m.nama, merchId: m.id, why: 'aturan "' + m.kk + '"' };
     else if (u.tier === 'riwayat' && C.some((z) => z.angId === u.angId)) U[x.n] = { tier: 'ragu', why: 'nominalnya di luar batas aturan "' + C[0].kk + '" — pilih kategorinya' }; });
   // tanpa riwayat & tanpa kata kunci: NAMA merchant sebagai kata kunci (kata utuh, ≥ 4 huruf), hanya bila merchant itu punya satu subjek yang ada
@@ -146,16 +146,16 @@ KVB.klasifikasi = function (D, L, pemilik) {
   L.forEach((x) => { const u = U[x.n]; if (!u || u.tier !== 'ragu' || u.angId || u.jenis === 'Pindah') return;
     const hit = N.filter((m) => (!m.arah || m.arah === x.pos) && IMPOR.cocokKata(m.kata, x.cb)).sort((p, q) => q.kata.length - p.kata.length)[0];
     if (hit) Object.assign(u, { tier: 'aturan', jenis: x.pos, angId: hit.angId, merch: hit.nama, merchId: hit.id, why: 'nama merchant "' + hit.nama + '"' }); });
-  // Gojek/GoPay & toko online yang masih ragu, dibayar dari kartu/bank: Belum dirinci (dirinci Pelengkap), bukan antrean review
-  L.forEach((x) => { const u = U[x.n]; if (u && u.tier === 'ragu' && !pre[x.n] && x.pos === 'Keluar' && (D.akunBy[x.akun] || {}).jenis !== 'tampungan' && (KVC.GOJ_RE.test(x.cb) || KVC.TOKO_RE.test(x.cb)) && !KV.TOPUP_GOPAY.test(x.cb) && !KVP.RE_MASUK.test(x.cb)) U[x.n] = KVB.dr(D, x); });
+  // perantara (Gojek/GoPay, toko online) dibayar dari kartu/bank: isinya tidak diketahui dari koran → Belum dirinci, dirinci di Transaksi › Rincian. Riwayat & merchant tidak dipakai
+  L.forEach((x) => { const u = U[x.n]; if (u && ['ragu', 'riwayat', 'tebak', 'aturan'].includes(u.tier) && !/^aturan "/.test(u.why || '') && !pre[x.n] && x.pos === 'Keluar' && (D.akunBy[x.akun] || {}).jenis !== 'tampungan' && (KVC.GOJ_RE.test(x.cb) || KVC.TOKO_RE.test(x.cb)) && !KV.TOPUP_GOPAY.test(x.cb) && !KVP.RE_MASUK.test(x.cb)) U[x.n] = KVB.dr(D, x); });
   // merchant ikut diisi dari kata kunci, walau kategorinya datang dari riwayat
-  L.forEach((x) => { const u = U[x.n]; if (!u || pre[x.n] || u.merch || x.nm || !['ragu', 'riwayat', 'aturan'].includes(u.tier)) return; const m = KVM.merchantDari(D, { cb: x.cb, pos: x.pos, jml: x.jml, angId: u.angId, pindah: u.jenis === 'Pindah' }); if (m) { u.merch = m.nama; u.merchId = m.id; } });
+  L.forEach((x) => { const u = U[x.n]; if (!u || pre[x.n] || u.merch || x.nm || !['ragu', 'riwayat', 'aturan', 'tebak'].includes(u.tier)) return; const m = KVM.merchantDari(D, { cb: x.cb, pos: x.pos, jml: x.jml, angId: u.angId, pindah: u.jenis === 'Pindah' }); if (m) { u.merch = m.nama; u.merchId = m.id; } });
   KVM.lengkapiUsul(D, L, U, pre);
   return U;
 };
 /* nama merchant yang aman dipakai sebagai kata kunci: ≥ 4 huruf, satu subjek, subjeknya ada di Anggaran */
 KVB.namaMerchant = function (D) {
-  const by = {}; D.merch.forEach((m) => { const k = MZ.norm(m.nama || ''); if (k.length < 4 || m.batas || /\d/.test(m.kata || '')) return; (by[k] = by[k] || []).push(m); });
+  const by = {}; D.merch.forEach((m) => { const k = MZ.norm(m.nama || ''); if (k.length < 4 || m.batas || /\d/.test(m.kata || '') || KVR.umum(k) || KVR.perantara(k)) return; (by[k] = by[k] || []).push(m); });
   return Object.keys(by).map((k) => { const L = by[k], ids = [...new Set(L.map((m) => m.angId).filter(Boolean))];
     return ids.length === 1 && D.angBy[ids[0]] ? { kata: k, angId: ids[0], nama: L[0].nama, id: L[0].id, arah: L.every((m) => m.arah && m.arah === L[0].arah) ? L[0].arah : '' } : null; }).filter(Boolean);
 };
@@ -178,7 +178,7 @@ const kvbUbah = (R, t, kolom, baru, alasan) => { const lama = kvbKolom(t)[kolom]
 
 /* rencana tulis Transaksi. K = keputusan per x.n (bentuk v8.6), U = usulan klasifikasi (untuk pasangan pindah di L) */
 /* belanja Gojek/toko online dari kartu/bank: "Belum dirinci" (bukan pindah ke tampungan, bukan antrean review) */
-KVB.dr = (D, x) => { const j = KVC.jenisDr(x.cb), a = KVC.angDr(D, j); return { tier: 'dirinci', jenis: 'Keluar', angId: a.id, drJ: j, merch: j === 'toko' ? '' : 'Gojek', why: (j === 'toko' ? 'belanja online' : 'Gojek/GoPay') + ' dibayar langsung — dirinci otomatis saat Pelengkap diunggah' }; };
+KVB.dr = (D, x) => { const j = KVC.jenisDr(x.cb), a = KVC.angDr(D, j); return { tier: 'dirinci', jenis: 'Keluar', angId: a.id, drJ: j, merch: j === 'toko' ? '' : 'Gojek', why: (j === 'toko' ? 'belanja online' : 'Gojek/GoPay') + ' dibayar langsung — dirinci di Transaksi › Rincian' }; };
 KVB.rencana = function (D, L, K, U, aturanBaru, waktu) {
   const K2 = {};
   L.forEach((x) => {

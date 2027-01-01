@@ -20,7 +20,7 @@ PATCH = [
     ("const k = ar + '|' + m.kata; (by[k]", "const k = ar + '|' + KVM.kunciKata(m); (by[k]"),
     # 29 Des: satu merchant boleh punya beberapa pilihan kata (";" = atau) dan syarat gabungan ("+" = dan)
     ("  const by = {};\n  D.merch.forEach((m) => { if (m.kata) (m.arah", "  const by = {};\n  KVM.aturan(D).forEach((m) => { if (m.kata) (m.arah"),
-    ("const hit = D.merch.filter((m) => m.kata && m.kata.length >= 3", "const hit = KVM.aturan(D).filter((m) => m.kata && m.kata.length >= 3"),
+    ("const hit = D.merch.filter((m) => m.kata && m.kata.length >= 3", "const hit = KVM.aturan(D).filter((m) => m.kata && m.kata.length >= 3 && KVR.jelas(m)"),
     ("  // kata utuh (bukan potongan kata: \"band\" tidak cocok dengan \"bandung\")\n", "  if (k.includes('+')) { const P = KVM.dan(k); if (P.length > 1 || P[0] !== k) return P.length > 0 && P.every((p) => IMPOR.cocokKata(p, cb)); }\n  // kata utuh (bukan potongan kata: \"band\" tidak cocok dengan \"bandung\")\n"),
     ("!!(kw[m.kata] && kw[m.kata].some(", "!!(kw[KVM.kunciKata(m)] && kw[KVM.kunciKata(m)].some("),
     # Anggaran per tahun: kolom opsional Tahun; baris bertahun digabung ke subjeknya (KVA.satukanTahun)
@@ -93,6 +93,12 @@ PATCH = [
     ("var m = /kartu|kredit|debit/i.test(met) ? 'kartu' : /^gopay(\\s*saldo)?$/i.test(met) ? 'gopay' : 'lain';",
      "var m = /kartu|kredit|debit/i.test(met) ? 'kartu' : /^gopay(\\s*saldo)?$/i.test(met) ? 'gopay' : /^gopay\\s*coins$/i.test(met.trim()) ? 'coins' : 'lain';"),
     ("a = angBySubj('Keluar', /biaya transfer/i); why", "a = angBySubj('Keluar', /biaya transfer/i) || angBySubj('Keluar', /^biaya bank$/i); why"),
+    # 1 Jan 2027: urutan bukti kategori. Riwayat tidak lagi mengalahkan kata kunci; catatan yang hanya MIRIP = tebakan (pindah: ditinjau)
+    ("    if (r && r.persis && r.baru && r.v !== 'A:' + m.angId && !(r.v.startsWith('P:') && r.v.slice(2).split('|')[0] === x.akun)) { set(x, 'riwayat', keputusanDari(x, r.v, r.info), 'keputusan terakhir untuk catatan bank yang sama (mengalahkan aturan \"' + m.kata + '\")'); return; }\n", ""),
+    ("    if (r && r.kuat && r.persis && r.n >= 3 && r.v !== 'A:' + m.angId) { set(x, 'riwayat', keputusanDari(x, r.v, r.info), 'riwayat ' + r.n + '× (mengalahkan aturan \"' + m.kata + '\")'); return; }\n", ""),
+    ("const m = hit[0], r = suara(x);", "const m = hit[0];"),
+    ("if (u.tier === 'ragu') { if (r.kuat) {", "if (u.tier === 'ragu') { if (r.kuat && r.persis) {"),
+    ("    if (r.kuat || (r.baru && r.persis)) set(x, 'riwayat', dk,", "    if (r.kuat && !r.persis && dk.jenis !== 'Pindah') set(x, 'tebak', dk, why);\n    else if (r.persis && (r.kuat || r.baru)) set(x, 'riwayat', dk,"),
     # aturan bawaan biaya bank juga mengenali subjek kategori baru
     ("angBySubj('Keluar', /pajak bunga/i)", "angBySubj('Keluar', /pajak bunga|^biaya bank$/i)"), ("angBySubj('Keluar', /admin/i)", "angBySubj('Keluar', /admin|^biaya bank$/i)"), ("angBySubj('Keluar', /annual fee/i)", "angBySubj('Keluar', /annual fee|^biaya bank$/i)"), ("angBySubj('Keluar', /keterlambatan/i)", "angBySubj('Keluar', /keterlambatan|^biaya bank$/i)"),
     # perubahan besar (kategori baru): sel dikirim 2.500 per permintaan supaya tidak melewati batas permintaan per menit
@@ -116,7 +122,7 @@ assert head.rstrip().endswith('<script>'), head[-200:]
 
 js = lambda n: (work / n).read_text(encoding='utf-8')
 # urutan: inti v8.6 · logika Konversi-A (kv) · logika Konversi-B (kvb) | tampilan A (ui) + tampilan B (ui-b), lalu boot()
-out = head + '\n' + core + '\n</script>\n<script>\n' + js('aturan.js') + '\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n' + js('kvp.js') + '\n' + js('kvs.js') + '\n' + js('kvo.js') + '\n' + js('kvl.js') + '\n' + js('kvd.js') + '\n' + js('kvk.js') + '\n' + js('kvm.js') + '\n' + js('kvx.js') + '\n' + js('xlsx.js') + '\n' + js('kvh.js') + '\n' + js('jalur.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-r.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\n' + js('ui-p.js') + '\n' + js('ui-d.js') + '\n' + js('ui-o.js') + '\n' + js('ui-l.js') + '\n' + js('ui-x.js') + '\n' + js('ui-h.js') + '\nboot();\n</script>\n</body>\n</html>\n'
+out = head + '\n' + core + '\n</script>\n<script>\n' + js('aturan.js') + '\n' + js('kv.js') + '\n' + js('kvb.js') + '\n' + js('kvc.js') + '\n' + js('kvt.js') + '\n' + js('kva.js') + '\n' + js('kvp.js') + '\n' + js('kvs.js') + '\n' + js('kvo.js') + '\n' + js('kvl.js') + '\n' + js('kvd.js') + '\n' + js('kvk.js') + '\n' + js('kvm.js') + '\n' + js('kvx.js') + '\n' + js('kvr.js') + '\n' + js('xlsx.js') + '\n' + js('kvh.js') + '\n' + js('jalur.js') + '\n</script>\n<script>\n' + js('ui.js') + '\n' + js('ui-b.js') + '\n' + js('ui-v3.js') + '\n' + js('ui-c.js') + '\n' + js('ui-t.js') + '\n' + js('ui-n.js') + '\n' + js('ui-r.js') + '\n' + js('ui-a.js') + '\n' + js('ui-g.js') + '\n' + js('ui-p.js') + '\n' + js('ui-d.js') + '\n' + js('ui-o.js') + '\n' + js('ui-l.js') + '\n' + js('ui-x.js') + '\n' + js('ui-h.js') + '\nboot();\n</script>\n</body>\n</html>\n'
 
 # ===== app/ (aplikasi harian, sejak 21 Des 2026): rakitan yang SAMA dengan uji/, hanya berbeda di bawah ini =====
 # - penyimpanan perangkat sendiri 'mz6' (v8.6 lama di app/v86/ tetap 'mz5'; halaman uji/ tetap 'mzu') → PIN & tautan spreadsheet diisi sekali per perangkat

@@ -10,7 +10,7 @@ const ico = (k) => { const c = KAT[k] || ['var(--color-text-faint)', (k || '?').
 const ikPk = (k) => (k === 'Pindah antar akun' ? '<span class="ico" style="background:var(--color-text-muted)">⇄</span>' : ico(k));
 const IKPD = '<span class="ico" style="background:var(--color-text-muted)">⇄</span>';
 const JENIS_AKUN = { bank: 'Bank', kartu: 'Kartu Kredit', tampungan: 'Tampungan', aset: 'Aset' };
-const TIER = { tautkan: ['⛓', 'Sudah tercatat', 'catatan sementara ditautkan ke koran'], pindah: ['⇄', 'Pindah', 'dari pasangan koran antar akun'], aturan: ['⚑', 'Aturan', 'bawaan & kata kunci merchant'], riwayat: ['↺', 'Riwayat', 'keputusan lama untuk catatan bank serupa'], dirinci: ['…', 'Belum dirinci', 'menunggu rincian dari Pelengkap'], pelengkap: ['✚', 'Pelengkap', 'dari PDF Gojek / CSV Shopee'], ragu: ['?', 'Perlu ditinjau', 'dikelompokkan per merchant'] };
+const TIER = { tautkan: ['⛓', 'Sudah tercatat', 'catatan sementara ditautkan ke koran'], pindah: ['⇄', 'Pindah', 'dari pasangan koran antar akun'], aturan: ['⚑', 'Aturan', 'bawaan & kata kunci merchant'], riwayat: ['↺', 'Riwayat', 'keputusan lama untuk catatan bank serupa'], dirinci: ['…', 'Belum dirinci', 'dirinci di Transaksi › Rincian'], pelengkap: ['✚', 'File rincian', 'dari PDF Gojek / CSV Shopee'], ragu: ['?', 'Perlu ditinjau', 'dikelompokkan per merchant'] };
 const pemilikCfg = () => (S.cfg && Array.isArray(S.cfg.pemilik) ? S.cfg.pemilik : []);   // nama pemilik hanya di pengaturan perangkat (terenkripsi), tidak di kode
 
 /* ---------- status transaksi per dokumen (badge ke-4 di kisi & tabel) ---------- */
@@ -169,8 +169,7 @@ const pecahOk = (k, x) => k.bagian.length >= 2 && k.bagian.every((b) => b.angId 
 const putus = (I, x) => { const k = I.K[x.n]; return !!k && (k.jenis !== 'pecah' || pecahOk(k, x)) && !(k.jenis === 'Pindah' && !k.akunPindah); };
 function terapkanPilih(key, n, v) {
   if (key === 'kvcPilih') { kvcPilih(n, v); return; }
-  if (key === 'kvcMassal') { if (v && v.startsWith('A:')) { const C = S.kvc; Object.keys(C.cek || {}).forEach((id) => { C.pil[id] = v.slice(2); delete C.aksi[id]; }); pesan(Object.keys(C.cek).length + ' baris diberi kategori ' + ((S.D.angBy[v.slice(2)] || {}).subj || '') + ' — klik Lengkapi untuk menyimpan.'); C.cek = {}; } return; }
-  if (key === 'kvcSemua') { if (v && v.startsWith('A:')) kvcM().forEach((o) => { if (kvcStatus(o) === 'pilih') S.kvc.pil[o.r.id] = v.slice(2); }); return; }
+  if (key === 'rin') { if (v && v.startsWith('A:')) rinSet(n, { angId: v.slice(2) }); return; }
   if (tPilihKat(key, n, v)) return;
   if (lPilihKat(key, n, v)) return;
   if (xPilihKat(key, n, v)) return;

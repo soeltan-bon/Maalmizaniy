@@ -50,12 +50,10 @@ const rvAdaIsu = (I, x) => { const q = rvIsu(I), p = q.kv[x.kvId]; return !!x.ad
    Baris baru: sudah diisi KVC.isiReview. Baris tersimpan: "Belum dirinci" / pindah ke tampungan mendapat kategori; yang sudah berkategori hanya
    ditambah keterangan & merchant (kategori pilihan sendiri tidak ditimpa tebakan). Pesanan tanpa baris koran: di bawah daftar (rvBawah). */
 function rvPel(I) {
-  if (I._pel) return I._pel; const by = {}, luar = [], peta = {}, M = kvcM(), D = S.D, docs = I.ids.map((id) => X.docs.find((z) => z.id === id)).filter(Boolean);
-  M.forEach((o) => { if (o.k) (o.ks || [o.k]).forEach((k) => { (by[k.id] = by[k.id] || []).push(o); });
-    else if (kvcStatus(o) === 'peta') peta[o.r.bayar] = (peta[o.r.bayar] || 0) + 1;
-    else if (kvcStatus(o) === 'tak') { const d = docs.find((z) => z.mulai && z.mulai <= o.r.tgl && o.r.tgl <= z.akhir && (o.akun ? z.akun === o.akun : (D.akunBy[z.akun] || {}).jenis !== 'tampungan')); if (d) luar.push({ o, doc: d.id }); } });
+  if (I._pel) return I._pel; const by = {}, peta = {}, M = kvcM();
+  M.forEach((o) => { if (o.k) (o.ks || [o.k]).forEach((k) => { (by[k.id] = by[k.id] || []).push(o); }); else if (o.st === 'peta') peta[o.r.bayar] = (peta[o.r.bayar] || 0) + 1; });
   Object.keys(M.kartu || {}).forEach((k) => { if (!M.kartu[k].akun) peta['xx-' + k] = M.kartu[k].n; });
-  return (I._pel = { by, luar, peta });
+  return (I._pel = { by, peta });
 }
 const rvPil = (o) => (o.dariPindah || o.dirinci || (S.kvc.pilU || {})[o.r.id] ? S.kvc.pil[o.r.id] || '' : '');
 function rvPelSt(o) { const s = kvcStatus(o), p = o.st === 'cocok' ? rvPil(o) : ''; if (s === 'pilih' || !['cocok', 'lengkap'].includes(s)) return s; return Object.keys(KVC.ubahO(S.D, o, p)).length ? 'cocok' : 'lengkap'; }
@@ -82,17 +80,10 @@ const rvBadgeP = (r) => badge('', r.sumber, KVC_SUMBER[r.sumber] || 'abu', '', '
 function rvPelBaris(L) { return L.map((o) => '<div class="kvq-o">' + rvBadgeP(o.r) + '<span>' + esc(o.r.ket) + '</span><b class="num">' + rp(o.r.sen) + '</b>' + pemilih('kvcPilih', o.r.id, 'Keluar', rvPil(o) ? 'A:' + rvPil(o) : o.t.angId && !o.dariPindah && !o.dirinci ? 'A:' + o.t.angId : '', o.akun, 'full', 'pecah', '— pilih kategori —') + '</div>').join(''); }
 /* yang tidak punya baris di koran ini: pindah dari koran lain, kartu/metode bayar yang belum dikenal, pesanan yang tidak ketemu */
 function rvBawah(I, idD) {
-  const G = [], q = rvPel(I), lu = rvIsu(I).luar.filter((o) => !idD || o.doc === idD), tk = q.luar.filter((o) => !idD || o.doc === idD), ak = S.D.akun.filter((a) => a.jenis !== 'tampungan' && a.aktif !== false);
+  const G = [], q = rvPel(I), lu = rvIsu(I).luar.filter((o) => !idD || o.doc === idD), ak = S.D.akun.filter((a) => a.jenis !== 'tampungan' && a.aktif !== false);
   if (lu.length) G.push(['Pindah dari koran lain', lu.map(rvLuarIsi)]);
   if (Object.keys(q.peta).length) G.push(['Dibayar pakai apa?', Object.keys(q.peta).map((l) => '<span><b>' + esc(l || '(kosong)') + '</b> · ' + q.peta[l] + ' pesanan. Pilih akunnya sekali saja, diingat seterusnya.</span><select data-i="kvcPeta" data-k="' + esc(l) + '" aria-label="Akun untuk ' + esc(l) + '"><option value="">— pilih akun —</option>' + ak.map((a) => '<option value="' + esc(a.nama) + '">' + esc(a.nama) + '</option>').join('') + '<option value="abaikan">abaikan</option></select>')]);
-  if (tk.length) G.push(['Pesanan yang belum ketemu di koran', tk.map(({ o }) => { const id = esc(o.r.id), b = (a, t, v) => '<button class="btn" data-a="' + a + '" data-k="' + id + '"' + (v ? ' data-v="' + v + '"' : '') + '>' + t + '</button>';
-    return '<span>' + rvBadgeP(o.r) + ' <b>' + esc(o.r.ket) + '</b> · ' + tglPendek(o.r.tgl) + ' · ' + rp(o.r.sen) + '<br><span class="t-muted">' + esc(samarT(o.why || '')) + '</span></span>' + (o.calon || []).map((k) => '<button class="btn kvi-calon" data-a="kvcKoran" data-k="' + id + '" data-v="' + esc(k.id) + '"><b>Pakai ini?</b> ' + tglPendek(k.tgl) + ' · ' + esc(k.akun) + ' · ' + rp(k.debet) + '</button>').join('') + b('kvcCari', '⌕ Cari di koran') + b('kvcCatat', 'Catat manual') + b('kvcAbai', 'Abaikan', '1'); })]);
   return G;
-}
-/* file pelengkap baru diunggah: langsung buka koran yang dilengkapinya */
-function rvDariPelengkap() {
-  const ids = [...new Set(kvcM().filter((o) => o.k && (o.st === 'belum-trx' || (o.st === 'cocok' && rvPelSt(o) !== 'lengkap'))).map((o) => o.k.doc))].filter((id) => X.docs.some((d) => d.id === id)); if (!ids.length) return false;
-  rvDraf(); if (!rvMulai(ids, { doc: ids.length > 1 ? '*' : ids[0] })) return false; ke('review'); pesan('Rincian sudah ditempelkan ke baris korannya. Cek, lalu Simpan.'); return true;
 }
 function rvStatus(I, x) {
   const k = I.K[x.n], u = I.U[x.n] || {}, ub = rvUbahK(I, x), p = rvIsu(I).kv[x.kvId];
@@ -101,7 +92,7 @@ function rvStatus(I, x) {
   if (rvAdaIsu(I, x)) return 'rvIsu'; if (u.tier === 'tebak' && nilaiK(k) === 'A:' + u.angId && (ub || !x.ada)) return 'rvTebak'; if (ub || rvUbahM(x)) return 'rvUbah'; if (!x.ada) return k.jenis === 'lewati' ? 'rvLewat' : 'rvSiap';
   return p && p.status === 'menunggu' ? 'rvTunggu' : 'koran';
 }
-const RV_PERLU = new Set(['rvPerlu', 'rvIsu', 'rvCek']), rvPerluN = (I, id) => I.L.filter((x) => (!id || x.doc === id) && RV_PERLU.has(rvStatus(I, x))).length + rvIsu(I).luar.concat(rvPel(I).luar).filter((o) => !id || o.doc === id).length + (id && I.doc !== id ? 0 : Object.keys(rvPel(I).peta).length);
+const RV_PERLU = new Set(['rvPerlu', 'rvIsu', 'rvCek']), rvPerluN = (I, id) => I.L.filter((x) => (!id || x.doc === id) && RV_PERLU.has(rvStatus(I, x))).length + rvIsu(I).luar.filter((o) => !id || o.doc === id).length + (id && I.doc !== id ? 0 : Object.keys(rvPel(I).peta).length);
 /* baris koran → bentuk transaksi */
 function rvItem(I, x) {
   const D = S.D, k = rvKat(I, x), t0 = (x.ada || [])[0] || {}, pd = !!k && (k.jenis === 'Pindah' || k.jenis === 'tautkan'), t = { id: 'rv' + x.n, kvId: x.kvId, _x: x, tgl: x.tgl, akun: x.akun, rekon: x.rekon, pos: x.pos, jml: x.jml, bersih: x.jml, cb: x.cb, ket: rvIsi(x, 'ket'), bln: t0.bln || '', bukti: t0.bukti || '', biaya: pd && !rvUbahK(I, x) ? t0.biaya || 0 : 0,

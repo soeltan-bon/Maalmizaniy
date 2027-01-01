@@ -294,7 +294,7 @@ KVX.bukuSpek = function (D, opsi) {
   // Rincian koran (tanpa Id: mengikuti transaksi korannya)
   const kR = [{ judul: 'Grup', lebar: 7, catatan: 'Grup sama = pecahan satu transaksi koran' }, tglK, { judul: 'Akun', lebar: 16, pilihan: 'Daftar!$H$2:$H$' + (nAk + 1) }].concat(kolKat(3), [jmlK, { judul: 'Merchant', lebar: 18 }, { judul: 'Keterangan', lebar: 34 }]);
   const petunjuk = ['Maalmizaniy · isian dari Excel', '',
-    'Isi lembar Catatan manual, Talangan, atau Rincian koran, simpan (tetap .xlsx), lalu impor di menu Impor › Pelengkap › Dari Excel. Sebelum disimpan ada pratinjau.',
+    'Isi lembar Catatan manual, Talangan, atau Rincian koran, simpan (tetap .xlsx), lalu impor di menu Impor › Unggah › Dari Excel. Sebelum disimpan ada pratinjau.',
     'Kategori: pilih Kategori dulu, lalu Subkategori dan Subjek — pilihannya mengikuti kolom kirinya. "–" = tanpa subkategori.',
     'Tanggal: 05/12/2026. Jumlah: angka saja (1500000), titik ribuan muncul sendiri.',
     'Catatan manual: transaksi yang belum ada di koran (tunai, kartu yang korannya belum terbit). Ditautkan otomatis saat korannya diimpor.',

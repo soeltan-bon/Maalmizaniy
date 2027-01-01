@@ -40,8 +40,9 @@ SIAP_VIEW = {
     'atur-sim': "(v) => { dobelRekaan(); S.tU = null; ke('atur'); S.aturTab = 'sim'; S.kkS = 'semua'; const o = KVK.pratinjau(S.D, {}).L.find((x) => x.n > 2); S.cfg = Object.assign({}, S.cfg, { petaKat: { ang: { [o.a.id]: '*' } } }); render(); }",
     'atur-hasil': "(v) => { dobelRekaan(); S.tU = null; ke('atur'); S.aturTab = 'sim'; S.kkS = 'hasil'; render(); }",
     'rv-tag': "(v) => { S.raw = rekaanMZ(); hitung(); const q = KVB.antrean(S.D, {}).L; ke('review'); rvMulai([...new Set(q.map((x) => x.doc))]); render(); }",
-    'pelengkap': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); render(); window.scrollTo(0, 0); }",
-    'pelengkap-cari': "(v) => { pelengkapRekaanBMZ(); ke('pelengkap'); const o = kvcM().find((x) => x.st === 'tak' && x.r.sen === rekB.gab); kvcCariBuka(o.r.id); render(); }",
+    'rincian': "(v) => { rincianRekaan(); S.rin = null; render(); window.scrollTo(0, 0); }",
+    'rincian-draf': "(v) => { rincianRekaan(); rinSet('SHP-1', { angId: 'A04', ket: 'Token listrik' }); rinSet('SHP-5', { angId: 'A02' }); rinS().saring = 'semua'; render(); window.scrollTo(0, 0); }",
+    'rincian-tempel': "(v) => { rincianRekaan(); rinS().tp = { v: 'Token Listrik PLN\\nTotal Pesanan: Rp101.500\\nVitamin C\\nTotal Pesanan: Rp350.000\\nSepatu\\nTotal Pesanan: Rp75.000\\nLampu tidur\\nTotal Pesanan: Rp999.000' }; A.rinBaca(); render(); window.scrollTo(0, 0); }",
     'atur-merch': "(v) => { ke('atur'); S.aturTab = 'merch'; render(); window.scrollTo(0, 0); }",
     'atur-periksa': "(v) => { ke('atur'); S.aturTab = 'periksa'; render(); window.scrollTo(0, 0); }",
     'atur-gambar': "(v) => { ke('atur'); S.aturTab = 'gambar'; render(); window.scrollTo(0, 0); }",
@@ -53,7 +54,7 @@ SIAP_VIEW = {
     'laci-koran': "(v) => { ke('akun'); render(); A.lKoranBuka({ dataset: { v: S.D.akun[0].nama } }); render(); }",
     'cepat-bantu': "(v) => { ke('beranda'); S.hBantu = true; render(); window.scrollTo(0, 0); }",
     'laci-cicilan': "(v) => { const r = S.raw.values, P = r.Pinjaman, h = P[0], row = h.map(() => ''); const set = (k, v) => { const i = h.indexOf(k); if (i >= 0) row[i] = v; }; set('Id Pinjaman', 'PJ-cic'); set('Nama', 'Rumah Rekaan'); set('Jenis', 'Hutang'); set('Pokok Awal', 1000000000); set('Tgl Mulai', '2026-07-06'); ['Cicilan', 'Tenor', 'Jatuh Tempo', 'Penyedia'].forEach((k) => { if (h.indexOf(k) < 0) { h.push(k); P.slice(1).forEach((x) => x.push('')); row.push(''); } }); set('Cicilan', 19850000); set('Tenor', 60); set('Jatuh Tempo', 5); set('Penyedia', 'Bank Rekaan'); P.push(row); const T = r.Transaksi, hT = T[0], aL = (S.D.ang.find((a) => a.pos === 'Keluar' && MZ.subjPinjaman(a)) || {}).id || ''; [['2026-08-04', 2], ['2026-10-05', 1], ['2026-10-05', 1]].forEach(([t, k], i) => { const o = { Id: 'TPJ' + i, Tanggal: t, Akun: (S.D.akun[0] || {}).nama, Pos: 'Keluar', 'Anggaran Id': aL, Jumlah: 19850000 * k, 'Jumlah Bersih': 19850000 * k, 'Id Pinjaman': 'PJ-cic', 'Bulan Rekon': t.slice(0, 7).replace('-', ''), 'Bulan Transaksi': t.slice(0, 7).replace('-', '') }; T.push(hT.map((x) => (o[x] != null ? o[x] : ''))); }); hitung(); ke('pinjaman'); render(); A.lPjUbah({ dataset: { v: 'PJ-cic' } }); render(); }",
-    'excel': "(v) => { if (S.kvc) S.kvc.cari = null; ke('pelengkap'); S.xMenu = true; render(); window.scrollTo(0, 0); }",
+    'excel': "(v) => { ke('impor'); S.xMenu = true; render(); window.scrollTo(0, 0); }",
 }
 
 def tema(page, t):

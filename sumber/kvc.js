@@ -123,7 +123,7 @@ KVC.dariGopayKoran = function (d, file) {
 KVC.tambah = function (sesi, hasil, file) {
   sesi.rows = sesi.rows || []; sesi.file = sesi.file || []; sesi.abaikan = sesi.abaikan || { ewallet: 0, masuk: 0 };
   if (file && !sesi.file.includes(file)) sesi.file.push(file);
-  let n = 0; hasil.rows.forEach((r) => { if (sesi.rows.some((x) => x.k === r.k)) return; r.id = 'C' + (sesi.rows.length + 1) + '_' + r.sen; sesi.rows.push(r); n++; });
+  let n = 0; hasil.rows.forEach((r) => { if (sesi.rows.some((x) => x.k === r.k)) return; r.id = 'C' + (sesi.rows.length + 1) + '_' + r.sen; r.f = file || ''; sesi.rows.push(r); n++; });
   // yang diabaikan juga dihitung sekali (file yang sama diunggah ulang tidak menambah angka)
   sesi.abK = sesi.abK || {}; (hasil.abaikan.k || []).forEach(([j, k]) => { if (!sesi.abK[j + k]) { sesi.abK[j + k] = 1; sesi.abaikan[j]++; } });
   sesi.rows.sort((a, b) => a.tgl.localeCompare(b.tgl) || a.id.localeCompare(b.id));
@@ -198,7 +198,7 @@ KVC.angMerchant = function (D, nama) {
 };
 KVC.tebak = function (D, r) {
   if (r.kartuGo) return KVC.angLayanan(D, r.layanan || r.merch, r.dari || r.ket);
-  return KVC.angMerchant(D, r.merch) || KVC.tebakKamus(D, r.barang || r.ket) || KVC.tebakRiwayat(D, r.barang || r.ket, 'Keluar');
+  return KVR.tebakIsi(D, r.barang || r.ket) || (KVR.perantara(r.merch) ? '' : KVC.angMerchant(D, r.merch));   // isi pesanan dulu; nama perantara tidak pernah menentukan kategori
 };
 
 /* transaksi sudah memuat rincian ini (pernah dilengkapi): Keterangan berisi awal rinciannya */
@@ -473,7 +473,7 @@ KVC.isiReview = function (D, L, M, U, K) {
     const tb = G.map((z) => KVC.tebak(D, z.r)), satuK = new Set(tb).size === 1, rs = G.map((z) => z.r), mL = [...new Set(rs.map((r) => KVC.label(r.merch)).filter(Boolean))];
     const a = (satuK ? tb[0] : '') || (G.length === 1 && u.jenis !== 'Pindah' && u.tier !== 'ragu' && !KVC.UMUM_M.test(u.merch || '') ? u.angId : '') || '', merch = (mL.length === 1 ? mL[0] : '') || u.merch || '', m = D.merch.find((z) => MZ.norm(z.nama) === MZ.norm(merch)) || {};
     const ket = G.length > 1 ? KVC.ketGabung(rs) : KVC.ketBaru(o.r);
-    U[x.n] = { tier: a ? 'pelengkap' : 'ragu', jenis: x.pos, angId: a, merch, merchId: m.id || '', ket, why: o.r.sumber + (G.length > 1 ? ' · ' + G.length + ' pesanan dibayar bersamaan' : '') + ': ' + ket + (o.lemah ? ' (catatan bank tidak menyebut Gojek — cek)' : '') + (a ? '' : G.length > 1 ? ' — kategorinya beda; pilih satu di sini, Pelengkap memecahnya sesudah disimpan' : ' — pilih kategorinya') };
+    U[x.n] = { tier: a ? 'pelengkap' : 'ragu', jenis: x.pos, angId: a, merch, merchId: m.id || '', ket, why: o.r.sumber + (G.length > 1 ? ' · ' + G.length + ' pesanan dibayar bersamaan' : '') + ': ' + ket + (o.lemah ? ' (catatan bank tidak menyebut Gojek — cek)' : '') + (a ? '' : G.length > 1 ? ' — kategorinya beda; pilih satu di sini, atau pecah transaksinya' : ' — pilih kategorinya') };
     if (a) K[x.n] = Object.assign({}, U[x.n]); else delete K[x.n]; n++; });
   return n;
 };
