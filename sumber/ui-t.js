@@ -71,6 +71,23 @@ function vGrupPop() {
     GRUP_T.concat(rvHal() && S.trx.doc === '*' ? [GRUP_K] : []).map(([k, lab]) => { const on = (tG() || '') === k; return '<button role="menuitemradio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-a="tGrupPilih" data-v="' + k + '"><span>' + lab + '</span>' + (on ? '<b class="kvt-grok">✓</b>' : '') + '</button>'; }).join('') + '</div></div>';
 };
 
+/* ---------- alur uang: saldo awal → saldo akhir (logika kvw.js). Dipakai Transaksi (angka penuh) & Beranda (dibulatkan) ---------- */
+function barisAlur(o) {
+  const t = (x) => esc(MZ.tglLabel(x).replace(/ \d{4}$/, ''));
+  return [['Saldo awal', 'bank &amp; tunai, ' + t(o.sb), o.awal, 'awal'], ['Masuk', o.pinjam ? 'termasuk uang pinjaman' : '', o.masuk, '+'], ['Keluar', 'dari bank &amp; tunai', -o.keluar, '-'],
+    o.kartu || o.kKartu ? ['Bayar kartu kredit', '', o.kartu, '-'] : null, o.pindah ? ['Pindah lain', 'dompet digital, akun lain', o.pindah, ''] : null, o.biaya ? ['Biaya transfer', '', o.biaya, ''] : null,
+    o.belum ? ['Belum dikategorikan', o.nBelum + ' baris koran', o.belum, ''] : null, o.adj ? ['Penyesuaian saldo', 'dari m-banking', o.adj, ''] : null, o.geser ? ['Beda bulan', 'tanggal dan bulan catatnya berbeda', o.geser, ''] : null,
+    [o.jalan ? 'Saldo sekarang' : 'Saldo akhir', o.jalan ? '' : t(o.b), o.akhir, 'akhir']].filter(Boolean);
+}
+const alurV = (v, j, f) => (j === 'awal' || j === 'akhir' ? (v < 0 ? '−' : '') : v > 0 ? '+ ' : v < 0 ? '− ' : '') + f(Math.abs(v));
+const alurKurang = (o) => (o.kurang.length ? 'Koran belum lengkap: ' + o.kurang.map((k) => esc(k.akun) + ' baru sampai ' + tglPendek(k.sampai)).join(', ') + '. Saldonya masih perkiraan.' : '');
+function vAlurT() {
+  const D = S.D, Th = tahunAktif().thn, yms = S.bln ? [yaAktif()] : [...new Set(D.trx.map((t) => t.bln))].filter((m) => m && m.slice(0, 4) === Th && m <= KV.ymAng(MZ.hariIni())).sort(); if (!yms.length) return '';
+  const o = KVW.alur(D, X.saldo, yms, MZ.hariIni()); if (!o) return ''; const buka = !diHP2() || S.tAlur, B = barisAlur(o), h = o.hAkhir - o.hAwal;
+  return '<section class="card kvw"><button class="kvw-hp" data-a="tAlur" aria-expanded="' + !!buka + '"><span>Saldo ' + rpB(o.awal) + ' → <b>' + rpB(o.akhir) + '</b></span><i>' + (buka ? '▴' : '▾') + '</i></button>' + (buka ? '<div class="kvw-b">' + B.map(([l, k, v, j]) => '<span class="kvw-s' + (j === 'awal' || j === 'akhir' ? ' kvw-u' : '') + '"><small>' + l + '</small><b class="num">' + alurV(v, j, rpB) + '</b>' + (k ? '<em>' + k + '</em>' : '') + '</span>').join('') + '</div>' : '') +
+    (buka && (o.adaKartu || o.kurang.length) ? '<p class="kvw-k">' + (o.adaKartu ? 'Hutang kartu kredit ' + rpB(o.hAwal) + ' → <b>' + rpB(o.hAkhir) + '</b>' + (h ? ' <span class="' + (h > 0 ? 't-err' : 't-ok') + '">(' + (h > 0 ? 'naik ' : 'turun ') + rpB(Math.abs(h)) + ')</span>' : '') + ', tidak ikut saldo. ' : '') + alurKurang(o) + '</p>' : '') + '</section>';
+}
+
 /* ---------- halaman ---------- */
 function vTransaksi() {
   if (S.tRin === 'cek') return vPerluCek();
@@ -81,10 +98,12 @@ function vTransaksi() {
   const tAsc = f.urut === 'tgl+' ? 1 : -1;   // kelompok Tanggal: terbaru dulu, kecuali kolom tanggal diurut naik
   const L = S.tGrup ? L1.map((o, i) => ({ o, i, k: gKey(o.t) })).sort((a, b) => (S.tGrup === 'tgl' ? tAsc * a.k.localeCompare(b.k) : (a.k[0] === '~') - (b.k[0] === '~') || a.k.localeCompare(b.k, 'id', { sensitivity: 'base' })) || a.i - b.i).map((x) => x.o) : L1;
   const bul = S.bln ? MZ.ymLabel(yaAktif()) : 'semua bulan ' + tahunAktif().thn;
-  const kpi = (j, lab, v, c) => '<button class="kvt-kpi' + (f.jenis === j ? ' on' : '') + '" data-a="tJenis" data-v="' + (f.jenis === j ? 'Semua' : j) + '" title="' + (f.jenis === j ? 'Tampilkan semua' : 'Saring: ' + lab.toLowerCase()) + '"><span>' + lab + ' · ' + n(j) + '</span><b class="num ' + c + '">' + rp(v) + '</b></button>';
+  const PC = KVW.pecah(D, L0.flatMap((o) => (o.jenis === 'Pindah' ? [] : o.cocok || o.rows))), kSum = PC.keluar.kartu || PC.keluar.lain ? [PC.keluar.dompet ? 'bank &amp; tunai ' + rpB(PC.keluar.dompet) : '', PC.keluar.kartu ? 'kartu kredit ' + rpB(PC.keluar.kartu) : '', PC.keluar.lain ? 'lainnya ' + rpB(PC.keluar.lain) : ''].filter(Boolean).join(' · ') : '';
+  const kpi = (j, lab, v, c, ket) => '<button class="kvt-kpi' + (f.jenis === j ? ' on' : '') + '" data-a="tJenis" data-v="' + (f.jenis === j ? 'Semua' : j) + '" title="' + (f.jenis === j ? 'Tampilkan semua' : 'Saring: ' + lab.toLowerCase()) + '"><span>' + lab + ' · ' + n(j) + '</span><b class="num ' + c + '">' + rp(v) + '</b>' + (ket ? '<small>' + ket + '</small>' : '') + '</button>';
   const aktif = chipT().length > 0;
   let h = izinGB() + '<section class="kv5-rvtop kvt-top"><div class="kv5-r1"><div class="kv5-id kvt-id"><b>Transaksi</b><small class="t-muted">' + esc(bul) + ' · ' + L.length + ' transaksi' + (aktif ? ' tersaring' : '') + '</small></div>' + segRin() +
-    '<div class="kvt-kpis">' + kpi('Masuk', 'Masuk', A0.masuk, 'kv4-plus') + kpi('Keluar', 'Keluar', A0.keluar, 'kv4-min') + kpi('Pindah', 'Pindah', A0.pindah, '') + (hp ? '' : '<div class="kvt-kpi kvt-mati"><span>Masuk − keluar</span><b class="num">' + rp(A0.masuk - A0.keluar) + '</b></div><button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Ringkasan ' + (S.tRinci ? '▴' : '▾') + '</button>') + '</div></div></section>';
+    '<div class="kvt-kpis">' + kpi('Masuk', 'Masuk', A0.masuk, 'kv4-plus') + kpi('Keluar', 'Keluar', A0.keluar, 'kv4-min', kSum) + kpi('Pindah', 'Pindah', A0.pindah, '') + (hp ? '' : '<button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Ringkasan ' + (S.tRinci ? '▴' : '▾') + '</button>') + '</div></div></section>';
+  if (!aktif) h += vAlurT();
   if (S.tRinci && !hp) h += vRinciT(L0);
   const nH = Math.max(1, Math.ceil(L.length / HAL_T)), semuaH = S.tHal === -1 && nH > 1; if (!semuaH) S.tHal = Math.min(Math.max(0, S.tHal || 0), nH - 1); const tampil = semuaH ? L : L.slice(S.tHal * HAL_T, (S.tHal + 1) * HAL_T);
   S.tNav = L.map((o) => o.t.id);

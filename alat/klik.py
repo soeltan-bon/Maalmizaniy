@@ -137,9 +137,19 @@ def main():
         page.click('[data-a="bkCari"]'); page.wait_for_timeout(400); page.click('[data-a="tanyaJawab"][data-v="1"]'); page.wait_for_timeout(900)
         cek('Foto bukti terlepas: dicari di Drive, disambungkan sekali konfirmasi, sisanya ditunjukkan', ev("TB.every((i) => /FOTOREKAAN/.test(KVT.cari(S.D, i).bukti)) && S.bkC.pasang.length === 0 && S.bkC.tak.length === 1") and page.locator('.kvz-cek .kvz-h').count() == 1, ev("[S.toast && S.toast.t, S.bkC && S.bkC.sudah]"))
         page.screenshot(path=str(out / 'klik-7c-cek.png')); ev("G.driveOk = G0[0]; G.cariBukti = G0[1]; S.bkC = null; 1")
+        # 7e. Beranda & Transaksi: alur uang, ikut bulan terpilih
+        r = ev("(() => { ke('beranda'); const ym = KV.ymAng(MZ.hariIni()), l = MZ.ymAdd(ym, -1), out = []; [ym, l].forEach((m) => { S.thn = m.slice(0, 4); S.bln = m.slice(4); S.perPilih = true; render(); const t = document.querySelector('.kvw-g').innerText, N = KVH.notifBulan(daftarNotif(), m), o = KVW.alur(S.D, X.saldo, [m], MZ.hariIni()); out.push([t.includes('Uang ' + MZ.ymLabel(m)), t.includes('Cukup sampai') || t.includes('Belum cukup'), N.lain.length + nPeriksa() === 0 || t.includes(N.lain.length + nPeriksa() + ' hal di luar'), t.includes(hR(o.akhir)), !/[0-9]{1,3}[.][0-9]{3}[.][0-9]{3}/.test(t)]); }); return out; })()")
+        cek('Beranda: bulan berjalan & bulan lalu, butir bulan lain diringkas, nominal dibulatkan', r == [[True, True, True, True, True], [True, False, True, True, True]], r)
+        page.wait_for_timeout(200); page.screenshot(path=str(out / 'klik-7e-lalu.png'), full_page=True)
+        lipat = [page.click(f'[data-a=hLipat][data-v={x}]') or page.wait_for_timeout(120) or page.locator('.kvw-rin + .kvh-kartu').count() for x in ['kat', 'saldo', 'koran', 'koran']]
+        cek('Beranda: rincian dilipat, satu terbuka, klik lagi menutup', lipat == [1, 1, 1, 0], lipat)
+        page.click('[data-a=hKe][data-v=transaksi]'); page.wait_for_timeout(250)
+        r = ev("(() => { const m = yaAktif(), o = KVW.alur(S.D, X.saldo, [m], MZ.hariIni()), t = document.querySelector('.kvw').innerText, A = KVT.arus(S.D, tSaring({}, 'jenis')); return [S.view, t.includes(rpB(o.awal)) && t.includes(rpB(o.akhir)), A.keluar === o.kTotal, document.documentElement.scrollWidth <= innerWidth]; })()")
+        cek('Transaksi: saldo awal → akhir, keluar = bank & tunai + kartu + lainnya', r == ['transaksi', True, True, True], r); page.screenshot(path=str(out / 'klik-7e-trx.png'))
+        ev("S.perPilih = false; { const m = KV.ymAng(MZ.hariIni()); S.thn = m.slice(0, 4); S.bln = m.slice(4); } render(); 1")
         # 7d. hutang kartu kredit: uang bebas, tagihan kartu, ringkasan, bayar kartu yang tercatat pengeluaran
         ev("ke('beranda'); render()"); page.wait_for_timeout(200)
-        r = ev("(() => { const SL = saldoH(hYm()), k = [...document.querySelectorAll('.kvh-kpis .kvg-kpi')].find((x) => /uang bebas/i.test(x.innerText)); return [!!k && k.innerText.includes(hRp(SL.tot - SL.hut)), SL.hut > 0, !!document.querySelector('[data-a=hTag][data-v^=kk]')]; })()")
+        r = ev("(() => { const SL = saldoH(hYm()), k = document.querySelector('.kvw-bb'); return [!!k && k.innerText.includes(hR(SL.tot - SL.hut)), SL.hut > 0, !!document.querySelector('[data-a=hTag][data-v^=kk]')]; })()")
         cek('Kartu kredit: Beranda menampilkan uang bebas dan tagihan kartu', r == [True, True, True], r)
         if r[2]: page.click('[data-a=hTag][data-v^="kk:"]'); page.wait_for_timeout(300)
         r = ev("(() => { const o = KVU.ringkas(S.D, X.saldo, X.bulan, MZ.ymOfTgl(MZ.hariIni()))[0]; return [S.view, document.querySelectorAll('.kvu-k').length, o.awal + o.pakai + o.biaya - o.bayar - o.kembali + o.lain === o.akhir, document.querySelector('.kvu').innerText.includes('jatuh tempo')]; })()")

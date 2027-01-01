@@ -33,6 +33,14 @@ KVH.banding = function (D, real, ym, kini) {
   const L = Object.values(K).map((o) => ({ kat: o.kat, ini: o.ini, lalu: o.lalu, rata: Y.length ? Math.round(o.tot / Y.length) : 0 })).filter((o) => o.ini || o.lalu || o.rata).sort((x, y) => y.ini - x.ini || y.rata - x.rata), s = (f) => L.reduce((x, o) => x + o[f], 0);
   return { L, ini: s('ini'), lalu: s('lalu'), rata: s('rata'), n: Y.length, adaLalu: adaBln.has(lalu), jalan, luar };
 };
+/* kategori yang paling berubah dibanding bulan lalu (tanpa bulan lalu: yang terbesar) */
+KVH.ubahan = (BD, n) => BD.L.map((k) => Object.assign({ beda: BD.adaLalu ? k.ini - k.lalu : k.ini }, k)).filter((k) => k.beda).sort((x, y) => Math.abs(y.beda) - Math.abs(x.beda)).slice(0, n || 3);
+/* notifikasi dipilah: yang menyangkut bulan ym (pill yang cocok saja) dan sisanya. yms tidak ada = umum */
+KVH.notifBulan = function (N, ym) {
+  const ini = [], lain = []; N.forEach((n) => { const L = n.c.filter((c) => (c.yms || n.yms || []).includes(ym)); if (!L.length) return lain.push(n); if (L.length === n.c.length) return ini.push(n);
+    const c0 = L.find((c) => c.w === 'merah') || L[0]; ini.push(Object.assign({}, n, { c: L, w: L.some((c) => c.w === 'merah') ? 'merah' : 'kuning' }, n.pil ? { a: c0.a, v: c0.v, s: c0.a === 'rvBuka' ? c0.k : '', k: c0.a === 'rvStatus' ? c0.k : '' } : {})); });
+  return { ini, lain };
+};
 /* cicilan pinjaman yang jatuh tempo di bulan anggaran ym (atau sebelumnya dan belum dibayar) — ikut pengingat tagihan */
 KVH.cicilan = function (D, ym, kini) {
   const [a, b] = KV.rentangTetap(ym), out = [];
@@ -55,6 +63,8 @@ KVH.tagihan = function (D, real, ym, kini) {
 
 /* pinjaman: sisa hutang/piutang aktif, dibayar & talangan di bulan anggaran ym */
 KVH.pinjaman = function (D, ym, kini) {
+  const ak = KV.rentang(ym)[1];   // bulan yang sudah lewat: sisa pinjaman per akhir bulan itu, bukan hari ini
+  if (ak < kini) { const D2 = {}; Object.keys(D).forEach((k) => { if (k[0] !== '_') D2[k] = D[k]; }); D2.trx = D.trx.filter((t) => t.tgl <= ak); D2.pinj = D.pinj.filter((p) => !p.tgl || p.tgl <= ak); D = D2; kini = ak; }
   const R = KVL.semua(D, kini), aktif = R.filter((r) => r.st !== 'lunas'), bl = (t) => t.bln || KV.ymAng(t.tgl);
   const H = aktif.filter((r) => r.hut), P = aktif.filter((r) => !r.hut);
   const bayar = R.filter((r) => r.hut).reduce((s, r) => s + r.M.filter((m) => m.bayar && bl(m.t) === ym).reduce((x, m) => x + m.bayar, 0), 0);

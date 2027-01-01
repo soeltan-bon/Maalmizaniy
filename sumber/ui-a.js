@@ -323,9 +323,9 @@ function inputA(el, ketik) {
 function notifA() {
   const D = S.D, ym = X.docs.map((d) => d.rekon).sort().pop(); if (!ym || !D.ang.length) return [];
   const lw = KVA.tagihan(D, X.real, ym, hariA()).filter((o) => o.st === 'lewat'), out = [], lbl = MZ.ymLabel(ym, 1);
-  KVU.tagihan(D, hariA()).filter((o) => o.st === 'lewat').forEach((o) => out.push({ w: 'merah', judul: 'Tagihan ' + o.nama, logo: o.kk, c: [{ w: 'merah', ikon: '!', teks: 'lewat jatuh tempo ' + MZ.tglLabel(o.tempo) }], a: 'hKe', v: 'akun', aksi: 'Lihat' }));
-  if (lw.length) out.push({ w: 'merah', judul: 'Tagihan ' + lbl, c: [{ w: 'merah', ikon: '!', teks: lw.length + ' lewat tempo: ' + lw.slice(0, 3).map((o) => o.nama).join(', ') + (lw.length > 3 ? ', …' : '') }], a: 'aNotif', v: ym + '|tagihan|lewat', aksi: 'Lihat tagihan' });
-  salahBln().slice(0, 5).forEach((u) => out.push({ w: 'kuning', judul: KVA.nama(u.a) + ' terbayar 2× di ' + MZ.ymLabel(u.dari, 1), c: [{ w: 'kuning', ikon: '⇄', teks: MZ.ymLabel(u.ke, 1) + ' kosong · yang ' + MZ.tglLabel(u.t.tgl).replace(/ \d{2}(\d{2})$/, ' $1') + ' mungkin untuk bulan itu' }], a: 'aGeser', v: u.t.id, aksi: 'Periksa' }));
+  KVU.tagihan(D, hariA()).filter((o) => o.st === 'lewat').forEach((o) => out.push({ w: 'merah', judul: 'Tagihan ' + o.nama, logo: o.kk, c: [{ w: 'merah', ikon: '!', teks: 'lewat jatuh tempo ' + MZ.tglLabel(o.tempo) }], a: 'hKe', v: 'akun', aksi: 'Lihat', tagih: true, yms: [KV.ymAng(hariA())] }));
+  if (lw.length) out.push({ w: 'merah', judul: 'Tagihan ' + lbl, c: [{ w: 'merah', ikon: '!', teks: lw.length + ' lewat tempo: ' + lw.slice(0, 3).map((o) => o.nama).join(', ') + (lw.length > 3 ? ', …' : '') }], a: 'aNotif', v: ym + '|tagihan|lewat', aksi: 'Lihat tagihan', tagih: true, yms: [ym] });
+  salahBln().slice(0, 5).forEach((u) => out.push({ w: 'kuning', judul: KVA.nama(u.a) + ' terbayar 2× di ' + MZ.ymLabel(u.dari, 1), c: [{ w: 'kuning', ikon: '⇄', teks: MZ.ymLabel(u.ke, 1) + ' kosong · yang ' + MZ.tglLabel(u.t.tgl).replace(/ \d{2}(\d{2})$/, ' $1') + ' mungkin untuk bulan itu' }], a: 'aGeser', v: u.t.id, aksi: 'Periksa', yms: [u.dari, u.ke] }));
   return out;
 }
 
