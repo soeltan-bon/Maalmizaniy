@@ -129,10 +129,12 @@ KVR.tertukar = function (D) {
   const pindah = E.filter((e) => E.filter((x) => x.t === e.t).length === 1 && E.filter((x) => x.m === e.m).length === 1);
   return (D._kvrT = { biaya, pindah });
 };
-KVR.rencanaTertukar = function (D) {
-  const H = KVR.tertukar(D), R = { ubah: [], tambah: [], hapusBaris: [] }, gagal = []; let n = 0;
+/* beberapa perubahan KVT.rencanaUbah jadi satu rencana. L = [{ t, N }] */
+KVR.gabungUbah = function (D, L) {
+  const R = { ubah: [], tambah: [], hapusBaris: [] }, gagal = []; let n = 0;
   const satu = (t, N) => { try { const r = KVT.rencanaUbah(D, t, Object.assign({ merch: t.merch, ket: t.ket, tgl: t.tgl, akun: t.akun, jml: t.jml }, N)).R; r.ubah.forEach((u) => { const i = R.ubah.findIndex((x) => x.sheet === u.sheet && x.row === u.row && x.kolom === u.kolom); if (i < 0) R.ubah.push(u); else R.ubah[i] = u; }); R.tambah.push(...r.tambah); r.hapusBaris.forEach((h) => { if (!R.hapusBaris.some((x) => x.sheet === h.sheet && x.row === h.row)) R.hapusBaris.push(h); }); n++; } catch (e) { gagal.push({ t, e: e.message }); } };
-  H.biaya.forEach((o) => satu(o.t, { v: 'A:' + o.angId })); H.pindah.forEach((o) => satu(o.t, { v: 'P:' + o.m.akun, biaya: o.t.jml - o.m.jml }));
+  L.forEach((o) => satu(o.t, o.N));
   const dh = new Set(R.hapusBaris.map((h) => h.row)); R.ubah = R.ubah.filter((u) => u.sheet !== 'Transaksi' || !dh.has(u.row)); return { R, n, gagal };
 };
+KVR.rencanaTertukar = function (D) { const H = KVR.tertukar(D); return KVR.gabungUbah(D, H.biaya.map((o) => ({ t: o.t, N: { v: 'A:' + o.angId } })).concat(H.pindah.map((o) => ({ t: o.t, N: { v: 'P:' + o.m.akun, biaya: o.t.jml - o.m.jml } })))); };
 if (typeof module !== 'undefined') module.exports = KVR;

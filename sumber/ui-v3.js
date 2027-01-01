@@ -259,7 +259,7 @@ function vAkun() {
   if (!ada) h += '<tbody><tr><td colspan="' + kol + '" class="empty">' + (D.akun.length ? 'Tidak ada akun yang cocok.' : 'Sheet Akun masih kosong.') + '</td></tr></tbody>';
   const hitT = D.akun.filter((a) => a.aktif !== false && MZ.diSaldo(a) && a.jenis !== 'kartu' && X.saldo[a.nama]), totT = hitT.reduce((x, a) => x + (per(a, ya) || 0), 0), minTT = hitT.reduce((x, a) => x + (a.saldoMin > 0 ? a.saldoMin : 0), 0);
   h += '<tfoot><tr class="kv3-grp kv3-tot"><td><b>Saldo bank &amp; kas</b> <span>' + hitT.length + ' akun</span></td>' + (sp ? '' : '<td colspan="3"></td>') + '<td class="r num"><b>' + rp(totT) + '</b></td><td class="r num"><b>' + rp(totT - minTT) + '</b></td><td colspan="' + sisa + '"></td></tr></tfoot>';
-  return vLama() + vStatusKoran() + h + '</table></div></section>' + vPemilik();
+  return vLama() + vStatusKoran() + vKartuU() + h + '</table></div></section>' + vPemilik();
 }
 /* kunci semua bulan satu akun dalam satu klik (tahun aktif): semua dikunci → buka semua; ada yang siap → kunci yang siap */
 function kunciInfo(nama, thn) {
@@ -279,7 +279,7 @@ function vPemilik() {
 }
 function vAkunHP() {
   const D = S.D, ya = yaAktif();
-  return vLama() + vStatusKoran() + '<section class="card kv2-list">' + JNS_GRUP.map(([j, nm]) => { const L = D.akun.filter((a) => (a.jenis || 'bank') === j).sort((x, y) => x.urutan - y.urutan); if (!L.length) return '';
+  return vLama() + vStatusKoran() + vKartuU() + '<section class="card kv2-list">' + JNS_GRUP.map(([j, nm]) => { const L = D.akun.filter((a) => (a.jenis || 'bank') === j).sort((x, y) => x.urutan - y.urutan); if (!L.length) return '';
     return '<div class="kv3-grphp">' + nm + '</div>' + L.map((a) => { const sd = X.saldo[a.nama] ? saldoPer(a.nama, ya) : null, adaK = X.docs.some((x) => x.akun === a.nama);
       return '<div class="kv3-hprow"><button class="kv3-hpak" data-a="akunForm" data-v="' + esc(a.nama) + '">' + logoAkun(a.nama, 40) + '<span class="isi"><b>' + esc(a.nama) + '</b><small>' + esc(a.tipe || nm) + ' · ' + (sd != null ? rp(sd) : '—') + '</small></span></button>' + (adaK ? badge('≡', 'Koran', 'biru', 'data-a="lKoranBuka" data-v="' + esc(a.nama) + '"', '', 0) : KVL.bulanManual(S.D, a.nama, tahunAktif().thn).length ? badge('🔒', 'Kunci', 'abu', 'data-a="lKoranBuka" data-v="' + esc(a.nama) + '"', '', 0) : '') + '</div>'; }).join(''); }).join('') + '</section>';
 }

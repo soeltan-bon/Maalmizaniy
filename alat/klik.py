@@ -136,7 +136,22 @@ def main():
         ev("""(() => { window.G0 = [G.driveOk, G.cariBukti]; G.driveOk = () => true; const L = S.D.trx.filter((t) => !t.bukti && !KV.terkunci(S.D, t.akun, t.rekon)).slice(0, 2); window.TB = L.map((t) => t.id); G.cariBukti = async () => L.map((t, i) => ({ id: 'FOTOREKAAN' + 'x'.repeat(20) + i, name: t.tgl + ' ' + (t.merch || '') + ' ' + Math.round(t.jml / 100) + '.jpg', appProperties: { mz: 'bukti', mzTrx: t.id } })).concat({ id: 'y'.repeat(28), name: 'IMG_1.jpg' }); render(); })()""")
         page.click('[data-a="bkCari"]'); page.wait_for_timeout(400); page.click('[data-a="tanyaJawab"][data-v="1"]'); page.wait_for_timeout(900)
         cek('Foto bukti terlepas: dicari di Drive, disambungkan sekali konfirmasi, sisanya ditunjukkan', ev("TB.every((i) => /FOTOREKAAN/.test(KVT.cari(S.D, i).bukti)) && S.bkC.pasang.length === 0 && S.bkC.tak.length === 1") and page.locator('.kvz-cek .kvz-h').count() == 1, ev("[S.toast && S.toast.t, S.bkC && S.bkC.sudah]"))
-        page.screenshot(path=str(out / 'klik-7c-cek.png')); ev("G.driveOk = G0[0]; G.cariBukti = G0[1]; S.bkC = null; 1"); ev("ke('atur'); render()"); page.wait_for_timeout(200)
+        page.screenshot(path=str(out / 'klik-7c-cek.png')); ev("G.driveOk = G0[0]; G.cariBukti = G0[1]; S.bkC = null; 1")
+        # 7d. hutang kartu kredit: uang bebas, tagihan kartu, ringkasan, bayar kartu yang tercatat pengeluaran
+        ev("ke('beranda'); render()"); page.wait_for_timeout(200)
+        r = ev("(() => { const SL = saldoH(hYm()), k = [...document.querySelectorAll('.kvh-kpis .kvg-kpi')].find((x) => /uang bebas/i.test(x.innerText)); return [!!k && k.innerText.includes(hRp(SL.tot - SL.hut)), SL.hut > 0, !!document.querySelector('[data-a=hTag][data-v^=kk]')]; })()")
+        cek('Kartu kredit: Beranda menampilkan uang bebas dan tagihan kartu', r == [True, True, True], r)
+        if r[2]: page.click('[data-a=hTag][data-v^="kk:"]'); page.wait_for_timeout(300)
+        r = ev("(() => { const o = KVU.ringkas(S.D, X.saldo, X.bulan, MZ.ymOfTgl(MZ.hariIni()))[0]; return [S.view, document.querySelectorAll('.kvu-k').length, o.awal + o.pakai + o.biaya - o.bayar - o.kembali + o.lain === o.akhir, document.querySelector('.kvu').innerText.includes('jatuh tempo')]; })()")
+        cek('Kartu kredit: klik tagihan membuka ringkasan hutang di Akun', r == ['akun', 1, True, True], r); page.screenshot(path=str(out / 'klik-7d-kartu.png'))
+        r = ev("(() => { window.R0 = S.raw; const t = S.D.trx.find((x) => x.pindah && x.pos === 'Keluar' && x.akunPindah === 'KK 3003' && !KV.terkunci(S.D, x.akun, x.rekon)), m = KVT.lawan(S.D, t)[0]; S.raw = MZ.terapkanSheet(S.raw, KVT.rencanaUbah(S.D, t, { v: 'A:A02', merch: '', ket: '', tgl: t.tgl, akun: t.akun, jml: t.jml }).R, null); hitung(); window.IdK = t.id; ke('transaksi'); S.tRin = 'cek'; render(); return KVU.salahBayar(S.D).pas.length; })()")
+        page.wait_for_timeout(300); cek('Kartu kredit: bayar kartu yang tercatat pengeluaran muncul di Perlu dicek', r == 1 and page.locator('[data-a=aturPerbaiki][data-v=bayarKartu]').count() == 1, r)
+        page.screenshot(path=str(out / 'klik-7d-salah.png'), full_page=True)
+        if page.locator('[data-a=aturPerbaiki][data-v=bayarKartu]').count():
+            page.click('[data-a=aturPerbaiki][data-v=bayarKartu]'); page.wait_for_timeout(400); page.click('[data-a="tanyaJawab"][data-v="1"]'); page.wait_for_timeout(900)
+        r = ev("(() => { const t = KVT.cari(S.D, IdK); return [t.pindah, t.akunPindah, KVT.lawan(S.D, t).length, KVU.salahBayar(S.D).pas.length]; })()")
+        cek('Kartu kredit: sekali klik jadi Pindah dan berpasangan lagi', r == [True, 'KK 3003', 1, 0], r); ev("S.raw = R0; hitung(); S.tRin = false; 1")
+        ev("ke('atur'); render()"); page.wait_for_timeout(200)
         cek('Pengaturan: 4 bagian', page.locator('.kvo-tabs button').count() == 4 and ev("['umum','kategori','cad','versi','merch','sim','awal'].every((k) => { S.aturTab = k; render(); return !document.querySelector('.out') && document.querySelector('.kvo-isi2').innerText.length > 40; })")); ev("S.aturTab = ''; ke('transaksi'); render()")
 
         # 8. Transaksi: Kelompok (akun) + centang per kelompok + ubah massal "Pindah ke akun"

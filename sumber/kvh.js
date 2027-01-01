@@ -44,7 +44,7 @@ KVH.cicilan = function (D, ym, kini) {
   return out;
 };
 KVH.tagihan = function (D, real, ym, kini) {
-  const L = KVA.tagihan(D, real, ym, kini).concat(KVH.cicilan(D, ym, kini)), belum = L.filter((o) => o.st !== 'lunas');
+  const L = KVA.tagihan(D, real, ym, kini).concat(KVH.cicilan(D, ym, kini), ym === KV.ymAng(kini) ? KVU.tagihan(D, kini) : []), belum = L.filter((o) => o.st !== 'lunas');
   const sisaHari = (o) => (o.tempo ? MZ.hariSelisih(kini, o.tempo) : null);
   const ingat = belum.filter((o) => o.st === 'lewat' || (o.st !== 'tunggu' && sisaHari(o) != null && sisaHari(o) <= KVH.DEKAT)).map((o) => Object.assign({ hari: sisaHari(o) }, o))
     .sort((x, y) => (x.st === 'lewat' ? 0 : 1) - (y.st === 'lewat' ? 0 : 1) || (x.tempo || '9').localeCompare(y.tempo || '9'));

@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20270101e';
+const BUILD = 'MZUJI:tahapD-20270101f';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -85,6 +85,14 @@ async function pastikanTag(R) {
     const V = S.raw.values.Transaksi, F = (S.raw.formulas || {}).Transaksi; S.raw = { values: Object.assign({}, S.raw.values, { Transaksi: [V[0].concat(K)].concat(V.slice(1)) }), formulas: Object.assign({}, S.raw.formulas, F ? { Transaksi: [F[0].concat(K)].concat(F.slice(1)) } : {}) }; hitung();
   }
 }
+/* kolom opsional di sheet Dokumen (jatuh tempo & minimum kartu kredit): dibuat saat koran kartu pertama yang memuatnya disimpan */
+async function pastikanDok(R) {
+  for (const K of KVU.KOL) {
+    if (S.D.T.Dokumen.col[K] != null || !(R.ubah.some((u) => u.sheet === 'Dokumen' && u.kolom === K) || R.tambah.some((t) => t.sheet === 'Dokumen' && t.values[K]))) continue;
+    await pastikanLogin(); S.busy = 'Menambah kolom ' + K + ' di sheet Dokumen…'; render(); try { await G.tambahKolom(S.cfg.ssId, 'Dokumen', K); } finally { S.busy = ''; }
+    const V = S.raw.values.Dokumen, F = (S.raw.formulas || {}).Dokumen; S.raw = { values: Object.assign({}, S.raw.values, { Dokumen: [V[0].concat(K)].concat(V.slice(1)) }), formulas: Object.assign({}, S.raw.formulas, F ? { Dokumen: [F[0].concat(K)].concat(F.slice(1)) } : {}) }; hitung();
+  }
+}
 /* kolom opsional Tahun di sheet Anggaran: dibuat saat anggaran tahun sesudah TAHUN_DASAR pertama kali diubah */
 async function pastikanTahun(R) {
   if (S.D.T.Anggaran.col.Tahun != null || !R.tambah.some((t) => t.sheet === 'Anggaran' && t.values.Tahun)) return;
@@ -95,7 +103,7 @@ async function tulisSatu(rencana, label, paksaCad) {
   try {
     KV.simpanTetap(S.D, rencana); const pra = JALUR.sebelum(S.D, rencana); KV.simpanTetap(S.D, rencana); if (pra.kosong) { pesan(pra.kosong); return false; }
     const nJaga = pra.info.jagaDobel; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
-    await pastikanTag(rencana); await pastikanTahun(rencana); KVM.lengkapi(S.raw, rencana); if (JALUR.kosong(rencana)) { pesan('Tidak ada yang perlu diubah.'); return false; }
+    await pastikanTag(rencana); await pastikanTahun(rencana); await pastikanDok(rencana); KVM.lengkapi(S.raw, rencana); if (JALUR.kosong(rencana)) { pesan('Tidak ada yang perlu diubah.'); return false; }
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
