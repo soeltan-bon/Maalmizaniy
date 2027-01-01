@@ -133,7 +133,10 @@ def main():
 
         page.locator('[data-a="notifBuka"]').click(); page.wait_for_timeout(250); nb = ev("nCek()")
         cek('Lonceng membuka satu halaman Perlu dicek; angkanya sama dengan tab', ev("S.view === 'transaksi' && S.tRin === 'cek'") and page.locator('.kvz-cek').count() == 1 and (not nb or str(nb) in page.locator('.kvz-seg [data-v="cek"]').inner_text()), nb)
-        page.screenshot(path=str(out / 'klik-7c-cek.png')); ev("ke('atur'); render()"); page.wait_for_timeout(200)
+        ev("""(() => { window.G0 = [G.driveOk, G.cariBukti]; G.driveOk = () => true; const L = S.D.trx.filter((t) => !t.bukti && !KV.terkunci(S.D, t.akun, t.rekon)).slice(0, 2); window.TB = L.map((t) => t.id); G.cariBukti = async () => L.map((t, i) => ({ id: 'FOTOREKAAN' + 'x'.repeat(20) + i, name: t.tgl + ' ' + (t.merch || '') + ' ' + Math.round(t.jml / 100) + '.jpg', appProperties: { mz: 'bukti', mzTrx: t.id } })).concat({ id: 'y'.repeat(28), name: 'IMG_1.jpg' }); render(); })()""")
+        page.click('[data-a="bkCari"]'); page.wait_for_timeout(400); page.click('[data-a="tanyaJawab"][data-v="1"]'); page.wait_for_timeout(900)
+        cek('Foto bukti terlepas: dicari di Drive, disambungkan sekali konfirmasi, sisanya ditunjukkan', ev("TB.every((i) => /FOTOREKAAN/.test(KVT.cari(S.D, i).bukti)) && S.bkC.pasang.length === 0 && S.bkC.tak.length === 1") and page.locator('.kvz-cek .kvz-h').count() == 1, ev("[S.toast && S.toast.t, S.bkC && S.bkC.sudah]"))
+        page.screenshot(path=str(out / 'klik-7c-cek.png')); ev("G.driveOk = G0[0]; G.cariBukti = G0[1]; S.bkC = null; 1"); ev("ke('atur'); render()"); page.wait_for_timeout(200)
         cek('Pengaturan: 4 bagian', page.locator('.kvo-tabs button').count() == 4 and ev("['umum','kategori','cad','versi','merch','sim','awal'].every((k) => { S.aturTab = k; render(); return !document.querySelector('.out') && document.querySelector('.kvo-isi2').innerText.length > 40; })")); ev("S.aturTab = ''; ke('transaksi'); render()")
 
         # 8. Transaksi: Kelompok (akun) + centang per kelompok + ubah massal "Pindah ke akun"

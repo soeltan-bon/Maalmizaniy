@@ -185,6 +185,24 @@ KVT.belumRapi = function (D, P, doc) {
     const sisa = KVT.lawan(D, x).concat(KVT.lawan(D, m)).filter((t) => t !== x && t !== m); if (sisa.some((t) => KV.terkunci(D, t.akun, t.rekon))) return false;
     return x.idPindah !== m.idPindah || !x.idPindah || sisa.length > 0 || (x.biaya || 0) !== x.jml - m.jml; });
 };
+/* ---------- foto bukti yang terlepas dari transaksinya ----------
+   File = { id, name, appProperties.mzTrx }. Bukti: Id transaksi di tanda file (nominal di nama harus masih cocok bila terbaca), lalu nama file
+   "tanggal merchant nominal": nominal persis, tanggal ≤ 3 hari. Lebih dari satu calon → dipilih pengguna. Tautan yang sudah ada tidak disentuh. */
+KVT.namaBukti = (n) => { const m = /^(\d{4}-\d{2}-\d{2})(?: (.*?))?(?: (\d+))?\.(?:jpe?g|png|webp|heic|gif|pdf)$/i.exec(String(n || '').trim()); return m ? { tgl: m[1], teks: m[2] || '', jml: +(m[3] || 0) * 100 } : null; };
+KVT.cariBukti = function (D, F, ids) {
+  const pakai = new Set(D.trx.flatMap((t) => ids(t.bukti))), out = { pasang: [], ragu: [], tak: [], sudah: 0, hilang: 0 }, ada = new Set(F.map((f) => f.id)), by = Object.fromEntries(D.trx.map((t) => [t.id, t])), kunci = (t) => KV.terkunci(D, t.akun, t.rekon);
+  pakai.forEach((i) => { if (!ada.has(i)) out.hilang++; });
+  const nil = (t) => { const P = KVT.pecahan(D, t); return P ? P.reduce((s, x) => s + x.jml, 0) : t.jml; }, utuh = (v) => Math.round(v / 100) * 100;
+  F.forEach((f) => { if (pakai.has(f.id)) { out.sudah++; return; }
+    const n = KVT.namaBukti(f.name), t0 = by[(f.appProperties || {}).mzTrx], cocok = (t) => !n || !n.jml || utuh(t.jml) === n.jml || utuh(nil(t)) === n.jml;
+    let C = t0 && cocok(t0) ? [t0] : [];
+    if (!C.length && n && n.jml) { const lihat = new Set(); C = D.trx.filter((t) => t.tgl && cocok(t) && Math.abs(MZ.hariSelisih(n.tgl, t.tgl)) <= ATURAN.HARI_COCOK).filter((t) => { const k = t.kvId || t.id; if (lihat.has(k)) return false; lihat.add(k); return true; });
+      const q = MZ.norm(n.teks), nm = (t) => q && [t.merch, t.subj, (D.angBy[t.angId] || {}).subj, t.akun].some((x) => x && MZ.norm(x) === q); for (const f2 of [(t) => nm(t) && t.tgl === n.tgl, nm, (t) => t.tgl === n.tgl]) { const S = C.filter(f2); if (C.length > 1 && S.length) C = S; }
+      if (C.length === 2 && C[0].idPindah && C[0].idPindah === C[1].idPindah) C = C.filter((t) => t.pos === 'Keluar'); }
+    if (C.length === 1 && kunci(C[0])) out.tak.push({ f, n, sebab: 'bulannya dikunci', t: C[0] }); else if (C.length === 1) out.pasang.push({ f, n, t: C[0] }); else if (C.length) out.ragu.push({ f, n, C: C.filter((t) => !kunci(t)).slice(0, 5) }); else out.tak.push({ f, n, sebab: n && n.jml ? 'tidak ada transaksi yang cocok' : 'nama filenya tidak memuat tanggal dan nominal' }); });
+  return out;
+};
+KVT.rencanaBukti = function (D, L, gabung) { const R = kvtR(), by = {}; L.forEach((o) => { (by[o.t.id] = by[o.t.id] || { t: o.t, ids: [] }).ids.push(o.f.id); }); Object.values(by).forEach((o) => R.ubah.push({ sheet: 'Transaksi', row: o.t._r, kolom: 'Bukti', lama: o.t.bukti || '', baru: gabung(o.t.bukti, o.ids), alasan: 'foto bukti' })); return R; };
 /* ---------- ubah satu transaksi ----------
    N = { v: 'A:<id>' | 'P:<akun>' , merch, ket, pinj, tgl, akun, jml, biaya (sen), bagian: [{angId, jml}] | null }
    hasil { R, info[] } — info = akibat pada baris lain, untuk dikonfirmasi */

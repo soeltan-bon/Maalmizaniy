@@ -2625,6 +2625,7 @@ html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,
 .kvz-cek2{display:grid;gap:14px}.kvz-info{display:flex;align-items:center;gap:16px}.kvz-info>span{flex:1;display:flex;flex-direction:column}.kvz-sub{margin-bottom:14px}#app .kvz-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .kvz-bd{display:flex;flex-direction:column;padding:0 16px}#app .kvz-bn{padding:0 16px 10px}.kvz-bh,.kvz-br{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center;padding:8px 0}.kvz-bh{font-size:12px;color:var(--color-text-muted)}.kvz-bh>:not(:first-child),.kvz-br>:not(:first-child){text-align:right}.kvz-br{background:none;border:0;border-top:1px solid var(--color-border);font:inherit;color:inherit;text-align:left}button.kvz-br{cursor:pointer}button.kvz-br:hover{background:var(--color-surface-2)}.kvz-bk{display:flex;align-items:center;gap:10px;min-width:0}.kvz-bn{margin:8px 0 0}
 @media (max-width:699px){#app .kvz-4{grid-template-columns:minmax(0,1fr)}#app .kvz-seg button{padding:0 6px;gap:4px}.kvz-br,.kvz-bh{gap:6px;font-size:12px}.kvz-bk .ico{display:none}#app .kvz-tb .btn{min-height:44px}}
+.kvz-bkc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.kvz-cek .kvz-hl{margin-top:8px}
 </style>
 </head>
 <body>
@@ -4707,6 +4708,11 @@ const G = (() => {
     do { const j = await (await mentah(DRIVE + '?q=' + encodeURIComponent(qq) + '&spaces=drive&pageSize=1000&fields=nextPageToken,files(id,modifiedTime,appProperties)' + (pt ? '&pageToken=' + encodeURIComponent(pt) : ''))).json(); (j.files || []).forEach((f) => L.push(f)); pt = j.nextPageToken || ''; } while (pt);
     return L;
   }
+  async function cariBukti() {
+    const L = [], qq = "trashed = false and (mimeType contains 'image/' or mimeType = 'application/pdf')"; let pt = '';
+    do { const j = await (await mentah(DRIVE + '?q=' + encodeURIComponent(qq) + '&spaces=drive&pageSize=1000&fields=nextPageToken,files(id,name,createdTime,appProperties)' + (pt ? '&pageToken=' + encodeURIComponent(pt) : ''))).json(); (j.files || []).forEach((f) => { if (!/^gambar/.test((f.appProperties || {}).mz || '')) L.push(f); }); pt = j.nextPageToken || ''; } while (pt);
+    return L;
+  }
   async function unggahBukti(blob, nama, props) {
     const dir = await folderBukti(), b = 'mzb' + Date.now().toString(36), meta = { name: nama, parents: [dir], appProperties: Object.assign({ mz: 'bukti', mzUji: '1' }, props || {}) };
     const body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: ' + (blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--' + b + '--']);
@@ -4806,7 +4812,7 @@ const G = (() => {
     await req(API + encodeURIComponent(id) + ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title } } }] }) });
     await req(API + encodeURIComponent(id) + '/values/' + encodeURIComponent(q(title) + '!A1') + '?valueInputOption=RAW', { method: 'PUT', body: JSON.stringify({ values: [header] }) });
   }
-  return { tambahSheet, tambahKolom, siapkan: () => gis().catch(() => {}), setClient(id) { if (id && /\.apps\.googleusercontent\.com$/.test(id) && id !== CLIENT_ID) { CLIENT_ID = id; client = null; token = null; } }, login, sesi, pakai, aktif, driveOk, izinDrive, unggahBukti, unduhBukti, infoBukti, buangBukti, unggahGambar, daftarGambar, email, meta, baca, tulis, kolom, nilai, logout() { token = null; },   // hanya melupakan token di perangkat — izin Google TIDAK dicabut, jadi login berikutnya tanpa layar izin (seperti aplikasi lama)
+  return { tambahSheet, tambahKolom, siapkan: () => gis().catch(() => {}), setClient(id) { if (id && /\.apps\.googleusercontent\.com$/.test(id) && id !== CLIENT_ID) { CLIENT_ID = id; client = null; token = null; } }, login, sesi, pakai, aktif, driveOk, izinDrive, cariBukti, unggahBukti, unduhBukti, infoBukti, buangBukti, unggahGambar, daftarGambar, email, meta, baca, tulis, kolom, nilai, logout() { token = null; },   // hanya melupakan token di perangkat — izin Google TIDAK dicabut, jadi login berikutnya tanpa layar izin (seperti aplikasi lama)
     cabutIzin() { if (token && window.google) google.accounts.oauth2.revoke(token, () => {}); token = null; } };
 })();
 
@@ -6314,6 +6320,24 @@ KVT.belumRapi = function (D, P, doc) {
     const sisa = KVT.lawan(D, x).concat(KVT.lawan(D, m)).filter((t) => t !== x && t !== m); if (sisa.some((t) => KV.terkunci(D, t.akun, t.rekon))) return false;
     return x.idPindah !== m.idPindah || !x.idPindah || sisa.length > 0 || (x.biaya || 0) !== x.jml - m.jml; });
 };
+/* ---------- foto bukti yang terlepas dari transaksinya ----------
+   File = { id, name, appProperties.mzTrx }. Bukti: Id transaksi di tanda file (nominal di nama harus masih cocok bila terbaca), lalu nama file
+   "tanggal merchant nominal": nominal persis, tanggal ≤ 3 hari. Lebih dari satu calon → dipilih pengguna. Tautan yang sudah ada tidak disentuh. */
+KVT.namaBukti = (n) => { const m = /^(\d{4}-\d{2}-\d{2})(?: (.*?))?(?: (\d+))?\.(?:jpe?g|png|webp|heic|gif|pdf)$/i.exec(String(n || '').trim()); return m ? { tgl: m[1], teks: m[2] || '', jml: +(m[3] || 0) * 100 } : null; };
+KVT.cariBukti = function (D, F, ids) {
+  const pakai = new Set(D.trx.flatMap((t) => ids(t.bukti))), out = { pasang: [], ragu: [], tak: [], sudah: 0, hilang: 0 }, ada = new Set(F.map((f) => f.id)), by = Object.fromEntries(D.trx.map((t) => [t.id, t])), kunci = (t) => KV.terkunci(D, t.akun, t.rekon);
+  pakai.forEach((i) => { if (!ada.has(i)) out.hilang++; });
+  const nil = (t) => { const P = KVT.pecahan(D, t); return P ? P.reduce((s, x) => s + x.jml, 0) : t.jml; }, utuh = (v) => Math.round(v / 100) * 100;
+  F.forEach((f) => { if (pakai.has(f.id)) { out.sudah++; return; }
+    const n = KVT.namaBukti(f.name), t0 = by[(f.appProperties || {}).mzTrx], cocok = (t) => !n || !n.jml || utuh(t.jml) === n.jml || utuh(nil(t)) === n.jml;
+    let C = t0 && cocok(t0) ? [t0] : [];
+    if (!C.length && n && n.jml) { const lihat = new Set(); C = D.trx.filter((t) => t.tgl && cocok(t) && Math.abs(MZ.hariSelisih(n.tgl, t.tgl)) <= ATURAN.HARI_COCOK).filter((t) => { const k = t.kvId || t.id; if (lihat.has(k)) return false; lihat.add(k); return true; });
+      const q = MZ.norm(n.teks), nm = (t) => q && [t.merch, t.subj, (D.angBy[t.angId] || {}).subj, t.akun].some((x) => x && MZ.norm(x) === q); for (const f2 of [(t) => nm(t) && t.tgl === n.tgl, nm, (t) => t.tgl === n.tgl]) { const S = C.filter(f2); if (C.length > 1 && S.length) C = S; }
+      if (C.length === 2 && C[0].idPindah && C[0].idPindah === C[1].idPindah) C = C.filter((t) => t.pos === 'Keluar'); }
+    if (C.length === 1 && kunci(C[0])) out.tak.push({ f, n, sebab: 'bulannya dikunci', t: C[0] }); else if (C.length === 1) out.pasang.push({ f, n, t: C[0] }); else if (C.length) out.ragu.push({ f, n, C: C.filter((t) => !kunci(t)).slice(0, 5) }); else out.tak.push({ f, n, sebab: n && n.jml ? 'tidak ada transaksi yang cocok' : 'nama filenya tidak memuat tanggal dan nominal' }); });
+  return out;
+};
+KVT.rencanaBukti = function (D, L, gabung) { const R = kvtR(), by = {}; L.forEach((o) => { (by[o.t.id] = by[o.t.id] || { t: o.t, ids: [] }).ids.push(o.f.id); }); Object.values(by).forEach((o) => R.ubah.push({ sheet: 'Transaksi', row: o.t._r, kolom: 'Bukti', lama: o.t.bukti || '', baru: gabung(o.t.bukti, o.ids), alasan: 'foto bukti' })); return R; };
 /* ---------- ubah satu transaksi ----------
    N = { v: 'A:<id>' | 'P:<akun>' , merch, ket, pinj, tgl, akun, jml, biaya (sen), bagian: [{angId, jml}] | null }
    hasil { R, info[] } — info = akibat pada baris lain, untuk dikonfirmasi */
@@ -9133,7 +9157,7 @@ JALUR.MAKS = 6;   // pengaman: langkah sesudah idempoten, jadi biasanya selesai 
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz6", localStorage "mz6.*". */
 'use strict';
-const BUILD = 'MZ:tahapD-20270101d';
+const BUILD = 'MZ:tahapD-20270101e';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -9892,7 +9916,7 @@ function kunci() {
   if (ANTRI.L.length && !ANTRI.jalan) { simpanAntri(); ANTRI.L = []; }
   if (S.sandiPdf) A.sandiPdfBatal(); if (S.tanya) { const t = S.tanya; S.tanya = null; t.res(false); }
   S.perluMasuk = false; SEC.kunci(); G.logout();
-  Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, imp: null, view: 'beranda', hist: [], lKoran: null, notif: false, form: null, trx: null, kvc: null, rin: null, rvD: null, susunCad: null, impTab: '', pk: null, statB: null, logo: {}, gbr: null, err: '', tU: null, catat: null, tf: null, tSel: null, tM: null, tDim: null, tNav: null, bkL: null, ag: null, intip: null, agL: null, agE: null }); lupaBukti();
+  Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, imp: null, view: 'beranda', hist: [], lKoran: null, notif: false, form: null, trx: null, kvc: null, rin: null, bkC: null, rvD: null, susunCad: null, impTab: '', pk: null, statB: null, logo: {}, gbr: null, err: '', tU: null, catat: null, tf: null, tSel: null, tM: null, tDim: null, tNav: null, bkL: null, ag: null, intip: null, agL: null, agE: null }); lupaBukti();
 }
 function terapkanTema() {
   const m = lsAmbil('mz6.mode', 'gelap'), g = m === 'gelap' || (m === 'sistem' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -10368,7 +10392,7 @@ function vPerluCek() {
   const pr = vAturPeriksa(), nP = nPeriksa(), adaP = KVO.periksa(S.D).length, nR = rinN();
   return '<section class="kv5-rvtop kvt-top kvz-top"><div class="kv5-r1"><div class="kv5-id kvt-id"><b>Perlu dicek</b><small class="t-muted">' + (N.length + nP ? N.length + nP + ' butir' + (nM ? ' · ' + nM + ' perlu diperbaiki' : '') : 'semua beres') + '</small></div>' + segRin() + '</div></section><section class="card pad kvz-cek">' +
     (N.length ? grup('Perlu diperbaiki', N.filter((n) => n.w === 'merah')) + grup('Perlu dicek & dirapikan', N.filter((n) => n.w !== 'merah'))
-      : '<div class="kv5-nkosong"><b>✓</b><div><b>Semua beres</b><div class="t-muted">Tidak ada koran bermasalah, baris yang belum dikategorikan, tagihan lewat tempo, atau anggaran yang lewat.</div></div></div>') + statusGB() + '<div class="kvi-stat"><span><b>Ringkasan untuk Claude</b><small>angka saja, tanpa nama akun dan nominal</small></span><button class="btn" data-a="brSalin">Salin</button></div></section>' + (nP || nR || adaP ? '<div class="kvz-cek2">' + (adaP ? pr : '') + (nR ? '<section class="card pad kvz-info"><span><b>' + nR + ' belanja belum dirinci</b><small class="t-muted">totalnya sudah benar; dirinci kalau perlu</small></span><button class="btn" data-a="tRin" data-v="1">Buka Rincian</button></section>' : '') + '</div>' : '');
+      : '<div class="kv5-nkosong"><b>✓</b><div><b>Semua beres</b><div class="t-muted">Tidak ada koran bermasalah, baris yang belum dikategorikan atau tagihan lewat tempo.</div></div></div>') + vBuktiCari() + statusGB() + '<div class="kvi-stat"><span><b>Ringkasan untuk Claude</b><small>angka saja, tanpa nama akun dan nominal</small></span><button class="btn" data-a="brSalin">Salin</button></div></section>' + (nP || nR || adaP ? '<div class="kvz-cek2">' + (adaP ? pr : '') + (nR ? '<section class="card pad kvz-info"><span><b>' + nR + ' belanja belum dirinci</b><small class="t-muted">totalnya sudah benar; dirinci kalau perlu</small></span><button class="btn" data-a="tRin" data-v="1">Buka Rincian</button></section>' : '') + '</div>' : '');
 }
 function vDiagMerchant() {
   const g = KVB.diagMerchant(S.D); if (!g.total) return '<div class="kv2-cekrow"><div>' + badge('ⓘ', 'Merchant kosong', 'kuning', '', '', 1) + '</div><div><b>Sheet Merchant kosong</b><div class="t-muted">Tanpa riwayat, kategori otomatis datang dari kata kunci/nama merchant. Salin sheet Merchant asli ke spreadsheet ini.</div></div></div>';
@@ -11224,6 +11248,13 @@ function vBuktiT(t, kunci) {
   const L = daftarBukti(t.bukti);
   return '<section class="kv4-kartu"><h3>Bukti' + (L.length ? ' · ' + L.length : '') + '</h3>' + (L.length ? vBuktiThumbs(L, t.id, kunci ? '' : 'bkHapus') : '') + (kunci ? (L.length ? '' : '<span class="t-faint">tidak ada</span>') : '<button class="btn" style="margin-top:' + (L.length ? 10 : 0) + 'px" data-a="bkTambah" data-v="' + esc(t.id) + '">' + IKT.bukti + (G.driveOk() ? ' Tambah foto / PDF' : ' Izinkan Google Drive') + '</button>' + (G.driveOk() ? '' : '<div class="sm t-muted" style="margin-top:6px">Sekali saja. Aplikasi hanya bisa membuka file yang ia unggah sendiri.</div>')) + '</section>';
 }
+/* cari foto bukti di Drive yang tautannya hilang dari transaksi, lalu sambungkan lagi */
+const idBukti = (v) => daftarBukti(v).map((b) => b.id).filter(Boolean), gabungBukti = (v, ids) => teksBukti(daftarBukti(v).concat(ids.map((id) => ({ id, url: 'https://drive.google.com/file/d/' + id + '/view' }))));
+function vBuktiCari() {
+  const H = S.bkC, br = (o, ket, x) => '<li class="kvz-h ' + (o.C ? 'ragu' : 'tak') + '"><i>' + (o.C ? '?' : '✕') + '</i><span><b class="ell">' + esc(S.mask ? String(o.f.name).replace(/ \d+\./, ' •••.') : o.f.name) + '</b><small class="t-muted">' + ket + '</small>' + (x || '') + '</span><a class="btn" href="https://drive.google.com/file/d/' + encodeURIComponent(o.f.id) + '/view" target="_blank" rel="noopener">Lihat</a></li>';
+  return '<div class="kvi-stat"><span><b>Foto bukti</b><small>' + (H ? H.sudah + ' tersambung' + (H.ragu.length + H.tak.length ? ' · ' + (H.ragu.length + H.tak.length) + ' belum' : '') + (H.hilang ? ' · ' + H.hilang + ' tautan filenya tidak ditemukan' : '') : 'cari foto di Google Drive yang terlepas dari transaksinya') + '</small></span><button class="btn" data-a="bkCari">' + (G.driveOk() ? 'Cari & sambungkan' : 'Izinkan & cari') + '</button></div>' +
+    (H && H.ragu.length + H.tak.length ? '<ul class="kvz-hl">' + H.ragu.map((o) => br(o, 'pilih transaksinya:', '<span class="kvz-bkc">' + o.C.map((t) => '<button class="kvz-c" data-a="bkPasang" data-k="' + esc(o.f.id) + '" data-v="' + esc(t.id) + '">' + tglPendek(t.tgl) + ' · ' + esc(t.merch || (S.D.angBy[t.angId] || {}).subj || t.akun) + ' · ' + esc(t.akun) + '</button>').join('') + '</span>')).join('') + H.tak.slice(0, 50).map((o) => br(o, esc(o.sebab) + (o.t ? ': ' + tglPendek(o.t.tgl) + ' · ' + esc(o.t.akun) : ''))).join('') + '</ul>' : '');
+}
 const bkDaftar = (B) => (B.r === 'catat' ? (S.catat && S.catat.bukti) || [] : daftarBukti((KVT.cari(S.D, B.r) || {}).bukti));
 function vBuktiLihat() {
   const B = S.bkL, L = bkDaftar(B), b = L[B.i]; if (!b) { S.bkL = null; return ''; } if (b.id) muatBukti(b.id);
@@ -11336,6 +11367,11 @@ Object.assign(A, {
     if (el && el.dataset.v === 'lagi') cMulai(TL ? { pos: 'Ditalangi', tgl: C.tgl, pinj: C.pinj, kel: C.kel, baris: [tlBaris()] } : { pos: C.pos, tgl: C.tgl, akun: C.akun, akunPindah: '', pdKat: C.pdKat, pdId: C.pdId }); else S.catat = null; }); },
   // bukti
   async bkIzin() { try { await G.izinDrive(S.cfg && S.cfg.email); try { await SEC.taruh('tok', G.sesi()); } catch (e) {} pesan('Google Drive diizinkan. Sekarang bukti bisa ditambah dan dilihat.'); } catch (e) { pesan(e.message, true); } },
+  async bkCari() { if (!G.driveOk()) await A.bkIzin(); if (!G.driveOk()) return; await tCoba(async () => {
+    let F; S.busy = 'Mencari foto bukti di Google Drive…'; render(); try { F = await G.cariBukti(); } catch (e) { throw new Error(e.message === 'SESI_HABIS' ? 'Sesi Google habis — masuk lagi, lalu ulangi.' : e.message); } finally { S.busy = ''; }
+    const H = KVT.cariBukti(S.D, F, idBukti), n = H.pasang.length; S.bkC = H; if (!F.length) return pesan('Tidak ada foto bukti dari aplikasi ini di Google Drive.', true); if (!n) return pesan(H.ragu.length + H.tak.length ? 'Tidak ada yang bisa disambungkan otomatis. Lihat daftarnya.' : 'Semua foto sudah tersambung.');
+    if (await tanya('Sambungkan ' + n + ' foto?', n + ' foto cocok dengan transaksinya' + (H.ragu.length ? ', ' + H.ragu.length + ' perlu dipilih sendiri' : '') + (H.tak.length ? ', ' + H.tak.length + ' belum ketemu' : '') + '.\nHanya kolom Bukti yang diisi. File di Drive tidak diubah.', 'Sambungkan') && await tulis(KVT.rencanaBukti(S.D, H.pasang, gabungBukti), n + ' foto bukti disambungkan')) S.bkC = KVT.cariBukti(S.D, F, idBukti); }); },
+  async bkPasang(el) { const H = S.bkC, o = H && H.ragu.find((x) => x.f.id === el.dataset.k), t = KVT.cari(S.D, el.dataset.v); if (!o || !t) return; if (await tulis(KVT.rencanaBukti(S.D, [{ f: o.f, t }], gabungBukti), 'Foto bukti disambungkan')) { H.ragu = H.ragu.filter((x) => x !== o); H.sudah++; } },
   async bkTambah(el) { if (!G.driveOk()) return A.bkIzin(); const id = el.dataset.v; pilihFileBukti(async (fs) => { const L = await unggahBanyak(fs, KVT.cari(S.D, id) || {}), t = KVT.cari(S.D, id); if (L && t) await tulis({ ubah: [{ sheet: 'Transaksi', row: t._r, kolom: 'Bukti', lama: t.bukti, baru: teksBukti(daftarBukti(t.bukti).concat(L)) }], tambah: [], hapusBaris: [] }, L.length + ' bukti'); }); },
   async bkHapus(el) { const [id, i] = el.dataset.v.split('|'), t = KVT.cari(S.D, id), L = daftarBukti(t.bukti), b = L[+i]; if (!b || !await tanya('Hapus bukti ' + (+i + 1) + '?', 'Tautannya dihapus dari transaksi ini. File yang diunggah dari aplikasi ini dipindah ke Sampah Google Drive; file lain tidak disentuh.', 'Hapus', true)) return;
     L.splice(+i, 1); if (await tulis({ ubah: [{ sheet: 'Transaksi', row: t._r, kolom: 'Bukti', lama: t.bukti, baru: teksBukti(L) }], tambah: [], hapusBaris: [] }, 'Bukti dihapus')) buangBuktiUji(b.id); },
@@ -12517,7 +12553,7 @@ F.ssGanti = async (fd) => { await tCoba(async () => {
   if (!await tanya('Pakai ' + m.title + '?', br + (H.awas.length ? '\n\nPerlu diperhatikan:\n· ' + H.awas.join('\n· ') : '\n\nSemua kode dan nominal cocok.') + '\n\nSpreadsheet lama tidak diubah. Cadangan lama tidak bisa dipulihkan ke spreadsheet ini. Ganti juga di perangkat lain, supaya catatan tidak terpecah.', 'Pakai spreadsheet ini', H.awas.length > 0)) return;
   tunggu(); clearTimeout(simpanSnap.t); simpanSnap.t = null;
   const cfg = Object.assign({}, S.cfg, { ssId: id, ssSejak: Date.now(), petaKat: null, petaLama: null, cadTetap: null }); await SEC.simpanCfg(cfg);
-  Object.assign(S, { cfg, raw, meta: m, waktu, imp: null, trx: null, form: null, tU: null, catat: null, kkC: null, tf: null, tSel: null, tM: null, ag: null, agL: null, agE: null, intip: null, kvc: null, rvD: null, susunCad: null, aturME: null, aturMhP: null }); cadangan.t = 0;
+  Object.assign(S, { cfg, raw, meta: m, waktu, imp: null, trx: null, form: null, tU: null, catat: null, kkC: null, tf: null, tSel: null, tM: null, ag: null, agL: null, agE: null, intip: null, kvc: null, rin: null, bkC: null, rvD: null, susunCad: null, aturME: null, aturMhP: null }); cadangan.t = 0;
   await SEC.hapus('kvc').catch(() => {}); await SEC.hapus('rvd').catch(() => {}); await SEC.hapus('susunCad').catch(() => {});
   hitung(); simpanSnap(); pesan('Sekarang memakai ' + m.title + '.');
 }); };

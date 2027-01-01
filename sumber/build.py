@@ -41,6 +41,9 @@ PATCH = [
     ("'mz5.gbrDir'", "'mzu.gbrDir'"),
     # bukti dari uji masuk folder Drive sendiri & ditandai mzUji: uji hanya boleh membuang file yang ia unggah sendiri
     ("appProperties: Object.assign({ mz: 'bukti' }, props || {}) };", "appProperties: Object.assign({ mz: 'bukti', mzUji: '1' }, props || {}) };"),
+    # foto bukti yang pernah diunggah aplikasi ini (versi mana pun), untuk disambungkan lagi ke transaksinya; hanya membaca daftar
+    ("  async function unggahBukti(blob, nama, props) {", "  async function cariBukti() {\n    const L = [], qq = \"trashed = false and (mimeType contains 'image/' or mimeType = 'application/pdf')\"; let pt = '';\n    do { const j = await (await mentah(DRIVE + '?q=' + encodeURIComponent(qq) + '&spaces=drive&pageSize=1000&fields=nextPageToken,files(id,name,createdTime,appProperties)' + (pt ? '&pageToken=' + encodeURIComponent(pt) : ''))).json(); (j.files || []).forEach((f) => { if (!/^gambar/.test((f.appProperties || {}).mz || '')) L.push(f); }); pt = j.nextPageToken || ''; } while (pt);\n    return L;\n  }\n  async function unggahBukti(blob, nama, props) {"),
+    ("izinDrive, unggahBukti,", "izinDrive, cariBukti, unggahBukti,"),
     # gambar: uji membaca gambar v8.6 tetapi menulis ke folder & tanda sendiri
     ("appProperties: { mz: 'gambar', jenis,", "appProperties: { mz: 'gambar-uji', jenis,"),
     ("qq = \"appProperties has { key='mz' and value='gambar' } and trashed = false\"", "qq = \"(appProperties has { key='mz' and value='gambar' } or appProperties has { key='mz' and value='gambar-uji' }) and trashed = false\""),
