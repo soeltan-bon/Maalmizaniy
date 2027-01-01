@@ -12,7 +12,7 @@ function rinSet(id, V) { const b = rinD().by[id], R = rinS(); if (!b || b.kunci)
 /* pasang hasil capture; transaksi yang catatan banknya tidak menyebut perantara ditambahkan ke laporan dulu */
 function rinPasang(id, o) { const R = rinS(); if (!rinD().by[id]) { R.plus = [...new Set((R.plus || []).concat(id))]; RINC = null; } rinSet(id, Object.assign({ ket: o.ket }, o.angId ? { angId: o.angId } : {})); }
 /* Daftar | Rincian | Perlu dicek: di kepala ketiga layar */
-const segRin = () => { const n = rinN(); return '<span class="kv-seg kvz-seg" role="tablist" aria-label="Tampilan Transaksi">' + [['', 'Daftar', 0], ['1', 'Rincian', n], ['cek', 'Perlu dicek', nCek()]].map(([v, l, j]) => [v, l + (j ? ' <i class="kvm-n kvm-w">' + j + '</i>' : ''), (S.tRin === 'cek' ? 'cek' : S.tRin ? '1' : '') === v]).map(([v, l, on]) => '<button role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-a="tRin" data-v="' + v + '">' + l + '</button>').join('') + '</span>'; };
+const segRin = () => { const n = rinN(); return '<span class="kv-seg kvz-seg" role="tablist" aria-label="Tampilan Transaksi">' + [['', 'Daftar', 0], ['1', 'Rincian', n], ['klaim', 'Klaim', nKlaim()], ['cek', 'Perlu dicek', nCek()]].map(([v, l, j]) => [v, l + (j ? ' <i class="kvm-n kvm-w">' + j + '</i>' : ''), (['cek', 'klaim'].includes(S.tRin) ? S.tRin : S.tRin ? '1' : '') === v]).map(([v, l, on]) => '<button role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-a="tRin" data-v="' + v + '">' + l + '</button>').join('') + '</span>'; };
 const rinPer = (b) => { const m = /shopee|spay|tokopedia|tkp|lazada|blibli|bukalapak|tiktok|gopay|gojek|gofood|goride|gocar|gomart|gosend/i.exec(b.t.cb || ''), k = m ? m[0].toLowerCase() : ''; return !k ? (b.jenis === 'gojek' ? 'Gojek' : 'Belanja online') : /^s/.test(k) ? 'Shopee' : /^(tk|tok)/.test(k) ? 'Tokopedia' : /^go/.test(k) ? 'Gojek' : k.charAt(0).toUpperCase() + k.slice(1); };
 
 function vRincian() {
@@ -65,7 +65,7 @@ function rinDariFile() { const by = Object.fromEntries(S.D.trx.filter((t) => t.k
 function keRincian(ym) { if (ym) { S.thn = ym.slice(0, 4); S.bln = ym.slice(4); S.perPilih = true; } ke('transaksi'); S.tRin = true; }
 
 Object.assign(A, {
-  tRin(el) { S.tRin = el.dataset.v === 'cek' ? 'cek' : !!el.dataset.v; S.anim.data = true; window.scrollTo(0, 0); },
+  tRin(el) { S.tRin = ['cek', 'klaim'].includes(el.dataset.v) ? el.dataset.v : !!el.dataset.v; S.anim.data = true; window.scrollTo(0, 0); },
   rinSaring(el) { rinS().saring = el.dataset.v; },
   rinBln(el) { keRincian(el.dataset.v); rinS().saring = 'belum'; },
   rinKat(el) { const id = el.dataset.k, b = rinD().by[id], d = rinS().draf[id], kini = (d && d.angId) || (b && !b.belum ? b.t.angId : ''); rinSet(id, { angId: kini === el.dataset.v ? '' : el.dataset.v }); },

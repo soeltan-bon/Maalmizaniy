@@ -115,12 +115,13 @@ KVA.tahunan = function (D, real, ym) {
 };
 /* rata-rata realisasi n bulan terakhir sampai ym — hanya bulan yang punya transaksi apa pun */
 /* rata-rata n bulan SEBELUM ym (bulan ym sendiri tidak ikut: bulan berjalan belum selesai) */
-KVA.rata = function (D, real, id, ym, n) { const ada = new Set(D.trx.map((t) => t.bln)), L = Array.from({ length: n }, (_, i) => MZ.ymAdd(ym, -i - 1)).filter((m) => ada.has(m)); return { n: L.length, v: L.length ? Math.round(L.reduce((s, m) => s + ((real[id] || {})[m] || 0), 0) / L.length) : 0 }; };
+KVA.rata = function (D, real, id, ym, n) { real = KVQ.rumah(D, real); const ada = new Set(D.trx.map((t) => t.bln)), L = Array.from({ length: n }, (_, i) => MZ.ymAdd(ym, -i - 1)).filter((m) => ada.has(m)); return { n: L.length, v: L.length ? Math.round(L.reduce((s, m) => s + ((real[id] || {})[m] || 0), 0) / L.length) : 0 }; };
 
 /* ---------- tren: pengeluaran per kategori / subjek / objek, bulan ke bulan ----------
    yms = bulan anggaran berurutan; aksi = bulan mulai perubahan (mis. mulai hemat) → rata-rata sebelum vs sejak bulan itu.
    Dampak = (rata-rata sebelum − sejak) × jumlah bulan sejak aksi; positif = hemat. Bulan sebelum ada data tidak ikut dirata-rata. */
 KVA.tren = function (D, real, yms, dim, aksi) {
+  real = KVQ.rumah(D, real);   // biaya kerja yang diklaim bukan belanja rumah
   const m0 = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), Y = yms.filter((m) => m >= m0), A0 = Y.filter((m) => m < aksi), A1 = Y.filter((m) => m >= aksi), G = {};
   D.ang.filter((a) => a.pos === 'Keluar' && !MZ.isPindahKat(a.kat) && !MZ.subjPinjaman(a) && MZ.jenisAng(a) !== 'diluar').forEach((a) => {
     if (dim === 'objek' && !a.obj) return;

@@ -93,6 +93,7 @@ function hitungNotif() {
   });
   Object.values(AK).filter((o) => o.c.length).sort((p, q) => (q.merah - p.merah) || ((S.D.akunBy[p.akun] || {}).urutan || 99) - ((S.D.akunBy[q.akun] || {}).urutan || 99))
     .forEach((o) => { const c0 = o.c.find((x) => x.w === 'merah') || o.c[0]; out.push({ w: o.merah ? 'merah' : 'kuning', judul: o.akun, c: o.c, a: c0.a, v: c0.v, s: c0.a === 'rvBuka' ? c0.k : '', k: c0.a === 'rvStatus' ? c0.k : '', aksi: 'Lihat', logo: o.akun, pil: true }); });
+  { const q = KVQ.ingat(D, MZ.hariIni()); if (q.n) out.push({ w: 'kuning', judul: 'Klaim kerja', yms: [KV.ymAng(MZ.hariIni())], c: [q.belum ? { w: 'kuning', ikon: '○', teks: q.belum + ' biaya belum diajukan, tertua ' + q.hBelum + ' hari' } : null, q.tunggu ? { w: 'kuning', ikon: '◷', teks: q.tunggu + ' klaim belum cair, sudah ' + q.hTunggu + ' hari' } : null].filter(Boolean), a: 'klBuka', aksi: 'Buka klaim' }); }
   out.push(...notifA());
   out.push(...notifL());
   const g = KVB.diagMerchant(D), isuM = g.hilang + g.bentrok;

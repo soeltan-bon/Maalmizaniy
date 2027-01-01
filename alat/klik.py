@@ -144,8 +144,20 @@ def main():
         lipat = [page.click(f'[data-a=hLipat][data-v={x}]') or page.wait_for_timeout(120) or page.locator('.kvw-rin + .kvh-kartu').count() for x in ['kat', 'saldo', 'koran', 'koran']]
         cek('Beranda: rincian dilipat, satu terbuka, klik lagi menutup', lipat == [1, 1, 1, 0], lipat)
         page.click('[data-a=hKe][data-v=transaksi]'); page.wait_for_timeout(250)
-        r = ev("(() => { const m = yaAktif(), o = KVW.alur(S.D, X.saldo, [m], MZ.hariIni()), t = document.querySelector('.kvw').innerText, A = KVT.arus(S.D, tSaring({}, 'jenis')); return [S.view, t.includes(rpB(o.awal)) && t.includes(rpB(o.akhir)), A.keluar === o.kTotal, document.documentElement.scrollWidth <= innerWidth]; })()")
-        cek('Transaksi: saldo awal → akhir, keluar = bank & tunai + kartu + lainnya', r == ['transaksi', True, True, True], r); page.screenshot(path=str(out / 'klik-7e-trx.png'))
+        r = ev("(() => { const o = KVW.alur(S.D, X.saldo, [yaAktif()], MZ.hariIni()), out = [document.querySelectorAll('.kvw-s').length, document.documentElement.scrollWidth <= innerWidth]; ['masuk', 'hutang', 'keluar', 'bayar'].forEach((k) => { A.tAlur(document.querySelector('.kvw-s[data-v=' + k + ']')); render(); const L = tSaring({}); out.push(document.querySelector('.kvw-s.on').dataset.v === k && L.reduce((s, x) => s + x.jml, 0) === o[k]); A.tAlur(document.querySelector('.kvw-s.on')); render(); }); out.push(tF().alur); return out; })()")
+        cek('Transaksi: satu baris, klik angka menyaring & jumlahnya sama', r == [6, True, True, True, True, True, ''], r); page.screenshot(path=str(out / 'klik-7e-trx.png'))
+        # 7f. klaim kerja: dari centang → klaim baru → diajukan → uang masuk (nominal beda) → selesai
+        r = ev("(() => { window.RQ = S.raw; const L = S.D.trx.filter((t) => !t.pindah && t.pos === 'Keluar' && !KV.terkunci(S.D, t.akun, t.rekon) && !KVT.pecahan(S.D, t)).sort((a, b) => a.tgl.localeCompare(b.tgl)).slice(0, 2); window.IQ = L.map((t) => t.id); S.tf = null; S.tSel = new Set(IQ); S.tM = null; render(); return L.length; })()")
+        page.click('[data-a=tmAksi][data-v=klaim]'); page.wait_for_timeout(150); page.fill('[data-i=tmTeks]', 'Dinas Rekaan'); page.click('[data-a=tmJalan]'); page.wait_for_timeout(250); page.click('[data-a="tanyaJawab"][data-v="1"]'); page.wait_for_timeout(700)
+        ev("S.tSel = new Set(); render()"); page.click('[data-a=tRin][data-v=klaim]'); page.wait_for_timeout(250)
+        r = ev("(() => { const k = KVQ.semua(S.D, MZ.hariIni())[0]; return [k && k.nama, k && k.B.length, k && k.st, document.querySelectorAll('.kvq-k').length, document.documentElement.scrollWidth <= innerWidth]; })()")
+        cek('Klaim: dua transaksi dicentang masuk klaim baru', r == ['Dinas Rekaan', 2, 'belum', 1, True], r)
+        page.screenshot(path=str(out / 'klik-7f-klaim.png')); page.click('[data-a=klAjukan]'); page.wait_for_timeout(600); page.click('[data-a=klPilih]'); page.wait_for_timeout(250); n = page.locator('[data-a=klCair]').count()
+        if n:
+            page.screenshot(path=str(out / 'klik-7f-pilih.png')); page.locator('[data-a=klCair]').first.click(); page.wait_for_timeout(300); page.click('[data-a="tanyaJawab"][data-v="1"]'); page.wait_for_timeout(700)
+        r = ev("(() => { const k = KVQ.semua(S.D, MZ.hariIni())[0]; return [k.st, k.M.length, k.sisa]; })()"); cek('Klaim: diajukan lalu disambungkan ke uang masuk, selesai', n > 0 and r == ['selesai', 1, 0], [n, r])
+        page.click('[data-a=klBukaSatu]'); page.wait_for_timeout(200); page.locator('.kvq-b [data-a=tBuka]').first.click(); page.wait_for_timeout(300); r = ev("[!!S.tU, !!document.querySelector('[data-i=tN][data-n=klaim]'), S.tRin]"); cek('Klaim: laci transaksi memuat pilihan klaim', r == [True, True, 'klaim'], r)
+        ev("S.tU = null; S.raw = RQ; hitung(); S.tRin = false; S.kq = null; render(); 1")
         ev("S.perPilih = false; { const m = KV.ymAng(MZ.hariIni()); S.thn = m.slice(0, 4); S.bln = m.slice(4); } render(); 1")
         # 7d. hutang kartu kredit: uang bebas, tagihan kartu, ringkasan, bayar kartu yang tercatat pengeluaran
         ev("ke('beranda'); render()"); page.wait_for_timeout(200)

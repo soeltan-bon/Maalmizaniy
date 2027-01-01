@@ -85,7 +85,7 @@ F.ssGanti = async (fd) => { await tCoba(async () => {
   if (!await tanya('Pakai ' + m.title + '?', br + (H.awas.length ? '\n\nPerlu diperhatikan:\n· ' + H.awas.join('\n· ') : '\n\nSemua kode dan nominal cocok.') + '\n\nSpreadsheet lama tidak diubah. Cadangan lama tidak bisa dipulihkan ke spreadsheet ini. Ganti juga di perangkat lain, supaya catatan tidak terpecah.', 'Pakai spreadsheet ini', H.awas.length > 0)) return;
   tunggu(); clearTimeout(simpanSnap.t); simpanSnap.t = null;
   const cfg = Object.assign({}, S.cfg, { ssId: id, ssSejak: Date.now(), petaKat: null, petaLama: null, cadTetap: null }); await SEC.simpanCfg(cfg);
-  Object.assign(S, { cfg, raw, meta: m, waktu, imp: null, trx: null, form: null, tU: null, catat: null, kkC: null, tf: null, tSel: null, tM: null, ag: null, agL: null, agE: null, intip: null, kvc: null, rin: null, bkC: null, rvD: null, susunCad: null, aturME: null, aturMhP: null }); cadangan.t = 0;
+  Object.assign(S, { cfg, raw, meta: m, waktu, imp: null, trx: null, form: null, tU: null, catat: null, kkC: null, tf: null, tSel: null, tM: null, ag: null, agL: null, agE: null, intip: null, kvc: null, rin: null, bkC: null, kq: null, rvD: null, susunCad: null, aturME: null, aturMhP: null }); cadangan.t = 0;
   await SEC.hapus('kvc').catch(() => {}); await SEC.hapus('rvd').catch(() => {}); await SEC.hapus('susunCad').catch(() => {});
   hitung(); simpanSnap(); pesan('Sekarang memakai ' + m.title + '.');
 }); };

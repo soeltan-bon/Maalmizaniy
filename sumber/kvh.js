@@ -27,11 +27,11 @@ KVH.anggaran = function (D, real, ym, kini) {
 /* aktual bulan ini dibanding bulan lalu & rata-rata 3 bulan sebelumnya, per kategori. Bulan berjalan dibanding bulan lalu SAMPAI HARI YANG SAMA.
    Pindah, pinjaman, pembelian kendaraan/rumah, dan investasi tidak ikut (luar). Anggaran hanya dibawa sebagai acuan. */
 KVH.banding = function (D, real, ym, kini) {
-  const jalan = ym === KV.ymAng(kini), lalu = MZ.ymAdd(ym, -1), a0 = KV.rentang(ym)[0], b0 = KV.rentang(lalu)[0], ke = jalan ? MZ.hariSelisih(a0, kini) : 999, K = {}, adaBln = new Set(D.trx.map((t) => t.bln)), Y = [1, 2, 3].map((i) => MZ.ymAdd(ym, -i)).filter((m) => adaBln.has(m)); let luar = 0;
-  D.trx.forEach((t) => { if (t.pindah || t.pos !== 'Keluar' || !(t.bln === ym || Y.includes(t.bln))) return; const a = D.angBy[t.angId]; if (MZ.isPinjamanTrx(t)) return; if (a && (MZ.jenisAng(a) === 'diluar' || KVK.LUAR.includes(a.subj))) { if (t.bln === ym) luar += t.bersih; return; }
+  const jalan = ym === KV.ymAng(kini), lalu = MZ.ymAdd(ym, -1), a0 = KV.rentang(ym)[0], b0 = KV.rentang(lalu)[0], ke = jalan ? MZ.hariSelisih(a0, kini) : 999, K = {}, adaBln = new Set(D.trx.map((t) => t.bln)), Y = [1, 2, 3].map((i) => MZ.ymAdd(ym, -i)).filter((m) => adaBln.has(m)); let luar = 0, kerja = 0;
+  D.trx.forEach((t) => { if (t.pindah || t.pos !== 'Keluar' || !(t.bln === ym || Y.includes(t.bln))) return; const a = D.angBy[t.angId]; if (MZ.isPinjamanTrx(t)) return; if (t.klaim && KVQ.cari(D, t.klaim)) { if (t.bln === ym) kerja += t.bersih; return; } if (a && (MZ.jenisAng(a) === 'diluar' || KVK.LUAR.includes(a.subj))) { if (t.bln === ym) luar += t.bersih; return; }
     const kat = a ? a.kat : 'Tanpa kategori', o = K[kat] = K[kat] || { kat, ini: 0, lalu: 0, tot: 0 }; if (t.bln === ym) o.ini += t.bersih; else { o.tot += t.bersih; if (t.bln === lalu && MZ.hariSelisih(b0, t.tgl) <= ke) o.lalu += t.bersih; } });
   const L = Object.values(K).map((o) => ({ kat: o.kat, ini: o.ini, lalu: o.lalu, rata: Y.length ? Math.round(o.tot / Y.length) : 0 })).filter((o) => o.ini || o.lalu || o.rata).sort((x, y) => y.ini - x.ini || y.rata - x.rata), s = (f) => L.reduce((x, o) => x + o[f], 0);
-  return { L, ini: s('ini'), lalu: s('lalu'), rata: s('rata'), n: Y.length, adaLalu: adaBln.has(lalu), jalan, luar };
+  return { L, ini: s('ini'), lalu: s('lalu'), rata: s('rata'), n: Y.length, adaLalu: adaBln.has(lalu), jalan, luar, kerja };
 };
 /* kategori yang paling berubah dibanding bulan lalu (tanpa bulan lalu: yang terbesar) */
 KVH.ubahan = (BD, n) => BD.L.map((k) => Object.assign({ beda: BD.adaLalu ? k.ini - k.lalu : k.ini }, k)).filter((k) => k.beda).sort((x, y) => Math.abs(y.beda) - Math.abs(x.beda)).slice(0, n || 3);

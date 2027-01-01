@@ -251,6 +251,7 @@ KVB.bawaCatatan = function (D, R, kvIds) {
       if (bukti && !v.Bukti && i === 0) v.Bukti = bukti;
       if (t.bln && t.tgl === v.Tanggal && !MZ.isPindahKat(v.Kategori)) v['Bulan Transaksi'] = t.bln;   // pengecualian "Untuk bulan" ikut
       if (t.tag && !v.Tag) v.Tag = t.tag;
+      if (t.klaim && !v.Klaim && !MZ.isPindahKat(v.Kategori)) v.Klaim = t.klaim;
       if (t.idPinjaman && !v['Id Pinjaman'] && t.angId === v['Anggaran Id']) v['Id Pinjaman'] = t.idPinjaman;
     });
   });

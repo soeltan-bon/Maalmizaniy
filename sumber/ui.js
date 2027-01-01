@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20270101g';
+const BUILD = 'MZUJI:tahapD-20270101h';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -79,11 +79,17 @@ async function tulis(rencana, label, paksaCad) {
 }
 /* kolom opsional di sheet Transaksi (Tag, Bulan Dipilih): dibuat saat pertama kali dipakai */
 async function pastikanTag(R) {
-  for (const K of ['Tag', KV.K_PILIH]) {
+  for (const K of ['Tag', KV.K_PILIH, 'Klaim']) {
     if (S.D.T.Transaksi.col[K] != null || !(R.ubah.some((u) => u.sheet === 'Transaksi' && u.kolom === K) || R.tambah.some((t) => t.sheet === 'Transaksi' && t.values[K]))) continue;
     await pastikanLogin(); S.busy = 'Menambah kolom ' + K + ' di sheet Transaksi…'; render(); try { await G.tambahKolom(S.cfg.ssId, 'Transaksi', K); } finally { S.busy = ''; }
     const V = S.raw.values.Transaksi, F = (S.raw.formulas || {}).Transaksi; S.raw = { values: Object.assign({}, S.raw.values, { Transaksi: [V[0].concat(K)].concat(V.slice(1)) }), formulas: Object.assign({}, S.raw.formulas, F ? { Transaksi: [F[0].concat(K)].concat(F.slice(1)) } : {}) }; hitung();
   }
+}
+/* sheet Klaim: dibuat saat klaim pertama disimpan */
+async function pastikanKlaim(R) {
+  if (!R.tambah.some((t) => t.sheet === 'Klaim') || S.D.T.Klaim.col['Klaim Id'] != null) return; const kep = MZ.SCHEMA.Klaim.slice();
+  await pastikanLogin(); S.busy = 'Membuat sheet Klaim…'; render(); try { if (!S.meta || !S.meta.sheets || S.meta.sheets.Klaim == null) { await G.tambahSheet(S.cfg.ssId, 'Klaim', kep); S.meta = await G.meta(S.cfg.ssId); } } finally { S.busy = ''; }
+  S.raw = { values: Object.assign({}, S.raw.values, { Klaim: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { Klaim: [kep.slice()] }) }; hitung();
 }
 /* kolom opsional di sheet Dokumen (jatuh tempo & minimum kartu kredit): dibuat saat koran kartu pertama yang memuatnya disimpan */
 async function pastikanDok(R) {
@@ -103,7 +109,7 @@ async function tulisSatu(rencana, label, paksaCad) {
   try {
     KV.simpanTetap(S.D, rencana); const pra = JALUR.sebelum(S.D, rencana); KV.simpanTetap(S.D, rencana); if (pra.kosong) { pesan(pra.kosong); return false; }
     const nJaga = pra.info.jagaDobel; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
-    await pastikanTag(rencana); await pastikanTahun(rencana); await pastikanDok(rencana); KVM.lengkapi(S.raw, rencana); if (JALUR.kosong(rencana)) { pesan('Tidak ada yang perlu diubah.'); return false; }
+    await pastikanTag(rencana); await pastikanTahun(rencana); await pastikanDok(rencana); await pastikanKlaim(rencana); KVM.lengkapi(S.raw, rencana); if (JALUR.kosong(rencana)) { pesan('Tidak ada yang perlu diubah.'); return false; }
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
@@ -770,7 +776,7 @@ function kunci() {
   if (ANTRI.L.length && !ANTRI.jalan) { simpanAntri(); ANTRI.L = []; }
   if (S.sandiPdf) A.sandiPdfBatal(); if (S.tanya) { const t = S.tanya; S.tanya = null; t.res(false); }
   S.perluMasuk = false; SEC.kunci(); G.logout();
-  Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, imp: null, view: 'beranda', hist: [], lKoran: null, notif: false, form: null, trx: null, kvc: null, rin: null, bkC: null, rvD: null, susunCad: null, impTab: '', pk: null, statB: null, logo: {}, gbr: null, err: '', tU: null, catat: null, tf: null, tSel: null, tM: null, tDim: null, tNav: null, bkL: null, ag: null, intip: null, agL: null, agE: null }); lupaBukti();
+  Object.assign(S, { scr: 'pin', cfg: null, raw: null, meta: null, D: null, imp: null, view: 'beranda', hist: [], lKoran: null, notif: false, form: null, trx: null, kvc: null, rin: null, bkC: null, kq: null, rvD: null, susunCad: null, impTab: '', pk: null, statB: null, logo: {}, gbr: null, err: '', tU: null, catat: null, tf: null, tSel: null, tM: null, tDim: null, tNav: null, bkL: null, ag: null, intip: null, agL: null, agE: null }); lupaBukti();
 }
 function terapkanTema() {
   const m = lsAmbil('mzu.mode', 'gelap'), g = m === 'gelap' || (m === 'sistem' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -787,7 +793,7 @@ const PENGATUR = {
     const k = el.dataset && el.dataset.i;
     if (ketik && el.classList && el.classList.contains('kvt-nom')) NOM.ketik(el);   // titik ribuan & kalkulator dulu, baru nilainya dibaca
     if (!k || (!ketik && k === 'pkCari')) return;
-    if (inputT(el, ketik) || inputA(el, ketik) || inputL(el, ketik) || inputN(el, ketik) || inputO(el, ketik) || kkInput(el, ketik)) return;
+    if (inputQ(el) || inputT(el, ketik) || inputA(el, ketik) || inputL(el, ketik) || inputN(el, ketik) || inputO(el, ketik) || kkInput(el, ketik)) return;
     if (ketik) { if (k === 'hCepat') inputH(el); else if (k === 'fcari') inputFilter(el); else if (k === 'pkCari' || k === 'pkBaru') inputB(el, true); return; }
     if (k === 'aTrAksi') { aG().trAksi = el.value; render(); return; }
     if (inputX(el)) return;
