@@ -60,7 +60,7 @@ KVA.setara = function (D, real, ym) {
   return out;
 };
 KVA.status = function (D, real, o, ym, kini, setara) {
-  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymTetap(kini);
+  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymAng(kini);
   const lewat = ym < ymIni || (ym === ymIni && !!hari && MZ.hariSelisih(tempo, kini) > (o.hari ? 0 : KVA.TOLERANSI)), tunda = lewat ? KVA.korankurang(D, o.angId, ym, hari) : '';
   const st = !jml ? (bayar > 0 ? 'lunas' : 'kosong') : bayar >= jml * KVA.LUNAS ? 'lunas' : bayar > 0 ? 'kurang' : lewat ? (tunda ? 'tunggu' : 'lewat') : 'belum';
   const T = D.trx.filter((t) => t.angId === o.angId && t.bln === ym && !t.pindah).concat(lain), asal = [...new Set(T.map((t) => KVA.asal(D, t)).filter((x) => x !== 'koran'))];
@@ -85,15 +85,15 @@ KVA.tagihan = function (D, real, ym, kini) {
    Diusulkan hanya bila sesudah dipindah kedua bulan sama-sama lunas; jadi tagihan yang memang dibayar dua kali sebulan tidak ikut.
    abai = { idTransaksi: 1 } (pengguna menjawab "memang dua kali") */
 KVA.salahBulan = function (D, kini, abai) {
-  const ini = KV.ymTetap(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
+  const ini = KV.ymAng(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
   D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
   D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && per[a.id]).forEach((a) => { const P = per[a.id], pakai = {};
     Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
       const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };
-      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentangTetap(ym), zt = T[T.length - 1].tgl,
+      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentang(ym), zt = T[T.length - 1].tgl,
         telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= ATURAN.HARI_SALAH_BULAN ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= ATURAN.HARI_SALAH_BULAN ? coba(T[T.length - 1], sd, 'cepat') : null;
-      // dua-duanya mungkin: pilih yang pembayarannya lebih dekat ke batas periodenya
-      const u = telat && cepat ? (MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;
+      // dua-duanya mungkin: bulan berikutnya masih berjalan = wajar masih kosong, jadi yang diisi bulan sebelumnya; selain itu pilih yang pembayarannya lebih dekat ke batas periodenya
+      const u = telat && cepat ? (sd >= ini ? telat : MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;
       if (u) { pakai[u.ke] = 1; out.push(u); } }); });
   return out.sort((x, y) => y.t.tgl.localeCompare(x.t.tgl));
 };

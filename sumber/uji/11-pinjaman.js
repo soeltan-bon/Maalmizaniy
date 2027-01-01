@@ -169,7 +169,7 @@
   cek('L10 hapus pinjaman: transaksi tetap, tanda & Id Pinjaman penerima dilepas',!dH.pinj.length&&!dH.trx.some(t=>t.idPinjaman)&&dH.trx.length===d.trx.length&&KVL.penerima(dH).every(x=>!x.pinj));
   // L13 ringkasan & privasi
   cek('L13 ringkasan memuat pinjaman & penerima, tanpa nama',/pinjaman: hutang 1/.test(KVL.ringkas(d))&&!/Kerabat|Isi dompet/.test(KVL.ringkas(d)));
-  const sb=require('path').dirname(process.argv[1]); cek('L13b tidak ada nama pribadi di sumber Pinjaman',['kvl.js','ui-l.js'].every(f=>!/\b(erna|fadhil|hasan|amira)\b/i.test(fs.readFileSync(sb+'/'+f,'utf8'))));
+  const sb=require('path').dirname(process.argv[1]); if (process.env.MZ_NAMA) cek('L13b tidak ada nama pribadi di sumber Pinjaman',['kvl.js','ui-l.js'].every(f=>!new RegExp(process.env.MZ_NAMA,'i').test(fs.readFileSync(sb+'/'+f,'utf8'))));   // MZ_NAMA='nama1|nama2' di perangkat sendiri; tidak ditulis di repo
   // L14 titipan → pokok awal: saldo akhir bulan sebelum tanggal mulai
   const s=MZ.saldo(d,MZ.rekonList(d).slice().sort()), dt=KVL.dariTitipan(d,s,'TTP 4321','2026-10-01');
   cek('L14 dari akun titipan: saldo awal −5jt + pindah Sep (tidak ada) → hutang 5jt',dt.jenis==='Hutang'&&dt.pokok===500000000,JSON.stringify(dt)); }

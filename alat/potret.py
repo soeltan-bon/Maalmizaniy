@@ -71,8 +71,13 @@ def tunggu(page, expr, timeout=8000):
         page.wait_for_timeout(100)
     raise TimeoutError('menunggu: ' + expr)
 
+# jam halaman digeser ke tanggal tertentu (jam tetap berjalan), supaya hasil tidak bergantung pada hari uji dijalankan
+JAM = """(() => { const A = Date, g = A.parse('%sT10:00:00') - A.now();
+  window.Date = class extends A { constructor(...a) { if (a.length) super(...a); else super(A.now() + g); } static now() { return A.now() + g; } }; })();"""
+
 def buka(browser, perangkat, galat, kini):
     ctx = browser.new_context(**PERANGKAT[perangkat])
+    if kini: ctx.add_init_script(JAM % kini)
     page = ctx.new_page()
     page.route('**/*', lambda r: r.abort() if not r.request.url.startswith('file:') and 'cdnjs' not in r.request.url else r.continue_())   # tanpa Google / jaringan
     page.on('console', lambda m: galat.append(f'[{perangkat}] console.{m.type}: {m.text}') if m.type == 'error' else None)

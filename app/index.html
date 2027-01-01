@@ -4108,7 +4108,7 @@ var IMPB = (function () {
       d.rows.push({ _d: dm, cb: String(r[1] || '').replace(/\s+/g, ' ').trim(), jml: db ? -amt : amt, saldo: isFinite(num(r[5])) ? num(r[5]) : null });
     });
     if (!d.rows.length) return null;
-    if (!M) { var lm = d.rows[d.rows.length - 1]._d; M = +lm[2]; Y = lm[3] ? +lm[3] : new Date().getFullYear(); d.info.tahunTebakan = !lm[3]; }
+    if (!M) { var lm = d.rows[d.rows.length - 1]._d; M = +lm[2]; var pk = d.info.periode && d.info.periode[1]; Y = lm[3] ? +lm[3] : pk ? +pk.slice(0, 4) - (M > +pk.slice(5, 7) ? 1 : 0) : new Date().getFullYear(); if (!lm[3] && !pk && ymd(Y, M, +lm[1]) > MZ.hariIni()) Y--; d.info.tahunTebakan = !lm[3] && !pk; }
     d.rows.forEach(function (r) { var mm = +r._d[2], yy = r._d[3] ? +r._d[3] : (mm > M ? Y - 1 : Y); r.tgl = ymd(yy, mm, +r._d[1]); delete r._d; });
     d.bulan = Y * 100 + M; d.dari = ymd(Y, M, 1); d.sampai = ymd(Y, M, lastDay(Y, M));
     // v2.2: mutasi harian (bulan berjalan / periode s.d. tgl tertentu) → periode berakhir di tanggal terakhir koran
@@ -4145,12 +4145,13 @@ var IMPB = (function () {
     return '';
   }
   function dariTabel(R, map, nama, jenis) {
-    var yDef = (/(20\d{2})/.exec(nama || '') || [])[1] || new Date().getFullYear();
+    var yNama = (/(20\d{2})/.exec(nama || '') || [])[1], yDef = yNama || new Date().getFullYear();
     var d = { format: (jenis === 'xlsx' ? 'Excel' : 'CSV') + ' umum', bank: '', jenis: jenis, kunci: '', bulan: 0, dari: '', sampai: '', saldoAwal: null, saldoAkhir: null, debet: null, kredit: null, info: { map: map }, rows: [] };
     if (!map || map.tgl == null || (map.jumlah == null && map.debet == null && map.kredit == null)) return d;
     R.slice(map.header + 1).forEach(function (r) {
       var tg = tglUmum(r[map.tgl], +yDef);
       if (!tg) return;
+      if (!yNama && tg > MZ.hariIni()) tg = tglUmum(r[map.tgl], +yDef - 1);   // yang bertahun lengkap tidak berubah
       var j = NaN;
       if (map.debet != null || map.kredit != null) {
         var de = map.debet != null ? num(r[map.debet]) : NaN, kr = map.kredit != null ? num(r[map.kredit]) : NaN;
@@ -4403,7 +4404,7 @@ IMPOR.klasifikasi = function (D, L, pre) {
   L.forEach((x) => {
     const cb = x.cb.toUpperCase(), ak = D.akunBy[x.akun] || {};
     let a = null, why = '';
-    if (x.pos === 'Keluar' && /BIAYA TXN|BIAYA TRANSFER|BIAYA TRF/.test(cb)) { a = angBySubj('Keluar', /biaya transfer/i); why = 'biaya transfer'; }
+    if (x.pos === 'Keluar' && /BIAYA TXN|BIAYA TRANSFER|BIAYA TRF/.test(cb)) { a = angBySubj('Keluar', /biaya transfer/i) || angBySubj('Keluar', /^biaya bank$/i); why = 'biaya transfer'; }
     else if (x.pos === 'Keluar' && /PAJAK BUNGA|TAX/.test(cb)) { a = angBySubj('Keluar', /pajak bunga|^biaya bank$/i); why = 'pajak bunga'; }
     else if (x.pos === 'Keluar' && /BIAYA ADM|BEA METERAI|ADMIN FEE|MONTHLY FEE|BIAYA KARTU/.test(cb)) { a = angBySubj('Keluar', /admin|^biaya bank$/i); why = 'biaya bank'; }
     else if (x.pos === 'Keluar' && /ANNUAL FEE|IURAN TAHUNAN/.test(cb)) { a = angBySubj('Keluar', /annual fee|^biaya bank$/i); why = 'iuran tahunan kartu'; }
@@ -4908,7 +4909,11 @@ KV.rencanaPeriode = function (D) {
 };
 /* ---------- mode coba: bulan mulai saat gaji masuk ----------
    Hanya cara membaca: kolom Bulan Transaksi di spreadsheet tetap 25–24, jadi mematikan mode ini mengembalikan semuanya.
-   Tagihan, isi paket, dan yang bertaut pinjaman tetap 25–24; kalau ikut gaji, bulan yang gajinya maju bisa memuat dua tagihan yang sama. */
+   Sejak 1 Jan 2027 SEMUA transaksi ikut (juga tagihan, cicilan, pindah): dulu tagihan yang dibayar di hari gaji tertinggal di bulan sebelumnya.
+   Tagihan yang karena itu jatuh dua kali di satu bulan diusulkan pindah oleh KVA.salahBulan.
+   Bulan yang dipilih pengguna sama dengan aturan 25–24 ditandai di kolom opsional "Bulan Dipilih" (Ya), supaya tidak dianggap otomatis. */
+KV.K_PILIH = 'Bulan Dipilih';
+if (typeof MZ !== 'undefined' && MZ.SCHEMA && !MZ.SCHEMA.Transaksi.includes(KV.K_PILIH)) { MZ.SCHEMA.Transaksi.push(KV.K_PILIH); (MZ.KOLOM_OPSIONAL.Transaksi = MZ.KOLOM_OPSIONAL.Transaksi || []).push(KV.K_PILIH); }
 KV.RE_GAJI = /\bgaji\b|\bsalary\b|\bpayroll\b/i;
 /* gaji pembuka bulan ym = pemasukan gaji TERBESAR dalam ±7 hari dari tanggal 25 → { ym: { tgl, jml, subj } } */
 KV.gaji = function (D) {
@@ -4918,28 +4923,28 @@ KV.gaji = function (D) {
 };
 KV.petaGaji = (D) => Object.fromEntries(Object.entries(KV.gaji(D)).map(([k, v]) => [k, v.tgl]));
 KV.idTetap = (D) => D._idTetap || (D._idTetap = new Set(D.ang.filter((a) => MZ.jenisAng(a) === 'tagihan').map((a) => a.id).concat(D.paket.filter((p) => p.aktif).flatMap((p) => p.komp.map((c) => c.angId)))));
-KV.ikutGaji = (D, angId, pinj) => !pinj && !KV.idTetap(D).has(angId);
+KV.harian = (D, angId, pinj) => !pinj && !KV.idTetap(D).has(angId);   // belanja di luar tagihan & cicilan (hanya untuk perbandingan)
 /* bulan yang dipilih sendiri ("Untuk bulan") tidak disentuh */
-KV.terapGaji = function (D) { if (KV.GAJI) D.trx.forEach((t) => { if (t.blnS == null) t.blnS = t.bln; if (!t.pindah && t.bln === KV.ymTetap(t.tgl) && KV.ikutGaji(D, t.angId, t.idPinjaman)) t.bln = KV.ymAng(t.tgl); }); return D; };
-{ const asli = MZ.bangun; MZ.bangun = (raw) => KV.terapGaji(asli(raw)); }
-/* sebelum ditulis: bulan hasil mode coba dikembalikan ke 25–24. → jumlah pilihan bulan yang tidak bisa disimpan
-   (pilihan yang sama dengan aturan 25–24 tidak bisa dibedakan dari "otomatis") */
+KV.terapGaji = function (D) { if (KV.GAJI) D.trx.forEach((t) => { if (t.blnS == null) t.blnS = t.bln; if (!t.blnPilih && t.blnS === KV.ymTetap(t.tgl)) t.bln = KV.ymAng(t.tgl); }); return D; };
+KV.bacaPilih = function (D) { const T = D.T.Transaksi, by = {}; if (T.col[KV.K_PILIH] == null) return D; D.trx.forEach((t) => { by[t._r] = t; }); T.rows.forEach((r) => { if (by[r._r]) by[r._r].blnPilih = !!MZ.str(T, r, KV.K_PILIH); }); return D; };
+{ const asli = MZ.bangun; MZ.bangun = (raw) => KV.terapGaji(KV.bacaPilih(asli(raw))); }
+/* sebelum ditulis: bulan otomatis menurut gaji dikembalikan ke 25–24; bulan yang dipilih sendiri tetap, ditandai bila sama dengan aturan 25–24 */
 KV.simpanTetap = function (D, R) {
-  if (!KV.GAJI) return 0; const K = 'Bulan Transaksi', byR = {}, U = {}; let kalah = 0; D.trx.forEach((t) => { byR[t._r] = t; });
-  const isi = (v, tgl, bebas) => { const b = String(v || ''), a = KV.ymTetap(tgl), g = KV.ymAng(tgl); if (!b || !a || a === g) return v; if (b === g) return a; if (b === a && bebas) kalah++; return v; };
-  R.tambah.forEach((x) => { if (x.sheet === 'Transaksi' && x.alasan !== 'pulihkan') { const v = x.values, t = MZ.tgl(v.Tanggal) || v.Tanggal; v[K] = isi(v[K], t, KV.ikutGaji(D, v['Anggaran Id'], v['Id Pinjaman'])); } });
+  if (!KV.GAJI) return; const K = 'Bulan Transaksi', P = KV.K_PILIH, byR = {}, U = {}; D.trx.forEach((t) => { byR[t._r] = t; });
+  const isi = (v, tgl) => { const b = String(v || ''), a = KV.ymTetap(tgl), g = KV.ymAng(tgl); return !b || !a || a === g ? { v } : b === g ? { v: a } : { v, pilih: b === a }; };
+  R.tambah.forEach((x) => { const v = x.values; if (x.sheet !== 'Transaksi' || x.alasan === 'pulihkan' || x._bln) return; const o = isi(v[K], MZ.tgl(v.Tanggal) || v.Tanggal); v[K] = o.v; if (o.pilih) v[P] = 'Ya'; x._bln = 1; });
   R.ubah.forEach((u) => { if (u.sheet === 'Transaksi' && u.alasan !== 'pulihkan' && byR[u.row]) (U[u.row] = U[u.row] || {})[u.kolom] = u; });
-  Object.keys(U).forEach((r) => { const t = byR[r], u = U[r], s = t.blnS || t.bln, tgl = u.Tanggal ? MZ.tgl(u.Tanggal.baru) || u.Tanggal.baru : t.tgl, ang = u['Anggaran Id'] ? u['Anggaran Id'].baru : t.angId, pj = u['Id Pinjaman'] ? u['Id Pinjaman'].baru : t.idPinjaman;
-    if (u[K]) { u[K].lama = s; if (!/25–24/.test(u[K].alasan || '')) u[K].baru = isi(u[K].baru, tgl, KV.ikutGaji(D, ang, pj)); }
-    else if (u.Tanggal && s === KV.ymTetap(t.tgl) && KV.ymTetap(tgl) !== s) R.ubah.push({ sheet: 'Transaksi', row: +r, kolom: K, lama: s, baru: KV.ymTetap(tgl), alasan: 'ikut tanggal' }); });
-  return kalah;
+  Object.keys(U).forEach((r) => { const t = byR[r], u = U[r], s = t.blnS || t.bln, tgl = u.Tanggal ? MZ.tgl(u.Tanggal.baru) || u.Tanggal.baru : t.tgl;
+    if (u[K]) { if (u[K]._bln) return; u[K]._bln = 1; u[K].lama = s; if (/25–24/.test(u[K].alasan || '')) return; const o = isi(u[K].baru, tgl); u[K].baru = o.v;
+      if (!!o.pilih !== !!t.blnPilih) R.ubah.push({ sheet: 'Transaksi', row: +r, kolom: P, lama: t.blnPilih ? 'Ya' : '', baru: o.pilih ? 'Ya' : '', alasan: 'bulan dipilih sendiri' }); }
+    else if (u.Tanggal && !t.blnPilih && s === KV.ymTetap(t.tgl) && KV.ymTetap(tgl) !== s) R.ubah.push({ sheet: 'Transaksi', row: +r, kolom: K, lama: s, baru: KV.ymTetap(tgl), alasan: 'ikut tanggal', _bln: 1 }); });
 };
 /* perbandingan per bulan: 25–24 vs ikut gaji → [{ ym, gaji, mulai, hari, n (transaksi pindah bulan), lama, baru (pengeluaran harian) }] */
 KV.bandingGaji = function (D, yms) {
   const P = KV.gaji(D), G0 = KV.GAJI, o = {}; KV.GAJI = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.tgl]));
   try {
     yms.forEach((ym) => { const [a, b] = KV.rentang(ym); o[ym] = { ym, gaji: P[ym] || null, mulai: a, akhir: b, hari: MZ.hariSelisih(a, b) + 1, n: 0, lama: 0, baru: 0 }; });
-    D.trx.forEach((t) => { if (t.pindah || !t.tgl) return; const s = t.blnS || t.bln, g = s === KV.ymTetap(t.tgl) && KV.ikutGaji(D, t.angId, t.idPinjaman) ? KV.ymAng(t.tgl) : s, an = D.angBy[t.angId], harian = t.pos === 'Keluar' && an && MZ.jenisAng(an) !== 'diluar' && KV.ikutGaji(D, t.angId, t.idPinjaman);
+    D.trx.forEach((t) => { if (t.pindah || !t.tgl) return; const s = t.blnS || t.bln, g = !t.blnPilih && s === KV.ymTetap(t.tgl) ? KV.ymAng(t.tgl) : s, an = D.angBy[t.angId], harian = t.pos === 'Keluar' && an && MZ.jenisAng(an) !== 'diluar' && KV.harian(D, t.angId, t.idPinjaman);
       if (g !== s) { if (o[g]) o[g].n++; if (o[s]) o[s].n++; } if (harian) { if (o[s]) o[s].lama += t.bersih; if (o[g]) o[g].baru += t.bersih; } });
   } finally { KV.GAJI = G0; }
   return yms.map((m) => o[m]);
@@ -6438,7 +6443,7 @@ KVT.cepat = function (D, q0, akunAwal) {
   const kini = MZ.hariIni(), o = { pos: 'Keluar', jml: 0, akun: '', akunPindah: '', angId: '', tgl: kini, merch: '', tag };
   let sisa = ' ' + MZ.norm(q).replace(/[,;]+(?=\s|$)/g, ' ') + ' '; const s = sisa, aktif = D.akun.filter((a) => a.aktif !== false && a.jenis !== 'aset');
   const tg = /\s(?:tgl|tanggal)\s*(\d{1,2})(?:[/-](\d{1,2})(?:[/-](\d{2,4}))?)?(?=\s)/.exec(sisa) || /\s(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?(?=\s)/.exec(sisa);
-  if (tg) { const y = tg[3] ? (tg[3].length === 2 ? '20' + tg[3] : tg[3]) : kini.slice(0, 4), t = y + '-' + String(tg[2] || kini.slice(5, 7)).padStart(2, '0') + '-' + String(tg[1]).padStart(2, '0'); if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t)) { o.tgl = t; sisa = sisa.replace(tg[0], ' '); } }
+  if (tg) { const y = tg[3] ? (tg[3].length === 2 ? '20' + tg[3] : tg[3]) : kini.slice(0, 4), t = y + '-' + String(tg[2] || kini.slice(5, 7)).padStart(2, '0') + '-' + String(tg[1]).padStart(2, '0'); if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t)) { o.tgl = !tg[3] && MZ.hariSelisih(kini, t) > 180 ? (+y - 1) + t.slice(4) : t; sisa = sisa.replace(tg[0], ' '); } }
   const hari = (d) => new Date(Date.parse(kini + 'T00:00:00Z') - d * 864e5).toISOString().slice(0, 10);
   if (/\skemarin\s/.test(sisa)) { o.tgl = hari(/\skemarin\s+lusa\s/.test(sisa) ? 2 : 1); sisa = sisa.replace(/\skemarin(\s+lusa)?\s/, ' '); }
   // akun dulu (nomor 4 digit bukan jumlah)
@@ -6529,7 +6534,7 @@ KVA.setara = function (D, real, ym) {
   return out;
 };
 KVA.status = function (D, real, o, ym, kini, setara) {
-  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymTetap(kini);
+  const a = D.angBy[o.angId], jml = a ? MZ.anggaranBulan(a, ym) || 0 : o.jml || 0, lain = (setara && setara[o.angId]) || [], bayar = (((real[o.angId] || {})[ym]) || 0) + lain.reduce((s, t) => s + t.bersih, 0), hari = o.hari || KVA.hariBiasa(D, o.angId), tempo = KVA.tempo(ym, hari), ymIni = KV.ymAng(kini);
   const lewat = ym < ymIni || (ym === ymIni && !!hari && MZ.hariSelisih(tempo, kini) > (o.hari ? 0 : KVA.TOLERANSI)), tunda = lewat ? KVA.korankurang(D, o.angId, ym, hari) : '';
   const st = !jml ? (bayar > 0 ? 'lunas' : 'kosong') : bayar >= jml * KVA.LUNAS ? 'lunas' : bayar > 0 ? 'kurang' : lewat ? (tunda ? 'tunggu' : 'lewat') : 'belum';
   const T = D.trx.filter((t) => t.angId === o.angId && t.bln === ym && !t.pindah).concat(lain), asal = [...new Set(T.map((t) => KVA.asal(D, t)).filter((x) => x !== 'koran'))];
@@ -6554,15 +6559,15 @@ KVA.tagihan = function (D, real, ym, kini) {
    Diusulkan hanya bila sesudah dipindah kedua bulan sama-sama lunas; jadi tagihan yang memang dibayar dua kali sebulan tidak ikut.
    abai = { idTransaksi: 1 } (pengguna menjawab "memang dua kali") */
 KVA.salahBulan = function (D, kini, abai) {
-  const ini = KV.ymTetap(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
+  const ini = KV.ymAng(kini), awal = D.trx.reduce((m, t) => (t.bln && t.bln < m ? t.bln : m), '999999'), out = [], per = {}; abai = abai || {};
   D.trx.forEach((t) => { if (!t.pindah && t.pos === 'Keluar' && t.bln) { const o = per[t.angId] = per[t.angId] || {}; (o[t.bln] = o[t.bln] || []).push(t); } });
   D.ang.filter((a) => a.pos === 'Keluar' && MZ.jenisAng(a) === 'tagihan' && per[a.id]).forEach((a) => { const P = per[a.id], pakai = {};
     Object.keys(P).sort().forEach((ym) => { const T = P[ym].slice().sort((x, y) => x.tgl.localeCompare(y.tgl) || x._r - y._r), jml = MZ.anggaranBulan(a, ym) || 0; if (T.length < 2 || !jml || T.some((t) => abai[t.id])) return;
       const tot = T.reduce((s, t) => s + t.bersih, 0), coba = (t, ke, jenis) => { const j = MZ.anggaranBulan(a, ke) || 0; return !P[ke] && !pakai[ke] && j > 0 && t.bersih >= j * KVA.LUNAS && tot - t.bersih >= jml * KVA.LUNAS ? { a, t, dari: ym, ke, jenis } : null; };
-      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentangTetap(ym), zt = T[T.length - 1].tgl,
+      const sb = MZ.ymAdd(ym, -1), sd = MZ.ymAdd(ym, 1), [m0, m1] = KV.rentang(ym), zt = T[T.length - 1].tgl,
         telat = sb >= awal && MZ.hariSelisih(m0, T[0].tgl) <= ATURAN.HARI_SALAH_BULAN ? coba(T[0], sb, 'telat') : null, cepat = sd <= MZ.ymAdd(ini, 1) && MZ.hariSelisih(zt, m1) <= ATURAN.HARI_SALAH_BULAN ? coba(T[T.length - 1], sd, 'cepat') : null;
-      // dua-duanya mungkin: pilih yang pembayarannya lebih dekat ke batas periodenya
-      const u = telat && cepat ? (MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;
+      // dua-duanya mungkin: bulan berikutnya masih berjalan = wajar masih kosong, jadi yang diisi bulan sebelumnya; selain itu pilih yang pembayarannya lebih dekat ke batas periodenya
+      const u = telat && cepat ? (sd >= ini ? telat : MZ.hariSelisih(m0, telat.t.tgl) <= MZ.hariSelisih(cepat.t.tgl, m1) ? telat : cepat) : telat || cepat;
       if (u) { pakai[u.ke] = 1; out.push(u); } }); });
   return out.sort((x, y) => y.t.tgl.localeCompare(x.t.tgl));
 };
@@ -8955,7 +8960,7 @@ JALUR.MAKS = 6;   // pengaman: langkah sesudah idempoten, jadi biasanya selesai 
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz6", localStorage "mz6.*". */
 'use strict';
-const BUILD = 'MZ:tahapD-20261229b';
+const BUILD = 'MZ:tahapD-20270101b';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -9029,11 +9034,13 @@ async function tulis(rencana, label, paksaCad) {
   if (ok) await sesudahSimpan();
   return ok;
 }
-/* kolom opsional Tag di sheet Transaksi: dibuat saat tag pertama disimpan */
+/* kolom opsional di sheet Transaksi (Tag, Bulan Dipilih): dibuat saat pertama kali dipakai */
 async function pastikanTag(R) {
-  if (S.D.T.Transaksi.col.Tag != null || !(R.ubah.some((u) => u.sheet === 'Transaksi' && u.kolom === 'Tag') || R.tambah.some((t) => t.sheet === 'Transaksi' && t.values.Tag))) return;
-  await pastikanLogin(); S.busy = 'Menambah kolom Tag di sheet Transaksi…'; render(); try { await G.tambahKolom(S.cfg.ssId, 'Transaksi', 'Tag'); } finally { S.busy = ''; }
-  const V = S.raw.values.Transaksi, F = (S.raw.formulas || {}).Transaksi; S.raw = { values: Object.assign({}, S.raw.values, { Transaksi: [V[0].concat('Tag')].concat(V.slice(1)) }), formulas: Object.assign({}, S.raw.formulas, F ? { Transaksi: [F[0].concat('Tag')].concat(F.slice(1)) } : {}) }; hitung();
+  for (const K of ['Tag', KV.K_PILIH]) {
+    if (S.D.T.Transaksi.col[K] != null || !(R.ubah.some((u) => u.sheet === 'Transaksi' && u.kolom === K) || R.tambah.some((t) => t.sheet === 'Transaksi' && t.values[K]))) continue;
+    await pastikanLogin(); S.busy = 'Menambah kolom ' + K + ' di sheet Transaksi…'; render(); try { await G.tambahKolom(S.cfg.ssId, 'Transaksi', K); } finally { S.busy = ''; }
+    const V = S.raw.values.Transaksi, F = (S.raw.formulas || {}).Transaksi; S.raw = { values: Object.assign({}, S.raw.values, { Transaksi: [V[0].concat(K)].concat(V.slice(1)) }), formulas: Object.assign({}, S.raw.formulas, F ? { Transaksi: [F[0].concat(K)].concat(F.slice(1)) } : {}) }; hitung();
+  }
 }
 /* kolom opsional Tahun di sheet Anggaran: dibuat saat anggaran tahun sesudah TAHUN_DASAR pertama kali diubah */
 async function pastikanTahun(R) {
@@ -9043,7 +9050,7 @@ async function pastikanTahun(R) {
 }
 async function tulisSatu(rencana, label, paksaCad) {
   try {
-    const kalah = KV.simpanTetap(S.D, rencana), pra = JALUR.sebelum(S.D, rencana); KV.simpanTetap(S.D, rencana); if (kalah) setTimeout(() => pesan('Mode coba "ikut gaji": pilihan bulan itu tidak bisa disimpan, transaksinya tetap ikut tanggal gaji.', true), 600); if (pra.kosong) { pesan(pra.kosong); return false; }
+    KV.simpanTetap(S.D, rencana); const pra = JALUR.sebelum(S.D, rencana); KV.simpanTetap(S.D, rencana); if (pra.kosong) { pesan(pra.kosong); return false; }
     const nJaga = pra.info.jagaDobel; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
     await pastikanTag(rencana); await pastikanTahun(rencana); KVM.lengkapi(S.raw, rencana); if (JALUR.kosong(rencana)) { pesan('Tidak ada yang perlu diubah.'); return false; }
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
@@ -12293,7 +12300,7 @@ function vAturAwal() {
   const yms = Array.from({ length: 12 }, (_, i) => MZ.ymAdd(k, -i)).filter((m) => m >= m0), L = KV.bandingGaji(D, yms), ada = L.filter((o) => o.gaji), tp = (t) => esc(MZ.tglLabel(t).replace(/ \d{4}$/, ''));
   const sb = [...new Set(ada.map((o) => o.gaji.subj))].join(', ');
   return '<section class="card kvo-kartu"><div class="kvo-kep"><b>Bulan dimulai</b><span class="t-muted sm">mode coba · hanya di perangkat ini</span></div><div class="kvk-awal"><span class="kv-seg">' + [['', 'Tanggal ' + KV.AWAL], ['1', 'Saat gaji masuk']].map(([v, l]) => '<button data-a="aturAwal" data-v="' + v + '" class="' + (on === !!v ? 'on' : '') + '" aria-pressed="' + (on === !!v) + '"' + (v && !ada.length ? ' disabled' : '') + '>' + l + '</button>').join('') + '</span></div>' +
-    '<p class="kvo-p t-muted">' + (ada.length ? 'Gaji dikenali dari subjek <b>' + esc(sb) + '</b>, paling jauh ' + ATURAN.HARI_GAJI + ' hari dari tanggal ' + KV.AWAL + '. Bulan yang gajinya belum tercatat tetap mulai tanggal ' + KV.AWAL + '.' : 'Belum ada pemasukan gaji dalam ' + ATURAN.HARI_GAJI + ' hari dari tanggal ' + KV.AWAL + '. Beri kategori gajinya dulu.') + ' Tagihan dan cicilan tetap ' + KV.AWAL + '–' + (KV.AWAL - 1) + ', supaya tidak terhitung dua kali di satu bulan. Isi spreadsheet tidak berubah.</p></section>' +
+    '<p class="kvo-p t-muted">' + (ada.length ? 'Gaji dikenali dari subjek <b>' + esc(sb) + '</b>, paling jauh ' + ATURAN.HARI_GAJI + ' hari dari tanggal ' + KV.AWAL + '. Bulan yang gajinya belum tercatat tetap mulai tanggal ' + KV.AWAL + '.' : 'Belum ada pemasukan gaji dalam ' + ATURAN.HARI_GAJI + ' hari dari tanggal ' + KV.AWAL + '. Beri kategori gajinya dulu.') + ' Semua transaksi ikut, termasuk tagihan dan cicilan. Tagihan yang jadi dua kali di satu bulan akan ditanyakan di lonceng. Isi spreadsheet tidak berubah.</p></section>' +
     '<section class="card kvk-c"><div class="kvk-g kvk-gh t-muted"><span>Bulan</span><span>Mulai</span><span>Panjang</span><span>Pindah</span><span>Belanja, tanpa tagihan</span></div>' + L.map((o) => '<div class="kvk-g"><span><b>' + esc(MZ.ymLabel(o.ym, 1)) + '</b></span><span>' + tp(o.mulai) + '<small class="t-muted">' + (o.gaji ? 'gaji masuk' : 'belum ada gaji') + '</small></span><span class="num">' + o.hari + ' hari</span><span class="num">' + (o.n ? o.n + ' trx' : '—') + '</span><span class="num"><b>' + rp(o.baru) + '</b><small class="t-muted">' + (o.baru === o.lama ? 'sama' : '25–24: ' + rp(o.lama)) + '</small></span></div>').join('') + '</section>';
 }
 A.aturAwal = async (el) => { const v = !!el.dataset.v; if (v === !!(S.cfg || {}).awalGaji) return; if (adaPerubahanRv()) return pesan('Simpan dulu perubahan kategori di koran, baru ganti awal bulan.', true);

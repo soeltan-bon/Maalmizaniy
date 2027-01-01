@@ -51,14 +51,15 @@ Uji logika (Node) — berkas per modul di `sumber/uji/NN-nama.js`, dijalankan be
 Potret & coba klik (Playwright + Chrome, data rekaan dari `alat/rekaan.js`, tanpa jaringan & tanpa data asli):
 
     python3 alat/potret.py OUT [beranda,transaksi,…] [--perangkat=laptop,ipad,hp] [--tema=gelap,terang]
-    python3 alat/klik.py OUT
+    python3 alat/klik.py OUT                            # halaman selalu bertanggal 20 Des 2026
+    MZ_KINI=2027-01-20 python3 alat/klik.py OUT         # bulan lain; pakai tgl 20–24 (lihat catatan di klik.py)
     MZ_HAL=/jalur/build-lama.html python3 alat/potret.py OUT_LAMA   # untuk dibandingkan piksel dengan build baru
 
 Header & bilah saringan (17 Des) mengikuti RTM DEU Report: menu di header, periode + saringan + cari di bilah kedua, keadaan FILTER AKTIF oranye (kelas `kvn-`).
 
 **Penerapan kategori baru (build `tahapD-20261223d`)** — `KVK.rencana` menyusun perubahan (Anggaran → Transaksi per 700 baris → Merchant/Tagihan/Penerima + hapus baris lama), `KVK.periksa` membandingkan sebelum/sesudah di memori, `kkTerapkan` (ui-d.js) membuat cadangan, membacanya ulang, baru mengantrekan. Cadangan itu (`cfg.cadTetap`) tidak ikut dibuang. Tetap apa adanya: Pindah, Belum dirinci, Biaya transfer. Pilihan lama di perangkat dialihkan lewat `KVK.GANTI`. Pemulihan sheet Tagihan memakai kunci Id Paket + Anggaran Id, karena satu paket bisa beberapa baris.
 
-**Awal bulan ikut gaji, mode coba (build `tahapD-20261223e`)** — Pengaturan › Awal bulan, per perangkat (`cfg.awalGaji`). `KV.GAJI` = tanggal mulai per bulan dari pemasukan gaji terbesar ±7 hari dari tanggal 25. Hanya cara membaca: `KV.terapGaji` mengubah `t.bln` di memori (`t.blnS` = isi sheet), `KV.simpanTetap` mengembalikan ke 25–24 sebelum ditulis. Tagihan, isi paket, dan yang bertaut pinjaman selalu 25–24 (`KV.ymTetap`, `KV.rentangTetap`).
+**Awal bulan ikut gaji, mode coba (build `tahapD-20261223e`)** — Pengaturan › Awal bulan, per perangkat (`cfg.awalGaji`). `KV.GAJI` = tanggal mulai per bulan dari pemasukan gaji terbesar ±7 hari dari tanggal 25. Hanya cara membaca: `KV.terapGaji` mengubah `t.bln` di memori (`t.blnS` = isi sheet), `KV.simpanTetap` mengembalikan ke 25–24 sebelum ditulis. Sejak build `20270101b` semua transaksi ikut, termasuk tagihan, cicilan, dan pindah; tagihan yang jadi dua kali di satu bulan diusulkan pindah oleh `KVA.salahBulan`. Bulan yang dipilih sendiri dan kebetulan sama dengan aturan 25–24 ditandai di kolom opsional `Bulan Dipilih` (sheet Transaksi, dibuat saat pertama dipakai).
 
 **Anggaran per tahun (build `tahapD-20261224d`)** — kolom opsional `Tahun` di sheet Anggaran, dibuat saat anggaran sesudah `ATURAN.TAHUN_DASAR` pertama kali diubah. Baris tanpa Tahun = baris dasar (s.d. tahun dasar); baris bertahun digabung ke subjeknya oleh `KVA.satukanTahun` (`a.thn`). Selalu baca lewat `KVA.bl(a, tahun)` / `MZ.anggaranBulan(a, ym)`, tulis lewat `KVA.sel(…, tahun)`, hapus lewat `KVA.hapusAng`; jangan memakai `a.bulan` langsung. Semua perangkat harus memakai build ini sebelum baris bertahun pertama ditulis.
 

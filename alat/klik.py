@@ -10,6 +10,10 @@ from potret import buka, tema, tunggu, PERANGKAT, HAL, REKAAN  # noqa: E402
 from playwright.sync_api import sync_playwright
 import os
 
+# tanggal yang dipakai halaman. Data rekaan dibangun sampai tanggal ini: pilih tgl 20–24, supaya koran bulan berjalan sudah berisi pindah tgl 19
+# dan bulan anggarannya (25–24) belum berganti. Tahun & bulannya bebas: MZ_KINI=2027-01-20 python3 alat/klik.py OUT
+KINI = os.environ.get('MZ_KINI') or '2026-12-20'
+
 # Kategorikan dengan kasus sulit: 1 pindah salah pasangan + 2 baris yang kategorinya tidak dikenal
 RV_SULIT = """function rvSulit() { S.tU = null; S.raw = rekaanMZ(); hitung(); const q = KVB.antrean(S.D, {}).L, ym = q[0].rekon, V = S.raw.values.Transaksi, h = V[0], i = (n) => h.indexOf(n), t = S.D.trx.find((z) => z.kvId && z.rekon === ym && /INTERNET/i.test(z.cb)), r = V.find((z) => z[0] === t.id), a = S.D.ang.find((z) => z.id === 'P01');
   Object.assign(r, { [i('Anggaran Id')]: a.id, [i('Kategori')]: a.kat, [i('Subkategori')]: a.sub, [i('Subjek')]: a.subj, [i('Akun Pindah')]: 'BCA 2002', [i('Merchant')]: '', [i('Id Pindah')]: '' });
@@ -26,7 +30,7 @@ def main():
     with sync_playwright() as p:
         exe = '/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None
         browser = p.chromium.launch(executable_path=exe, args=['--allow-file-access-from-files'])
-        ctx, page = buka(browser, 'laptop', galat, None)
+        ctx, page = buka(browser, 'laptop', galat, KINI)
         tema(page, 'gelap')
         ev = page.evaluate
         n0 = ev("S.D.trx.length")
@@ -276,7 +280,7 @@ def main():
         ctx.close()
 
         # 7. HP: pindah menu & submenu mulai dari atas, submenu Pengaturan bisa digeser, Cocokkan, tag
-        ctx, page = buka(browser, 'hp', galat, None); ev = page.evaluate; tema(page, 'gelap')
+        ctx, page = buka(browser, 'hp', galat, KINI); ev = page.evaluate; tema(page, 'gelap')
         def bawah():
             page.wait_for_timeout(450); ev("(document.querySelector('main').style.paddingBottom = '1500px', window.scrollTo(0, 900))"); page.wait_for_timeout(120); return ev("scrollY")
         for v in ['transaksi', 'anggaran', 'akun', 'pinjaman', 'beranda']:
@@ -319,7 +323,7 @@ def main():
         if it.count():
             kv = it.first.get_attribute('data-n'); it.first.fill('Reviu2026'); it.first.evaluate("e => e.dispatchEvent(new Event('change', {bubbles: true}))"); ev("A.rvLaciTutup(); rvSimpan()"); page.wait_for_timeout(900)
             cek('Kategorikan: tag ikut tersimpan di transaksinya', ev("(S.D.trx.find((t) => t.kvId === %r) || {}).tag" % kv) == 'reviu2026', ev("(S.D.trx.find((t) => t.kvId === %r) || {}).tag" % kv))
-        c3, q3 = buka(browser, 'laptop', galat, None); e3 = q3.evaluate; q3.add_script_tag(content=RV_SULIT); e3("rvSulit()"); q3.wait_for_timeout(400); q3.screenshot(path=str(out / 'klik-rv-1.png'))
+        c3, q3 = buka(browser, 'laptop', galat, KINI); e3 = q3.evaluate; q3.add_script_tag(content=RV_SULIT); e3("rvSulit()"); q3.wait_for_timeout(400); q3.screenshot(path=str(out / 'klik-rv-1.png'))
         cek('Kategorikan: satu tombol Perlu dicek = belum berkategori + isu pindah', 'Perlu dicek 3' in q3.locator('.kvq-perlu').inner_text(), q3.locator('.kvq-perlu').inner_text())
         cek('Kategorikan: isu pindah & tindakannya tepat di bawah barisnya', q3.locator('tr.kvq-ada + tr.kvq-tr').count() == 1)
         q3.click('.kvq-perlu'); q3.wait_for_timeout(250); cek('Perlu dicek: hanya baris itu yang tampil', q3.locator('.kvq-tb tr.kvt-r').count() == 3, q3.locator('.kvq-tb tr.kvt-r').count())
@@ -337,7 +341,7 @@ def main():
         n1 = e3("S.D.trx.length"); q3.click('[data-a="rvSimpan"]'); q3.wait_for_timeout(1200); cek('Simpan menulis pilihan di baris', e3("S.D.trx.some((t) => t.angId === 'A08' && t.kvId && t.akun === 'BCA 1001')") and e3("S.D.trx.length") >= n1, e3("[S.toast && S.toast.t, S.tanya && S.tanya.judul]"))
         q3.locator('.kvq-tb tr.kvt-r', has_text='Listrik').first.locator('.kvt-tgl').click(); q3.wait_for_timeout(250); q3.screenshot(path=str(out / 'klik-rv-2.png')); q3.keyboard.press('Escape'); q3.wait_for_timeout(200); cek('Esc menutup laci baris', e3("S.rU == null")); c3.close()
         # Pelengkap menempel di Kategorikan
-        c4, q4 = buka(browser, 'laptop', galat, None); e4 = q4.evaluate
+        c4, q4 = buka(browser, 'laptop', galat, KINI); e4 = q4.evaluate
         e4("pelengkapRekaanBMZ(); rvDariPelengkap(); render()"); q4.wait_for_timeout(400); q4.screenshot(path=str(out / 'klik-pl-1.png'))
         cek('Pelengkap: langsung terbuka di Kategorikan, rincian di barisnya', e4("S.view") == 'review' and e4("rvPelN(S.trx) + S.trx.L.filter((x) => rvPelL(S.trx, x).some((o) => rvPelSt(o) === 'pilih')).length") >= 2, e4("S.trx && S.trx.L.map((x) => rvStatus(S.trx, x))"))
         cek('Pelengkap: 2 pesanan dibayar sekali tampil di satu baris', q4.locator('.kvq-o').count() == 2, q4.locator('.kvq-o').count())

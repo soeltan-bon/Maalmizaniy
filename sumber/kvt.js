@@ -335,7 +335,7 @@ KVT.cepat = function (D, q0, akunAwal) {
   const kini = MZ.hariIni(), o = { pos: 'Keluar', jml: 0, akun: '', akunPindah: '', angId: '', tgl: kini, merch: '', tag };
   let sisa = ' ' + MZ.norm(q).replace(/[,;]+(?=\s|$)/g, ' ') + ' '; const s = sisa, aktif = D.akun.filter((a) => a.aktif !== false && a.jenis !== 'aset');
   const tg = /\s(?:tgl|tanggal)\s*(\d{1,2})(?:[/-](\d{1,2})(?:[/-](\d{2,4}))?)?(?=\s)/.exec(sisa) || /\s(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?(?=\s)/.exec(sisa);
-  if (tg) { const y = tg[3] ? (tg[3].length === 2 ? '20' + tg[3] : tg[3]) : kini.slice(0, 4), t = y + '-' + String(tg[2] || kini.slice(5, 7)).padStart(2, '0') + '-' + String(tg[1]).padStart(2, '0'); if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t)) { o.tgl = t; sisa = sisa.replace(tg[0], ' '); } }
+  if (tg) { const y = tg[3] ? (tg[3].length === 2 ? '20' + tg[3] : tg[3]) : kini.slice(0, 4), t = y + '-' + String(tg[2] || kini.slice(5, 7)).padStart(2, '0') + '-' + String(tg[1]).padStart(2, '0'); if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t)) { o.tgl = !tg[3] && MZ.hariSelisih(kini, t) > 180 ? (+y - 1) + t.slice(4) : t; sisa = sisa.replace(tg[0], ' '); } }
   const hari = (d) => new Date(Date.parse(kini + 'T00:00:00Z') - d * 864e5).toISOString().slice(0, 10);
   if (/\skemarin\s/.test(sisa)) { o.tgl = hari(/\skemarin\s+lusa\s/.test(sisa) ? 2 : 1); sisa = sisa.replace(/\skemarin(\s+lusa)?\s/, ' '); }
   // akun dulu (nomor 4 digit bukan jumlah)

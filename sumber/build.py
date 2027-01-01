@@ -29,6 +29,11 @@ PATCH = [
     ("  T.Merchant.rows.forEach((r) => {", "  KVA.satukanTahun(D);\n  T.Merchant.rows.forEach((r) => {"),
     ("k.flex = yms.reduce((s2, m) => s2 + (x.bulan[+m.slice(4) - 1] || 0), 0);", "k.flex = yms.reduce((s2, m) => s2 + (MZ.anggaranBulan(x, m) || 0), 0);"),
     ("const ti = MZ.tahunanInfo(a); k.tahunan.push(", "const ti = MZ.tahunanInfo(a, (yms[yms.length - 1] || '').slice(0, 4)); k.tahunan.push("),
+    # 1 Jan 2027: tanggal tanpa tahun di CSV. Koran tidak pernah dari masa depan, jadi Desember yang diimpor di Januari = tahun lalu
+    ("Y = lm[3] ? +lm[3] : new Date().getFullYear(); d.info.tahunTebakan = !lm[3]; }",
+     "var pk = d.info.periode && d.info.periode[1]; Y = lm[3] ? +lm[3] : pk ? +pk.slice(0, 4) - (M > +pk.slice(5, 7) ? 1 : 0) : new Date().getFullYear(); if (!lm[3] && !pk && ymd(Y, M, +lm[1]) > MZ.hariIni()) Y--; d.info.tahunTebakan = !lm[3] && !pk; }"),
+    ("var yDef = (/(20\\d{2})/.exec(nama || '') || [])[1] || new Date().getFullYear();", "var yNama = (/(20\\d{2})/.exec(nama || '') || [])[1], yDef = yNama || new Date().getFullYear();"),
+    ("      if (!tg) return;\n      var j = NaN;", "      if (!tg) return;\n      if (!yNama && tg > MZ.hariIni()) tg = tglUmum(r[map.tgl], +yDef - 1);   // yang bertahun lengkap tidak berubah\n      var j = NaN;"),
     # penyimpanan perangkat terpisah dari app/ (aturan kerja #3)
     ("LS = 'mz5.cfg'", "LS = 'mzu.cfg'"),
     ("indexedDB.open('mz5', 1)", "indexedDB.open('mz-uji', 1)"),
@@ -87,6 +92,7 @@ PATCH = [
     # Pelengkap Gojek: pesanan yang dibayar penuh GoPay Coins tidak dibuang (dicocokkan dengan koran GoPay); teks metode ikut dibawa (Coins + kartu)
     ("var m = /kartu|kredit|debit/i.test(met) ? 'kartu' : /^gopay(\\s*saldo)?$/i.test(met) ? 'gopay' : 'lain';",
      "var m = /kartu|kredit|debit/i.test(met) ? 'kartu' : /^gopay(\\s*saldo)?$/i.test(met) ? 'gopay' : /^gopay\\s*coins$/i.test(met.trim()) ? 'coins' : 'lain';"),
+    ("a = angBySubj('Keluar', /biaya transfer/i); why", "a = angBySubj('Keluar', /biaya transfer/i) || angBySubj('Keluar', /^biaya bank$/i); why"),
     # aturan bawaan biaya bank juga mengenali subjek kategori baru
     ("angBySubj('Keluar', /pajak bunga/i)", "angBySubj('Keluar', /pajak bunga|^biaya bank$/i)"), ("angBySubj('Keluar', /admin/i)", "angBySubj('Keluar', /admin|^biaya bank$/i)"), ("angBySubj('Keluar', /annual fee/i)", "angBySubj('Keluar', /annual fee|^biaya bank$/i)"), ("angBySubj('Keluar', /keterlambatan/i)", "angBySubj('Keluar', /keterlambatan|^biaya bank$/i)"),
     # perubahan besar (kategori baru): sel dikirim 2.500 per permintaan supaya tidak melewati batas permintaan per menit
