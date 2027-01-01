@@ -201,10 +201,9 @@ function vTerapItem(p, o) {
 /* ---------- simpan ---------- */
 async function siapPenerima(R) {
   if (!R.tambah.some((t) => t.sheet === 'Penerima') || (S.raw.values.Penerima && S.raw.values.Penerima[0] && S.raw.values.Penerima[0].length)) return true;
+  if (await sheetDariServer('Penerima')) return true;
   if (!await tanya('Buat sheet Penerima?', 'Aturan per penerima disimpan di sheet baru "Penerima" di spreadsheet UJI yang sama. Dibuat sekali saja.', 'Buat sheet')) return false;
-  const kep = MZ.SCHEMA.Penerima.slice(); await pastikanLogin(); S.busy = 'Membuat sheet Penerima…'; render();
-  try { if (S.meta.sheets.Penerima == null) { await G.tambahSheet(S.cfg.ssId, 'Penerima', kep); S.meta = await G.meta(S.cfg.ssId); } } finally { S.busy = ''; }
-  S.raw = { values: Object.assign({}, S.raw.values, { Penerima: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { Penerima: [kep.slice()] }) }; hitung(); return true;
+  await buatSheet('Penerima'); return true;
 }
 async function lSimpan() {
   const D = S.D, L = S.lL, N = L.N; let R, label = '';

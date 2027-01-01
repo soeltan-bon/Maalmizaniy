@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20270101h';
+const BUILD = 'MZUJI:tahapD-20270102a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -85,11 +85,24 @@ async function pastikanTag(R) {
     const V = S.raw.values.Transaksi, F = (S.raw.formulas || {}).Transaksi; S.raw = { values: Object.assign({}, S.raw.values, { Transaksi: [V[0].concat(K)].concat(V.slice(1)) }), formulas: Object.assign({}, S.raw.formulas, F ? { Transaksi: [F[0].concat(K)].concat(F.slice(1)) } : {}) }; hitung();
   }
 }
-/* sheet Klaim: dibuat saat klaim pertama disimpan */
+/* sheet opsional (Klaim, Tagihan, Penerima) bisa sudah dibuat di perangkat lain sesudah data di sini dibaca: lihat dulu ke Google.
+   true = ada di sana dan isinya sudah dimuat ke sini; false = memang belum ada */
+async function sheetDariServer(nama) {
+  await pastikanLogin(); S.busy = 'Memeriksa sheet ' + nama + '…'; render();
+  try {
+    S.meta = await G.meta(S.cfg.ssId); if (S.meta.sheets[nama] == null) return false;
+    let V = (await G.baca(S.cfg.ssId, [nama])).values[nama]; const ada = (V[0] || []).map((x) => String(x).trim()), kr = MZ.SCHEMA[nama].filter((k) => !ada.includes(k));
+    if (kr.length) { for (const k of kr) await G.tambahKolom(S.cfg.ssId, nama, k); V = (await G.baca(S.cfg.ssId, [nama])).values[nama]; }   // sheet ada, judulnya belum lengkap (pembuatan terputus)
+    S.raw = { values: Object.assign({}, S.raw.values, { [nama]: V }), formulas: Object.assign({}, S.raw.formulas, { [nama]: V }) }; hitung(); return true;
+  } finally { S.busy = ''; }
+}
+async function buatSheet(nama) {
+  const kep = MZ.SCHEMA[nama].slice(); S.busy = 'Membuat sheet ' + nama + '…'; render(); try { await G.tambahSheet(S.cfg.ssId, nama, kep); S.meta = await G.meta(S.cfg.ssId); } finally { S.busy = ''; }
+  S.raw = { values: Object.assign({}, S.raw.values, { [nama]: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { [nama]: [kep.slice()] }) }; hitung();
+}
 async function pastikanKlaim(R) {
-  if (!R.tambah.some((t) => t.sheet === 'Klaim') || S.D.T.Klaim.col['Klaim Id'] != null) return; const kep = MZ.SCHEMA.Klaim.slice();
-  await pastikanLogin(); S.busy = 'Membuat sheet Klaim…'; render(); try { if (!S.meta || !S.meta.sheets || S.meta.sheets.Klaim == null) { await G.tambahSheet(S.cfg.ssId, 'Klaim', kep); S.meta = await G.meta(S.cfg.ssId); } } finally { S.busy = ''; }
-  S.raw = { values: Object.assign({}, S.raw.values, { Klaim: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { Klaim: [kep.slice()] }) }; hitung();
+  if (!R.tambah.some((t) => t.sheet === 'Klaim') || S.D.T.Klaim.col['Klaim Id'] != null) return; if (!await sheetDariServer('Klaim')) return buatSheet('Klaim');
+  const k = R.tambah.filter((t) => t.sheet === 'Klaim').map((t) => t.values.Nama).find((n) => S.D.klaim.some((x) => MZ.norm(x.nama) === MZ.norm(n))); if (k) throw new Error('Klaim "' + k + '" sudah dibuat di perangkat lain dan baru saja dimuat. Pilih dari daftar.');
 }
 /* kolom opsional di sheet Dokumen (jatuh tempo & minimum kartu kredit): dibuat saat koran kartu pertama yang memuatnya disimpan */
 async function pastikanDok(R) {
@@ -186,8 +199,8 @@ async function cekSegar(paksa) {
   if (document.hidden || S.scr !== 'app' || !S.cfg || !S.cfg.ssId || !G.aktif() || ANTRI.L.length || ANTRI.jalan || S.busy || S.tanya || cekSegar.jalan) return;
   if (!paksa && cekSegar.t && Date.now() - cekSegar.t < 20000) return; cekSegar.jalan = true; cekSegar.t = Date.now();
   try {
-    const n = ['Transaksi', 'Konversi', 'Dokumen'].filter((x) => S.meta && S.meta.sheets[x] != null), r = await G.baca(S.cfg.ssId, n, n.filter((x) => x === 'Transaksi'));
-    if (S.busy || S.tanya || ANTRI.L.length || !n.some((x) => JSON.stringify(r.values[x]) !== JSON.stringify(S.raw.values[x]))) return;
+    const meta = await G.meta(S.cfg.ssId), n = SHEETS.filter((x) => meta.sheets[x] != null), r = await G.baca(S.cfg.ssId, n), sm = (T) => { const L = (T || []).map((b) => { const c = (b || []).map((x) => (x == null ? '' : x)); while (c.length && c[c.length - 1] === '') c.pop(); return c; }); while (L.length && !L[L.length - 1].length) L.pop(); return JSON.stringify(L); };   // semua sheet, termasuk yang baru dibuat di perangkat lain
+    if (S.busy || S.tanya || ANTRI.L.length || !n.some((x) => sm(r.values[x]) !== sm(S.raw.values[x]))) return;
     if (typeof rvDraf === 'function') rvDraf();
     await sinkron({ diam: true }); if (typeof rvSegar === 'function') rvSegar();
     pesan('Data diperbarui — ada perubahan dari perangkat lain.');

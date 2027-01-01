@@ -2647,6 +2647,8 @@ html.dark #app .kvt-mg>td{background:color-mix(in srgb,var(--brand-primary) 22%,
 .kvq-b{display:flex;align-items:center;gap:8px;border-bottom:1px dashed var(--color-border)}.kvq-b>button:first-child{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 0;min-height:48px}.kvq-b>button:first-child .kvt-jt{flex:1;min-width:0}.kvq-tag{background:color-mix(in srgb,var(--color-warning) 16%,transparent)}.kvq-in{margin-top:6px}.kvq-sl{margin:18px 0 8px}
 @media (max-width:699px){.kvq-ss{grid-template-columns:1fr}.kvq-s{display:grid;grid-template-columns:1fr auto;align-items:center}.kvq-s small{grid-column:1/-1}.kvq-h{flex-wrap:wrap}.kvq-n{flex:1 1 100%}.kvq-j{margin-left:auto}#app .kvq-k .btn,#app .kvq-baru .btn{min-height:44px}#app .kvq-baru input,#app .kvq-a input{font-size:16px;min-height:44px}#app .kvz-seg{overflow-x:auto}#app .kvz-seg button{flex:1 0 auto;padding-inline:10px}}
 .kvq-b .kvi-intt{white-space:nowrap;min-width:74px}@media (max-width:699px){#app .kvz-seg button{padding-inline:7px}}
+.kvo-mtb .kvo-med td{padding-block:10px}.kvo-mtb .kvo-med .kv-cek{display:flex;align-items:center;gap:8px;margin-top:8px;white-space:normal;overflow:visible}.kvo-mtb .kvo-med .kv-cek input{width:auto;flex:none}.kvo-ma{flex-wrap:nowrap}
+@media (max-width:699px){.kvo-mtb tr.kvo-med{display:flex;flex-wrap:wrap;position:sticky;left:0;width:calc(100vw - 26px);background:var(--brand-tint)}.kvo-mtb tr.kvo-med td{flex:1 1 100%;border:0;background:none;padding:6px 16px;text-align:left}.kvo-mtb tr.kvo-med td:first-child,.kvo-mtb tr.kvo-med td:nth-child(5){display:none}.kvo-med .kvo-ma .btn{min-height:44px}}
 </style>
 </head>
 <body>
@@ -7275,10 +7277,12 @@ KVO.rencanaPerbaiki = function (D, k) {
   return R;
 };
 /* merchant: nama, kata kunci, kategori; ganti nama boleh ikut ke transaksinya (Merchant Id sama atau nama lama sama) */
-KVO.pakaiMerch = (D, m) => D.trx.filter((t) => (m.id && t.merchId === m.id) || (t.merch && MZ.norm(t.merch) === MZ.norm(m.nama)));
+/* nama sama boleh di beberapa baris (kata kunci berbeda): transaksi yang sudah menunjuk baris lain tidak ikut */
+KVO.pakaiMerch = (D, m) => { const lain = new Set(D.merch.filter((x) => x !== m && x.id && x.id !== m.id).map((x) => x.id)), kembar = D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(m.nama)); return D.trx.filter((t) => (m.id && t.merchId === m.id) || (!kembar && t.merch && MZ.norm(t.merch) === MZ.norm(m.nama) && !lain.has(t.merchId))); };
+KVO.kunciKata = (s) => String(s || '').split(';').map((x) => MZ.norm(x)).filter(Boolean).sort().join(';');
 KVO.rencanaMerchant = function (D, m, N) {
   const R = { ubah: [], tambah: [], hapusBaris: [] }, t = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), nama = t(N.nama);
-  if (!nama) throw new Error('Nama merchant wajib diisi.'); if (MZ.norm(nama) !== MZ.norm(m.nama) && D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(nama))) throw new Error('Merchant ' + nama + ' sudah ada.');
+  if (!nama) throw new Error('Nama merchant wajib diisi.'); if (D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(nama) && KVO.kunciKata(x.kk) === KVO.kunciKata(N.kk)) && (MZ.norm(nama) !== MZ.norm(m.nama) || KVO.kunciKata(N.kk) !== KVO.kunciKata(m.kk))) throw new Error('Merchant ' + nama + (KVO.kunciKata(N.kk) ? ' dengan kata kunci yang sama' : ' tanpa kata kunci') + ' sudah ada. Nama boleh sama, asal kata kuncinya berbeda.');
   const a = N.angId ? D.angBy[N.angId] : null; if (N.angId && !a) throw new Error('Kategorinya tidak ditemukan.');
   const u = (kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Merchant', row: m._r, kolom, lama, baru, alasan: 'merchant' }); };
   u('Merchant', m.nama, nama); u('Kata Kunci', m.kk, KVM.cekKata(t(N.kk))); u('Anggaran Id', m.angId, N.angId || '');
@@ -9123,8 +9127,9 @@ KVQ.calon = function (D, k) {
 };
 /* ---------- tulis ---------- */
 KVQ.kosong = () => ({ ubah: [], tambah: [], hapusBaris: [] });
-KVQ.idBaru = (D) => { let n = (D.klaim || []).reduce((m, k) => Math.max(m, +((/^KLM-(\d+)$/.exec(k.id) || [])[1] || 0)), 0) + 1; return 'KLM-' + String(n).padStart(3, '0'); };
-KVQ.baris = function (D, nama) { nama = String(nama || '').replace(/\s+/g, ' ').trim(); if (!nama) throw new Error('Isi nama klaimnya, mis. Dinas Surabaya Maret.'); if ((D.klaim || []).some((k) => MZ.norm(k.nama) === MZ.norm(nama))) throw new Error('Klaim "' + nama + '" sudah ada. Pilih dari daftar.'); const id = KVQ.idBaru(D); return { id, t: { sheet: 'Klaim', alasan: 'klaim baru', values: { 'Klaim Id': id, Nama: nama, 'Tgl Diajukan': '', Selesai: '', Catatan: '' } } }; };
+/* acak, bukan nomor urut: dua perangkat yang belum saling sinkron tidak boleh menghasilkan nomor yang sama */
+KVQ.idBaru = () => MZ.uid('KLM');
+KVQ.baris = function (D, nama) { nama = String(nama || '').replace(/\s+/g, ' ').trim(); if (!nama) throw new Error('Isi nama klaimnya, mis. Dinas Surabaya Maret.'); if ((D.klaim || []).some((k) => MZ.norm(k.nama) === MZ.norm(nama))) throw new Error('Klaim "' + nama + '" sudah ada. Pilih dari daftar.'); const id = KVQ.idBaru(); return { id, t: { sheet: 'Klaim', alasan: 'klaim baru', values: { 'Klaim Id': id, Nama: nama, 'Tgl Diajukan': '', Selesai: '', Catatan: '' } } }; };
 KVQ.ubah = function (D, k, V) { const R = KVQ.kosong(), l = { Nama: k.nama, 'Tgl Diajukan': k.ajukan, Selesai: k.selesai ? 'Ya' : '', Catatan: k.ket }; Object.keys(V).forEach((c) => { if (String(l[c] || '') !== String(V[c] || '')) R.ubah.push({ sheet: 'Klaim', row: k._r, kolom: c, lama: l[c] || '', baru: V[c], alasan: 'klaim' }); }); return R; };
 /* pasang/lepas transaksi; bulan terkunci tidak disentuh. id '' = lepas */
 KVQ.pasang = function (D, L, id, R) { R = R || KVQ.kosong(); let n = 0, kunci = 0; L.forEach((t) => { if (t.pindah || (t.klaim || '') === id) return; if (KV.terkunci(D, t.akun, t.rekon)) { kunci++; return; } n++; R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Klaim', lama: t.klaim || '', baru: id, alasan: 'klaim' }); }); return { R, n, kunci }; };
@@ -9386,7 +9391,7 @@ JALUR.MAKS = 6;   // pengaman: langkah sesudah idempoten, jadi biasanya selesai 
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz6", localStorage "mz6.*". */
 'use strict';
-const BUILD = 'MZ:tahapD-20270101h';
+const BUILD = 'MZ:tahapD-20270102a';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -9468,11 +9473,24 @@ async function pastikanTag(R) {
     const V = S.raw.values.Transaksi, F = (S.raw.formulas || {}).Transaksi; S.raw = { values: Object.assign({}, S.raw.values, { Transaksi: [V[0].concat(K)].concat(V.slice(1)) }), formulas: Object.assign({}, S.raw.formulas, F ? { Transaksi: [F[0].concat(K)].concat(F.slice(1)) } : {}) }; hitung();
   }
 }
-/* sheet Klaim: dibuat saat klaim pertama disimpan */
+/* sheet opsional (Klaim, Tagihan, Penerima) bisa sudah dibuat di perangkat lain sesudah data di sini dibaca: lihat dulu ke Google.
+   true = ada di sana dan isinya sudah dimuat ke sini; false = memang belum ada */
+async function sheetDariServer(nama) {
+  await pastikanLogin(); S.busy = 'Memeriksa sheet ' + nama + '…'; render();
+  try {
+    S.meta = await G.meta(S.cfg.ssId); if (S.meta.sheets[nama] == null) return false;
+    let V = (await G.baca(S.cfg.ssId, [nama])).values[nama]; const ada = (V[0] || []).map((x) => String(x).trim()), kr = MZ.SCHEMA[nama].filter((k) => !ada.includes(k));
+    if (kr.length) { for (const k of kr) await G.tambahKolom(S.cfg.ssId, nama, k); V = (await G.baca(S.cfg.ssId, [nama])).values[nama]; }   // sheet ada, judulnya belum lengkap (pembuatan terputus)
+    S.raw = { values: Object.assign({}, S.raw.values, { [nama]: V }), formulas: Object.assign({}, S.raw.formulas, { [nama]: V }) }; hitung(); return true;
+  } finally { S.busy = ''; }
+}
+async function buatSheet(nama) {
+  const kep = MZ.SCHEMA[nama].slice(); S.busy = 'Membuat sheet ' + nama + '…'; render(); try { await G.tambahSheet(S.cfg.ssId, nama, kep); S.meta = await G.meta(S.cfg.ssId); } finally { S.busy = ''; }
+  S.raw = { values: Object.assign({}, S.raw.values, { [nama]: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { [nama]: [kep.slice()] }) }; hitung();
+}
 async function pastikanKlaim(R) {
-  if (!R.tambah.some((t) => t.sheet === 'Klaim') || S.D.T.Klaim.col['Klaim Id'] != null) return; const kep = MZ.SCHEMA.Klaim.slice();
-  await pastikanLogin(); S.busy = 'Membuat sheet Klaim…'; render(); try { if (!S.meta || !S.meta.sheets || S.meta.sheets.Klaim == null) { await G.tambahSheet(S.cfg.ssId, 'Klaim', kep); S.meta = await G.meta(S.cfg.ssId); } } finally { S.busy = ''; }
-  S.raw = { values: Object.assign({}, S.raw.values, { Klaim: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { Klaim: [kep.slice()] }) }; hitung();
+  if (!R.tambah.some((t) => t.sheet === 'Klaim') || S.D.T.Klaim.col['Klaim Id'] != null) return; if (!await sheetDariServer('Klaim')) return buatSheet('Klaim');
+  const k = R.tambah.filter((t) => t.sheet === 'Klaim').map((t) => t.values.Nama).find((n) => S.D.klaim.some((x) => MZ.norm(x.nama) === MZ.norm(n))); if (k) throw new Error('Klaim "' + k + '" sudah dibuat di perangkat lain dan baru saja dimuat. Pilih dari daftar.');
 }
 /* kolom opsional di sheet Dokumen (jatuh tempo & minimum kartu kredit): dibuat saat koran kartu pertama yang memuatnya disimpan */
 async function pastikanDok(R) {
@@ -9569,8 +9587,8 @@ async function cekSegar(paksa) {
   if (document.hidden || S.scr !== 'app' || !S.cfg || !S.cfg.ssId || !G.aktif() || ANTRI.L.length || ANTRI.jalan || S.busy || S.tanya || cekSegar.jalan) return;
   if (!paksa && cekSegar.t && Date.now() - cekSegar.t < 20000) return; cekSegar.jalan = true; cekSegar.t = Date.now();
   try {
-    const n = ['Transaksi', 'Konversi', 'Dokumen'].filter((x) => S.meta && S.meta.sheets[x] != null), r = await G.baca(S.cfg.ssId, n, n.filter((x) => x === 'Transaksi'));
-    if (S.busy || S.tanya || ANTRI.L.length || !n.some((x) => JSON.stringify(r.values[x]) !== JSON.stringify(S.raw.values[x]))) return;
+    const meta = await G.meta(S.cfg.ssId), n = SHEETS.filter((x) => meta.sheets[x] != null), r = await G.baca(S.cfg.ssId, n), sm = (T) => { const L = (T || []).map((b) => { const c = (b || []).map((x) => (x == null ? '' : x)); while (c.length && c[c.length - 1] === '') c.pop(); return c; }); while (L.length && !L[L.length - 1].length) L.pop(); return JSON.stringify(L); };   // semua sheet, termasuk yang baru dibuat di perangkat lain
+    if (S.busy || S.tanya || ANTRI.L.length || !n.some((x) => sm(r.values[x]) !== sm(S.raw.values[x]))) return;
     if (typeof rvDraf === 'function') rvDraf();
     await sinkron({ diam: true }); if (typeof rvSegar === 'function') rvSegar();
     pesan('Data diperbarui — ada perubahan dari perangkat lain.');
@@ -12318,10 +12336,9 @@ function vLaciA() {
 /* ---------- tulis ---------- */
 async function siapTagihan(R) {
   if (!R.tambah.some((t) => t.sheet === 'Tagihan') || (S.raw.values.Tagihan && S.raw.values.Tagihan[0] && S.raw.values.Tagihan[0].length)) return true;
+  if (await sheetDariServer('Tagihan')) return true;
   if (!await tanya('Buat sheet Tagihan?', 'Paket dan tanggal jatuh tempo disimpan di sheet baru "Tagihan" di spreadsheet yang sama. Dibuat sekali saja.', 'Buat sheet')) return false;
-  const kep = MZ.SCHEMA.Tagihan.slice(); await pastikanLogin(); S.busy = 'Membuat sheet Tagihan…'; render();
-  try { if (S.meta.sheets.Tagihan == null) { await G.tambahSheet(S.cfg.ssId, 'Tagihan', kep); S.meta = await G.meta(S.cfg.ssId); } } finally { S.busy = ''; }
-  S.raw = { values: Object.assign({}, S.raw.values, { Tagihan: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { Tagihan: [kep.slice()] }) }; hitung(); return true;
+  await buatSheet('Tagihan'); return true;
 }
 const adaR = (R) => R.ubah.length + R.tambah.length + R.hapusBaris.length > 0;
 async function aTulis(R, label) { if (!adaR(R)) { pesan('Tidak ada yang berubah.'); return true; } return await siapTagihan(R) && tulis(R, label); }
@@ -12891,7 +12908,7 @@ function vAturMerch() {
     return '<tr class="click kvt-r" data-a="aturMUbah" data-v="' + esc(m.id || m._r) + '"><td>' + tblLogo(m.nama, iniM(m.nama), 28) + '</td><td><b class="ell">' + esc(m.nama) + '</b></td><td class="t-muted ell">' + esc(m.kk || '—') + '</td><td class="ell">' + (a ? esc(a.kat + ' › ' + KVA.nama(a)) : m.angId ? '<span class="t-err">kategori hilang</span>' : '<span class="t-faint">—</span>') + '</td><td class="r num">' + (n[m.id] || 0) + '</td><td class="r"><span class="t-faint sm">Ubah ›</span></td></tr>'; }).join('');
   return vMerchHilang() + kartuO('Merchant & aturan', D.merch.length + ' merchant · kata kunci catatan bank → merchant & kategori saat Kategorikan · ; = atau · + = dan · batas nominal di ujung, mis. ke 461 nama-&lt;=20rb; toko nama + cabang',
     '<div class="kvo-mbar"><label class="kv-cari">' + SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15) + '<input type="text" data-i="aturMq" value="' + esc(S.aturMq || '') + '" placeholder="cari merchant, kata kunci, kategori" autocomplete="off" aria-label="Cari merchant"></label><span class="t-muted sm">Klik logo untuk mengganti. Logo mengikuti nama merchant.</span></div>' +
-    '<div class="tbsc"><table class="tb kvo-mtb"><colgroup><col style="width:44px"><col style="width:22%"><col style="width:22%"><col><col style="width:70px"><col style="width:220px"></colgroup><thead><tr><th></th><th>Merchant</th><th>Kata kunci</th><th>Kategori</th><th class="r">Transaksi</th><th></th></tr></thead><tbody>' + (brs || '<tr><td colspan="6" class="empty">Tidak ada merchant' + (q ? ' yang cocok' : '') + '.</td></tr>') + '</tbody></table></div>' + (L.length > 200 && !S.aturMsemua ? '<button class="kv4-link kvo-semua" data-a="aturMsemua">Tampilkan semua ' + L.length + '</button>' : ''));
+    '<div class="tbsc"><table class="tb kvo-mtb"><colgroup><col style="width:44px"><col style="width:22%"><col style="width:22%"><col><col style="width:96px"><col style="width:258px"></colgroup><thead><tr><th></th><th>Merchant</th><th>Kata kunci</th><th>Kategori</th><th class="r">Transaksi</th><th></th></tr></thead><tbody>' + (brs || '<tr><td colspan="6" class="empty">Tidak ada merchant' + (q ? ' yang cocok' : '') + '.</td></tr>') + '</tbody></table></div>' + (L.length > 200 && !S.aturMsemua ? '<button class="kv4-link kvo-semua" data-a="aturMsemua">Tampilkan semua ' + L.length + '</button>' : ''));
 }
 /* ---------- Periksa data ---------- */
 function vAturPeriksa() {
@@ -13126,10 +13143,9 @@ function vTerapItem(p, o) {
 /* ---------- simpan ---------- */
 async function siapPenerima(R) {
   if (!R.tambah.some((t) => t.sheet === 'Penerima') || (S.raw.values.Penerima && S.raw.values.Penerima[0] && S.raw.values.Penerima[0].length)) return true;
+  if (await sheetDariServer('Penerima')) return true;
   if (!await tanya('Buat sheet Penerima?', 'Aturan per penerima disimpan di sheet baru "Penerima" di spreadsheet yang sama. Dibuat sekali saja.', 'Buat sheet')) return false;
-  const kep = MZ.SCHEMA.Penerima.slice(); await pastikanLogin(); S.busy = 'Membuat sheet Penerima…'; render();
-  try { if (S.meta.sheets.Penerima == null) { await G.tambahSheet(S.cfg.ssId, 'Penerima', kep); S.meta = await G.meta(S.cfg.ssId); } } finally { S.busy = ''; }
-  S.raw = { values: Object.assign({}, S.raw.values, { Penerima: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { Penerima: [kep.slice()] }) }; hitung(); return true;
+  await buatSheet('Penerima'); return true;
 }
 async function lSimpan() {
   const D = S.D, L = S.lL, N = L.N; let R, label = '';

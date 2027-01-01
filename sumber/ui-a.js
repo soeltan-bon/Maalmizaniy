@@ -238,10 +238,9 @@ function vLaciA() {
 /* ---------- tulis ---------- */
 async function siapTagihan(R) {
   if (!R.tambah.some((t) => t.sheet === 'Tagihan') || (S.raw.values.Tagihan && S.raw.values.Tagihan[0] && S.raw.values.Tagihan[0].length)) return true;
+  if (await sheetDariServer('Tagihan')) return true;
   if (!await tanya('Buat sheet Tagihan?', 'Paket dan tanggal jatuh tempo disimpan di sheet baru "Tagihan" di spreadsheet UJI yang sama. Dibuat sekali saja.', 'Buat sheet')) return false;
-  const kep = MZ.SCHEMA.Tagihan.slice(); await pastikanLogin(); S.busy = 'Membuat sheet Tagihan…'; render();
-  try { if (S.meta.sheets.Tagihan == null) { await G.tambahSheet(S.cfg.ssId, 'Tagihan', kep); S.meta = await G.meta(S.cfg.ssId); } } finally { S.busy = ''; }
-  S.raw = { values: Object.assign({}, S.raw.values, { Tagihan: [kep.slice()] }), formulas: Object.assign({}, S.raw.formulas, { Tagihan: [kep.slice()] }) }; hitung(); return true;
+  await buatSheet('Tagihan'); return true;
 }
 const adaR = (R) => R.ubah.length + R.tambah.length + R.hapusBaris.length > 0;
 async function aTulis(R, label) { if (!adaR(R)) { pesan('Tidak ada yang berubah.'); return true; } return await siapTagihan(R) && tulis(R, label); }

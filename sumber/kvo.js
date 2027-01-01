@@ -69,10 +69,12 @@ KVO.rencanaPerbaiki = function (D, k) {
   return R;
 };
 /* merchant: nama, kata kunci, kategori; ganti nama boleh ikut ke transaksinya (Merchant Id sama atau nama lama sama) */
-KVO.pakaiMerch = (D, m) => D.trx.filter((t) => (m.id && t.merchId === m.id) || (t.merch && MZ.norm(t.merch) === MZ.norm(m.nama)));
+/* nama sama boleh di beberapa baris (kata kunci berbeda): transaksi yang sudah menunjuk baris lain tidak ikut */
+KVO.pakaiMerch = (D, m) => { const lain = new Set(D.merch.filter((x) => x !== m && x.id && x.id !== m.id).map((x) => x.id)), kembar = D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(m.nama)); return D.trx.filter((t) => (m.id && t.merchId === m.id) || (!kembar && t.merch && MZ.norm(t.merch) === MZ.norm(m.nama) && !lain.has(t.merchId))); };
+KVO.kunciKata = (s) => String(s || '').split(';').map((x) => MZ.norm(x)).filter(Boolean).sort().join(';');
 KVO.rencanaMerchant = function (D, m, N) {
   const R = { ubah: [], tambah: [], hapusBaris: [] }, t = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), nama = t(N.nama);
-  if (!nama) throw new Error('Nama merchant wajib diisi.'); if (MZ.norm(nama) !== MZ.norm(m.nama) && D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(nama))) throw new Error('Merchant ' + nama + ' sudah ada.');
+  if (!nama) throw new Error('Nama merchant wajib diisi.'); if (D.merch.some((x) => x !== m && MZ.norm(x.nama) === MZ.norm(nama) && KVO.kunciKata(x.kk) === KVO.kunciKata(N.kk)) && (MZ.norm(nama) !== MZ.norm(m.nama) || KVO.kunciKata(N.kk) !== KVO.kunciKata(m.kk))) throw new Error('Merchant ' + nama + (KVO.kunciKata(N.kk) ? ' dengan kata kunci yang sama' : ' tanpa kata kunci') + ' sudah ada. Nama boleh sama, asal kata kuncinya berbeda.');
   const a = N.angId ? D.angBy[N.angId] : null; if (N.angId && !a) throw new Error('Kategorinya tidak ditemukan.');
   const u = (kolom, lama, baru) => { if (String(lama == null ? '' : lama) !== String(baru == null ? '' : baru)) R.ubah.push({ sheet: 'Merchant', row: m._r, kolom, lama, baru, alasan: 'merchant' }); };
   u('Merchant', m.nama, nama); u('Kata Kunci', m.kk, KVM.cekKata(t(N.kk))); u('Anggaran Id', m.angId, N.angId || '');

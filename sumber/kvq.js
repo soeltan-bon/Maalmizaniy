@@ -33,8 +33,9 @@ KVQ.calon = function (D, k) {
 };
 /* ---------- tulis ---------- */
 KVQ.kosong = () => ({ ubah: [], tambah: [], hapusBaris: [] });
-KVQ.idBaru = (D) => { let n = (D.klaim || []).reduce((m, k) => Math.max(m, +((/^KLM-(\d+)$/.exec(k.id) || [])[1] || 0)), 0) + 1; return 'KLM-' + String(n).padStart(3, '0'); };
-KVQ.baris = function (D, nama) { nama = String(nama || '').replace(/\s+/g, ' ').trim(); if (!nama) throw new Error('Isi nama klaimnya, mis. Dinas Surabaya Maret.'); if ((D.klaim || []).some((k) => MZ.norm(k.nama) === MZ.norm(nama))) throw new Error('Klaim "' + nama + '" sudah ada. Pilih dari daftar.'); const id = KVQ.idBaru(D); return { id, t: { sheet: 'Klaim', alasan: 'klaim baru', values: { 'Klaim Id': id, Nama: nama, 'Tgl Diajukan': '', Selesai: '', Catatan: '' } } }; };
+/* acak, bukan nomor urut: dua perangkat yang belum saling sinkron tidak boleh menghasilkan nomor yang sama */
+KVQ.idBaru = () => MZ.uid('KLM');
+KVQ.baris = function (D, nama) { nama = String(nama || '').replace(/\s+/g, ' ').trim(); if (!nama) throw new Error('Isi nama klaimnya, mis. Dinas Surabaya Maret.'); if ((D.klaim || []).some((k) => MZ.norm(k.nama) === MZ.norm(nama))) throw new Error('Klaim "' + nama + '" sudah ada. Pilih dari daftar.'); const id = KVQ.idBaru(); return { id, t: { sheet: 'Klaim', alasan: 'klaim baru', values: { 'Klaim Id': id, Nama: nama, 'Tgl Diajukan': '', Selesai: '', Catatan: '' } } }; };
 KVQ.ubah = function (D, k, V) { const R = KVQ.kosong(), l = { Nama: k.nama, 'Tgl Diajukan': k.ajukan, Selesai: k.selesai ? 'Ya' : '', Catatan: k.ket }; Object.keys(V).forEach((c) => { if (String(l[c] || '') !== String(V[c] || '')) R.ubah.push({ sheet: 'Klaim', row: k._r, kolom: c, lama: l[c] || '', baru: V[c], alasan: 'klaim' }); }); return R; };
 /* pasang/lepas transaksi; bulan terkunci tidak disentuh. id '' = lepas */
 KVQ.pasang = function (D, L, id, R) { R = R || KVQ.kosong(); let n = 0, kunci = 0; L.forEach((t) => { if (t.pindah || (t.klaim || '') === id) return; if (KV.terkunci(D, t.akun, t.rekon)) { kunci++; return; } n++; R.ubah.push({ sheet: 'Transaksi', row: t._r, kolom: 'Klaim', lama: t.klaim || '', baru: id, alasan: 'klaim' }); }); return { R, n, kunci }; };

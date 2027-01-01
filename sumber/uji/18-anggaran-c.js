@@ -46,7 +46,7 @@
   const m=d.merch.find(x=>x.id==='M1'), H1=KVO.rencanaMerchant(d,m,{nama:'Warung Bu A',kk:'WRG A',angId:'A1',trx:true});
   r1=MZ.terapkanLokal(r1,H1.R); d=MZ.bangun(r1);
   cek('C3 ganti nama merchant ikut ke transaksinya',H1.nT===1&&d.merch.find(x=>x.id==='M1').nama==='Warung Bu A'&&d.trx.find(x=>x.merchId==='M1').merch==='Warung Bu A');
-  let e=''; try{ KVO.rencanaMerchant(d,d.merch.find(x=>x.id==='M2'),{nama:'warung bu a'}); }catch(x){e=x.message;} cek('C3 nama merchant kembar ditolak',/sudah ada/.test(e));
+  let e=''; try{ KVO.rencanaMerchant(d,d.merch.find(x=>x.id==='M2'),{nama:'warung bu a',kk:'WRG A'}); }catch(x){e=x.message;} cek('C3 nama merchant sama DAN kata kunci sama ditolak',/kata kunci yang sama sudah ada/.test(e));
   r1=MZ.terapkanLokal(r1,KVO.rencanaHapusMerchant(d,d.merch.find(x=>x.id==='M1'))); d=MZ.bangun(r1);
   cek('C3 hapus aturan merchant: baris Merchant hilang, transaksi tetap dengan nama, Merchant Id dikosongkan',!d.merch.some(x=>x.id==='M1')&&d.trx.find(x=>x.merch==='Warung Bu A').merchId==='');
 }
