@@ -114,7 +114,8 @@ KVA.tahunan = function (D, real, ym) {
     return { a, tot: t.tot, sisih: t.sisih, bln: t.bln, kumpul: t.sisih * n, dibayar, lunas: t.tot > 0 && dibayar >= t.tot * KVA.LUNAS }; }).sort((x, y2) => (x.bln[0] == null ? 99 : x.bln[0]) - (y2.bln[0] == null ? 99 : y2.bln[0]));
 };
 /* rata-rata realisasi n bulan terakhir sampai ym — hanya bulan yang punya transaksi apa pun */
-KVA.rata = function (D, real, id, ym, n) { const ada = new Set(D.trx.map((t) => t.bln)), L = Array.from({ length: n }, (_, i) => MZ.ymAdd(ym, -i)).filter((m) => ada.has(m)); return { n: L.length, v: L.length ? Math.round(L.reduce((s, m) => s + ((real[id] || {})[m] || 0), 0) / L.length) : 0 }; };
+/* rata-rata n bulan SEBELUM ym (bulan ym sendiri tidak ikut: bulan berjalan belum selesai) */
+KVA.rata = function (D, real, id, ym, n) { const ada = new Set(D.trx.map((t) => t.bln)), L = Array.from({ length: n }, (_, i) => MZ.ymAdd(ym, -i - 1)).filter((m) => ada.has(m)); return { n: L.length, v: L.length ? Math.round(L.reduce((s, m) => s + ((real[id] || {})[m] || 0), 0) / L.length) : 0 }; };
 
 /* ---------- tren: pengeluaran per kategori / subjek / objek, bulan ke bulan ----------
    yms = bulan anggaran berurutan; aksi = bulan mulai perubahan (mis. mulai hemat) → rata-rata sebelum vs sejak bulan itu.

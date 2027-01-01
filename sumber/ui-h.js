@@ -7,7 +7,6 @@ const hRp = (v) => rpB(v);
 const hKartu = (judul, sub, isi, kaki, cls) => '<section class="card kvh-kartu' + (cls ? ' ' + cls : '') + '"><div class="kvh-kh"><b>' + judul + '</b>' + (sub ? '<span class="t-muted">' + sub + '</span>' : '') + '</div>' + isi + (kaki ? '<div class="kvh-kaki">' + kaki + '</div>' : '') + '</section>';
 const hLink = (lab, a, v, x) => '<button class="kvg-link" data-a="' + a + '"' + (v != null ? ' data-v="' + esc(v) + '"' : '') + (x || '') + '>' + lab + ' ›</button>';
 const hBar = (p, w, laju) => '<span class="kvg-bar kvh-bar"><i style="width:' + (S.mask ? 0 : Math.min(1, Math.max(0, p)) * 100).toFixed(1) + '%;background:' + w + '"></i>' + (laju != null ? '<u style="left:' + (laju * 100).toFixed(1) + '%" title="hari ini"></u>' : '') + '</span>';
-const hWarna = (st) => ({ lewat: 'var(--color-danger)', tanpa: 'var(--color-text-faint)', cepat: 'var(--brand-orange)' }[st] || 'var(--brand-primary)');
 const hHari = (n) => (n == null ? '' : n < 0 ? 'lewat ' + -n + ' hari' : n === 0 ? 'hari ini' : n === 1 ? 'besok' : n + ' hari lagi');
 const hSaldoYm = (ym) => { const k = MZ.hariIni(), b = KV.rentang(ym)[1]; return MZ.ymOfTgl(k < b ? k : b); };
 
@@ -49,11 +48,8 @@ function vCepatPr() {
 }
 
 /* ---------- angka utama ---------- */
-function vKpiH(AG, TG, SL, PJ) {
-  const h = AG.hari, lebih = AG.ang && AG.sisa < 0;
-  const ang = '<button type="button" class="card kvg-kpi kvh-utama" data-a="hKe" data-v="anggaran" data-k="pos"><span>' + (lebih ? 'Lebih dari anggaran' : 'Sisa anggaran') + '</span><b class="num' + (lebih ? ' t-err' : '') + '">' + (AG.ang ? hRp(Math.abs(AG.sisa)) : '—') + '</b>' +
-    (AG.ang ? hBar(AG.p, lebih ? 'var(--color-danger)' : h && AG.p > h.laju + 0.15 ? 'var(--brand-orange)' : 'var(--brand-primary)', h ? h.laju : null) : '') +
-    '<small>' + (!AG.ang ? 'anggaran kategori belum diisi' : (S.mask ? '' : Math.round(AG.p * 100) + '% terpakai · ') + (h ? h.lagi + ' hari lagi' + (AG.jatah ? ' · ±' + hRp(AG.jatah) + '/hari' : '') : 'dari ' + hRp(AG.ang))) + '</small></button>';
+function vKpiH(AG, TG, SL, PJ, BD) {
+  const sl = BD.ini - BD.lalu, ang = '<button type="button" class="card kvg-kpi kvh-utama" data-a="hKe" data-v="anggaran" data-k="pos"><span>Keluar bulan ini</span><b class="num">' + hRp(BD.ini) + '</b><small>' + (BD.adaLalu ? (sl ? hRp(Math.abs(sl)) + (sl > 0 ? ' lebih banyak' : ' lebih sedikit') : 'sama') + ' dari bulan lalu' + (BD.jalan ? ' di hari yang sama' : '') : 'belum ada bulan pembanding') + (AG.ang ? '<br>acuan anggaran ' + hRp(AG.ang) : '') + '</small></button>';
   const tag = kpiA('Tagihan belum dibayar', TG.nBelum ? hRp(TG.belum) : '✓', TG.n ? (TG.nBelum ? TG.nBelum + ' dari ' + TG.n + ' tagihan' + (TG.lewat.length ? ' · <span class="t-err">' + TG.lewat.length + ' lewat tempo</span>' : '') : 'semua ' + TG.n + ' tagihan lunas') : 'belum ada tagihan', TG.lewat.length ? 't-err' : TG.nBelum ? 't-warn' : 'kv4-plus', 'hKe', 'anggaran|tagihan', false);
   const sal = kpiA('Saldo bank &amp; kas', hRp(SL.tot), SL.min ? 'bisa dipakai ' + hRp(SL.tot - SL.min) : SL.n + ' akun', '', 'hKe', 'akun', false);
   const pj = PJ.ada ? kpiA('Sisa hutang', hRp(PJ.sisaHut), (PJ.bayar ? 'dibayar ' + hRp(PJ.bayar) + ' bulan ini' : PJ.nHut + ' hutang aktif') + (PJ.sisaPiut ? ' · piutang ' + hRp(PJ.sisaPiut) : ''), PJ.sisaHut ? '' : 'kv4-plus', 'hKe', 'pinjaman', false)
@@ -62,12 +58,11 @@ function vKpiH(AG, TG, SL, PJ) {
 }
 
 /* ---------- kartu ---------- */
-function vKatH(AG, ym) {
-  const L = AG.kat.slice(0, 5), lain = AG.kat.length - L.length;
-  const isi = L.length ? '<div class="kvh-list">' + L.map((k) => '<button class="kvh-r kvh-kat" data-a="hKat" data-v="' + esc(k.kat) + '">' + ico(k.kat) + '<span class="kvh-rt"><span class="kvh-rb"><b class="ell">' + esc(k.kat) + '</b><span class="num ' + (k.st === 'lewat' ? 't-err' : '') + '">' + (k.st === 'lewat' ? 'lebih ' + hRp(-k.sisa) : k.st === 'tanpa' ? hRp(k.re) : 'sisa ' + hRp(k.sisa)) + '</span></span>' +
-    hBar(k.ang ? k.re / k.ang : 1, hWarna(k.st), AG.hari ? AG.hari.laju : null) + '<small>' + (k.st === 'tanpa' ? '<span class="t-warn">belum dianggarkan</span>' : hRp(k.re) + ' dari ' + hRp(k.ang)) + '</small></span></button>').join('') + '</div>'
-    : '<div class="empty">' + (S.D.pos.length ? 'Belum ada pengeluaran di ' + esc(MZ.ymLabel(ym)) + '.' : 'Anggaran per kategori belum diisi. ' + hLink('Buat di Anggaran', 'hKe', 'anggaran|pos')) + '</div>';
-  return hKartu('Anggaran per kategori', AG.lewat.length ? '<span class="t-err">' + AG.lewat.length + ' lewat anggaran</span>' : AG.hari ? 'garis tegak = hari ini' : '', isi, (lain > 0 ? '<span class="t-muted">+ ' + lain + ' kategori lain</span>' : '') + hLink('Semua kategori', 'hKe', 'anggaran|pos'));
+function vKatH(BD, ym) {
+  const L = BD.L.slice(0, 8), lain = BD.L.length - L.length, v = (x) => (x ? hRp(x) : '–');
+  const isi = L.length ? '<div class="kvz-bd"><div class="kvz-bh"><span>Kategori</span><span>Bulan ini</span><span>Bulan lalu' + (BD.jalan ? '*' : '') + '</span><span>Rata-rata</span></div>' + L.map((k) => '<button class="kvz-br" data-a="hKat" data-v="' + esc(k.kat) + '"><span class="kvz-bk">' + ico(k.kat) + '<b class="ell">' + esc(k.kat) + '</b></span><b class="num">' + v(k.ini) + '</b><span class="num t-muted">' + v(k.lalu) + '</span><span class="num t-muted">' + v(k.rata) + '</span></button>').join('') +
+    '<div class="kvz-br kvz-bt"><b>Total</b><b class="num">' + v(BD.ini) + '</b><b class="num">' + v(BD.lalu) + '</b><b class="num">' + v(BD.rata) + '</b></div></div><p class="sm t-muted kvz-bn">' + [BD.jalan ? '* sampai hari yang sama' : '', BD.n ? 'rata-rata ' + BD.n + ' bulan sebelumnya, sebulan penuh' : '', BD.luar ? 'kendaraan, rumah, dan investasi ' + hRp(BD.luar) + ' tidak ikut' : ''].filter(Boolean).join(' · ') + '</p>' : '<div class="empty">Belum ada pengeluaran di ' + esc(MZ.ymLabel(ym)) + '.</div>';
+  return hKartu('Dibanding bulan lalu', '', isi, (lain > 0 ? '<span class="t-muted">+ ' + lain + ' kategori lain</span>' : '') + hLink('Semua kategori', 'hKe', 'anggaran|pos'));
 }
 function vTagH(TG, ym) {
   const L = TG.ingat.slice(0, 4);
@@ -81,7 +76,7 @@ function vCekH() {
   const atr = (o) => 'data-a="' + o.a + '"' + (o.v ? ' data-v="' + esc(o.v) + '"' : '') + (o.a === 'rvBuka' && (o.s || o.k) ? ' data-s="' + (o.s || o.k) + '"' : '') + (o.a === 'rvStatus' && o.k ? ' data-k="' + o.k + '"' : '');
   const isi = L.length ? '<div class="kvh-list">' + L.map((n) => { const c = n.c[0] || {}; return '<button class="kvh-r kvh-cek kvh-' + n.w + '" ' + atr(n) + '>' + (n.logo ? logoAkun(n.logo, 28) : '<span class="kvh-cik">' + (n.w === 'merah' ? '!' : 'ⓘ') + '</span>') + '<span class="kvh-rt"><b class="ell">' + esc(n.judul) + '</b><small class="ell">' + esc([c.teks].concat(n.c.length > 1 ? ['+' + (n.c.length - 1) + ' lagi'] : []).filter(Boolean).join(' · ')) + '</small></span><span class="kvh-go">' + esc(n.aksi) + ' ›</span></button>'; }).join('') + '</div>'
     : '<div class="kvh-ok"><b>✓</b><span>Semua beres: tidak ada koran bermasalah, baris yang belum dikategorikan, atau pindah yang belum ketemu.</span></div>';
-  return hKartu('Perlu dicek', N.length ? (nM ? '<span class="t-err">' + nM + ' perlu diperbaiki</span> · ' : '') + N.length + ' butir' : '', isi, (N.length > L.length ? '<span class="t-muted">+ ' + (N.length - L.length) + ' lainnya</span>' : '') + hLink('Buka lonceng', 'notifBuka'), N.length ? 'kvh-cekk' : '');
+  return hKartu('Perlu dicek', N.length ? (nM ? '<span class="t-err">' + nM + ' perlu diperbaiki</span> · ' : '') + nCek() + ' butir' : nCek() ? nCek() + ' butir di Periksa data' : '', isi, (nCek() > L.length ? '<span class="t-muted">+ ' + (nCek() - L.length) + ' lainnya</span>' : '') + hLink('Semua', 'notifBuka'), N.length ? 'kvh-cekk' : '');
 }
 function vSaldoH(SL) {
   const row = (a) => '<button class="kvh-r" data-a="akunForm" data-v="' + esc(a.nama) + '">' + logoAkun(a.nama, 28) + '<span class="kvh-rt"><b class="ell">' + esc(a.nama) + '</b><small class="t-muted">' + esc(a.ket) + '</small></span><span class="kvh-rj"><b class="num' + (a.v < 0 ? ' t-err' : '') + '">' + (a.v == null ? '—' : (a.kartu && a.v < 0 ? '' : '') + hRp(a.kartu ? Math.abs(a.v) : a.v)) + '</b>' + (a.kartu ? '<small class="' + (a.v < 0 ? 't-err' : 't-ok') + '">' + (a.v < 0 ? 'tagihan' : a.v > 0 ? 'lebih bayar' : 'lunas') + '</small>' : a.sem ? '<small class="t-warn">≈ sementara</small>' : '') + '</span></button>';
@@ -133,9 +128,9 @@ function vBeranda() {
   const D = S.D, ym = hYm(), kini = MZ.hariIni(), hp = diHP2();
   const AG = KVH.anggaran(D, X.real, ym, kini), TG = KVH.tagihan(D, X.real, ym, kini), SL = saldoH(ym), CK = KVH.cukup(D, X.real, ym, SL.tot - SL.min, SL.K.reduce((s, a) => s + Math.max(0, -(a.v || 0)), 0), AG, TG), PJ = KVH.pinjaman(D, ym, kini), KR = KVH.koran(D, X.docs, kini);
   const sapa = '<section class="kvh-sapa"><div><h1>' + hSapa() + '</h1><span class="t-muted">' + esc(MZ.tglLabel(kini)) + ' · bulan anggaran <b>' + esc(MZ.ymLabel(ym)) + '</b> <span class="kvi-rtg">' + KV.rentangLabel(ym) + '</span></span></div>' + vCepatH() + '</section>';
-  const kpi = vKpiH(AG, TG, SL, PJ);
+  const BD = KVH.banding(D, X.real, ym, kini), kpi = vKpiH(AG, TG, SL, PJ, BD);
   // kartu berpasangan per baris, tinggi sepasang sama (kisi 2 kolom); HP satu kolom dengan urutan yang sama
-  return sapa + kpi + vCukupH(CK, ym) + '<div class="kvh-grid">' + vTagH(TG, ym) + vCekH() + vKatH(AG, ym) + vSaldoH(SL) + vPinjH(PJ, ym) + vKoranH(KR) + '</div>';
+  return sapa + kpi + vCukupH(CK, ym) + '<div class="kvh-grid">' + vTagH(TG, ym) + vCekH() + vKatH(BD, ym) + vSaldoH(SL) + vPinjH(PJ, ym) + vKoranH(KR) + '</div>';
 }
 
 /* ---------- aksi ---------- */

@@ -73,6 +73,7 @@ function vGrupPop() {
 
 /* ---------- halaman ---------- */
 function vTransaksi() {
+  if (S.tRin === 'cek') return vPerluCek();
   if (S.tRin) return vRincian();
   const D = S.D, f = tF(), hp = diHP2(), sp = lebarLayar() < 1180, L0 = tSaring({}, 'jenis'), L1 = f.jenis === 'Semua' ? L0 : L0.filter((o) => o.jenis === f.jenis), A0 = KVT.arus(D, L0), n = (j) => L0.filter((o) => o.jenis === j).length;
   // kelompok (merchant / akun / kategori / subjek / orang) A–Z, '~' di akhir; di dalamnya tetap urutan kolom yang dipilih
@@ -152,7 +153,8 @@ function vRinciT(L0) {
   const kol = (j, judul, dim, w) => { const X1 = R[j], tot = X1.reduce((s, o) => s + o.v, 0), mx = Math.max(1, ...X1.map((o) => o.v)), T = X1.slice(0, NR), sisa = X1.slice(NR);
     return '<div><h3>' + judul + '</h3>' + (X1.length ? T.map((o) => { const on = dim && f[dim].length === 1 && f[dim][0] === o.k; return '<' + (dim ? 'button data-a="tRinciKlik" data-k="' + dim + '" data-j="' + j + '" data-v="' + esc(o.k) + '"' : 'div') + ' class="kvt-rr' + (on ? ' on' : '') + '"><span class="ell">' + esc(o.nm) + ' <small>' + o.n + '×</small></span><b class="num">' + rp(o.v) + '</b><em class="num">' + (S.mask || !tot ? '' : Math.round(o.v / tot * 100) + '%') + '</em><i><u style="width:' + (S.mask ? 0 : o.v / mx * 100).toFixed(1) + '%;background:' + w + '"></u></i></' + (dim ? 'button' : 'div') + '>'; }).join('') +
       (sisa.length ? '<div class="kvt-rr"><span class="t-muted">+ ' + sisa.length + ' lainnya</span><b class="num">' + rp(sisa.reduce((s, o) => s + o.v, 0)) + '</b><em></em></div>' : '') : '<div class="t-faint sm">tidak ada</div>') + '</div>'; };
-  return '<section class="card pad kvt-rinci-k">' + kol('Keluar', 'Keluar per kategori', 'kat', 'var(--color-danger)') + kol('Masuk', 'Masuk per subkategori', 'sub', 'var(--color-success)') + kol('Pindah', 'Pindah per tujuan', '', 'var(--color-text-muted)') + '</section>';
+  const TG = {}; L0.forEach((o) => o.rows.forEach((t) => { if (t.pindah || t.pos !== 'Keluar') return; KVT.tagL(t.tag).forEach((k) => { const z = TG[k] = TG[k] || { k, nm: '#' + k, n: 0, v: 0 }; z.n++; z.v += t.bersih; }); })); R.Tag = Object.values(TG).sort((a, b) => b.v - a.v);
+  return '<section class="card pad kvt-rinci-k' + (R.Tag.length ? ' kvz-4' : '') + '">' + (R.Tag.length ? kol('Tag', 'Keluar per tag', 'tags', 'var(--brand-primary)') : '') + kol('Keluar', 'Keluar per kategori', 'kat', 'var(--color-danger)') + kol('Masuk', 'Masuk per subkategori', 'sub', 'var(--color-success)') + kol('Pindah', 'Pindah per tujuan', '', 'var(--color-text-muted)') + '</section>';
 }
 /* kotak saringan: pilih dimensi → nilai (dengan jumlah barisnya) */
 function vDimT() {
@@ -387,7 +389,7 @@ Object.assign(A, {
   tLepas(el) { const k = el.dataset.v, f = tF(); if (k === 'nominal') { f.min = ''; f.max = ''; } else f[k] = k === 'q' ? '' : []; S.tHal = 0; S.tDim = null; S.anim.data = true; },
   tUrut(el) { const k = el.dataset.v, f = tF(), awal = k === 'tgl' || k === 'jml' ? '-' : '+'; f.urut = f.urut.startsWith(k) ? k + (/-$/.test(f.urut) ? '+' : '-') : k + awal; S.tHal = 0; },
   tRinci() { S.tRinci = !S.tRinci; },
-  tRinciKlik(el) { const f = tF(), k = el.dataset.k, v = el.dataset.v, on = f[k].length === 1 && f[k][0] === v; f[k] = on ? [] : [v]; f.jenis = on ? 'Semua' : el.dataset.j; S.tHal = 0; S.anim.data = true; },
+  tRinciKlik(el) { const f = tF(), k = el.dataset.k, v = el.dataset.v, on = f[k].length === 1 && f[k][0] === v; f[k] = on ? [] : [v]; f.jenis = on || k === 'tags' ? 'Semua' : el.dataset.j; S.tHal = 0; S.anim.data = true; },
   tGrupSaring(el) { const f = tF(), k = el.dataset.k, v = el.dataset.v, on = f[k].length === 1 && f[k][0] === v; f[k] = on ? [] : [v]; S.tHal = 0; S.anim.data = true; },
   tPilihGrup(el) { A.tPilih(el); },
   tSemua(el) { S.tHal = +el.dataset.v ? -1 : 0; S.tWin = null; S.anim.data = true; },

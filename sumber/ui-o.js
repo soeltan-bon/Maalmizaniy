@@ -48,12 +48,11 @@ function vAturIsi(hp, seg) {
     baris('Terakhir dibaca', '<span>' + esc(S.waktu ? new Date(S.waktu).toLocaleString('id-ID') : '—') + ' <button class="btn" data-a="sinkron" style="margin-left:8px">Sinkron</button></span>') +
     baris('Versi', '<code>' + esc(BUILD.replace(/^MZ[A-Z]*:/, '')) + '</code>') +
     baris('Versi lama (v8.6)', '<a class="kvo-link" href="../app/v86/index.html" target="_blank" rel="noopener">Buka v8.6 ↗</a>', 'spreadsheet asli & kata sandi lama; hanya untuk melihat'));
-  sek.sim = S.aturTab === 'sim' ? vAturSim() : ' '; sek.awal = S.aturTab === 'awal' ? vAturAwal() : ' '; sek.merch = vAturMerch(); sek.periksa = vAturPeriksa();
-  // menu samping (laptop/iPad) · baris pilihan (HP)
-  const tab = S.aturTab && sek[S.aturTab] ? S.aturTab : 'cad', nPr = KVO.periksa(S.D || { trx: [], merch: [], angBy: {}, akunBy: {}, koranAkun: {} }).filter((o) => !o.opsi).length;
-  const MENU = [['cad', 'Cadangan & pemulihan'], ['perangkat', 'Perangkat ini'], ['ingat', 'Yang diingat'], ['merch', 'Merchant & aturan'], ['sim', 'Kategori baru'], ['awal', 'Awal bulan'], ['periksa', 'Periksa data' + (nPr ? ' <i class="kvm-n kvm-w">' + nPr + '</i>' : '')], ['versi', 'Spreadsheet & versi']];
-  // tab di atas seperti menu lain (Anggaran, Pinjaman); isi selebar halaman
-  return '<div class="kvo kvo-2"><div class="kvo-tabw"><span class="kvm-tab kvo-tabs" role="tablist" aria-label="Bagian Pengaturan">' + MENU.map(([k, l]) => '<button role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? 'on' : '') + '" data-a="aturTab" data-v="' + k + '">' + l + '</button>').join('') + '</span></div><div class="kvo-isi2 kvo-' + tab + '">' + sek[tab] + '</div></div>';
+  // empat bagian; kunci lama (perangkat, awal, ingat, merch, sim) tetap dikenali
+  const minta = S.aturTab || 'umum', tab = { perangkat: 'umum', awal: 'umum', ingat: 'umum', merch: 'kategori', sim: 'kategori', kategori: 'kategori', cad: 'cad', versi: 'versi' }[minta] || 'umum', sim = minta === 'sim';
+  const MENU = [['umum', 'Umum'], ['kategori', 'Merchant & kategori'], ['cad', 'Cadangan'], ['versi', 'Spreadsheet & versi']];
+  const isi = tab === 'umum' ? sek.perangkat + vAturAwal() + sek.ingat : tab === 'kategori' ? '<div class="kvz-sub">' + seg('aturTab', [['merch', 'Merchant & aturan'], ['sim', 'Susunan kategori']], sim ? 'sim' : 'merch') + '</div>' + (sim ? vAturSim() : vAturMerch()) : sek[tab];
+  return '<div class="kvo kvo-2"><div class="kvo-tabw"><span class="kvm-tab kvo-tabs" role="tablist" aria-label="Bagian Pengaturan">' + MENU.map(([k, l]) => '<button role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? 'on' : '') + '" data-a="aturTab" data-v="' + k + '">' + l + '</button>').join('') + '</span></div><div class="kvo-isi2 kvo-' + (tab === 'kategori' ? (sim ? 'sim' : 'merch') : tab) + '">' + isi + '</div></div>';
 }
 Object.assign(A, {
   async cadBuat() { if (await cadangan('dibuat manual', S.raw)) { pesan('Cadangan dibuat.'); muatCad(); } else pesan('Cadangan gagal dibuat.', true); },
@@ -141,6 +140,6 @@ Object.assign(A, {
   async aturMHapus() { const E = S.aturME, m = S.D.merch.find((x) => x._r === E._r); if (!m || !await tanya('Hapus aturan ' + m.nama + '?', 'Transaksinya tetap; hanya aturan pengenal (kata kunci → merchant & kategori) yang dihapus.', 'Hapus', true)) return; if (await tulis(KVO.rencanaHapusMerchant(S.D, m), 'Hapus merchant ' + m.nama)) S.aturME = null; },
   aturPLihat(el) { const o = KVO.periksa(S.D).find((x) => x.k === el.dataset.v); if (!o) return; const L = S.D.trx.filter((t) => o.ids.includes(t.id)); bukaIntip(el, o.judul, o.n + ' transaksi', L, { f: { ids: o.ids } }); },
   aturPPindah() { ke('pindah'); },
-  aturPMerch() { const o = KVO.periksa(S.D).find((x) => x.k === 'merch'); S.aturTab = 'merch'; S.aturMq = ''; S.aturMf = o ? o.merch : null; },
+  aturPMerch() { const o = KVO.periksa(S.D).find((x) => x.k === 'merch'); ke('atur'); S.aturTab = 'merch'; S.aturMq = ''; S.aturMf = o ? o.merch : null; },
   async aturPerbaiki(el) { if (el.dataset.v === 'posPindah') { const R = KVM.rencanaPos(S.D); if (R.ubah.length && await tanya('Tulis Pos "Pindah" di ' + R.ubah.length + ' baris?', 'Sheet Anggaran dan Transaksi diubah sekaligus. Kalau di spreadsheet ada rumus atau pivot yang menjumlah menurut Pos Keluar/Masuk, hasilnya ikut berubah; cek dulu.\nCadangan dibuat dulu; bisa dikembalikan dari Pengaturan › Cadangan.', 'Tulis Pindah')) await tulis(R, 'Pos pindah', true); return; } const R = KVO.rencanaPerbaiki(S.D, el.dataset.v), n = new Set(R.ubah.map((u) => u.row)).size; if (!n) return pesan('Tidak ada yang perlu diperbaiki.'); if (await tanya('Perbaiki ' + n + ' transaksi?', 'Cadangan dibuat dulu; bisa dikembalikan dari Pengaturan › Cadangan.', 'Perbaiki')) await tulis(R, 'Periksa data: ' + el.dataset.v, true); },
 });

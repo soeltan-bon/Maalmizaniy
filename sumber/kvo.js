@@ -45,6 +45,7 @@ KVO.periksa = function (D) {
   add('jml', 'Jumlah kosong atau nol', T.filter((t) => !(t.jml > 0) && !t.pindah), 'Isi jumlahnya atau hapus barisnya.');
   const nP = {}; T.forEach((t) => { if (t.idPindah) nP[t.idPindah] = (nP[t.idPindah] || 0) + 1; }); add('pindah', 'Pindah tanpa pasangan', T.filter((t) => t.pindah && t.idPindah && nP[t.idPindah] === 1 && D.koranAkun[t.akunPindah]), 'Sisi lawannya belum ada padahal koran akun lawan sudah diimpor. Bereskan di halaman Pindah.');
   add('pindahKat', 'Pindah tanpa kategori', T.filter((t) => t.pindah && t.akunPindah && !D.angBy[t.angId]), 'Akun lawannya sudah terisi, tetapi Kategori & Subjek pindahnya kosong. Diisi menurut jenis akunnya (Bank ke Bank, Kartu Kredit, E-Wallet); nominal tidak berubah.', true);
+  { const H = KVR.tertukar(D), L = H.biaya.concat(H.pindah).map((x) => x.t); add('tertukar', 'Pindah dan biaya bank tertukar', L, [H.pindah.length ? H.pindah.length + ' tercatat biaya bank padahal pasangannya ada di koran akun lain' : '', H.biaya.length ? H.biaya.length + ' catatan banknya menyebut biaya tetapi kategorinya lain' : ''].filter(Boolean).join('; ') + '. Saldo akun tidak berubah.', true); }
   add('kosong', 'Transaksi koran tanpa kategori', T.filter((t) => nyata(t) && t.kvId && !t.angId), 'Buka Impor › Kategorikan, lalu pilih kategorinya.');
   if (D.T) add('turunan', 'Kolom bantu di Transaksi belum sesuai', KVM.beda(D).map((o) => o.t), KVM.kolom(D).join(', ') + ' diisi aplikasi. Baris yang diisi di luar aplikasi bisa kosong atau tertinggal; nominal dan kategori tidak berubah.', true);
   if (D.T) { add('merchKata', 'Merchant belum diisi dari kata kunci', KVM.merchKosong(D), 'Catatan banknya cocok dengan kata kunci di Merchant & aturan, tetapi kolom Merchant, Merchant Id, dan Kata Kunci belum lengkap. Merchant yang sudah terisi tidak diganti; kategori dan nominal tidak berubah; bulan terkunci dilewati.', true);
@@ -55,6 +56,7 @@ KVO.periksa = function (D) {
 };
 KVO.rencanaPerbaiki = function (D, k) {
   if (k === 'turunan') return KVM.rencana(D);
+  if (k === 'tertukar') return KVR.rencanaTertukar(D).R;
   if (k === 'posPindah') return KVM.rencanaPos(D);
   if (k === 'merchKata') { const R = { ubah: [], tambah: [], hapusBaris: [] }; KVM.merchKosong(D).forEach((t) => KVT.set(R, t, KVM.isiMerchant(D, t), 'dari kata kunci')); return R; }
   if (k === 'pindahKat') { const R = { ubah: [], tambah: [], hapusBaris: [] }; D.trx.forEach((t) => { if (!t.pindah || !t.akunPindah || D.angBy[t.angId]) return; const a = D.angBy[KVB.angPindah(D, t.pos, t.akun, t.akunPindah)]; if (a) KVT.set(R, t, KVT.isiAng(a), 'kategori pindah'); }); return R; }

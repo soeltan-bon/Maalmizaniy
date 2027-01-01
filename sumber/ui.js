@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20270101c';
+const BUILD = 'MZUJI:tahapD-20270101d';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -492,7 +492,7 @@ function gulirLaci(app, P) {
    iPhone: gerakan gulir yang masih meluncur menimpa satu kali scrollTo, jadi luncurannya dihentikan dulu dan posisinya
    dipastikan lagi beberapa saat, kecuali pengguna sudah menyentuh layar. */
 if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
-const kunciLayar = () => (S.scr !== 'app' ? S.scr : [S.view, S.view === 'anggaran' ? aG().tab : S.view === 'pinjaman' ? lG().tab : S.view === 'atur' ? S.aturTab || 'cad' : S.view === 'review' && S.trx ? S.trx.doc : ''].join('|'));
+const kunciLayar = () => (S.scr !== 'app' ? S.scr : [S.view, S.view === 'anggaran' ? aG().tab : S.view === 'pinjaman' ? lG().tab : S.view === 'atur' ? S.aturTab || 'umum' : S.view === 'review' && S.trx ? S.trx.doc : ''].join('|'));
 function keAtas() {
   const h = document.documentElement, nol = () => { if (window.scrollY || h.scrollTop || document.body.scrollTop) { window.scrollTo(0, 0); h.scrollTop = 0; document.body.scrollTop = 0; } };
   keAtas.n = (keAtas.n || 0) + 1; const n = keAtas.n; S.tWin = null;
@@ -521,7 +521,7 @@ function render() {
     const kunciLaci = S.notif ? 'n' : S.catat ? 'c' : S.tU ? 'u' : S.rU != null ? 'r' : S.agL ? 'a:' + S.agL.j + (S.agL.id || S.agL.kat || '') : S.lL ? 'l:' + S.lL.j + (S.lL.id || '') : S.xL ? 'x:' + S.xL.file : S.form ? 'f:' + S.form.nama : S.lKoran ? 'k:' + S.lKoran : '';
     S.drAnim = kunciLaci && kunciLaci !== S.drKey ? ' anim' : ''; S.drSama = !!kunciLaci && kunciLaci === S.drKey; S.drKey = kunciLaci;
     if (S.scr === 'app' && S.D) {
-      if (S.notif) h += vNotif(); else if (S.xL) h += vLaciX(); else if (S.catat) h += vLaciCatat(); else if (S.tU) h += vLaciT(); else if (S.rU != null) h += vLaciR(); else if (S.agL) h += vLaciA(); else if (S.lL) h += vLaciL(); else if (S.form) h += vForm(); else if (S.lKoran) h += vLaciKoran();
+      if (S.xL) h += vLaciX(); else if (S.catat) h += vLaciCatat(); else if (S.tU) h += vLaciT(); else if (S.rU != null) h += vLaciR(); else if (S.agL) h += vLaciA(); else if (S.lL) h += vLaciL(); else if (S.form) h += vForm(); else if (S.lKoran) h += vLaciKoran();
       if (S.intip && !S.notif && !S.catat && (!S.tU || S.intip.atas)) h += vIntip();
       if (S.bkL) h += vBuktiLihat();
       if (diHP2() && !S.notif && !S.catat && !S.tU && !S.agL && !S.lL && !S.xL && !S.tDim && !(S.tSel && S.tSel.size) && S.view !== 'review') h += '<button class="kvt-fab" data-a="cBuka"' + (S.form && S.form.nama ? ' data-v="' + esc(S.form.nama) + '"' : S.lKoran ? ' data-v="' + esc(S.lKoran) + '"' : '') + ' aria-label="Catat transaksi">' + SVG('<path d="M12 5v14M5 12h14"/>', 24) + '</button>';
