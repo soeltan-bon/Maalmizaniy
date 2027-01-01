@@ -6323,7 +6323,7 @@ KVT.belumRapi = function (D, P, doc) {
 /* ---------- foto bukti yang terlepas dari transaksinya ----------
    File = { id, name, appProperties.mzTrx }. Bukti: Id transaksi di tanda file (nominal di nama harus masih cocok bila terbaca), lalu nama file
    "tanggal merchant nominal": nominal persis, tanggal ≤ 3 hari. Lebih dari satu calon → dipilih pengguna. Tautan yang sudah ada tidak disentuh. */
-KVT.namaBukti = (n) => { const m = /^(\d{4}-\d{2}-\d{2})(?: (.*?))?(?: (\d+))?\.(?:jpe?g|png|webp|heic|gif|pdf)$/i.exec(String(n || '').trim()); return m ? { tgl: m[1], teks: m[2] || '', jml: +(m[3] || 0) * 100 } : null; };
+KVT.namaBukti = (n) => { const m = /^(\d{4}-\d{2}-\d{2})(?: (.*?))??(?: (\d+))?\.(?:jpe?g|png|webp|heic|gif|pdf)$/i.exec(String(n || '').trim()); return m ? { tgl: m[1], teks: m[2] || '', jml: +(m[3] || 0) * 100 } : null; };
 KVT.cariBukti = function (D, F, ids) {
   const pakai = new Set(D.trx.flatMap((t) => ids(t.bukti))), out = { pasang: [], ragu: [], tak: [], sudah: 0, hilang: 0 }, ada = new Set(F.map((f) => f.id)), by = Object.fromEntries(D.trx.map((t) => [t.id, t])), kunci = (t) => KV.terkunci(D, t.akun, t.rekon);
   pakai.forEach((i) => { if (!ada.has(i)) out.hilang++; });
