@@ -39,7 +39,7 @@ const HARI_T = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], hariT = (t) =>
 const DIM_T = [['akun', 'Akun'], ['kat', 'Kategori'], ['sub', 'Subkategori'], ['angIds', 'Subjek'], ['merchs', 'Merchant'], ['pinjs', 'Pinjaman'], ['tags', 'Tag'], ['status', 'Status'], ['nominal', 'Nominal']];
 const pillSt = (st, w) => { const x = KVT.STATUS[st]; return badge(x[0], x[1], x[2], '', x[3], w == null ? 1 : w); };
 /* belanja lewat perantara yang isinya belum diketahui: cocok dengan koran, tetapi kategorinya belum benar → jangan berlabel Terverifikasi */
-const stT = (o, w) => (o.st === 'koran' && !rvHal() && o.rows.some((t) => KVC.isDr(S.D, t.angId)) ? badge('…', 'Belum dirinci', 'kuning', '', 'Nominalnya cocok dengan koran; isinya diisi di Transaksi › Rincian', w == null ? 1 : w) : pillSt(o.st, w));
+const stT = (o, w) => (o.st === 'koran' && !rvHal() && o.rows.some((t) => KVC.isDr(S.D, t.angId)) ? badge('…', 'Belum dirinci', 'kuning', '', 'Nominalnya cocok dengan koran; isinya belum diketahui; pilih kategorinya, atau tambahkan Pelengkap', w == null ? 1 : w) : pillSt(o.st, w));
 const pindahDua = (o) => { const t = o.t, k = t.pos === 'Keluar'; return [k ? t.akun : t.akunPindah || '?', k ? t.akunPindah || '?' : t.akun]; };
 function judulT(o) {
   const D = S.D, t = o.t, k = KVT.katDi(D, t);
@@ -95,7 +95,7 @@ function vAlurT() {
 function vTransaksi() {
   if (S.tRin === 'cek') return vPerluCek();
   if (S.tRin === 'klaim') return vKlaim();
-  if (S.tRin) return vRincian();
+  if (S.tRin) return vPelengkap();
   const D = S.D, f = tF(), hp = diHP2(), sp = lebarLayar() < 1180, L0 = tSaring({}, 'jenis'), L1 = f.jenis === 'Semua' ? L0 : L0.filter((o) => o.jenis === f.jenis), A0 = KVT.arus(D, L1);
   // kelompok (merchant / akun / kategori / subjek / orang) A–Z, '~' di akhir; di dalamnya tetap urutan kolom yang dipilih
   if (S.tGrup === true) S.tGrup = 'merch';   // simpanan lama (Per merchant)
@@ -104,7 +104,7 @@ function vTransaksi() {
   const bul = S.bln ? MZ.ymLabel(yaAktif()) : 'semua bulan ' + tahunAktif().thn;
   const aktif = chipT().length > 0;
   let h = izinGB() + '<section class="kv5-rvtop kvt-top"><div class="kv5-r1"><div class="kv5-id kvt-id"><b>Transaksi</b><small class="t-muted">' + esc(bul) + ' · ' + L.length + ' transaksi' + (aktif ? ' tersaring' + [A0.masuk ? ' · masuk ' + rpB(A0.masuk) : '', A0.keluar ? ' · keluar ' + rpB(A0.keluar) : '', A0.pindah ? ' · pindah ' + rpB(A0.pindah) : ''].join('') : '') + '</small></div>' + segRin() +
-    (hp ? '' : '<button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Ringkasan ' + (S.tRinci ? '▴' : '▾') + '</button>') + '</div>' + vAlurT() +
+    drTombol() + (hp ? '' : '<button class="btn kvt-rinci' + (S.tRinci ? ' on' : '') + '" data-a="tRinci" aria-expanded="' + !!S.tRinci + '">Ringkasan ' + (S.tRinci ? '▴' : '▾') + '</button>') + '</div>' + vAlurT() +
     (hp ? '<span class="kv-seg kvw-jn">' + ['Semua', 'Keluar', 'Masuk', 'Pindah'].map((j) => '<button class="' + (f.jenis === j ? 'on' : '') + '" data-a="tJenis" data-v="' + j + '">' + j + '</button>').join('') + '</span>' : '') + '</section>';
   if (S.tRinci && !hp) h += vRinciT(L0);
   const nH = Math.max(1, Math.ceil(L.length / HAL_T)), semuaH = S.tHal === -1 && nH > 1; if (!semuaH) S.tHal = Math.min(Math.max(0, S.tHal || 0), nH - 1); const tampil = semuaH ? L : L.slice(S.tHal * HAL_T, (S.tHal + 1) * HAL_T);

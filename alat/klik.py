@@ -92,49 +92,50 @@ def main():
             cek('Jadikan pindah: baris jadi pindah ke BCA 2002 tanpa catatan sementara baru', r and r[0] and r[1] == 'BCA 2002' and ev("S.D.trx.length") == n1, [r, ev("S.D.trx.length"), n1])
             cek('Halaman Pindah mencatatnya sebagai perlu diputuskan', ev("brs().sisa.some((z) => z.t.id === '%s')" % t))
 
-        # 7. Transaksi › Rincian: laporan, klik kategori, ketik isi, tempel teks capture, simpan sekali, bulan lain
-        raw0 = ev("(() => { window.RAW0 = S.raw; return 1; })()"); ym = ev("rincianRekaan()"); page.wait_for_timeout(300)
-        st = "rinD().B.filter((b) => b.t.bln === '%s')" % ym
-        nb = ev(st + ".filter((b) => b.belum).length"); nr = page.locator('.kvz-r').count()
-        cek('Rincian: yang belum dirinci bulan ini tampil berikut tanggal, nominal, dan isiannya', nb == nr and nb >= 5 and page.locator('.kvz-i').count() == nr, [nb, nr])
-        cek('Rincian: nominal sama dengan tagihan yang belum dibayar ditandai sebagai usulan', True if ev("S.D.trx.some((t) => t.angId === 'A05' && t.bln === '%s')" % ym) else page.locator('.kvz-c.usul').count() == 1)
-        page.screenshot(path=str(out / 'klik-7-rincian.png'))
-        page.locator('[data-a="rinKat"][data-k="SHP-4"]').first.click(); page.wait_for_timeout(200)
-        cek('Rincian: satu klik memilih kategori, klik lagi melepas', ev("!!S.rin.draf['SHP-4'].angId") and page.locator('[data-a="rinKat"][data-k="SHP-4"].on').count() == 1)
-        page.locator('[data-a="rinKat"][data-k="SHP-4"].on').click(); page.wait_for_timeout(200); cek('Rincian: dilepas = tidak ada draf', ev("!S.rin.draf['SHP-4']"))
-        page.locator('[data-i="rinKet"][data-n="SHP-5"]').fill('sabun dan sampo anak'); page.locator('[data-i="rinKet"][data-n="SHP-6"]').click(); page.wait_for_timeout(300)
-        page.locator('[data-i="rinKet"][data-n="SHP-6"]').fill('token listrik'); page.keyboard.press('Tab'); page.wait_for_timeout(300)
-        cek('Rincian: mengetik isi pesanan mengusulkan kategorinya', ev("S.rin.draf['SHP-6'].angId") == 'A04', ev("S.rin.draf"))
-        # proses ulang: file yang dulu diunggah (belum pernah diterapkan) + keterangan yang sudah ada
-        ev("(() => { S.rin.draf = {}; window.RK = S.raw; const B = rinD().B.filter((b) => b.belum && !b.kunci && b.t.kvId && S.D.konvBy[b.t.kvId]), F = B.filter((b) => B.filter((z) => z.t.jml === b.t.jml).length === 1), t = (F[0] || B[0]).t; window.TU = t.id; S.kvc = null; KVC.tambah(kvcSesi(), KVC.dariTabel({ rows: [{ tgl: t.tgl, jml: -t.jml / 100, cb: 'Token Listrik PLN', isi: { merch: 'Toko Rekaan', bayar: 'Kartu Uji' } }, { tgl: t.tgl, jml: -987654, cb: 'Barang Hilang', isi: { merch: 'Toko', bayar: 'Kartu Uji' } }] }, 'uji.csv'), 'uji.csv'); S.cfg = Object.assign({}, S.cfg, { petaBayar: { 'Kartu Uji': t.akun } }); render(); })()")
-        n0 = ev("rinN()"); page.click('[data-a="rinUlang"]'); page.wait_for_timeout(400)
-        if page.locator('[data-a="tanyaJawab"][data-v="1"]').count(): page.click('[data-a="tanyaJawab"][data-v="1"]')
-        page.wait_for_timeout(900); r = ev("(() => { const t = KVT.cari(S.D, TU); return [/Token/.test(t.ket), !KVC.isDr(S.D, t.angId), rinN(), document.querySelectorAll('.kvz-ul details').length, document.documentElement.scrollWidth <= innerWidth]; })()")
-        cek('Rincian: Proses ulang menerapkan file lama, jumlahnya berkurang, sebab sisanya tertulis', r[0] and r[1] and r[2] == n0 - 1 and r[3] >= 2 and r[4], [n0, r]); page.screenshot(path=str(out / 'klik-7-ulang.png'))
-        ev("S.raw = RK; S.kvc = null; S.rin.ul = null; S.rin.saring = 'belum'; hitung(); render(); 1")
-        ev("S.rin.draf = {}; render()"); page.click('[data-a="rinTempel"]'); page.wait_for_timeout(200); page.evaluate("document.querySelector('.kvz-tp details').open = true")
-        page.fill('[data-i="rinTeks"]', 'Toko Rekaan\nSelesai\nToken Listrik PLN 100.000\nx1\nTotal 1 produk: Rp101.500\nVitamin C rekaan\nTotal Pesanan: Rp350.000\nLampu tidur\nTotal Pesanan: Rp999.000'); page.click('[data-a="rinBaca"]'); page.wait_for_timeout(300)
-        d = ev("S.rin.draf"); cek('Tempel teks capture: 2 cocok lewat nominal, kategori dari isinya, 1 tidak ada di koran', d.get('SHP-1', {}).get('angId') == 'A04' and 'SHP-2' in d and len(d) == 2 and '2 masuk ke transaksi' in page.locator('.kvz-tp').inner_text() and page.locator('.kvz-h.tak').count() == 1, [d, page.locator('.kvz-tp').inner_text()])
-        page.screenshot(path=str(out / 'klik-7b-tempel.png'))
-        page.locator('.kvz-r').filter(has=page.locator('[data-n="SHP-2"]')).locator('[data-a="pkBuka"]').click(); page.wait_for_timeout(200); page.click('[data-i="pkCari"]'); page.keyboard.type('apotek'); page.wait_for_timeout(450); page.keyboard.press('Enter'); page.wait_for_timeout(300)
-        cek('Rincian: Lainnya… membuka pemilih lengkap', ev("S.rin.draf['SHP-2'].angId") == 'A08', ev("S.rin.draf"))
-        n0 = ev("S.D.trx.length"); page.click('[data-a="rinSimpan"]')
+        # 7. Transaksi › Pelengkap & Daftar › Belum dirinci
+        raw0 = ev("(() => { window.RAW0 = S.raw; return 1; })()"); ym = ev("pelengkapTabRekaan()"); page.wait_for_timeout(300)
+        # tanpa jaringan: sheet sudah ada di data rekaan
+        r = ev("(() => { const P = plD(), Y = new Set(periodeY()), b = P.L.filter((o) => (!o.bln || Y.has(o.bln)) && ['belum', 'pilih'].includes(o.g)).length; return [b, document.querySelectorAll('.kvy-r').length, P.n, document.querySelectorAll('.kvy-rk tbody tr').length, !!document.querySelector('.kvz-seg [data-v=\"1\"].on'), P.L.filter((o) => o.g === 'luar').length]; })()")
+        cek('Pelengkap: daftar per pesanan, rekap per bulan, yang dibayar saldo tidak dihitung', r[0] == r[1] and r[0] >= 2 and r[3] >= 1 and r[4] and r[5] == 1, r); page.screenshot(path=str(out / 'klik-7-pelengkap.png'))
+        cek('Pelengkap: yang belum selalu bersebab', page.locator('.kvy-r').count() == ev("[...document.querySelectorAll('.kvy-r .kvy-s small')].filter((x) => x.textContent.trim()).length"))
+        n0 = ev("plD().L.filter((o) => o.g === 'ok').length"); ntr = ev("S.D.trx.length"); page.locator('[data-a="rinKat"]').first.click(); page.wait_for_timeout(200)
+        cek('Pelengkap: satu klik memilih kategori', ev("Object.keys(S.rin.draf).length") == 1 and page.locator('.kvz-c.on').count() == 1)
+        page.click('[data-a="rinSimpan"]')
         try: tunggu(page, "!Object.keys(S.rin.draf).length && !sesudahSimpan.p")
         except Exception: pass
-        cek('Rincian › Simpan: kategori & isi tertulis sekali, jumlah transaksi dan nominal tetap', ev("(() => { const t = (i) => S.D.trx.find((x) => x.id === i); return [t('SHP-1').angId, t('SHP-1').jml, /Token Listrik/.test(t('SHP-1').ket), t('SHP-2').angId, S.D.trx.length].join(); })()") == 'A04,10150000,true,A08,%d' % n0)
+        page.wait_for_timeout(400); r = ev("[plD().L.filter((o) => o.g === 'ok').length, S.D.trx.length, S.D.pel.filter((x) => x.stL === 'Sudah').length]")
+        cek('Pelengkap › Simpan: pesanannya jadi Sudah, juga di sheet; jumlah transaksi tetap', r[0] >= n0 + 1 and r[1] == ntr and r[2] == r[0], [n0, ntr, r])
+        # tempel teks Shopee dari papan klip
         ctxc = page.context; ctxc.grant_permissions(['clipboard-read', 'clipboard-write'])
-        ev("S.rin.saring = 'belum'; S.rin.tp = { v: '' }; render()"); ev("navigator.clipboard.writeText('Internet rumah rekaan\\nTotal Pesanan: Rp400.000')"); page.click('[data-a="rinPaste"]'); page.wait_for_timeout(500)
-        cek('Tempel & cocokkan: sekali tekan dari papan klip', ev("S.rin.draf['SHP-4'] && S.rin.draf['SHP-4'].angId") == 'A05', ev("[S.rin.draf, S.toast && S.toast.t]")); ev("S.rin.draf = {}")
-        ev("S.rin.tp = null; render()"); page.wait_for_timeout(150); page.locator('[data-a="rinBln"]').first.click(); page.wait_for_timeout(250)
-        cek('Rincian: bulan lain yang belum dirinci dibuka dengan sekali klik', ev("yaAktif()") == ev("MZ.ymAdd('%s', -1)" % ym) and page.locator('.kvz-r').count() >= 1)
+        ev("S.rin.draf = {}; render()"); page.click('[data-a="rinTempel"]'); page.wait_for_timeout(200); np = ev("S.D.pel.length")
+        ev("navigator.clipboard.writeText('Toko Rekaan\\nChat\\nKunjungi Toko\\nInternet rumah rekaan\\nTotal Pesanan: Rp400.000\\nToko Lain\\nChat\\nBarang Langka\\nTotal Pesanan: Rp777.000')"); page.click('[data-a="rinPaste"]'); page.wait_for_timeout(900)
+        r = ev("[(S.rin.draf['SHP-4'] || {}).angId, S.D.pel.length, S.D.pel.filter((x) => x.trx === 'SHP-4').length]"); cek('Tempel teks Shopee: yang ketemu jadi draf, semuanya tersimpan di Pelengkap', r == ['A05', np + 2, 1], [r, np, ev("S.toast && S.toast.t")]); page.screenshot(path=str(out / 'klik-7b-tempel.png'))
+        ev("S.rin.draf = {}; S.rin.tp = { v: 'Toko Rekaan\\nChat\\nInternet rumah rekaan\\nTotal Pesanan: Rp400.000' }; A.rinBaca()"); page.wait_for_timeout(500); cek('Tempel ulang pesanan yang sama: tidak dobel', ev("S.D.pel.length") == np + 2 and ev("S.rin.tp.h.lama") == 1, ev("[S.D.pel.length, S.rin.tp.h.lama]"))
+        ev("S.rin.tp = null; S.rin.draf = {}; render()")
+        # pilih lengkap lewat Lainnya…
+        if page.locator('.kvy-k [data-a="pkBuka"]').count():
+            page.locator('.kvy-k [data-a="pkBuka"]').first.click(); page.wait_for_timeout(200); page.click('[data-i="pkCari"]'); page.keyboard.type('apotek'); page.wait_for_timeout(450); page.keyboard.press('Enter'); page.wait_for_timeout(300)
+            cek('Pelengkap: Lainnya… membuka pemilih lengkap', 'A08' in ev("Object.values(S.rin.draf).map((d) => d.angId)"), ev("S.rin.draf")); ev("S.rin.draf = {}; render()")
+        # Proses ulang: teks yang dulu tidak ketemu sekarang ada transaksinya
+        ev("(() => { const V = S.raw.values, H = V.Transaksi[0], b = V.Transaksi.find((r) => r[0] === 'SHP-6'), x = b.slice(); x[0] = 'SHP-9'; x[H.indexOf('Jumlah')] = 777000; x[H.indexOf('Jumlah Bersih')] = 777000; x[H.indexOf('Konversi Item Id')] = 'KX-9'; S.raw = { values: Object.assign({}, V, { Transaksi: V.Transaksi.concat([x]) }), formulas: {} }; hitung(); render(); })()")
+        page.click('[data-a="rinUlang"]'); page.wait_for_timeout(600)
+        if page.locator('[data-a="tanyaJawab"][data-v="1"]').count(): page.click('[data-a="tanyaJawab"][data-v="1"]')
+        page.wait_for_timeout(1200); r = ev("[S.D.pel.filter((x) => x.trx === 'SHP-9').length, document.querySelectorAll('.kvz-ul li').length, document.documentElement.scrollWidth <= innerWidth, S.D.pel.length]"); cek('Proses ulang: pesanan lama ditautkan ke transaksi baru, sebab sisanya tertulis', r[0] == 1 and r[1] >= 1 and r[2] and r[3] == np + 2, r); page.screenshot(path=str(out / 'klik-7-ulang.png'))
+        # Daftar: tombol Belum dirinci
+        ev("S.rin.draf = {}; S.rin.ul = null; render()"); page.locator('.kvy-rk [data-a="tDr"]').first.click(); page.wait_for_timeout(300)
+        r = ev("[!S.tRin, S.tNav.length, S.tNav.every((i) => KVC.isDr(S.D, KVT.cari(S.D, i).angId))]"); cek('Rekap › belum dirinci membuka Daftar yang tersaring', r[0] and r[1] >= 1 and r[2], r)
+        page.click('.kvy-dr'); page.wait_for_timeout(200); cek('Belum dirinci diklik lagi = saringan lepas', ev("!tF().angIds.length") and ev("S.tNav.length") > r[1])
+        # hapus satu file
+        page.click('[data-a="tRin"][data-v="1"]'); page.wait_for_timeout(200); page.evaluate("document.querySelector('.kvz-f').open = true"); nt = ev("S.D.trx.length"); page.locator('[data-a="plHapus"][data-v="gopay-lain-rekaan.pdf"]').click(); page.wait_for_timeout(250); page.click('[data-a="tanyaJawab"][data-v="1"]'); page.wait_for_timeout(700)
+        cek('Hapus satu file pelengkap: transaksi tetap', ev("S.D.pel.every((x) => x.f !== 'gopay-lain-rekaan.pdf') && S.D.pel.length > 0") and ev("S.D.trx.length") == nt)
         page.click('[data-a="tRin"][data-v=""]'); page.wait_for_timeout(200); cek('Kembali ke Daftar', page.locator('.kvt-tb').count() == 1 and ev("!S.tRin"))
-        # file riwayat Gojek: sekali konfirmasi, lalu laporan
-        ev("S.raw = rekaanMZ(); S.rin = null; hitung(); render()"); ng = ev("(() => { const n = pelengkapRekaanMZ(); return n; })()"); ev("(() => { keRincian(); window.PS = kvcSimpan(true).then(() => { rinDariFile(); render(); }); })()"); page.wait_for_timeout(400)
+        # file riwayat Gojek: sekali konfirmasi
+        ev("S.raw = rekaanMZ(); S.raw.values.Pelengkap = [KVY.KOL.slice()]; S.kvc = null; S.rin = null; hitung(); render()"); ng = ev("pelengkapRekaanMZ()"); ev("(() => { keRincian(); window.PS = rinUlangi(); })()"); page.wait_for_timeout(400)
         cek('File Gojek: satu konfirmasi untuk semua yang dikenali', ng >= 3 and ev("!!S.tanya"))
         if ev("!!S.tanya"): page.click('[data-a="tanyaJawab"][data-v="1"]')
         try: tunggu(page, "!S.tanya && !sesudahSimpan.p")
         except Exception: pass
-        page.wait_for_timeout(300); cek('File Gojek: semuanya sudah dirinci, riwayat filenya tampil', ev("kvcM().every((o) => kvcStatus(o) === 'lengkap')") and page.locator('.kvz-fr').count() == 1 and '%d cocok' % ng in page.locator('.kvz-f').text_content(), ev("kvcM().map(kvcStatus)"))
+        page.wait_for_timeout(900); r = ev("[plD().L.filter((o) => o.g === 'ok').length, plD().L.filter((o) => o.g === 'pilih').length, S.D.pel.length]"); cek('File Gojek: semuanya masuk ke transaksinya; yang subjeknya tidak ada di Anggaran minta dipilih; tersimpan di sheet', r[0] + r[1] == ng and r[0] >= 3 and r[2] == ng, [ng, r, ev("plD().L.map((o) => [o.st, o.why, o.t && o.t.angId, o.t && o.t.ket])")])
         cek('Impor: tidak ada lagi tab Pelengkap, Dari Excel ada di Unggah', ev("(ke('impor'), render(), 1)") and page.locator('.kvm-tab [data-v="pelengkap"]').count() == 0 and page.locator('[data-a="xMenu"]').count() == 1)
         ev("S.kvc = null; S.raw = RAW0; S.perPilih = false; S.thn = KV.ymAng(MZ.hariIni()).slice(0, 4); S.bln = KV.ymAng(MZ.hariIni()).slice(4); hitung(); render()")
 

@@ -1,5 +1,5 @@
 /* ===== Maalmizaniy · UJI Konversi-C — file rincian (riwayat Gojek PDF · koran GoPay yang dibayar kartu · tabel belanja) =====
-   Layarnya: Transaksi › Rincian (ui-n.js) dan Kategorikan (ui-r.js). Halaman Pelengkap dihapus 1 Jan 2027.
+   Layarnya: Transaksi › Pelengkap (ui-n.js) dan Kategorikan (ui-r.js). Halaman Pelengkap dihapus 1 Jan 2027.
    Diambil dari v8.6 vRincian lalu disesuaikan: tiap pembayaran dipasangkan ke baris koran → transaksinya dilengkapi
    (subjek bila berbeda, Keterangan, Merchant). Tidak menambah transaksi. Peta metode bayar disimpan terenkripsi di perangkat. */
 const kvcSesi = () => (S.kvc = S.kvc || { rows: [], file: [], abaikan: { ewallet: 0, masuk: 0 }, pil: {}, aksi: {}, saring: '' });
@@ -8,7 +8,7 @@ const KVC_SUMBER = { Shopee: 'kuning', Gojek: 'hijau', GoPay: 'biru' };
 /* pencocokan dihitung sekali per keadaan data; kvcVer = penanda isi file, peta, dan pilihan baris */
 const kvcVer = () => (S.kvc ? S.kvc.rows.length + '|' + JSON.stringify(S.kvc.kor || {}) + JSON.stringify(petaBayar()) : '');
 let KVCM = null;
-function kvcM() { if (!S.kvc || !S.kvc.rows.length) return []; const v = kvcVer(); if (!KVCM || KVCM.D !== S.D || KVCM.v !== v || KVCM.R !== S.kvc.rows) KVCM = { D: S.D, v, R: S.kvc.rows, M: KVC.cocok(S.D, S.kvc.rows, petaBayar(), S.kvc.kor) };
+function kvcM() { pelGabung(); if (!S.kvc || !S.kvc.rows.length) return []; const v = kvcVer(); if (!KVCM || KVCM.D !== S.D || KVCM.v !== v || KVCM.R !== S.kvc.rows) KVCM = { D: S.D, v, R: S.kvc.rows, M: KVC.cocok(S.D, S.kvc.rows.filter((r) => !r.cap && !r.saldo), petaBayar(), S.kvc.kor) };
   // pilihan kategori diingat bersama kategori transaksinya saat itu; kalau transaksinya sudah diubah di tempat lain (ubah massal, laci, perangkat lain), pilihan lama dibuang supaya Lengkapi tidak mengembalikannya
   const B = S.kvc.pilB = S.kvc.pilB || {};
   KVCM.M.forEach((o) => { if (o.st !== 'cocok' || !o.t) return; const id = o.r.id, a = o.t.angId || ''; if (id in B && B[id] !== a) delete S.kvc.pil[id]; if (S.kvc.pil[id] === undefined) S.kvc.pil[id] = KVC.usul(S.D, o, KVCM.M); B[id] = a; }); return KVCM.M; }
@@ -17,7 +17,7 @@ function kvcStatus(o) { if (o.st !== 'cocok') return o.st; if (S.kvc.aksi[o.r.id
 /* apa yang masih menunggu dilengkapi: baris kartu/bank yang tercatat pindah ke tampungan */
 function vGantung() {
   const G = KVC.menggantung(S.D, new Set(kvcM().filter((o) => o.k).map((o) => o.k.id))); if (!G.length) return '';
-  return '<section class="card pad kvm-gt"><b>Belum ada rinciannya: tercatat pindah ke tampungan, padahal dibayar langsung</b>' + G.map((o) => '<div>' + logoAkun(o.akun, 22) + '<span><b>' + esc(o.akun) + '</b> · ' + o.n + ' baris · ' + rp(o.jml) + '<span class="t-muted"> · ' + Object.keys(o.bln).sort().map((m) => esc(MZ.ymLabel(m, 1)) + ' (' + o.bln[m] + ')').join(', ') + '</span></span></div>').join('') + '<div class="t-muted sm">Jadikan pengeluaran dulu, lalu isi kategorinya di daftar ini.</div><div><button class="btn" data-a="drSemua">Jadikan Belum dirinci</button></div></section>';
+  return '<section class="card pad kvm-gt"><b>Belum ada rinciannya: tercatat pindah ke tampungan, padahal dibayar langsung</b>' + G.map((o) => '<div>' + logoAkun(o.akun, 22) + '<span><b>' + esc(o.akun) + '</b> · ' + o.n + ' baris · ' + rp(o.jml) + '<span class="t-muted"> · ' + Object.keys(o.bln).sort().map((m) => esc(MZ.ymLabel(m, 1)) + ' (' + o.bln[m] + ')').join(', ') + '</span></span></div>').join('') + '<div class="t-muted sm">Jadikan pengeluaran dulu, lalu isi kategorinya di Daftar.</div><div><button class="btn" data-a="drSemua">Jadikan Belum dirinci</button></div></section>';
 }
 
 async function kvcSimpan(diam) {
@@ -32,9 +32,6 @@ async function kvcSimpan(diam) {
   if (await tulis(R, 'Rincian ' + n + ' transaksi', nPindah > 3)) { C.pil = {}; render(); }   // usulan dihitung ulang dari isi tersimpan
 }
 
-Object.assign(A, {
-  async kvcBuang() { if (await tanya('Lupakan file rincian?', 'Daftar pesanan dari file itu dihapus dari perangkat ini. Transaksi yang sudah dirinci tidak berubah.', 'Lupakan', true)) { S.kvc = null; buangAngBaru(); } }
-});
 /* pilihan subjek dari pemilih bertahap */
 function kvcPilih(n, v) { if (S.kvc && v && v.startsWith('A:')) rvPilO(n, v); }
 async function kvcPeta(el) {

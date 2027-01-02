@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20270102b';
+const BUILD = 'MZUJI:tahapD-20270102c';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -122,7 +122,7 @@ async function tulisSatu(rencana, label, paksaCad) {
   try {
     KV.simpanTetap(S.D, rencana); const pra = JALUR.sebelum(S.D, rencana); KV.simpanTetap(S.D, rencana); if (pra.kosong) { pesan(pra.kosong); return false; }
     const nJaga = pra.info.jagaDobel; if (nJaga) setTimeout(() => pesan(nJaga + ' baris koran sudah punya transaksi (mungkin disimpan di perangkat lain) — tidak dicatat dua kali.'), 5200);
-    await pastikanTag(rencana); await pastikanTahun(rencana); await pastikanDok(rencana); await pastikanKlaim(rencana); KVM.lengkapi(S.raw, rencana); if (JALUR.kosong(rencana)) { pesan('Tidak ada yang perlu diubah.'); return false; }
+    await pastikanTag(rencana); await pastikanTahun(rencana); await pastikanDok(rencana); await pastikanKlaim(rencana); await pastikanPel(rencana); KVM.lengkapi(S.raw, rencana); if (JALUR.kosong(rencana)) { pesan('Tidak ada yang perlu diubah.'); return false; }
     const sheets = [...new Set([].concat(rencana.ubah, rencana.tambah, rencana.hapusBaris).map((x) => x.sheet))];
     const job = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), label, R: rencana, sebelum: potongSebelum(S.raw, rencana), sheets, n0: {} };
     sheets.forEach((n) => { job.n0[n] = (S.raw.values[n] || []).length; });
@@ -293,17 +293,22 @@ async function unggah(files, timpaId) {
         if (W.length) { S.busy = ''; const j = await tanya('File ini koran atau rincian belanja?', file.name + '\n\nKoran e-Wallet: tiap barisnya jadi transaksi di akun ' + W.map((a) => a.nama).join(' / ') + '.\nRincian: hanya melengkapi belanja yang sudah ada di koran kartu atau bank.', 'Koran e-Wallet', false, 'Rincian'); S.busy = 'Membaca ' + file.name + '…'; if (!j) continue; kor = j !== 2 && j !== '2'; }
         if (kor) { S.imp.tabel.push(Object.assign(d, { hash, akun: W.length === 1 ? W[0].nama : (W.find((a) => /shopee|shp|spay/i.test(a.nama) && /shopee|ewa/i.test(file.name)) || W.find((a) => /go-?pay|gpy/i.test(a.nama) && /go-?pay/i.test(file.name)) || {}).nama || '' })); continue; }
         const n = kvcTerima(d, file.name); if (n >= 0) { nC += n; if (!n) { if (S.kvc && S.kvc.rows.length) nU++; else pesan(file.name + ': tidak ada pembayaran baru.'); } continue; } S.imp.tabel.push(Object.assign(d, { hash, akun: '' })); continue; }
-      if (d.bank === 'GoPay') nC += KVC.tambah(kvcSesi(), KVC.dariGopayKoran(d, file.name), file.name);   // baris dibayar kartu → pelengkap Konversi-C
       d.hash = hash; d.akun = IMPOR.akunDari(S.D, d, S.cfg.peta) || (() => { const g = d.bank === 'GoPay' && S.D.akunBy[KV.akunGopay(S.D)], k = String(d.kunci || '').replace(/\D/g, '').slice(-4); return g && (!k || g.nama.replace(/\D/g, '').slice(-4) === k || (g.nomor || []).some((n) => n.slice(-4) === k)) ? g.nama : ''; })();   // akun GoPay boleh bernama singkat (GPY 1770)
+      if (d.bank === 'GoPay') {
+        // nomor GoPay yang bukan akun sendiri: koran baru, atau pelengkap saja (baris yang dibayar kartu memberi isi pada koran kartu). Jawabannya diingat lewat baris tersimpan
+        const no = String(d.kunci || '').replace(/\D/g, '').slice(-4); let pl = false; pelGabung();
+        if (!d.akun) { pl = KVY.ingatNo(S.kvc && S.kvc.rows, no); if (!pl) { S.busy = ''; const j = await tanya('GoPay ini dipakai sebagai apa?', file.name + (no ? ' · nomor berakhiran ' + no : '') + '\n\nPelengkap saja: belanja yang dibayar kartu kredit memberi isi pada koran kartunya. Tidak ada transaksi atau saldo baru.\nKoran: semua barisnya jadi transaksi di akun GoPay tersendiri.', 'Pelengkap saja', false, 'Koran'); S.busy = 'Membaca ' + file.name + '…'; if (!j) continue; pl = j !== 2 && j !== '2'; } }
+        const n = KVC.tambah(kvcSesi(), KVC.dariGopayKoran(d, file.name, pl ? no : null), file.name); nC += n; if (pl) { if (!n) nU++; continue; }
+      }
       S.imp.docs.push(d);
     } catch (e) { pesan(e.message, true); }
   }
   if (timpaId) S.imp.timpa[timpaId] = true;
   S.busy = ''; susunImpor();
-  // hanya file rincian (tanpa koran baru): yang isinya dikenali ditulis sekali konfirmasi, sisanya ditunjukkan di Transaksi › Rincian
+  // hanya file rincian (tanpa koran baru): yang isinya dikenali ditulis sekali konfirmasi, sisanya ditunjukkan di Transaksi › Pelengkap
   const korBaru = S.imp.docs.length > nDok0 || S.imp.tabel.length > nTab0;
   if (!korBaru && (nC || nU)) { keRincian(); await rinUlangi(); const L = kvcM().filter((o) => o.k).map((o) => KV.ymAng(o.r.tgl)).sort().pop(); if (L) keRincian(L); render(); }
-  else if (nC) pesan(nC + ' pesanan dari file rincian siap. Simpan korannya, kategorinya ikut terisi.');
+  else if (nC) { await plSimpan(); pesan(nC + ' pesanan masuk Pelengkap. Simpan korannya, kategorinya ikut terisi.'); }
 }
 function susunImpor() {
   const I = S.imp; if (!I) return;
@@ -384,7 +389,7 @@ const kosongBadge = () => '<span class="kv-slot"></span>';
 /* Impor koran */
 function vImpor() {
   const I = S.imp;
-  let h = '<section class="card pad" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><div style="flex:1 1 380px"><b style="font-size:var(--fs-card-title)">Impor koran</b><div class="sm">BCA Tabungan · BCA Kartu Kredit · DBS Tabungan · DBS Kartu Kredit · GoPay (EWA) · CSV/Excel. Rincian belanja: PDF riwayat Gojek. File hanya dibaca di browser ini.</div><div class="sm">Belanja lewat Shopee dan Gojek dirinci di Transaksi › Rincian.</div></div><button class="btn' + (S.imp && (S.imp.docs.length || S.imp.tabel.length) ? '' : ' pri') + '" data-a="pilihFile">⇪ ' + (S.imp && S.imp.docs.length ? 'Tambah file' : 'Pilih file koran') + '</button>' + xTombol() + '</section>';
+  let h = '<section class="card pad" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><div style="flex:1 1 380px"><b style="font-size:var(--fs-card-title)">Impor koran</b><div class="sm">BCA Tabungan · BCA Kartu Kredit · DBS Tabungan · DBS Kartu Kredit · GoPay (EWA) · CSV/Excel. Pelengkap: PDF riwayat Gojek atau GoPay lain. File hanya dibaca di browser ini.</div><div class="sm">Isi belanja Shopee, Gojek, dan GoPay lain ada di Transaksi › Pelengkap.</div></div><button class="btn' + (S.imp && (S.imp.docs.length || S.imp.tabel.length) ? '' : ' pri') + '" data-a="pilihFile">⇪ ' + (S.imp && S.imp.docs.length ? 'Tambah file' : 'Pilih file koran') + '</button>' + xTombol() + '</section>';
   if (!I || (!I.docs.length && !I.tabel.length)) return h;
   I.tabel.forEach((t, i) => { h += vPeta(t, i); });
   if (I.dok.length) h += vGerbang();

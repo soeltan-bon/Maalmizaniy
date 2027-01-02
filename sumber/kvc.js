@@ -111,11 +111,12 @@ KVC.dariGojek = function (d, file) {
   return { rows: out, abaikan: ab };
 };
 /* koran GoPay: baris yang dibayar kartu (IMPB menandainya "lewati") tidak mengubah saldo GoPay, tetapi melengkapi transaksi kartunya */
-KVC.dariGopayKoran = function (d, file) {
+KVC.dariGopayKoran = function (d, file, no) {
+  // no = 4 digit nomor GoPay yang dipakai sebagai pelengkap saja: belanja dari saldonya ikut dicatat bertanda saldo (tidak punya pasangan di koran kartu)
   const out = [], urut = KVC.kunciUrut();
-  (d.rows || []).filter((r) => r.lewati && r.jml < 0 && !/gopay saldo/i.test(r.lewati)).forEach((r) => {
-    const sen = Math.round(Math.abs(r.jml) * 100), cb = KVC.label(r.cb); if (!sen) return;
-    out.push({ k: r.ref ? 'GP|' + r.ref : urut('GP|' + r.tgl + '|' + sen + '|' + cb), sumber: 'GoPay', file, tgl: r.tgl, sen, ket: cb, merch: KVC.merchGo(cb), layanan: (/(go-?\w+)/i.exec(cb) || ['', ''])[1], kartuGo: true, bayar: KVC.label(r.lewati) });
+  (d.rows || []).filter((r) => r.jml < 0 && (no != null ? true : r.lewati && !/gopay saldo/i.test(r.lewati))).forEach((r) => {
+    const sen = Math.round(Math.abs(r.jml) * 100), cb = KVC.label(r.cb), saldo = !r.lewati || /gopay saldo/i.test(r.lewati); if (!sen) return;
+    out.push(Object.assign({ k: r.ref ? 'GP|' + r.ref : urut('GP|' + r.tgl + '|' + sen + '|' + cb), sumber: 'GoPay', file, tgl: r.tgl, sen, ket: cb, merch: KVC.merchGo(cb), layanan: (/(go-?\w+)/i.exec(cb) || ['', ''])[1], kartuGo: true, bayar: saldo ? 'Saldo GoPay' : KVC.label(r.lewati) }, no != null ? { gp: no || '-' } : {}, saldo ? { saldo: 1 } : {}));
   });
   return { rows: out, abaikan: { ewallet: 0, masuk: 0 } };
 };
@@ -123,10 +124,10 @@ KVC.dariGopayKoran = function (d, file) {
 KVC.tambah = function (sesi, hasil, file) {
   sesi.rows = sesi.rows || []; sesi.file = sesi.file || []; sesi.abaikan = sesi.abaikan || { ewallet: 0, masuk: 0 };
   if (file && !sesi.file.includes(file)) sesi.file.push(file);
-  let n = 0; hasil.rows.forEach((r) => { if (sesi.rows.some((x) => x.k === r.k)) return; r.id = 'C' + (sesi.rows.length + 1) + '_' + r.sen; r.f = file || ''; sesi.rows.push(r); n++; });
+  let n = 0; hasil.rows.forEach((r) => { if (sesi.rows.some((x) => x.k === r.k)) return; r.id = KVY.id(r.k); r.u = sesi.rows.length + 1; r.f = file || ''; sesi.rows.push(r); n++; });
   // yang diabaikan juga dihitung sekali (file yang sama diunggah ulang tidak menambah angka)
   sesi.abK = sesi.abK || {}; (hasil.abaikan.k || []).forEach(([j, k]) => { if (!sesi.abK[j + k]) { sesi.abK[j + k] = 1; sesi.abaikan[j]++; } });
-  sesi.rows.sort((a, b) => a.tgl.localeCompare(b.tgl) || a.id.localeCompare(b.id));
+  sesi.rows.sort(KVY.urut);
   return n;
 };
 

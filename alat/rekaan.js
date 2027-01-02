@@ -124,3 +124,13 @@ function rincianRekaan() {
   [['', 1, 3, 101500], ['', 2, 7, 350000], ['A08', 3, 12, 189000], ['', 4, 15, 400000], ['', 5, 16, 75000], ['', 6, 17, 75000]].forEach((x) => isi(...x, ym)); isi('', 7, 9, 52000, MZ.ymAdd(ym, -1)); isi('A02', 8, 11, 61000, MZ.ymAdd(ym, -1));
   S.raw = Object.assign({}, S.raw); S.rin = null; hitung(); keRincian(ym); render(); return ym;
 }
+/* Transaksi › Pelengkap: sheet Pelengkap rekaan — GoPay lain (dibayar kartu & saldo), teks Shopee yang ketemu, belum ketemu, dan tanpa kategori */
+function pelengkapTabRekaan() {
+  const ym = rincianRekaan(), D0 = S.D, dok = { rows: [] }, by = (n) => D0.trx.find((t) => t.id === 'SHP-' + n); S.kvc = null;
+  D0.trx.filter((t) => t.kvId && /GOJEK/.test(t.cb) && !t.pindah).slice(0, 5).forEach((t, i) => dok.rows.push({ tgl: t.tgl, cb: ['GoFood Nasi Rekaan', 'GoRide Rumah ke Kantor', 'Toko Rekaan QRIS', 'GoFood Martabak Rekaan', 'Apotek Rekaan QRIS'][i], jml: -t.jml / 100, ref: 'G' + i, lewati: 'Dibayar pakai ' + t.akun }));
+  const d = by(1).tgl; dok.rows.push({ tgl: d, cb: 'Parkir Rekaan', jml: -5000, ref: 'S1' }, { tgl: d, cb: 'Warung Rekaan', jml: -87000, ref: 'S2', lewati: 'Dibayar pakai Kartu xx-3003' });
+  KVC.tambah(kvcSesi(), KVC.dariGopayKoran(dok, 'gopay-lain-rekaan.pdf', '5678'), 'gopay-lain-rekaan.pdf');
+  const teks = 'Toko A\nChat\nToken Listrik PLN\nTotal Pesanan: Rp101.500\nToko B\nChat\nHiasan Meja Rekaan\nTotal Pesanan: Rp350.000\nToko C\nChat\nVitamin C rekaan\nTotal Pesanan: Rp189.000\nToko D\nChat\nLampu Tidur Karakter\nTotal Pesanan: Rp999.000';
+  S.kvc.rows.push(...KVY.dariTeks(KVR.cocokTeks(S.D, KVR.baris(S.D), KVR.bacaTeks(teks, MZ.hariIni())))); S.raw = Object.assign({}, S.raw, { values: Object.assign({}, S.raw.values, { Pelengkap: [KVY.KOL.slice()] }) }); hitung();
+  S.raw = MZ.terapkanLokal(S.raw, KVY.rencana(S.D, plD().L).R); S.kvc = null; S.rin = null; hitung(); keRincian(ym); render(); return ym;
+}
