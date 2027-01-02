@@ -104,6 +104,19 @@ KVR.cocokTeks = function (D, B, P) {
     tak.push(Object.assign({}, p, kc ? { sebab: 'bulannya dikunci' } : c ? { sebab: c.t.bersih === p.jml ? (p.tgl && !dekat(c, p) ? 'nominal sama, tanggalnya beda' : 'nominal sama, catatan banknya bukan Shopee') : 'nominalnya hampir sama', calon: c.id } : E.length && E.every((b) => pakai.has(b.id)) ? { sebab: 'transaksinya sudah dipakai pesanan lain' } : { sebab: 'tidak ada di koran' })); });
   return { isi, hasil, cocok: Object.keys(isi).length, ganda, tak };
 };
+/* ---------- proses ulang ---------- */
+/* kategori dari yang SUDAH tercatat di transaksinya (keterangan, layanan Gojek, merchant usaha jelas). Hanya jadi draf, pengguna yang menyimpan */
+KVR.tebakTrx = function (D, t) {
+  const ket = KVT.polos(t.ket), s = ket + ' ' + (KVR.perantara(t.merch) || /^go[a-z]+$/i.test(t.merch || '') ? t.merch : ''), ly = KVC.LAYANAN.find((x) => new RegExp('\\b' + x[1] + '\\b', 'i').test(s));
+  const a = (ket && KVR.tebakIsi(D, ket)) || (ly && KVC.angLayanan(D, ly[1], '')) || (t.merch && !KVR.perantara(t.merch) && !KVC.UMUM_M.test(t.merch) ? KVC.angMerchant(D, t.merch) : '') || '';
+  return a && D.angBy[a] && D.angBy[a].pos === 'Keluar' && !KVC.isDr(D, a) ? a : '';
+};
+/* nasib tiap pesanan dari file pelengkap → kelompok bersebab. M = KVC.cocok */
+KVR.laporFile = function (D, M) {
+  const G = {}, J = { lengkap: 'sudah masuk ke transaksinya', kategori: 'transaksinya ketemu, kategorinya belum diketahui', korbelum: 'korannya belum dikategorikan', koran: 'koran akunnya belum diimpor', tak: 'nominalnya tidak ada di koran', peta: 'cara bayarnya belum dikenal', kunci: 'bulannya dikunci', abaikan: 'dibayar dari saldo e-wallet atau diabaikan', lain: 'transaksinya pindah atau sudah dipecah' };
+  M.forEach((o) => { const k = o.st === 'catat' ? 'lengkap' : o.st === 'cocok' ? (o.dirinci || o.dariPindah ? 'kategori' : 'lengkap') : o.st === 'belum-trx' ? 'korbelum' : o.st === 'tak' ? (/belum diimpor/.test(o.why || '') ? 'koran' : 'tak') : J[o.st] ? o.st : 'lain'; const g = G[k] = G[k] || { k, ket: J[k], L: [] }; g.L.push(o); });
+  return Object.keys(J).filter((k) => G[k]).map((k) => G[k]);
+};
 /* draf { id: {angId, ket} } → rencana tulis. Hanya kategori & keterangan; tanggal, nominal, akun, dan pasangan tidak berubah */
 KVR.rencana = function (D, draf) {
   const R = { ubah: [], tambah: [], hapusBaris: [] }, by = Object.fromEntries(D.trx.map((t) => [t.id, t])), lewat = []; let n = 0;

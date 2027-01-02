@@ -3,7 +3,7 @@
    (lihat ulang baris, hapus/timpa impor, kunci per akun-bulan) · pindah antar-koran (1 baris) · saldo dari koran.
    Penyimpanan perangkat TERPISAH dari app/: IndexedDB "mz-uji", localStorage "mzu.*". */
 'use strict';
-const BUILD = 'MZUJI:tahapD-20270102a';
+const BUILD = 'MZUJI:tahapD-20270102b';
 const SHEETS = Object.keys(MZ.SCHEMA);
 const S = { scr: 'boot', cfg: null, raw: null, meta: null, D: null, view: 'beranda', bln: String(new Date().getMonth() + 1).padStart(2, '0'), hist: [], imp: null, dok: null, pd: null, thn: String(new Date().getFullYear()), buka: {}, f: { cari: '', akun: '', masalah: false, st: '' }, anim: { view: true, data: false, akun: '' }, drKey: '', form: null, tanya: null, toast: null, busy: '', mask: true, err: '' };
 let X = {};
@@ -267,7 +267,7 @@ async function hashFile(buf) { const h = await crypto.subtle.digest('SHA-256', b
 /* ---------- impor: unggah → gerbang → simpan Konversi + Dokumen ---------- */
 function impBaru() { return { docs: [], tabel: [], dok: [], timpa: {}, lihat: '' }; }
 async function unggah(files, timpaId) {
-  const dari = S.view; S.imp = S.imp || impBaru(); if (S.view !== 'impor') ke('impor'); let nC = 0; const nDok0 = S.imp.docs.length, nTab0 = S.imp.tabel.length;
+  const dari = S.view; S.imp = S.imp || impBaru(); if (S.view !== 'impor') ke('impor'); let nC = 0, nU = 0; const nDok0 = S.imp.docs.length, nTab0 = S.imp.tabel.length;
   for (const file of Array.from(files || [])) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     try {
@@ -279,7 +279,7 @@ async function unggah(files, timpaId) {
         const pages = await bacaPdf(file, buf);
         if (!pages.some((p) => p.items.length)) throw new Error(file.name + ': PDF berupa gambar (hasil scan), tidak ada teks yang bisa dibaca.');
         d = IMPB.dariPdf(pages, file.name);
-        if (d.rincian === 'gojek') { const n = kvcTerima(d, file.name); nC += Math.max(0, n); if (!n) pesan(file.name + ': tidak ada pesanan baru yang dibayar kartu.'); continue; }
+        if (d.rincian === 'gojek') { const n = kvcTerima(d, file.name); nC += Math.max(0, n); if (!n) { if (S.kvc && S.kvc.rows.length) nU++; else pesan(file.name + ': tidak ada pesanan baru yang dibayar kartu.'); } continue; }
         if (d.gagal) throw new Error(file.name + ': format belum dikenali. Baris awal: ' + (d.contoh || []).slice(0, 4).join(' / '));
       } else if (ext === 'csv' || ext === 'txt') d = IMPB.dariCsv(new TextDecoder().decode(buf), file.name);
       else if (ext === 'xlsx' || ext === 'xls') {
@@ -292,7 +292,7 @@ async function unggah(files, timpaId) {
         const W = kvcKenal(d) ? S.D.akun.filter((a) => KVM.ewallet(a) && a.koran && a.aktif !== false) : []; let kor = false;
         if (W.length) { S.busy = ''; const j = await tanya('File ini koran atau rincian belanja?', file.name + '\n\nKoran e-Wallet: tiap barisnya jadi transaksi di akun ' + W.map((a) => a.nama).join(' / ') + '.\nRincian: hanya melengkapi belanja yang sudah ada di koran kartu atau bank.', 'Koran e-Wallet', false, 'Rincian'); S.busy = 'Membaca ' + file.name + '…'; if (!j) continue; kor = j !== 2 && j !== '2'; }
         if (kor) { S.imp.tabel.push(Object.assign(d, { hash, akun: W.length === 1 ? W[0].nama : (W.find((a) => /shopee|shp|spay/i.test(a.nama) && /shopee|ewa/i.test(file.name)) || W.find((a) => /go-?pay|gpy/i.test(a.nama) && /go-?pay/i.test(file.name)) || {}).nama || '' })); continue; }
-        const n = kvcTerima(d, file.name); if (n >= 0) { nC += n; if (!n) pesan(file.name + ': tidak ada pembayaran baru.'); continue; } S.imp.tabel.push(Object.assign(d, { hash, akun: '' })); continue; }
+        const n = kvcTerima(d, file.name); if (n >= 0) { nC += n; if (!n) { if (S.kvc && S.kvc.rows.length) nU++; else pesan(file.name + ': tidak ada pembayaran baru.'); } continue; } S.imp.tabel.push(Object.assign(d, { hash, akun: '' })); continue; }
       if (d.bank === 'GoPay') nC += KVC.tambah(kvcSesi(), KVC.dariGopayKoran(d, file.name), file.name);   // baris dibayar kartu → pelengkap Konversi-C
       d.hash = hash; d.akun = IMPOR.akunDari(S.D, d, S.cfg.peta) || (() => { const g = d.bank === 'GoPay' && S.D.akunBy[KV.akunGopay(S.D)], k = String(d.kunci || '').replace(/\D/g, '').slice(-4); return g && (!k || g.nama.replace(/\D/g, '').slice(-4) === k || (g.nomor || []).some((n) => n.slice(-4) === k)) ? g.nama : ''; })();   // akun GoPay boleh bernama singkat (GPY 1770)
       S.imp.docs.push(d);
@@ -302,7 +302,7 @@ async function unggah(files, timpaId) {
   S.busy = ''; susunImpor();
   // hanya file rincian (tanpa koran baru): yang isinya dikenali ditulis sekali konfirmasi, sisanya ditunjukkan di Transaksi › Rincian
   const korBaru = S.imp.docs.length > nDok0 || S.imp.tabel.length > nTab0;
-  if (!korBaru && nC) { keRincian(); await kvcSimpan(true); rinDariFile(); const L = kvcM().filter((o) => o.k).map((o) => KV.ymAng(o.r.tgl)).sort().pop(); if (L) keRincian(L); render(); }
+  if (!korBaru && (nC || nU)) { keRincian(); await rinUlangi(); const L = kvcM().filter((o) => o.k).map((o) => KV.ymAng(o.r.tgl)).sort().pop(); if (L) keRincian(L); render(); }
   else if (nC) pesan(nC + ' pesanan dari file rincian siap. Simpan korannya, kategorinya ikut terisi.');
 }
 function susunImpor() {

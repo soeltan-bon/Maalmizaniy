@@ -21,9 +21,10 @@ function vRincian() {
   const jml = (L) => L.reduce((s, b) => s + b.t.bersih, 0), bul = S.bln ? MZ.ymLabel(yaAktif()) : 'semua bulan ' + tahunAktif().thn, L = R.saring === 'draf' ? I.B.filter((b) => draf[b.id]) : R.saring === 'belum' ? B.filter((b) => b.belum || draf[b.id]) : B;
   const kpi = (v, lab, n, j, c) => '<button class="kvt-kpi' + (R.saring === v ? ' on' : '') + '" data-a="rinSaring" data-v="' + v + '"><span>' + lab + ' · ' + n + '</span><b class="num ' + c + '">' + rp(j) + '</b></button>';
   let h = '<section class="kv5-rvtop kvt-top kvz-top"><div class="kv5-r1"><div class="kv5-id kvt-id"><b>Rincian belanja</b><small class="t-muted">' + esc(bul) + ' · lewat Shopee, Gojek, dan sejenisnya</small></div>' + segRin() + '<div class="kvt-kpis">' + kpi('belum', 'Belum dirinci', bl.length, jml(bl), bl.length ? 't-warn' : 'kv4-plus') + kpi('semua', 'Semua', B.length, jml(B), '') + (nD ? kpi('draf', 'Belum disimpan', nD, jml(I.B.filter((b) => draf[b.id])), 'kvz-draf') : '') + '</div></div></section>';
-  const G = KVR.ringkas(D, B), lain = I.bln.filter((o) => !Y.has(o.ym));
-  h += '<section class="card kvz-alat"><button class="btn' + (R.tp ? ' on' : '') + '" data-a="rinTempel" aria-expanded="' + !!R.tp + '">' + IKT.salin + ' Isi dari capture</button>' + (lain.length ? '<span class="kvz-lain"><span class="t-muted">Belum dirinci di bulan lain:</span>' + lain.slice(0, hp ? 4 : 8).map((o) => '<button class="kvt-tag" data-a="rinBln" data-v="' + o.ym + '" title="' + rp(o.jml) + '">' + esc(MZ.ymLabel(o.ym, 1)) + ' · ' + o.n + '</button>').join('') + '</span>' : '') +
+  const G = KVR.ringkas(D, B), lain = I.bln.filter((o) => !Y.has(o.ym)), sp = rinSiap();
+  h += '<section class="card kvz-alat"><button class="btn' + (R.tp ? ' on' : '') + '" data-a="rinTempel" aria-expanded="' + !!R.tp + '">' + IKT.salin + ' Isi dari capture</button><button class="btn" data-a="rinUlang" title="Cocokkan lagi file dan keterangan yang sudah ada dengan koran terbaru">↻ Proses ulang' + (sp ? ' <i class="kvm-n kvm-w">' + sp + '</i>' : '') + '</button>' + (lain.length ? '<span class="kvz-lain"><span class="t-muted">Belum dirinci di bulan lain:</span>' + lain.slice(0, hp ? 4 : 8).map((o) => '<button class="kvt-tag" data-a="rinBln" data-v="' + o.ym + '" title="' + rp(o.jml) + '">' + esc(MZ.ymLabel(o.ym, 1)) + ' · ' + o.n + '</button>').join('') + '</span>' : '') +
     (G.length ? '<div class="kvz-ring"><span class="t-muted">Sudah dirinci:</span>' + G.slice(0, hp ? 6 : 10).map((g) => '<span>' + esc((D.angBy[g.angId] || {}).subj || '—') + ' <b class="num">' + rp(g.jml) + '</b></span>').join('') + '</div>' : '') + '</section>';
+  if (R.ul) h += vRinUlang(R.ul);
   if (R.tp) h += vRinTempel(R.tp);
   h += vGantung();
   h += L.length ? '<section class="card kvz-l">' + L.map((b) => vRinBaris(b, draf[b.id], I)).join('') + '</section>' : '<section class="card empty">' + (B.length ? '✓ Semua belanja di ' + esc(bul) + ' sudah berkategori. <button class="kv4-link" data-a="rinSaring" data-v="semua">Lihat ' + B.length + ' belanja ›</button>' : 'Belum ada belanja lewat Shopee, Gojek, dan sejenisnya di ' + esc(bul) + '.') + '</section>';
@@ -61,7 +62,19 @@ function vRinFile() {
     Object.keys(peta).map((l) => '<div class="kvz-fr"><b>' + esc(l || '(kosong)') + '</b><span class="t-muted">' + peta[l] + ' pesanan dibayar pakai apa?</span><select data-i="kvcPeta" data-k="' + esc(l) + '" aria-label="Akun untuk ' + esc(l) + '"><option value="">— pilih akun —</option>' + ak.map((a) => '<option value="' + esc(a.nama) + '">' + esc(a.nama) + '</option>').join('') + '<option value="abaikan">abaikan</option></select></div>').join('') + '<div><button class="btn" data-a="kvcBuang">Lupakan file ini</button></div></details>';
 }
 /* isi pesanan dari file yang sudah cocok tetapi kategorinya belum diketahui → draf keterangan di barisnya */
-function rinDariFile() { const by = Object.fromEntries(S.D.trx.filter((t) => t.kvId).map((t) => [t.kvId, t])); kvcM().forEach((o) => { const t = o.k && by[o.k.id], b = t && rinD().by[t.id]; if (b && b.belum && !KVT.polos(t.ket)) rinSet(t.id, { ket: KVC.ketBaru(o.r) }); }); }
+/* cocokkan lagi semua yang sudah ada terhadap koran terbaru: file pelengkap di perangkat ini, lalu keterangan yang sudah tercatat */
+const rinSiap = () => (S.kvc && S.kvc.rows.length ? KVC.hitung(S.D, kvcM(), S.kvc.pil, S.kvc.aksi).siap : 0);
+async function rinUlangi() {
+  const C = S.kvc, R = rinS(), awal = rinN(); if (C) { const U = C.pilU || {}; C.pil = Object.fromEntries(Object.entries(C.pil || {}).filter(([k]) => U[k])); C.pilB = {}; KVCM = null; await kvcSimpan(true); rinDariFile(); }
+  let n = 0; rinD().B.forEach((b) => { if (!b.belum || b.kunci || (R.draf[b.id] && R.draf[b.id].angId)) return; const a = KVR.tebakTrx(S.D, Object.assign({}, b.t, R.draf[b.id] && R.draf[b.id].ket ? { ket: R.draf[b.id].ket } : {})); if (a) { rinSet(b.id, { angId: a }); n++; } });
+  R.ul = { awal, n }; R.saring = n ? 'draf' : 'belum'; window.scrollTo(0, 0); render();
+}
+function vRinUlang(U) {
+  const kini = rinN(), turun = U.awal - kini, ada = S.kvc && S.kvc.rows.length, G = ada ? KVR.laporFile(S.D, kvcM()) : [];
+  return '<section class="card pad kvz-ul" aria-live="polite"><div class="kvz-ulh"><b>' + (turun > 0 ? turun + ' belanja selesai dirinci' : 'Belum ada yang bisa diisi langsung') + '</b><span class="t-muted">belum dirinci ' + U.awal + ' → ' + kini + ', semua bulan</span><button class="btn" data-a="rinUlTutup">Tutup</button></div>' + (U.n ? '<p><b>' + U.n + ' lagi sudah ditebak kategorinya</b> dari isi yang tercatat. Periksa di bawah, lalu tekan Simpan.</p>' : '') +
+    (ada ? G.map((g) => '<details><summary><b class="num">' + g.L.length + '</b> ' + g.ket + '</summary><ul>' + g.L.slice(0, 40).map((o) => '<li><span>' + tglPendek(o.r.tgl) + '</span><span class="ell">' + esc(o.r.ket || o.r.merch || '—') + '</span><b class="num">' + rp(o.r.sen) + '</b></li>').join('') + (g.L.length > 40 ? '<li class="t-muted">+ ' + (g.L.length - 40) + ' lagi</li>' : '') + '</ul></details>').join('') : '<p class="t-muted">Tidak ada file pelengkap tersimpan di perangkat ini. File hanya diingat di perangkat tempat mengunggahnya; unggah lagi di Impor, file yang sama boleh.</p>') + '</section>';
+}
+function rinDariFile() { const by = Object.fromEntries(S.D.trx.filter((t) => t.kvId).map((t) => [t.kvId, t])); kvcM().forEach((o) => { const t = o.k && by[o.k.id], b = t && rinD().by[t.id]; if (b && b.belum && !KVT.polos(t.ket) && !(rinS().draf[t.id] || {}).ket) rinSet(t.id, { ket: o.gabung && !o.gabung.terpecah ? KVC.ketGabung(kvcM().filter((z) => z.gabung && z.k === o.k).map((z) => z.r)) : KVC.ketBaru(o.r) }); }); }
 function keRincian(ym) { if (ym) { S.thn = ym.slice(0, 4); S.bln = ym.slice(4); S.perPilih = true; } ke('transaksi'); S.tRin = true; }
 
 Object.assign(A, {
@@ -69,6 +82,8 @@ Object.assign(A, {
   rinSaring(el) { rinS().saring = el.dataset.v; },
   rinBln(el) { keRincian(el.dataset.v); rinS().saring = 'belum'; },
   rinKat(el) { const id = el.dataset.k, b = rinD().by[id], d = rinS().draf[id], kini = (d && d.angId) || (b && !b.belum ? b.t.angId : ''); rinSet(id, { angId: kini === el.dataset.v ? '' : el.dataset.v }); },
+  rinUlang() { return rinUlangi(); },
+  rinUlTutup() { rinS().ul = null; },
   rinTempel() { const R = rinS(); R.tp = R.tp ? null : { v: '' }; },
   async rinPaste() { let v = ''; try { v = await navigator.clipboard.readText(); } catch (e) { const R = rinS(); if (R.tp) R.tp.v = R.tp.v || ' '; return pesan('Izin tempel belum diberikan. Tempel di kotak di bawah, lalu tekan Cocokkan.', true); } if (!v.trim()) return pesan('Belum ada teks yang disalin.', true); rinS().tp = Object.assign(rinS().tp || {}, { v }); A.rinBaca(); },
   rinBaca() { const R = rinS(), T = R.tp; if (!T || !String(T.v || '').trim()) return pesan('Tempel teksnya dulu.', true); const P = KVR.bacaTeks(T.v, MZ.hariIni()); if (!P.length && !P.tanpa.length) return pesan('Belum ada nominal yang terbaca di teks itu.', true);
