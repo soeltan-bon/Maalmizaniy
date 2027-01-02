@@ -27,8 +27,8 @@ async function pastikanPel(R) {
 }
 /* pesanan baru + status terbaru → sheet Pelengkap (tidak menyentuh transaksi) */
 async function plSimpan() { PLC = null; const H = KVY.rencana(S.D, plD().L); return H.n || H.nU ? tulis(H.R, H.n ? H.n + ' pesanan masuk Pelengkap' : 'Status Pelengkap') : true; }
-/* Daftar | Pelengkap | Klaim | Perlu dicek: di kepala keempat layar */
-const segRin = () => '<span class="kv-seg kvz-seg" role="tablist" aria-label="Tampilan Transaksi">' + [['', 'Daftar', 0], ['1', 'Pelengkap', plD().n], ['klaim', 'Klaim', nKlaim()], ['cek', 'Perlu dicek', nCek()]].map(([v, l, j]) => [v, l + (j ? ' <i class="kvm-n kvm-w">' + j + '</i>' : ''), (['cek', 'klaim'].includes(S.tRin) ? S.tRin : S.tRin ? '1' : '') === v]).map(([v, l, on]) => '<button role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-a="tRin" data-v="' + v + '">' + l + '</button>').join('') + '</span>';
+/* Daftar | Pelengkap | Perlu dicek: di kepala ketiga layar */
+const segRin = () => '<span class="kv-seg kvz-seg" role="tablist" aria-label="Tampilan Transaksi">' + [['', 'Daftar', 0], ['1', 'Pelengkap', plD().n], ['cek', 'Perlu dicek', nCek()]].map(([v, l, j]) => [v, l + (j ? ' <i class="kvm-n kvm-w">' + j + '</i>' : ''), (S.tRin === 'cek' ? 'cek' : S.tRin ? '1' : '') === v]).map(([v, l, on]) => '<button role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-a="tRin" data-v="' + v + '">' + l + '</button>').join('') + '</span>';
 const rinPer = (b) => { const m = /shopee|spay|tokopedia|tkp|lazada|blibli|bukalapak|tiktok|gopay|gojek|gofood|goride|gocar|gomart|gosend/i.exec(b.t.cb || ''), k = m ? m[0].toLowerCase() : ''; return !k ? (b.jenis === 'gojek' ? 'Gojek' : 'Belanja online') : /^s/.test(k) ? 'Shopee' : /^(tk|tok)/.test(k) ? 'Tokopedia' : /^go/.test(k) ? 'Gojek' : k.charAt(0).toUpperCase() + k.slice(1); };
 
 function vPelengkap() {
@@ -120,7 +120,7 @@ const drIds = () => S.D.ang.filter((a) => KVC.isDr(S.D, a.id)).map((a) => a.id);
 /* tombol di kepala Daftar */
 const drTombol = () => { const Y = new Set(periodeY()), n = rinD().bln.filter((b) => Y.has(b.ym)).reduce((a, b) => a + b.n, 0), ids = drIds(), f = tF(), on = ids.length && f.angIds.length === ids.length && f.angIds.every((x) => ids.includes(x)); return n || on ? '<button class="btn kvy-dr' + (on ? ' on' : '') + '" data-a="tDr" aria-pressed="' + !!on + '">Belum dirinci <i class="kvm-n kvm-w">' + n + '</i></button>' : ''; };
 Object.assign(A, {
-  tRin(el) { S.tRin = ['cek', 'klaim'].includes(el.dataset.v) ? el.dataset.v : !!el.dataset.v; S.anim.data = true; window.scrollTo(0, 0); },
+  tRin(el) { S.tRin = el.dataset.v === 'cek' ? 'cek' : !!el.dataset.v; S.anim.data = true; window.scrollTo(0, 0); },
   rinSaring(el) { rinS().saring = el.dataset.v; },
   rinBln(el) { keRincian(el.dataset.v); rinS().saring = 'belum'; },
   plSemua() { rinS().semua = !rinS().semua; },

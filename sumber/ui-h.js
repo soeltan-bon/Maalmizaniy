@@ -57,14 +57,14 @@ function kalimatH(o) {
 }
 function vAlurH(o, SL, ym) {
   if (!o) return hKartu('Uang ' + esc(MZ.ymLabel(ym)), '', '<div class="empty">Belum ada transaksi di bulan ini.</div>');
-  const mk = o.jalan ? KVQ.menunggu(S.D, MZ.hariIni()) : 0, bb = SL.tot - SL.hut, t = (x) => esc(MZ.tglLabel(x).replace(/ \d{4}$/, '')), M = Math.max(1, o.dari, o.ke);
+  const bb = SL.tot - SL.hut, t = (x) => esc(MZ.tglLabel(x).replace(/ \d{4}$/, '')), M = Math.max(1, o.dari, o.ke);
   const r = (k, l, v, w, ket) => '<button class="kvw-r" data-a="' + (k ? 'hAlur' : 'hKe') + '" data-v="' + (k || 'akun') + '"><span>' + l + (ket ? '<small>' + ket + '</small>' : '') + '</span><b class="num">' + hR(v) + '</b><i style="width:' + (S.mask ? 0 : Math.max(0, v) / M * 100).toFixed(1) + '%;background:' + w + '"></i></button>';
   const A1 = 'var(--brand-primary)', H = 'var(--color-success)', K = 'var(--color-warning)', D = 'var(--color-danger)', kol = (j, L, n) => '<div class="kvw-kol"><div class="kvw-kj">' + j + '</div>' + L.filter(Boolean).join('') + '<div class="kvw-tt"><span>Total</span><b class="num">' + hR(n) + '</b></div></div>';
   const lb = (v) => (v > 0 ? '<div class="kvw-r kvw-lb"><span>Belum jelas<small>lihat catatan di bawah</small></span><b class="num">' + hR(v) + '</b></div>' : '');
   const isi = '<p class="kvw-kal">' + kalimatH(o) + '</p><div class="kvw-2">' +
     kol('Dari mana', [r('', 'Saldo awal', o.awal, A1, t(o.sb)), r('masuk', 'Masuk', o.masuk, H, 'gaji, klaim, lainnya'), o.hKartu ? r('hutang', 'Kartu kredit', o.hKartu, K, 'hutang baru') : '', o.hPribadi ? r('hutang', 'Hutang pribadi', o.hPribadi, K, 'hutang baru') : '', lb(o.ke - o.dari)], Math.max(o.dari, o.ke)) +
     kol('Ke mana', [r('keluar', 'Belanja', o.keluar + o.biaya, D, o.kKartu ? hR(o.kKartu) + ' lewat kartu' : ''), o.bKartu ? r('bayar', 'Bayar tagihan kartu', o.bKartu, K) : '', o.bPribadi ? r('bayar', 'Bayar hutang pribadi', o.bPribadi, K) : '', r('', o.jalan ? 'Saldo sekarang' : 'Saldo akhir', o.akhir, A1, t(o.b)), lb(o.dari - o.ke)], Math.max(o.dari, o.ke)) + '</div>' + alurCatatan(o, hR) +
-    (o.adaKartu ? '<div class="kvw-l"><div class="kvw-bb' + (bb < 0 ? ' kurang' : '') + '"><span>Uang bebas<small>saldo − hutang kartu ' + hR(o.hAkhir) + (mk ? '. Klaim kantor ' + hR(mk) + ' belum cair, tidak dihitung' : '') + '</small></span><b class="num">' + hR(bb) + '</b></div></div>' : '');
+    (o.adaKartu ? '<div class="kvw-l"><div class="kvw-bb' + (bb < 0 ? ' kurang' : '') + '"><span>Uang bebas<small>saldo − hutang kartu ' + hR(o.hAkhir) + '</small></span><b class="num">' + hR(bb) + '</b></div></div>' : '');
   return hKartu('Uang ' + esc(MZ.ymLabel(ym)), KV.rentangLabel(ym), isi, hLink('Lihat transaksi', 'hKe', 'transaksi'));
 }
 function vUbahH(BD) {

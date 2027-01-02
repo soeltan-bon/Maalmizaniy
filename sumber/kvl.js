@@ -323,6 +323,18 @@ KVL.daftar = function (D, p) {
     return { g, ok, kunci, sekarang, usul: ok ? null : KVL.usul(D, p, { pos: g.pos, jml: g.jml, tgl: g.tgl, cb: g.cb, akun: g.akun, kvId: g.kvId }) };
   });
 };
+/* kenapa baris yang memuat nomor/kata penerima p ikut atau tidak (tombol "Terapkan ke transaksi lama" selalu menjelaskan hasilnya).
+   → { cocok, siap, ok, kunci, mulai, lain: {nama: n}, belumTrx, masuk, aturan, manual } */
+KVL.sebab = function (D, p) {
+  const o = { cocok: 0, siap: 0, ok: 0, kunci: 0, mulai: 0, lain: {}, belumTrx: 0, masuk: 0, aturan: 0, manual: 0 }, ada = new Set(D.trx.map((t) => t.kvId).filter(Boolean)), nm = MZ.norm(p.nama);
+  const A = Object.fromEntries(KVL.daftar(D, p).map((x) => [x.g.kvId, x]));
+  D.konv.forEach((k) => { if (!(k.debet || k.kredit) || !p.kenali.some((t) => KVL.cocok(t, k.cb))) return; o.cocok++;
+    if (p.mulai && k.tgl < p.mulai) { o.mulai++; return; } const m = KVL.kenal(D, k.cb); if (m && m.p.id !== p.id) { o.lain[m.p.nama] = (o.lain[m.p.nama] || 0) + 1; return; }
+    if (k.kredit && !p.pinj) { o.masuk++; return; } if (!ada.has(k.id)) { o.belumTrx++; return; }
+    const x = A[k.id]; if (!x) return; if (x.ok) o.ok++; else if (x.kunci) o.kunci++; else if (x.usul) o.siap++; else o.aturan++; });
+  o.manual = D.trx.filter((t) => !t.kvId && !t.pindah && nm.length >= 3 && (!p.mulai || t.tgl >= p.mulai) && (MZ.norm(t.merch || '') === nm || MZ.norm(t.ket || '').indexOf(nm) >= 0)).length;
+  return o;
+};
 /* catatan manual di akun tampungan yang selama ini menerima transfer ke penerima ini — kemungkinan dobel setelah dipecah langsung */
 KVL.dobelTampungan = function (D, p, L) {
   if (p.aturan === 'tampungan') return [];

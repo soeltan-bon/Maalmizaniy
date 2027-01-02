@@ -94,7 +94,6 @@ function vAlurT() {
 /* ---------- halaman ---------- */
 function vTransaksi() {
   if (S.tRin === 'cek') return vPerluCek();
-  if (S.tRin === 'klaim') return vKlaim();
   if (S.tRin) return vPelengkap();
   const D = S.D, f = tF(), hp = diHP2(), sp = lebarLayar() < 1180, L0 = tSaring({}, 'jenis'), L1 = f.jenis === 'Semua' ? L0 : L0.filter((o) => o.jenis === f.jenis), A0 = KVT.arus(D, L1);
   // kelompok (merchant / akun / kategori / subjek / orang) A–Z, '~' di akhir; di dalamnya tetap urutan kolom yang dipilih
