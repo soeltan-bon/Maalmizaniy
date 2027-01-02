@@ -44,7 +44,6 @@ SIAP_VIEW = {
     'pelengkap-sudah': "(v) => { pelengkapTabRekaan(); S.bln = ''; rinS().saring = 'ok'; render(); document.querySelector('.kvz-f').open = true; window.scrollTo(0, 0); }",
     'pelengkap-ulang': "(v) => { pelengkapTabRekaan(); rinSet('SHP-1', { angId: 'A04', ket: 'Token listrik' }); rinSet('SHP-5', { angId: 'A02' }); rinS().saring = 'draf'; rinS().ul = { awal: rinN() + 4, n: 2 }; render(); window.scrollTo(0, 0); }",
     'belum-dirinci': "(v) => { pelengkapTabRekaan(); A.tDr(); render(); window.scrollTo(0, 0); }",
-    'pelengkap-tempel': "(v) => { rincianRekaan(); window.tulis = async () => true; rinS().tp = { v: 'Token Listrik PLN\\nTotal Pesanan: Rp101.500\\nVitamin C\\nTotal Pesanan: Rp350.000\\nSepatu\\nTotal Pesanan: Rp75.000\\nLampu tidur\\nTotal Pesanan: Rp999.000' }; A.rinBaca(); render(); window.scrollTo(0, 0); }",
     'atur-merch': "(v) => { ke('atur'); S.aturTab = 'merch'; render(); window.scrollTo(0, 0); }",
     'perlu-cek': "(v) => { rincianRekaan(); A.notifBuka(); render(); window.scrollTo(0, 0); }",
     'atur-umum': "(v) => { ke('atur'); S.aturTab = 'umum'; render(); window.scrollTo(0, 0); }",

@@ -93,7 +93,7 @@ const t=S.D.trx.find(t=>t.kvId&&!t.pindah&&t.pos==='Keluar'&&t.akun==='BCA 1001'
             if d == 'laptop':
                 r = ev("""await tulis({ubah:[{sheet:'Akun',row:S.D.akunBy['Dompet Rekaan']._r,kolom:'Pakai Koran',lama:'Tidak',baru:'Ya'}],tambah:[],hapusBaris:[]},'x');await tg();const f=()=>new File(['Tanggal,Merchant,Keterangan,Jumlah\\n2026-11-03,Toko A,belanja,-25000\\n2026-11-05,Toko B,jajan,-15000\\n2026-11-07,Isi saldo,top up,100000\\n'],'dompet.csv');const j=unggah([f()]);await new Promise(r=>setTimeout(r,400));const q=S.tanya&&S.tanya.judul;klikYa();await j;const t=S.imp.tabel[0];render();return [q,S.imp.tabel.length,t&&t.akun,S.kvc?S.kvc.rows.length:0,S.view]"""); a = r; pg.wait_for_timeout(200); pg.screenshot(path=str(out / 'ew-1.png'))
                 r = ev("A.tabPakai({dataset:{v:'0'}});await new Promise(r=>setTimeout(r,300));render();return S.imp.dok.map(d=>[d.akun,d.rows.length,d.status,(d.masalah||[]).join('; ')])"); pg.wait_for_timeout(200); pg.screenshot(path=str(out / 'ew-2.png')); print('   dok', r)
-                cek('CSV tanpa saldo: ditanya dulu, dipakai sebagai koran e-Wallet', a == ['File ini koran atau rincian belanja?', 1, 'Dompet Rekaan', 0, 'impor'] and len(r) == 1 and r[0][:2] == ['Dompet Rekaan', 3], [a, r])
+                cek('CSV tanpa saldo: ditanya dulu, dipakai sebagai koran e-Wallet', a == ['File ini koran atau pelengkap?', 1, 'Dompet Rekaan', 0, 'impor'] and len(r) == 1 and r[0][:2] == ['Dompet Rekaan', 3], [a, r])
             c.close()
         # belanja kartu yang tertular "pindah": tombol Kategorikan ulang → usulan → Simpan; daftar Menunggu koran di HP
         for d in ('laptop', 'hp'):

@@ -11,7 +11,7 @@
   let n=0; const uid=()=>'T-uji'+String(++n).padStart(4,'0');
   const spek=KVX.bukuSpek(d,{uid,kosong:5}), F=XLS.file(spek), nm=F.map(f=>f[0]);
   cek('X1 file: bagian Office Open XML lengkap',['[Content_Types].xml','_rels/.rels','xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/styles.xml','xl/worksheets/sheet1.xml','xl/worksheets/sheet5.xml'].every(x=>nm.includes(x)));
-  const wb=F.find(f=>f[0]==='xl/workbook.xml')[1], s2=F.find(f=>f[0]==='xl/worksheets/sheet2.xml')[1], s5=F.find(f=>f[0]==='xl/worksheets/sheet5.xml')[1];
+  const wb=F.find(f=>f[0]==='xl/workbook.xml')[1], s2=F.find(f=>f[0]==='xl/worksheets/sheet3.xml')[1], s5=F.find(f=>f[0]==='xl/worksheets/sheet5.xml')[1];
   cek('X1 lembar Daftar tersembunyi, Catatan manual punya kolom Id tersembunyi & baris judul beku',/name="Daftar"[^>]*state="hidden"/.test(wb)&&/<col min="1" max="1"[^>]*hidden="1"/.test(s2)&&/state="frozen"/.test(s2));
   cek('X1 pilihan bertingkat: Subkategori & Subjek memakai OFFSET/MATCH ke kolom kirinya',/OFFSET\(Daftar!\$B\$1,MATCH\(\$E2,Daftar!\$A:\$A,0\)-1/.test(s2)&&/MATCH\(\$E2&amp;&quot;\|&quot;&amp;\$F2,Daftar!\$D:\$D/.test(s2)&&/type="date"/.test(s2)&&/type="decimal" operator="greaterThan"/.test(s2));
   cek('X1 daftar: kategori tanpa Pindah, subkategori kosong = –, objek di subjek',/Pendidikan\|Sekolah/.test(s5)&&/SPP · Anak 2/.test(s5)&&/Rumah\|–/.test(s5)&&!/Pindah Akun/.test(s5));

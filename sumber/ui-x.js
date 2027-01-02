@@ -4,7 +4,7 @@ function unduhTeks(nama, teks, jenis) { const b = new Blob([teks], { type: jenis
 function xTombol() {
   const thn = S.thn || MZ.hariIni().slice(0, 4);
   return '<span class="kvx-mw"><button class="btn" data-a="xMenu" aria-haspopup="menu" aria-expanded="' + (S.xMenu ? 'true' : 'false') + '">▦ Dari Excel ▾</button>' + (S.xMenu ? '<div class="kvx-menu" role="menu">' +
-    '<button role="menuitem" data-a="xUnduh"><b>⇩ Unduh file Excel</b><small>Catatan manual · Talangan · Rincian koran, kategori dipilih bertingkat. Berisi catatan ' + esc(thn) + ' yang sudah ada.</small></button>' +
+    '<button role="menuitem" data-a="xUnduh"><b>⇩ Unduh file Excel</b><small>Pelengkap (cukup tanggal dan nominal) · Catatan manual · Talangan. Berisi catatan ' + esc(thn) + ' yang sudah ada.</small></button>' +
     '<button role="menuitem" data-a="xBukaFile"><b>⇪ Impor file Excel atau CSV…</b><small>Pratinjau dulu. Baris sama dilewati, yang berubah diperbarui, yang baru ditambah; yang dihapus di Excel tidak menghapus apa pun.</small></button>' +
     '<div class="kvx-mk t-muted sm">Template CSV lama tetap bisa diimpor. Talangan satu pinjaman: lewat laci pinjamannya (⇩/⇪ CSV).</div></div>' : '') + '</span>';
 }
@@ -19,19 +19,24 @@ function xBacaTalangan(teks, pinj) {
   const B = KVX.baca(D, 'talangan', teks, { pinj }), H = KVX.periksa(D, 'talangan', B, {}, { pinj }); return { B, H, pinj };
 }
 const xHapusAwal = (H) => { const h = {}; (H.hapus || []).forEach((x) => { h[x.t.id] = !x.kunci && (H.cocok > 0 || x.dobel); }); return h; };   // dicentang bila file ini memang versi isi pinjaman itu (ada yang cocok), atau barisnya duplikat
-/* file .xlsx: semua lembar yang dikenali (Catatan manual · Talangan · Rincian koran) → satu pratinjau bertab */
-async function xBacaBuku(file) {
-  const X = await muatXlsx(), wb = X.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' }), sh = {};
-  wb.SheetNames.forEach((n) => { sh[n] = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }); });
-  const L = KVX.dariBuku(S.D, sh), salah = L.filter((x) => x.e), isi = L.filter((x) => !x.e && x.B.length);
-  if (!isi.length) throw new Error(salah.length ? salah.map((x) => x.lembar + ': ' + x.e).join(' · ') : 'Tidak ada baris berisi di lembar Catatan manual, Talangan, atau Rincian koran.');
-  const daftar = isi.map((x) => { const H = KVX.periksaBuku(S.D, x.jenis, x.B, {}), pilih = {}; H.forEach((o) => { pilih[o.no] = o.ok && !(x.jenis === 'manual' && o.awas && /koran \(/.test(o.awas)); }); return { jenis: x.jenis, lembar: x.lembar, B: x.B, U: {}, H, pilih }; });
-  S.xL = Object.assign({ buku: true, file: file.name, daftar, i: 0, pinj: '', hapus: {} }, daftar[0]); if (salah.length) pesan(salah.map((x) => x.lembar + ': ' + x.e).join(' · '), true);
+/* file .xlsx: semua lembar yang dikenali (Pelengkap · Catatan manual · Talangan) */
+async function xBacaBuku(file, buf) {
+  const X = await muatXlsx(), wb = X.read(new Uint8Array(buf || await file.arrayBuffer()), { type: 'array' }), sh = {};
+  wb.SheetNames.forEach((n) => { sh[n] = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }); }); return xTerima(sh, file.name);
+}
+/* isi buku: pelengkap langsung masuk daftar Pelengkap; catatan manual & talangan lewat pratinjau. → null bila bukan isian kita */
+function xTerima(sh, nama) {
+  const L = KVX.dariBuku(S.D, sh), salah = L.filter((x) => x.e), isi = L.filter((x) => !x.e && x.B.length), PL = isi.filter((x) => x.jenis === 'pelengkap'), lain = isi.filter((x) => x.jenis !== 'pelengkap'); if (!L.length) return null;
+  if (!isi.length) throw new Error(salah.length ? salah.map((x) => x.lembar + ': ' + x.e).join(' · ') : nama + ': belum ada baris yang diisi.');
+  const o = { n: 0, baru: 0, ubah: 0, buku: lain.length }; PL.forEach((x) => { const m = plMasuk(x.B, nama); o.n += m.n; o.baru += m.baru; o.ubah += m.ubah; });
+  if (lain.length) { const daftar = lain.map((x) => { const H = KVX.periksaBuku(S.D, x.jenis, x.B, {}), pilih = {}; H.forEach((o) => { pilih[o.no] = o.ok && !(x.jenis === 'manual' && o.awas && /koran \(/.test(o.awas)); }); return { jenis: x.jenis, lembar: x.lembar, B: x.B, U: {}, H, pilih }; });
+    if (!PL.length || daftar.some((d) => d.H.some((h) => h.ok || h.e.length))) S.xL = Object.assign({ buku: true, file: nama, daftar, i: 0, pinj: '', hapus: {} }, daftar[0]); else o.buku = 0; }
+  if (salah.length) pesan(salah.map((x) => x.lembar + ': ' + x.e).join(' · '), true); return o;
 }
 function xPilihFile(jenis, pinj) {
   const f = document.createElement('input'); f.type = 'file'; f.accept = jenis ? '.csv,text/csv,text/plain' : '.xlsx,.csv,text/csv'; f.style.display = 'none';
   f.addEventListener('change', async () => { const file = f.files && f.files[0]; f.remove(); if (!file) return;
-    try { if (/\.xlsx$/i.test(file.name)) { await xBacaBuku(file); S.catat = null; S.xMenu = false; render(); return; }
+    try { if (/\.xlsx$/i.test(file.name)) { S.catat = null; S.xMenu = false; await unggah([file]); return; }
       if (!jenis) { const t0 = await file.text(), b1 = KVX.csv(t0)[0]; jenis = KVX.jenisLembar('', b1 ? b1.sel : []); if (!jenis) throw new Error('Judul kolom CSV tidak dikenali. Pakai file Excel dari menu Dari Excel.'); }
       const teks = await file.text(), T = jenis === 'talangan' ? xBacaTalangan(teks, pinj) : null, B = T ? T.B : KVX.baca(S.D, jenis, teks), H = T ? T.H : KVX.periksa(S.D, jenis, B); if (!H.length) throw new Error('Tidak ada baris data di bawah baris judul.');
       const pilih = {}; H.forEach((o) => { pilih[o.no] = o.ok && !(jenis === 'manual' && o.awas && /koran \(/.test(o.awas)); });

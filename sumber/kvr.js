@@ -14,7 +14,7 @@ KVR.perantara = (s) => ATURAN.RE.TOKO.test(s || '') || ATURAN.RE.GOJEK.test(s ||
 KVR.jelas = (m) => !!m && !KVR.umum(m.kata) && !KVR.perantara(m.kata) && !KVR.perantara(m.nama);
 
 /* ---------- isi pesanan → subjek ---------- */
-KVR.KATA = [[/\b(token|listrik|pln)\b/i, [/listrik/i, /\bpln\b/i]], [/\bbpjs\b/i, [/bpjs/i, /asuransi kesehatan/i, /asuransi/i]], [/\b(indi ?home|biznet|first ?media|myrepublic|wi-?fi|internet rumah)\b/i, [/internet|wi-?fi/i]],
+KVR.KATA = [[/\b(token|listrik|pln)\b/i, [/listrik/i, /\bpln\b/i]], [/\bbpjs\b/i, [/bpjs/i, /asuransi kesehatan/i, /asuransi/i]], [/\be-?money\b|\b(tap ?cash|flazz|brizzi|e-?toll)\b/i, [/\btol\b|parkir/i]], [/\b(kartu ?halo|telepon|pascabayar)\b/i, [/telekomunikasi|pulsa|telepon/i]], [/\binternet *(&|dan) *tv\b|\b(indi ?home|biznet|first ?media|myrepublic|wi-?fi|internet rumah)\b/i, [/internet|wi-?fi/i]],
   [/\b(pulsa|paket data|telkomsel|indosat|im3|xl axiata|smartfren|by\.?u|kuota)\b/i, [/telekomunikasi|pulsa|telepon/i, /internet/i]], [/\b(pdam|air minum daerah)\b/i, [/\bair\b/i, /pdam/i]], [/\b(pbb|samsat|stnk)\b/i, [/pajak/i]],
   [/\b(netflix|spotify|youtube premium|disney\+?|google play|voucher game|diamonds?|steam)\b/i, [/langganan|aplikasi/i, /film|game/i]], [/\b(tiket (pesawat|kereta|bus)|kereta api|kai access)\b/i, [/tiket/i]], [/\b(zakat|infa[qk]|sedekah|donasi)\b/i, [/sedekah|zakat|donasi/i]]];
 KVR.cari = (D, L) => { const A = D.ang.filter((a) => a.pos === 'Keluar' && a.subj && !MZ.isPindahKat(a.kat) && !KVC.isDr(D, a.id) && !MZ.subjPinjaman(a)); for (const re of L) { const a = A.filter((x) => re.test(x.subj)).sort((x, y) => (x.obj ? 1 : 0) - (y.obj ? 1 : 0))[0]; if (a) return a.id; } return ''; };
@@ -88,7 +88,7 @@ KVR.SELISIH = 500000;   // biaya layanan / koin: selisih ≤ Rp5.000 hanya ditaw
 KVR.cocokTeks = function (D, B, P) {
   const isi = {}, hasil = [], pakai = new Set(), ganda = [], tak = [], H = ATURAN.HARI_COCOK, ada = new Set(B.map((b) => b.id)), dekat = (b, p) => !p.tgl || Math.abs(MZ.hariSelisih(p.tgl, b.t.tgl)) <= H;
   const lain = D.trx.filter((t) => t.pos === 'Keluar' && !t.pindah && t.kvId && !ada.has(t.id)).map((t) => ({ t, id: t.id, lain: 1, kunci: KV.terkunci(D, t.akun, t.rekon) })), semua = B.concat(lain), bebas = semua.filter((b) => !b.kunci);
-  const taruh = (b, L) => { pakai.add(b.id); const a = [...new Set(L.map((p) => KVR.tebakIsi(D, p.teks || p.ket)))]; isi[b.id] = { ket: L.map((p) => p.ket).filter(Boolean).join(' + '), angId: a.length === 1 ? a[0] : '' }; L.forEach((p) => hasil.push({ p, id: b.id })); };
+  const taruh = (b, L) => { pakai.add(b.id); const a = [...new Set(L.map((p) => p.kat || KVR.tebakIsi(D, p.teks || p.ket)))]; isi[b.id] = { ket: L.map((p) => p.ket).filter(Boolean).join(' + '), angId: a.length === 1 ? a[0] : '' }; L.forEach((p) => hasil.push({ p, id: b.id })); };
   const calon = (j, p) => { const C = bebas.filter((b) => !pakai.has(b.id) && b.t.bersih === j && dekat(b, p)), A = C.filter((b) => b.belum), S = C.filter((b) => !b.belum && !b.lain); return A.length ? A : S.length ? S : p.tgl ? C : []; };
   const unik = []; P.forEach((p) => { if (!unik.some((q) => q.jml === p.jml && q.teks === p.teks && q.tgl === p.tgl)) unik.push(p); });   // capture yang bertumpuk memuat pesanan yang sama
   // teks per kolom: nominal yang ada di koran, menurut urutan, dipasangkan ke nama barang menurut urutan
@@ -97,7 +97,7 @@ KVR.cocokTeks = function (D, B, P) {
   Object.values(per).forEach((L) => { const C = calon(L[0].jml, L[0]); if (!C.length) { sisa.push(...L); return; }
     if (C.length === 1 && L.length === 1) return taruh(C[0], L);
     if (L.length === 1 && L[0].tgl) { const d = C.map((b) => [Math.abs(MZ.hariSelisih(L[0].tgl, b.t.tgl)), b]).sort((x, y) => x[0] - y[0]); if (d[0][0] < d[1][0]) return taruh(d[0][1], L); }
-    const a = new Set(L.map((p) => KVR.tebakIsi(D, p.teks || p.ket))), satu = a.size === 1 && [...a][0];
+    const a = new Set(L.map((p) => p.kat || KVR.tebakIsi(D, p.teks || p.ket))), satu = a.size === 1 && [...a][0];
     if (C.length === L.length && satu) C.slice().reverse().forEach((b, i) => taruh(b, [L[i]])); else ganda.push(...L); });
   const urut = unik.filter((p) => sisa.includes(p)), hab = new Set();
   for (const n of [2, 3]) for (let i = 0; i + n <= urut.length; i++) { const G = urut.slice(i, i + n); if (G.some((p) => hab.has(p))) continue; const j = G.reduce((s, p) => s + p.jml, 0), C = calon(j, G[0]).filter((b) => !b.lain && G.every((p) => dekat(b, p))); if (C.length === 1) { taruh(C[0], G); G.forEach((p) => hab.add(p)); } }

@@ -105,13 +105,14 @@ def main():
         except Exception: pass
         page.wait_for_timeout(400); r = ev("[plD().L.filter((o) => o.g === 'ok').length, S.D.trx.length, S.D.pel.filter((x) => x.stL === 'Sudah').length]")
         cek('Pelengkap › Simpan: pesanannya jadi Sudah, juga di sheet; jumlah transaksi tetap', r[0] >= n0 + 1 and r[1] == ntr and r[2] == r[0], [n0, ntr, r])
-        # tempel teks Shopee dari papan klip
-        ctxc = page.context; ctxc.grant_permissions(['clipboard-read', 'clipboard-write'])
-        ev("S.rin.draf = {}; render()"); page.click('[data-a="rinTempel"]'); page.wait_for_timeout(200); np = ev("S.D.pel.length")
-        ev("navigator.clipboard.writeText('Toko Rekaan\\nChat\\nKunjungi Toko\\nInternet rumah rekaan\\nTotal Pesanan: Rp400.000\\nToko Lain\\nChat\\nBarang Langka\\nTotal Pesanan: Rp777.000')"); page.click('[data-a="rinPaste"]'); page.wait_for_timeout(900)
-        r = ev("[(S.rin.draf['SHP-4'] || {}).angId, S.D.pel.length, S.D.pel.filter((x) => x.trx === 'SHP-4').length]"); cek('Tempel teks Shopee: yang ketemu jadi draf, semuanya tersimpan di Pelengkap', r == ['A05', np + 2, 1], [r, np, ev("S.toast && S.toast.t")]); page.screenshot(path=str(out / 'klik-7b-tempel.png'))
-        ev("S.rin.draf = {}; S.rin.tp = { v: 'Toko Rekaan\\nChat\\nInternet rumah rekaan\\nTotal Pesanan: Rp400.000' }; A.rinBaca()"); page.wait_for_timeout(500); cek('Tempel ulang pesanan yang sama: tidak dobel', ev("S.D.pel.length") == np + 2 and ev("S.rin.tp.h.lama") == 1, ev("[S.D.pel.length, S.rin.tp.h.lama]"))
-        ev("S.rin.tp = null; S.rin.draf = {}; render()")
+        # Excel: cukup tanggal & nominal; akunnya dicari sendiri (pembaca .xlsx ditiru, lembarnya sudah berupa larik)
+        ev("S.rin.draf = {}; render()"); np = ev("S.D.pel.length")
+        ev("(() => { window.mx0 = muatXlsx; window.ujiXL = (sh) => { muatXlsx = async () => ({ read: () => ({ SheetNames: Object.keys(sh), Sheets: sh }), utils: { sheet_to_json: (x) => x } }); return unggah([new File([JSON.stringify(sh)], 'isian.xlsx')]); }; const t = S.D.trx.find((x) => x.id === 'SHP-4'); window.SHX = { Petunjuk: [['x']], Pelengkap: [['Tanggal', 'Nominal', 'Isi', 'Kategori', 'Subjek'], [XLS.seri(t.tgl), 400000, 'Internet rumah rekaan', '', ''], [XLS.seri(t.tgl), 777000, '', '', '']] }; ujiXL(SHX); })()"); page.wait_for_timeout(700)
+        if ev("!!S.tanya"): page.click('[data-a="tanyaJawab"][data-v="1"]')
+        page.wait_for_timeout(1500)
+        r = ev("[(S.rin.draf['SHP-4'] || {}).angId, S.D.pel.length, S.D.pel.filter((x) => x.trx === 'SHP-4').length, S.view, !!S.tRin]"); cek('Excel tanggal & nominal: transaksinya ketemu tanpa menulis akun, semuanya tersimpan', r == ['A05', np + 2, 1, 'transaksi', True], [r, np, ev("S.toast && S.toast.t")]); page.screenshot(path=str(out / 'klik-7b-excel.png'))
+        ev("S.rin.draf = {}; ujiXL(SHX); 1"); page.wait_for_timeout(1200); cek('Excel yang sama diunggah lagi: tidak dobel', ev("S.D.pel.length") == np + 2, ev("S.D.pel.length"))
+        ev("SHX.Pelengkap[2][2] = 'Barang Langka'; ujiXL(SHX); 1"); page.wait_for_timeout(1200); cek('Isi dilengkapi belakangan: barisnya diperbarui', ev("S.D.pel.length") == np + 2 and ev("S.D.pel.filter((x) => x.ket === 'Barang Langka').length") == 1); ev("muatXlsx = mx0; S.rin.ul = null; S.rin.draf = {}; render()")
         # pilih lengkap lewat Lainnya…
         if page.locator('.kvy-k [data-a="pkBuka"]').count():
             page.locator('.kvy-k [data-a="pkBuka"]').first.click(); page.wait_for_timeout(200); page.click('[data-i="pkCari"]'); page.keyboard.type('apotek'); page.wait_for_timeout(450); page.keyboard.press('Enter'); page.wait_for_timeout(300)
@@ -264,7 +265,7 @@ window.PG = g.id; S.raw = MZ.terapkanLokal(S.raw, KVL.rencanaPenerima(D, null, {
         try:
             import openpyxl, datetime
             wb = openpyxl.load_workbook(str(f1)); ws = wb['Catatan manual']
-            cek('B2 unduhan: 5 lembar, Daftar tersembunyi, Id tersembunyi, pilihan bertingkat', wb.sheetnames == ['Petunjuk', 'Catatan manual', 'Talangan', 'Rincian koran', 'Daftar'] and wb['Daftar'].sheet_state == 'hidden' and ws.column_dimensions['A'].hidden and any('OFFSET' in (d.formula1 or '') for d in ws.data_validations.dataValidation))
+            cek('B2 unduhan: 5 lembar, Daftar tersembunyi, Id tersembunyi, pilihan bertingkat', wb.sheetnames == ['Petunjuk', 'Pelengkap', 'Catatan manual', 'Talangan', 'Daftar'] and wb['Daftar'].sheet_state == 'hidden' and ws.column_dimensions['A'].hidden and any('OFFSET' in (d.formula1 or '') for d in ws.data_validations.dataValidation))
             ada = [r for r in ws.iter_rows(min_row=2) if r[1].value]
             kos = next(r for r in ws.iter_rows(min_row=2) if r[0].value and not r[1].value)
             for c, v in zip(kos[1:], [datetime.datetime(2026, 12, 3), 'Tunai', 'Keluar', 'Kesehatan', 'Obat', 'Apotek', 45000, 'Apotek X', 'vitamin dari excel']): c.value = v

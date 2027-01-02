@@ -1,4 +1,4 @@
-/* ===== Transaksi › Pelengkap (logika: kvy.js, kvr.js, kvc.js) — daftar pesanan dari file & teks Shopee, CSS kvz-/kvy- =====
+/* ===== Transaksi › Pelengkap (logika: kvy.js, kvr.js, kvc.js) — daftar pesanan dari file (Gojek, GoPay lain, Excel), CSS kvz-/kvy- =====
    Satu baris = satu pesanan: sudah masuk ke transaksinya atau belum, dan sebabnya; ringkasan per bulan per sumber. Disimpan di sheet Pelengkap.
    Belanja yang belum dirinci tanpa pelengkap dilihat di Daftar (tombol "Belum dirinci"). Draf kategori (S.rin.draf) diingat terenkripsi di perangkat. */
 const rinS = () => (S.rin = S.rin || { draf: {}, saring: 'belum', tp: null });
@@ -38,14 +38,13 @@ function vPelengkap() {
   const kpi = (v, lab, n, j, c) => '<button class="kvt-kpi' + (R.saring === v ? ' on' : '') + '" data-a="rinSaring" data-v="' + v + '"><span>' + lab + ' · ' + n + '</span><b class="num ' + c + '">' + rp(j) + '</b></button>';
   let h = '<section class="kv5-rvtop kvt-top kvz-top kvy-top"><div class="kv5-r1"><div class="kv5-id kvt-id"><b>Pelengkap</b><small class="t-muted">' + esc(bul) + ' · tidak dihitung sebagai uang</small></div>' + segRin() + (P.L.length || nD ? '<div class="kvt-kpis">' + kpi('belum', 'Belum', bl.length, jml(bl), bl.length ? 't-warn' : '') + kpi('ok', 'Sudah', ok.length, jml(ok), 'kv4-plus') + (lu.length ? kpi('luar', 'Tidak dihitung', lu.length, jml(lu), '') : '') + (nD ? kpi('draf', 'Belum disimpan', nD, I.B.filter((b) => draf[b.id]).reduce((a, b) => a + b.t.bersih, 0), 'kvz-draf') : '') + '</div>' : '') + '</div></section>';
   const sp = rinSiap() + P.L.filter((o) => o.st === 'siap').length, nb = plBaru();
-  h += '<section class="card kvz-alat kvy-alat"><button class="btn" data-a="pilihFile">⇪ Unggah file</button><button class="btn' + (R.tp ? ' on' : '') + '" data-a="rinTempel" aria-expanded="' + !!R.tp + '">' + IKT.salin + ' Tempel teks Shopee</button><button class="btn" data-a="rinUlang" title="Cocokkan lagi semua pelengkap dengan koran terbaru">↻ Proses ulang' + (sp ? ' <i class="kvm-n kvm-w">' + sp + '</i>' : '') + '</button>' +
+  h += '<section class="card kvz-alat kvy-alat"><button class="btn" data-a="pilihFile">⇪ Unggah file</button><button class="btn" data-a="xUnduh" title="Isi tanggal dan nominalnya saja">⇩ Template Excel</button><button class="btn" data-a="rinUlang" title="Cocokkan lagi semua pelengkap dengan koran terbaru">↻ Proses ulang' + (sp ? ' <i class="kvm-n kvm-w">' + sp + '</i>' : '') + '</button>' +
     (nb ? '<span class="kvz-lain"><span class="t-warn">' + nb + ' pesanan baru ada di perangkat ini.</span><button class="kvt-tag" data-a="plKirim">Simpan ke spreadsheet</button></span>' : '') + '</section>';
   if (R.ul) h += vRinUlang(R.ul);
-  if (R.tp) h += vRinTempel(R.tp);
   h += vPelRekap(P) + vPelPeta();
   if (R.saring === 'draf') h += '<section class="card kvz-l">' + I.B.filter((b) => draf[b.id]).map((b) => vRinBaris(b, draf[b.id], I)).join('') + '</section>';
   else if (L.length) { const n = R.semua ? L.length : 60, pk = new Set(); h += '<section class="card kvy-l">' + L.slice(0, n).map((o) => vPelBaris(o, I, pk)).join('') + (L.length > n ? '<div class="kvy-lagi"><button class="btn" data-a="plSemua">Tampilkan semua ' + L.length + '</button></div>' : '') + '</section>'; }
-  else h += '<section class="card empty">' + (!P.L.length ? 'Belum ada pelengkap. Unggah PDF riwayat Gojek, PDF GoPay lain, atau tempel teks Shopee.' : R.saring === 'belum' ? (ok.length ? '✓ Semua pelengkap di ' + esc(bul) + ' sudah masuk ke transaksinya.' : 'Belum ada pelengkap untuk ' + esc(bul) + '.') : 'Tidak ada.') + '</section>';
+  else h += '<section class="card empty">' + (!P.L.length ? 'Belum ada pelengkap. Unggah PDF riwayat Gojek, PDF GoPay lain, atau file Excel berisi tanggal dan nominal.' : R.saring === 'belum' ? (ok.length ? '✓ Semua pelengkap di ' + esc(bul) + ' sudah masuk ke transaksinya.' : 'Belum ada pelengkap untuk ' + esc(bul) + '.') : 'Tidak ada.') + '</section>';
   h += vGantung() + vRinFile();
   if (nD) h += '<section class="card pad kv-simpan kvz-simpan"><span><b>' + nD + ' belum disimpan</b></span><button class="btn" data-a="rinBatal">Batalkan</button><button class="btn pri" data-a="rinSimpan">✓ Simpan ' + nD + '</button></section>';
   return h;
@@ -74,20 +73,6 @@ function vRinBaris(b, d, I) {
     '<div class="kvz-j"><b class="num kv4-min">−' + rp(t.bersih) + '</b>' + badge('', rinPer(b), 'abu', '', KV.rapi(t.cb), 0) + '</div>' +
     '<input type="text" class="kvz-i" data-i="rinKet" data-n="' + id + '" value="' + esc(ket) + '" placeholder="isi pesanan, boleh kosong" aria-label="Isi pesanan ' + tglPendek(t.tgl) + ' ' + rp(t.bersih) + '" autocomplete="off"' + (b.kunci ? ' disabled' : '') + '><div class="kvz-k">' + rinChip(b, d, I) + '</div></div>';
 }
-/* hasil ditunjukkan per pesanan: masuk ke transaksi yang mana, atau kenapa tidak */
-function vRinTempel(T) {
-  const H = T.h, D = S.D, by = Object.fromEntries(D.trx.map((t) => [t.id, t])), draf = rinS().draf, tr = (id) => { const t = by[id]; return t ? tglPendek(t.tgl) + ' · ' + esc(t.akun) + ' · ' + rp(t.bersih) : ''; };
-  const br = (w, ik, p, ket, x) => '<li class="kvz-h ' + w + '"><i>' + ik + '</i><span><b class="ell">' + esc(p.ket || 'isi tidak terbaca') + '</b><small class="t-muted">' + (p.jml ? rp(p.jml) + ' · ' : '') + ket + '</small></span>' + (x || '') + '</li>';
-  const hasil = !H ? '' : '<div aria-live="polite" class="kvz-hs"><b>' + H.cocok + ' masuk ke transaksi</b>' + (H.lama ? '<span class="t-muted">' + H.lama + ' sudah pernah ditempel</span>' : '') + (H.ganda.length + H.tak.length ? '<span class="t-muted">' + (H.ganda.length + H.tak.length) + ' tidak</span>' : '') + '</div><ul class="kvz-hl">' +
-    H.hasil.map((o) => { const a = (draf[o.id] || {}).angId || (by[o.id] || {}).angId; return br('ok', '✓', o.p, tr(o.id) + ' → ' + (a && !KVC.isDr(D, a) ? esc((D.angBy[a] || {}).subj) : '<span class="t-warn">pilih kategorinya di bawah</span>')); }).join('') +
-    H.ganda.map((p) => br('ragu', '?', p, 'ada beberapa transaksi bernominal ini, pilih di daftar Belum')).join('') +
-    H.tak.map((p, i) => br(p.calon ? 'ragu' : 'tak', p.calon ? '?' : '✕', p, esc(p.sebab) + (p.calon ? ': ' + tr(p.calon) : ''), p.calon ? '<button class="btn" data-a="rinCalon" data-v="' + i + '">Pakai</button>' : '')).join('') + '</ul>';
-  return '<section class="card pad kvz-tp"><b>Tempel teks Shopee</b><p class="t-muted sm">Tidak perlu satu per satu: salin banyak pesanan sekaligus. Yang sudah pernah ditempel tidak dihitung dua kali.</p>' +
-    '<details class="kvy-c"' + (diHP2() ? '' : ' open') + '><summary><b>Dari laptop</b> · paling cepat</summary><ol class="kvz-cara"><li>Buka shopee.co.id › <b>Pesanan Saya › Selesai</b>, gulir ke bawah sampai pesanan yang diperlukan tampil.</li><li>Tekan <b>Ctrl+A</b> lalu <b>Ctrl+C</b> (Mac: <b>⌘A</b>, <b>⌘C</b>).</li><li>Kembali ke sini, tekan <b>Tempel &amp; cocokkan</b>.</li></ol></details>' +
-    '<details class="kvy-c"' + (diHP2() ? ' open' : '') + '><summary><b>Dari iPhone</b> · banyak capture sekaligus</summary><ol class="kvz-cara"><li>Di aplikasi <b>Pintasan</b>, buat pintasan baru berisi empat tindakan: <b>Pilih Foto</b> (nyalakan Pilih Beberapa), <b>Ekstrak Teks dari Gambar</b>, <b>Gabungkan Teks</b>, <b>Salin ke Papan Klip</b>. Cukup dibuat sekali.</li><li>Jalankan, pilih semua capture-nya, lalu tekan <b>Tempel &amp; cocokkan</b> di sini.</li></ol></details>' +
-    '<div class="kvz-tb"><button class="btn pri" data-a="rinPaste">' + IKT.salin + ' Tempel &amp; cocokkan</button><button class="btn" data-a="rinTempel">Tutup</button></div>' + hasil +
-    '<details' + (T.v ? ' open' : '') + '><summary class="t-muted">Tempel atau ketik sendiri</summary><textarea data-i="rinTeks" rows="5" aria-label="Teks Shopee" placeholder="3 Des 101.500 token listrik">' + esc(T.v || '') + '</textarea><button class="btn" data-a="rinBaca">Cocokkan</button></details></section>';
-}
 /* kartu/metode bayar yang belum dikenal ditanyakan sekali */
 function vPelPeta() {
   if (!S.kvc || !S.kvc.rows.length) return ''; const D = S.D, M = kvcM(), ak = D.akun.filter((a) => a.jenis !== 'tampungan' && a.aktif !== false), peta = {};
@@ -101,10 +86,14 @@ function vRinFile() {
 /* isi pesanan dari file yang sudah cocok tetapi kategorinya belum diketahui → draf keterangan di barisnya */
 /* cocokkan lagi semua yang sudah ada terhadap koran terbaru: file pelengkap di perangkat ini, lalu keterangan yang sudah tercatat */
 const rinSiap = () => (S.kvc && S.kvc.rows.length ? KVC.hitung(S.D, kvcM(), S.kvc.pil, S.kvc.aksi).siap : 0);
+/* isi pelengkap → draf. Transaksi yang sudah berkategori tidak ditimpa tebakan: hanya kategori yang ditulis sendiri di Excel, dan keterangan yang masih kosong */
+function plDraf(t, o, kat) { const bl = !S.D.angBy[t.angId] || KVC.isDr(S.D, t.angId); if (bl) return rinPasang(t.id, o); const V = {}; if (kat && o.angId && o.angId !== t.angId) V.angId = o.angId; if (o.ket && !KVT.polos(t.ket)) V.ket = o.ket; if (V.angId || V.ket) { if (!rinD().by[t.id]) { const R = rinS(); R.plus = [...new Set((R.plus || []).concat(t.id))]; RINC = null; } rinSet(t.id, V); } }
+/* lembar pelengkap dari Excel → sesi, lalu dicocokkan. → jumlah baris */
+function plMasuk(L, file) { const H = KVX.pelengkap(S.D, L, file), C = kvcSesi(), m = KVY.masuk(C.rows, H.rows); if (!C.file.includes(file)) C.file.push(file); PLC = null; if (H.salah.length) pesan(H.salah.length + ' baris dilewati: baris ' + H.salah[0].no + ', ' + H.salah[0].e + '.', true); return Object.assign(m, { n: H.rows.length }); }
 async function rinUlangi() {
   const R = rinS(), awal = rinN(), ok0 = plD().L.filter((o) => o.g === 'ok').length, C = S.kvc; if (C) { const U = C.pilU || {}; C.pil = Object.fromEntries(Object.entries(C.pil || {}).filter(([k]) => U[k])); C.pilB = {}; KVCM = null; await kvcSimpan(true); rinDariFile(); }
   // teks Shopee yang dulu belum ketemu: sekarang ada transaksinya → ditautkan, isinya jadi draf
-  { const H = plD().L.H; if (H && H.hasil.length) { const rw = Object.fromEntries(S.kvc.rows.map((r) => [r.id, r])); H.hasil.forEach((o) => { if (rw[o.p.y]) rw[o.p.y].trx = o.id; const t = KVT.cari(S.D, o.id); if (t && !(R.draf[o.id] || {}).angId) rinPasang(o.id, H.isi[o.id]); }); } }
+  { const H = plD().L.H; if (H && H.hasil.length) { const rw = Object.fromEntries(S.kvc.rows.map((r) => [r.id, r])); H.hasil.forEach((o) => { if (rw[o.p.y]) rw[o.p.y].trx = o.id; const t = KVT.cari(S.D, o.id); if (t && !(R.draf[o.id] || {}).angId) plDraf(t, H.isi[o.id], o.p.kat); }); } }
   let n = 0; rinD().B.forEach((b) => { if (!b.belum || b.kunci || (R.draf[b.id] && R.draf[b.id].angId)) return; const a = KVR.tebakTrx(S.D, Object.assign({}, b.t, R.draf[b.id] && R.draf[b.id].ket ? { ket: R.draf[b.id].ket } : {})); if (a) rinSet(b.id, { angId: a }); });
   n = Object.values(R.draf).filter((d) => d.angId).length; await plSimpan(); R.ul = { awal, n, ok0 }; R.saring = n ? 'draf' : 'belum'; window.scrollTo(0, 0); render();
 }
@@ -126,27 +115,17 @@ Object.assign(A, {
   plSemua() { rinS().semua = !rinS().semua; },
   plRekap() { rinS().rk = !rinS().rk; },
   plKirim() { return plSimpan(); },
-  async plPakai(el) { const r = S.kvc.rows.find((x) => x.id === el.dataset.k); if (!r) return; r.trx = el.dataset.v; rinPasang(r.trx, { ket: r.ket, angId: KVR.tebakIsi(S.D, r.teks || r.ket) }); await plSimpan(); },
+  async plPakai(el) { const r = S.kvc.rows.find((x) => x.id === el.dataset.k), t = KVT.cari(S.D, el.dataset.v); if (!r || !t) return; r.trx = t.id; plDraf(t, { ket: r.ket, angId: r.kat || KVR.tebakIsi(S.D, r.teks || r.ket) }, r.kat); await plSimpan(); },
   async plHapus(el) { const f = el.dataset.v, n = plD().L.filter((o) => (o.r.f || 'file pelengkap') === f).length; if (!await tanya('Hapus pelengkap ini?', n + ' pesanan dari "' + f + '" dihapus dari daftar Pelengkap di semua perangkat. Transaksi yang sudah dirinci tidak berubah.', 'Hapus', true)) return; const R = KVY.rencanaHapus(S.D, f); if (S.kvc) S.kvc = Object.assign({}, S.kvc, { rows: S.kvc.rows.filter((r) => r.s || (r.f || 'file pelengkap') !== f) }); PLC = null; if (R.hapusBaris.length) await tulis(R, 'Pelengkap ' + f + ' dihapus'); },
   /* Daftar: saring belanja yang belum dirinci (sekali lagi = lepas) */
   tDr(el) { const ids = drIds(), f = tF(), v = (el && el.dataset.v) || '', on = !S.tRin && !v && f.angIds.length === ids.length && f.angIds.every((x) => ids.includes(x)); if (on) { f.angIds = []; return; } const B = rinD().bln, Y = new Set(periodeY()), ym = v || (B.some((b) => Y.has(b.ym)) ? '' : (B[0] || {}).ym) || ''; if (ym) { S.thn = ym.slice(0, 4); S.bln = ym.slice(4); S.perPilih = true; } if (S.view !== 'transaksi') ke('transaksi'); S.tRin = false; S.tf = Object.assign(KVT.F0(), { angIds: ids }); S.tHal = 0; window.scrollTo(0, 0); },
   rinKat(el) { const id = el.dataset.k, b = rinD().by[id], d = rinS().draf[id], kini = (d && d.angId) || (b && !b.belum ? b.t.angId : ''); rinSet(id, { angId: kini === el.dataset.v ? '' : el.dataset.v }); },
   rinUlang() { return rinUlangi(); },
   rinUlTutup() { rinS().ul = null; },
-  rinTempel() { const R = rinS(); R.tp = R.tp ? null : { v: '' }; },
-  async rinPaste() { let v = ''; try { v = await navigator.clipboard.readText(); } catch (e) { const R = rinS(); if (R.tp) R.tp.v = R.tp.v || ' '; return pesan('Izin tempel belum diberikan. Tempel di kotak di bawah, lalu tekan Cocokkan.', true); } if (!v.trim()) return pesan('Belum ada teks yang disalin.', true); rinS().tp = Object.assign(rinS().tp || {}, { v }); A.rinBaca(); },
-  async rinBaca() { const R = rinS(), T = R.tp; if (!T || !String(T.v || '').trim()) return pesan('Tempel teksnya dulu.', true); const P = KVR.bacaTeks(T.v, MZ.hariIni()); if (!P.length && !P.tanpa.length) return pesan('Belum ada nominal yang terbaca di teks itu.', true);
-    // pesanan yang sama persis sudah ditempel & punya transaksi → tidak dipakai lagi
-    plD(); const ada = new Set((S.kvc ? S.kvc.rows : []).filter((r) => r.cap && r.trx && KVT.cari(S.D, r.trx)).map((r) => r.k)), kn = (p) => KVY.dariTeks({ hasil: [], ganda: [p], tak: [] }).map((r) => r.k)[0], Q = P.filter((p) => !ada.has(kn(p))); Q.tanpa = P.tanpa; Q.lepas = P.lepas;
-    const pk = new Set(plD().L.filter((o) => o.t && o.st !== 'siap').map((o) => o.t.id)), H = KVR.cocokTeks(KVY.tanpa(S.D, pk), rinD().B.filter((b) => !pk.has(b.id) && !(R.draf[b.id] && R.draf[b.id].angId)), Q), C = kvcSesi(); H.lama = P.length - Q.length; H.hasil.forEach((o) => rinPasang(o.id, H.isi[o.id]));
-    KVY.dariTeks(H).forEach((r) => { const x = C.rows.find((z) => z.k === r.k); if (!x) C.rows.push(r); else if (r.trx) x.trx = r.trx; }); T.h = H; if (H.cocok) { T.v = ''; R.saring = 'draf'; } render(); await plSimpan(); },
-  async rinCalon(el) { const T = rinS().tp, p = T && T.h && T.h.tak[+el.dataset.v]; if (!p || !p.calon) return; rinPasang(p.calon, { ket: p.ket, angId: KVR.tebakIsi(S.D, p.teks || p.ket) }); T.h.tak = T.h.tak.filter((x) => x !== p); T.h.hasil.push({ p, id: p.calon }); T.h.cocok++; rinS().saring = 'draf';
-    const k = (KVY.dariTeks({ hasil: [], ganda: [p], tak: [] })[0] || {}).k, r = S.kvc && S.kvc.rows.find((x) => x.k === k); if (r) { r.trx = p.calon; await plSimpan(); } },
   async rinBatal() { if (await tanya('Batalkan semua yang belum disimpan?', Object.keys(rinS().draf).length + ' baris kembali seperti semula.', 'Batalkan', true)) rinS().draf = {}; },
   async rinSimpan() { const H = KVR.rencana(S.D, rinDraf()); if (!H.n) { rinS().draf = {}; return pesan('Tidak ada yang berubah.'); } if (await tulis(H.R, 'Rincian ' + H.n + ' belanja')) { rinS().draf = {}; if (rinS().saring === 'draf') rinS().saring = 'belum'; if (S.kvc && S.kvc.rows.length) await plSimpan(); } }
 });
 function inputN(el, ketik) {
-  const k = el.dataset.i; if (k === 'rinTeks') { if (S.rin && S.rin.tp) S.rin.tp.v = el.value; return true; }
-  if (k !== 'rinKet') return false; if (ketik) return true; const id = el.dataset.n, b = rinD().by[id], d = rinS().draf[id], v = el.value.trim(); if (!b) return true;
+  const k = el.dataset.i; if (k !== 'rinKet') return false; if (ketik) return true; const id = el.dataset.n, b = rinD().by[id], d = rinS().draf[id], v = el.value.trim(); if (!b) return true;
   rinSet(id, Object.assign({ ket: v }, b.belum && !(d && d.angId) && v ? { angId: KVR.tebakIsi(S.D, v) } : {})); gambarNanti(); return true;
 }
